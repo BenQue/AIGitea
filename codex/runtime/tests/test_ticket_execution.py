@@ -392,6 +392,41 @@ class AcceptanceRangeTests(unittest.TestCase):
             with self.assertRaises(ContractError):
                 parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: '+value))
 
+    def ac(self, value):
+        return parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: '+value))['tickets']['T01']['ac']
+
+    def test_unrecognized_range_connectors_fail_loudly(self):
+        # #454: these used to parse as only the two endpoints, silently.
+        for value in ('AC-1 至 AC-8', 'AC-1至AC-8', 'AC-1 到 AC-8', 'AC-1到AC-8、AC-9', 'AC-1 ~ AC-8',
+                      'AC-1～AC-8', 'AC-1〜AC-8', 'AC-1..AC-8', 'AC-1…AC-8', 'AC-1 to AC-8',
+                      'AC-1 through AC-8', 'AC-1 thru AC-8', 'AC-1−AC-8', 'AC-1 ‒ AC-8', 'AC-1―AC-8',
+                      'AC-1–AC-3–AC-5'):
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
+                self.ac(value)
+
+    def test_abbreviated_ranges_fail_loudly(self):
+        for value in ('AC-1–8', 'AC-1-8', 'AC-1 — 8', 'AC-1 至 8', 'AC-1~8'):
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
+                self.ac(value)
+
+    def test_malformed_identifiers_fail_loudly(self):
+        for value in ('ac-1', 'Ac-1、AC-2', 'AC1', 'AC- 1', 'AC-1、ac-2', 'AC1–AC8'):
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
+                self.ac(value)
+
+    def test_identifiers_adjacent_to_cjk_text_are_kept(self):
+        self.assertEqual(self.ac('AC-1和AC-2'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-5，以及AC-7的发布部分'), ['AC-5', 'AC-7'])
+        self.assertEqual(self.ac('覆盖AC-3–AC-4的部分'), ['AC-3', 'AC-4'])
+
+    def test_ordinary_lists_and_prose_still_parse(self):
+        self.assertEqual(self.ac('AC-1、AC-6、AC-7；此票是治理切片'), ['AC-1', 'AC-6', 'AC-7'])
+        self.assertEqual(self.ac('AC-1；配合 AC-6/AC-7。'), ['AC-1', 'AC-6', 'AC-7'])
+        self.assertEqual(self.ac('AC-1, AC-2。'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-2（反向部分）、AC-3。'), ['AC-2', 'AC-3'])
+        self.assertEqual(self.ac('AC-5–AC-8，闭合所有 AC。'), ['AC-5', 'AC-6', 'AC-7', 'AC-8'])
+        self.assertEqual(self.ac('AC-1 — 表本身'), ['AC-1'])
+
 class NestedFenceTests(unittest.TestCase):
     def test_pinned_brief_rejects_mixed_and_nonclosing_inner_delimiters(self):
         from aisoft_loop.ticket_execution import _render

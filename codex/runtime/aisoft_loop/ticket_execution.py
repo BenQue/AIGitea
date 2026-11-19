@@ -89,6 +89,40 @@ def ids(text: str) -> list[str]:
     return values
 
 
+# AC identifiers (#454). Boundaries are ASCII-only: Python's \b treats CJK
+# characters as word characters, which silently dropped "AC-1和AC-2". The only
+# range form is two complete identifiers joined by a dash; anything else that
+# looks like a range or an identifier fails loudly instead of being guessed.
+_AC_ID = r'(?<![A-Za-z0-9_])AC-([0-9]+)(?![A-Za-z0-9_])'
+_AC_DASH = r'\s*[-–—]\s*'
+_AC_RANGE = re.compile(_AC_ID + r'(?:' + _AC_DASH + _AC_ID + r')?')
+_AC_LOOSE = re.compile(r'(?<![A-Za-z0-9_])[Aa][Cc][\s\-–—]*[0-9]')
+_AC_BAD = re.compile(
+    _AC_ID + r'\s*(?:至|到|~|～|〜|\.{2,}|…|to|through|thru|−|‒|―)\s*(?:AC|[0-9])'
+    r'|' + _AC_ID + _AC_DASH + r'[0-9]'
+    r'|' + _AC_ID + _AC_DASH + _AC_ID + _AC_DASH + r'(?:AC|[0-9])', re.IGNORECASE)
+
+
+def _acceptance_ids(text: str) -> list[str]:
+    def refuse(at: int):
+        raise ContractError('unrecognized AC range or identifier near ' + repr(text[at:at + 24])
+                            + '; write ranges as AC-a–AC-b or list criteria explicitly')
+    canonical = {m.start() for m in re.finditer(_AC_ID, text)}
+    for m in _AC_LOOSE.finditer(text):
+        if m.start() not in canonical:
+            refuse(m.start())
+    bad = _AC_BAD.search(text)
+    if bad:
+        refuse(bad.start())
+    found = set()
+    for first, last in _AC_RANGE.findall(text):
+        begin, end = int(first), int(last or first)
+        if end < begin or end - begin > 1000:
+            raise ContractError('invalid or excessive AC range; enumerate criteria explicitly')
+        found.update(f'AC-{n}' for n in range(begin, end + 1))
+    return sorted(found)
+
+
 def _without_evidence(text: str) -> str:
     if START not in text and END not in text:
         return text
@@ -154,13 +188,7 @@ def parse_plan(text: str) -> dict:
         if deps != rows[tid]['deps'] or tid in deps or set(deps) - rows.keys():
             raise ContractError('body/graph dependency mismatch or unknown dependency')
         scope = field(body, '交付/范围|scope')
-        ac_ids = set()
-        for first, last in re.findall(r'\bAC-([0-9]+)\b(?:\s*[-–—]\s*AC-([0-9]+)\b)?', field(body, 'AC')):
-            begin_ac, end_ac = int(first), int(last or first)
-            if end_ac < begin_ac or end_ac - begin_ac > 1000:
-                raise ContractError('invalid or excessive AC range; enumerate criteria explicitly')
-            ac_ids.update(f'AC-{n}' for n in range(begin_ac, end_ac + 1))
-        ac = sorted(ac_ids)
+        ac = _acceptance_ids(field(body, 'AC'))
         validation = field(body, '验证|validation')
         expected = field(body, 'Expected')
         constraints = field(body, '约束/停止|停止条件|constraints')
