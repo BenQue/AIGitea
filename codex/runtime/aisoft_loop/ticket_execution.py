@@ -92,15 +92,18 @@ def ids(text: str) -> list[str]:
 # AC identifiers (#454). Boundaries are ASCII-only: Python's \b treats CJK
 # characters as word characters, which silently dropped "AC-1和AC-2". The only
 # range form is two complete identifiers joined by a dash; anything else that
-# looks like a range or an identifier fails loudly instead of being guessed.
+# looks like a range or an identifier fails loudly instead of being guessed:
+# - an AC-like token that is not canonical (ac-1, AC1, AC- 1, AC-１);
+# - a number right after an identifier (AC-1–8, AC-1 至 8, AC-1, 2);
+# - two identifiers joined only by symbols other than list separators
+#   (～, ~, −, －, .., a second dash in AC-1–AC-3–AC-5), or by a range word.
 _AC_ID = r'(?<![A-Za-z0-9_])AC-([0-9]+)(?![A-Za-z0-9_])'
-_AC_DASH = r'\s*[-–—]\s*'
-_AC_RANGE = re.compile(_AC_ID + r'(?:' + _AC_DASH + _AC_ID + r')?')
-_AC_LOOSE = re.compile(r'(?<![A-Za-z0-9_])[Aa][Cc][\s\-–—]*[0-9]')
-_AC_BAD = re.compile(
-    _AC_ID + r'\s*(?:至|到|~|～|〜|\.{2,}|…|to|through|thru|−|‒|―)\s*(?:AC|[0-9])'
-    r'|' + _AC_ID + _AC_DASH + r'[0-9]'
-    r'|' + _AC_ID + _AC_DASH + _AC_ID + _AC_DASH + r'(?:AC|[0-9])', re.IGNORECASE)
+_AC_RANGE = re.compile(_AC_ID + r'(?:\s*[-–—]\s*' + _AC_ID + r')?')
+_AC_LOOSE = re.compile(r'(?<![A-Za-z0-9_])[Aa][Cc][^\w\n]{0,2}\d')
+_AC_RANGE_WORD = r'(?:至|到|to|through|thru)'
+_AC_NUMBER_AFTER = re.compile(r'(?:[^\w\n]{0,3}|\s*' + _AC_RANGE_WORD + r'\s*)\d', re.IGNORECASE)
+_AC_WORD_GAP = re.compile(r'\s*' + _AC_RANGE_WORD + r'\s*', re.IGNORECASE)
+_AC_LIST_GAP = re.compile(r'[\s、，,/；;:：（）()\[\]【】。.]*')
 
 
 def _acceptance_ids(text: str) -> list[str]:
@@ -111,11 +114,18 @@ def _acceptance_ids(text: str) -> list[str]:
     for m in _AC_LOOSE.finditer(text):
         if m.start() not in canonical:
             refuse(m.start())
-    bad = _AC_BAD.search(text)
-    if bad:
-        refuse(bad.start())
+    tokens = list(_AC_RANGE.finditer(text))
+    for i, token in enumerate(tokens):
+        if _AC_NUMBER_AFTER.match(text, token.end()):
+            refuse(token.start())
+        if i + 1 < len(tokens):
+            gap = text[token.end():tokens[i + 1].start()]
+            if (_AC_WORD_GAP.fullmatch(gap) or '..' in gap or '…' in gap
+                    or (not re.search(r'\w', gap) and not _AC_LIST_GAP.fullmatch(gap))):
+                refuse(token.start())
     found = set()
-    for first, last in _AC_RANGE.findall(text):
+    for token in tokens:
+        first, last = token.groups()
         begin, end = int(first), int(last or first)
         if end < begin or end - begin > 1000:
             raise ContractError('invalid or excessive AC range; enumerate criteria explicitly')

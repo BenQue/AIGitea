@@ -400,17 +400,17 @@ class AcceptanceRangeTests(unittest.TestCase):
         for value in ('AC-1 至 AC-8', 'AC-1至AC-8', 'AC-1 到 AC-8', 'AC-1到AC-8、AC-9', 'AC-1 ~ AC-8',
                       'AC-1～AC-8', 'AC-1〜AC-8', 'AC-1..AC-8', 'AC-1…AC-8', 'AC-1 to AC-8',
                       'AC-1 through AC-8', 'AC-1 thru AC-8', 'AC-1−AC-8', 'AC-1 ‒ AC-8', 'AC-1―AC-8',
-                      'AC-1–AC-3–AC-5'):
+                      'AC-1–AC-3–AC-5', 'AC-1－AC-8', 'AC-1‐AC-8', 'AC-1 ‑ AC-8', 'AC-1、AC-3 ~AC-5'):
             with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
                 self.ac(value)
 
     def test_abbreviated_ranges_fail_loudly(self):
-        for value in ('AC-1–8', 'AC-1-8', 'AC-1 — 8', 'AC-1 至 8', 'AC-1~8'):
+        for value in ('AC-1–8', 'AC-1-8', 'AC-1 — 8', 'AC-1 至 8', 'AC-1~8', 'AC-1－8', 'AC-1, 2', 'AC-1、2、3'):
             with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
                 self.ac(value)
 
     def test_malformed_identifiers_fail_loudly(self):
-        for value in ('ac-1', 'Ac-1、AC-2', 'AC1', 'AC- 1', 'AC-1、ac-2', 'AC1–AC8'):
+        for value in ('ac-1', 'Ac-1、AC-2', 'AC1', 'AC- 1', 'AC-1、ac-2', 'AC1–AC8', 'AC-１', 'AC‑1'):
             with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
                 self.ac(value)
 
