@@ -32,11 +32,11 @@ route:
 confidence: high
 override_reason: 'effort: 路由 max，负责人 2026-11-18 选定按 xhigh 执行（同 #451 先例）'
 depends_on: []
-status: analyzed
+status: approved
 branch: change/454-plan-ac-range-strict
 pr_url:
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 ## 索引
