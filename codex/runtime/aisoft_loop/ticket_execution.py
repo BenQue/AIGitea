@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import unicodedata
 
 from aisoft_worktree_owner import SESSION_RE, caller_session, read_marker
 from .contract import (ContractError, _acceptance_criteria, _classification_from_front_matter, _label_names,
@@ -89,39 +90,56 @@ def ids(text: str) -> list[str]:
     return values
 
 
-# AC identifiers (#454). Boundaries are ASCII-only: Python's \b treats CJK
-# characters as word characters, which silently dropped "AC-1和AC-2". The only
-# range form is two complete identifiers joined by a dash; anything else that
-# looks like a range or an identifier fails loudly instead of being guessed:
-# - an AC-like token that is not canonical (ac-1, AC1, AC- 1, AC-１);
-# - a number right after an identifier (AC-1–8, AC-1 至 8, AC-1, 2);
-# - two identifiers joined only by symbols other than list separators
-#   (～, ~, −, －, .., a second dash in AC-1–AC-3–AC-5), or by a range word.
+# AC identifiers (#454). The completion gate checks exactly the set parsed
+# here, so anything that might hide a criterion fails closed instead of being
+# guessed. Boundaries are ASCII-only (Python's \b treats CJK as word characters,
+# which dropped "AC-1和AC-2"). The only range form is two complete identifiers
+# joined by a dash. Refused:
+# - invisible format characters anywhere in the field;
+# - AC-like tokens that are not canonical: after NFKC every "AC" followed by a
+#   number must be a canonical AC-n (ac-1, AC1, AC-  8, AC-\n8, AC－1, AC-１);
+# - a bare number reachable from an identifier through range connectors or a
+#   list separator (AC-1–8, AC-1  –  8, AC-1....8, 1 至 AC-8, AC-1, 2);
+# - a range symbol or word next to an identifier between two identifiers
+#   (AC-1 至 AC-8, AC-1～AC-8, AC-1..AC-8, AC-1–AC-3–AC-5).
+# Markdown emphasis and code marks are read as spaces. Brackets end the
+# connector run, so annotations such as AC-1（2 个样例）stay valid.
 _AC_ID = r'(?<![A-Za-z0-9_])AC-([0-9]+)(?![A-Za-z0-9_])'
 _AC_RANGE = re.compile(_AC_ID + r'(?:\s*[-–—]\s*' + _AC_ID + r')?')
-_AC_LOOSE = re.compile(r'(?<![A-Za-z0-9_])[Aa][Cc][^\w\n]{0,2}\d')
-_AC_RANGE_WORD = r'(?:至|到|to|through|thru)'
-_AC_NUMBER_AFTER = re.compile(r'(?:[^\w\n]{0,3}|\s*' + _AC_RANGE_WORD + r'\s*)\d', re.IGNORECASE)
-_AC_WORD_GAP = re.compile(r'\s*' + _AC_RANGE_WORD + r'\s*', re.IGNORECASE)
-_AC_LIST_GAP = re.compile(r'[\s、，,/；;:：（）()\[\]【】。.]*')
+_AC_LOOSE = re.compile(r'(?<![A-Za-z0-9_])[Aa][Cc][^\w]*(\d+)')
+_AC_SYMBOLS = '-–—~～〜…−‒―－‐‑⁓﹣.'
+_AC_CONNECTOR = (r'(?:\s|[' + re.escape(_AC_SYMBOLS) + r']|至|到'
+                 r'|(?<![A-Za-z])(?:to|through|thru)(?![A-Za-z]))*')
+_AC_NUMBER_AFTER = re.compile(_AC_CONNECTOR + r'(?:[、，,；;/]\s*)?\d', re.IGNORECASE)
+_AC_NUMBER_BEFORE = re.compile(r'(?<![A-Za-z0-9_])\d+' + _AC_CONNECTOR + r'\Z', re.IGNORECASE)
+_AC_GAP_EDGE = re.compile(r'\A(?:[' + re.escape(_AC_SYMBOLS) + r']|至|到|(?:to|through|thru)(?![A-Za-z]))'
+                          r'|(?:[' + re.escape(_AC_SYMBOLS) + r']|至|到|(?<![A-Za-z])(?:to|through|thru))\Z',
+                          re.IGNORECASE)
 
 
 def _acceptance_ids(text: str) -> list[str]:
-    def refuse(at: int):
-        raise ContractError('unrecognized AC range or identifier near ' + repr(text[at:at + 24])
-                            + '; write ranges as AC-a–AC-b or list criteria explicitly')
-    canonical = {m.start() for m in re.finditer(_AC_ID, text)}
-    for m in _AC_LOOSE.finditer(text):
-        if m.start() not in canonical:
-            refuse(m.start())
-    tokens = list(_AC_RANGE.finditer(text))
+    def refuse(at: int, what: str = 'unrecognized AC range or identifier'):
+        raise ContractError(f'{what} at offset {at} of the AC field; '
+                            'write ranges as AC-a–AC-b or list criteria explicitly')
+    for at, char in enumerate(text):
+        if unicodedata.category(char) == 'Cf':
+            refuse(at, 'invisible formatting character')
+    clean = re.sub(r'[*`]', ' ', text)
+    canonical = [int(m[1]) for m in re.finditer(_AC_ID, clean)]
+    loose = [int(m[1]) for m in _AC_LOOSE.finditer(unicodedata.normalize('NFKC', clean))]
+    if sorted(canonical) != sorted(loose):
+        refuse(next((m.start() for m in re.finditer(r'(?i)ac', clean)), 0))
+    tokens = list(_AC_RANGE.finditer(clean))
+    spans = [token.span() for token in tokens]
     for i, token in enumerate(tokens):
-        if _AC_NUMBER_AFTER.match(text, token.end()):
+        if _AC_NUMBER_AFTER.match(clean, token.end()):
             refuse(token.start())
+        before = _AC_NUMBER_BEFORE.search(clean, 0, token.start())
+        if before and not any(a <= before.start() < b for a, b in spans):
+            refuse(before.start())
         if i + 1 < len(tokens):
-            gap = text[token.end():tokens[i + 1].start()]
-            if (_AC_WORD_GAP.fullmatch(gap) or '..' in gap or '…' in gap
-                    or (not re.search(r'\w', gap) and not _AC_LIST_GAP.fullmatch(gap))):
+            gap = clean[token.end():tokens[i + 1].start()].strip()
+            if _AC_GAP_EDGE.search(gap):
                 refuse(token.start())
     found = set()
     for token in tokens:
