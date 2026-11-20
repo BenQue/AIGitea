@@ -395,57 +395,52 @@ class AcceptanceRangeTests(unittest.TestCase):
     def ac(self, value):
         return parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: '+value))['tickets']['T01']['ac']
 
-    def test_unrecognized_range_connectors_fail_loudly(self):
-        # #454: these used to parse as only the two endpoints, silently.
-        for value in ('AC-1 至 AC-8', 'AC-1至AC-8', 'AC-1 到 AC-8', 'AC-1到AC-8、AC-9', 'AC-1 ~ AC-8',
+    def refused(self, values, pattern='AC-a–AC-b'):
+        for value in values:
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, pattern):
+                self.ac(value)
+
+    def test_issue_454_silent_forms_fail_loudly(self):
+        # #454: each of these used to parse as a subset, silently.
+        self.refused(('AC-1 至 AC-8', 'AC-1至AC-8', 'AC-1 到 AC-8', 'AC-1到AC-8、AC-9', 'AC-1 ~ AC-8',
                       'AC-1～AC-8', 'AC-1〜AC-8', 'AC-1..AC-8', 'AC-1…AC-8', 'AC-1 to AC-8',
-                      'AC-1 through AC-8', 'AC-1 thru AC-8', 'AC-1−AC-8', 'AC-1 ‒ AC-8', 'AC-1―AC-8',
-                      'AC-1–AC-3–AC-5', 'AC-1－AC-8', 'AC-1‐AC-8', 'AC-1 ‑ AC-8', 'AC-1、AC-3 ~AC-5',
-                      '`AC-1` 至 `AC-8`', '**AC-1** ~ **AC-8**', 'AC-1 一直到 AC-8', 'AC-1 TO AC-8'):
-            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
-                self.ac(value)
+                      'AC-1 through AC-8', 'AC-1−AC-8', 'AC-1 ‒ AC-8', 'AC-1―AC-8', 'AC-1–AC-3–AC-5',
+                      'AC-1–8', 'AC-1-8', 'AC-1 至 8', 'AC-1, 2', 'AC-1、2、3',
+                      'ac-1', 'Ac-1、AC-2', 'AC1', 'AC- 1', 'AC-1、ac-2', 'AC1–AC8', 'AC-１', 'AC‑1', 'AC-01'))
 
-    def test_abbreviated_ranges_fail_loudly(self):
-        for value in ('AC-1–8', 'AC-1-8', 'AC-1 — 8', 'AC-1 至 8', 'AC-1~8', 'AC-1－8', 'AC-1, 2', 'AC-1、2、3',
-                      'AC-1....8', 'AC-1  –  8', 'AC-1–\n 8', '1 至 AC-8', '1–AC-8、AC-9'):
-            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
-                self.ac(value)
+    def test_review_counterexamples_fail_loudly(self):
+        # Codex R1 and R2 (gpt-6.2-astra xhigh) counterexamples against the blacklist parser.
+        self.refused(('AC-1....8', 'AC-1  –  8', 'AC-1–\n 8', '1 至 AC-8', 'AC-1、AC-  8', 'AC-1、AC-\n8',
+                      '`AC-1` 至 `AC-8`', '**AC-1** ~ **AC-8**', 'AC-1 ．． AC-8', 'AC-1 → AC-8',
+                      '「AC-1」至「AC-8」', 'AC-1（起点）至8', 'AC-1 toAC-8', 'AC-1、AC_8', '①AC-1、ac-1–8',
+                      'AC-1、ＡＣ-8', 'AC-1、AC 8', 'AC-1 TO AC-8', 'AC-1 一直到 AC-8'))
 
-    def test_malformed_identifiers_fail_loudly(self):
-        for value in ('ac-1', 'Ac-1、AC-2', 'AC1', 'AC- 1', 'AC-1、ac-2', 'AC1–AC8', 'AC-１', 'AC‑1',
-                      'AC-1、AC-  8', 'AC-1、AC-\n8', 'AC-1、ＡＣ-8', 'AC-1、AC 8'):
-            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'AC-a–AC-b'):
-                self.ac(value)
+    def test_identifiers_or_digits_in_prose_and_notes_fail_loudly(self):
+        self.refused(('AC-1和AC-2', 'AC-5，以及AC-7的发布部分', '覆盖AC-3–AC-4的部分', 'AC-1；配合 AC-6/AC-7。',
+                      'AC-1（2 个样例）、AC-3', 'AC-1 至少验证一项，另验 AC-2', 'AC-1. Also check AC-2.',
+                      'AC-1；2FA 另验', 'AC-1；见 ① 项', 'AC-1²', 'AC-1、AC-2（T02 部分）'))
 
     def test_invisible_format_characters_fail_loudly(self):
-        for value in ('AC-1、A\u200bC-8', 'AC-1\u200b至AC-8', 'AC-1\u2060、AC-2', '\ufeffAC-1'):
-            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'invisible.*AC-a–AC-b'):
-                self.ac(value)
+        self.refused(('AC-1、A​C-8', 'AC-1​至AC-8', 'AC-1⁠、AC-2', '﻿AC-1'), 'invisible.*AC-a–AC-b')
 
     def test_refusal_reports_offset_not_field_text(self):
         with self.assertRaises(ContractError) as caught:
-            self.ac('ac-2 SAMPLE_MARKER_42')
+            self.ac('AC-1、ac-2 SAMPLE_MARKER_42')
         self.assertNotIn('SAMPLE_MARKER_42', str(caught.exception))
-        self.assertIn('offset 0', str(caught.exception))
+        self.assertIn('offset 8', str(caught.exception))
 
-    def test_identifiers_adjacent_to_cjk_text_are_kept(self):
-        self.assertEqual(self.ac('AC-1和AC-2'), ['AC-1', 'AC-2'])
-        self.assertEqual(self.ac('AC-5，以及AC-7的发布部分'), ['AC-5', 'AC-7'])
-        self.assertEqual(self.ac('覆盖AC-3–AC-4的部分'), ['AC-3', 'AC-4'])
-
-    def test_ordinary_lists_and_prose_still_parse(self):
-        self.assertEqual(self.ac('AC-1、AC-6、AC-7；此票是治理切片'), ['AC-1', 'AC-6', 'AC-7'])
-        self.assertEqual(self.ac('AC-1；配合 AC-6/AC-7。'), ['AC-1', 'AC-6', 'AC-7'])
+    def test_list_grammar_parses_items_ranges_notes_and_prose(self):
+        self.assertEqual(self.ac('AC-1、AC-6、AC-7；此票是治理切片，不宣称新 runtime 可用。'), ['AC-1', 'AC-6', 'AC-7'])
         self.assertEqual(self.ac('AC-1, AC-2。'), ['AC-1', 'AC-2'])
-        self.assertEqual(self.ac('AC-2（反向部分）、AC-3。'), ['AC-2', 'AC-3'])
-        self.assertEqual(self.ac('AC-5–AC-8，闭合所有 AC。'), ['AC-5', 'AC-6', 'AC-7', 'AC-8'])
-        self.assertEqual(self.ac('AC-1 — 表本身'), ['AC-1'])
-        self.assertEqual(self.ac('AC-1（2 个样例）、AC-3'), ['AC-1', 'AC-3'])
-        self.assertEqual(self.ac('AC-1（覆盖…分支）、AC-3'), ['AC-1', 'AC-3'])
-        self.assertEqual(self.ac('`AC-1`、**AC-3**–**AC-5**'), ['AC-1', 'AC-3', 'AC-4', 'AC-5'])
-        self.assertEqual(self.ac('AC-1 -AC-3\n与 AC-5'), ['AC-1', 'AC-2', 'AC-3', 'AC-5'])
         self.assertEqual(self.ac('AC-1 AC-2'), ['AC-1', 'AC-2'])
-        self.assertEqual(self.ac('AC-1 做到了，AC-2 另验'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-6/AC-7'), ['AC-6', 'AC-7'])
+        self.assertEqual(self.ac('AC-2（反向部分）、AC-3。'), ['AC-2', 'AC-3'])
+        self.assertEqual(self.ac('AC-1(table) AC-3 – AC-4'), ['AC-1', 'AC-3', 'AC-4'])
+        self.assertEqual(self.ac('AC-1（覆盖…分支）、AC-3'), ['AC-1', 'AC-3'])
+        self.assertEqual(self.ac('AC-5–AC-8，闭合所有 AC。'), ['AC-5', 'AC-6', 'AC-7', 'AC-8'])
+        self.assertEqual(self.ac('AC-1 -AC-3、AC-10'), ['AC-1', 'AC-10', 'AC-2', 'AC-3'])
+        self.assertEqual(self.ac('AC-1 — 表本身'), ['AC-1'])
+        self.assertEqual(self.ac('AC-12；复核全部 AC。'), ['AC-12'])
 
 class NestedFenceTests(unittest.TestCase):
     def test_pinned_brief_rejects_mixed_and_nonclosing_inner_delimiters(self):

@@ -7,7 +7,7 @@
     "plan.md",
     "verification.md"
   ],
-  "template_digest": "sha256:8f2cf3ab037fb9346eaa62c7a81d255dba8da509ad7ff6064cf05074284008c0",
-  "digest_updated": "2026-11-19",
+  "template_digest": "sha256:17eabb7955f2362e1cbe8cff271c2c3471c447a5bf05497fa1597d3a9a6c42eb",
+  "digest_updated": "2026-11-20",
   "downstream_required_check": "forbidden"
 }

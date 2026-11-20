@@ -90,64 +90,50 @@ def ids(text: str) -> list[str]:
     return values
 
 
-# AC identifiers (#454). The completion gate checks exactly the set parsed
-# here, so anything that might hide a criterion fails closed instead of being
-# guessed. Boundaries are ASCII-only (Python's \b treats CJK as word characters,
-# which dropped "AC-1和AC-2"). The only range form is two complete identifiers
-# joined by a dash. Refused:
-# - invisible format characters anywhere in the field;
-# - AC-like tokens that are not canonical: after NFKC every "AC" followed by a
-#   number must be a canonical AC-n (ac-1, AC1, AC-  8, AC-\n8, AC－1, AC-１);
-# - a bare number reachable from an identifier through range connectors or a
-#   list separator (AC-1–8, AC-1  –  8, AC-1....8, 1 至 AC-8, AC-1, 2);
-# - a range symbol or word next to an identifier between two identifiers
-#   (AC-1 至 AC-8, AC-1～AC-8, AC-1..AC-8, AC-1–AC-3–AC-5).
-# Markdown emphasis and code marks are read as spaces. Brackets end the
-# connector run, so annotations such as AC-1（2 个样例）stay valid.
-_AC_ID = r'(?<![A-Za-z0-9_])AC-([0-9]+)(?![A-Za-z0-9_])'
-_AC_RANGE = re.compile(_AC_ID + r'(?:\s*[-–—]\s*' + _AC_ID + r')?')
-_AC_LOOSE = re.compile(r'(?<![A-Za-z0-9_])[Aa][Cc][^\w]*(\d+)')
-_AC_SYMBOLS = '-–—~～〜…−‒―－‐‑⁓﹣.'
-_AC_CONNECTOR = (r'(?:\s|[' + re.escape(_AC_SYMBOLS) + r']|至|到'
-                 r'|(?<![A-Za-z])(?:to|through|thru)(?![A-Za-z]))*')
-_AC_NUMBER_AFTER = re.compile(_AC_CONNECTOR + r'(?:[、，,；;/]\s*)?\d', re.IGNORECASE)
-_AC_NUMBER_BEFORE = re.compile(r'(?<![A-Za-z0-9_])\d+' + _AC_CONNECTOR + r'\Z', re.IGNORECASE)
-_AC_GAP_EDGE = re.compile(r'\A(?:[' + re.escape(_AC_SYMBOLS) + r']|至|到|(?:to|through|thru)(?![A-Za-z]))'
-                          r'|(?:[' + re.escape(_AC_SYMBOLS) + r']|至|到|(?<![A-Za-z])(?:to|through|thru))\Z',
-                          re.IGNORECASE)
+# AC field grammar (#454). The completion gate checks exactly the set parsed
+# here, so the field is a whitelist, not a guess: it must open with a list of
+# AC-n or AC-a–AC-b items (dash ranges only), each optionally followed by one
+# bracket note, separated by 、，,；;/ or whitespace. Notes and any trailing
+# prose may hold no digit at all after NFKC, so no second identifier can hide
+# there, and invisible format characters are refused anywhere. Earlier
+# blacklist attempts (至, ~, AC-1–8, CJK adjacency, ...) were bypassed in every
+# review round; anything outside this grammar fails loudly instead.
+_AC_ITEM = re.compile(r'AC-([1-9][0-9]*)(?:\s*[-–—]\s*AC-([1-9][0-9]*))?(?![0-9])'
+                      r'(?:\s*(（[^（）()]*）|\([^（）()]*\)))?')
+_AC_SEPARATOR = re.compile(r'\s*[、，,；;/]\s*|\s+')
 
 
 def _acceptance_ids(text: str) -> list[str]:
-    def refuse(at: int, what: str = 'unrecognized AC range or identifier'):
+    def refuse(at: int, what: str):
         raise ContractError(f'{what} at offset {at} of the AC field; '
-                            'write ranges as AC-a–AC-b or list criteria explicitly')
+                            'write the field as a list of AC-n or AC-a–AC-b items, then prose without digits')
     for at, char in enumerate(text):
         if unicodedata.category(char) == 'Cf':
             refuse(at, 'invisible formatting character')
-    clean = re.sub(r'[*`]', ' ', text)
-    canonical = [int(m[1]) for m in re.finditer(_AC_ID, clean)]
-    loose = [int(m[1]) for m in _AC_LOOSE.finditer(unicodedata.normalize('NFKC', clean))]
-    if sorted(canonical) != sorted(loose):
-        refuse(next((m.start() for m in re.finditer(r'(?i)ac', clean)), 0))
-    tokens = list(_AC_RANGE.finditer(clean))
-    spans = [token.span() for token in tokens]
-    for i, token in enumerate(tokens):
-        if _AC_NUMBER_AFTER.match(clean, token.end()):
-            refuse(token.start())
-        before = _AC_NUMBER_BEFORE.search(clean, 0, token.start())
-        if before and not any(a <= before.start() < b for a, b in spans):
-            refuse(before.start())
-        if i + 1 < len(tokens):
-            gap = clean[token.end():tokens[i + 1].start()].strip()
-            if _AC_GAP_EDGE.search(gap):
-                refuse(token.start())
-    found = set()
-    for token in tokens:
-        first, last = token.groups()
-        begin, end = int(first), int(last or first)
+    found, notes, pos = set(), [], 0
+    while True:
+        item = _AC_ITEM.match(text, pos)
+        if not item:
+            if pos == 0:
+                refuse(0, 'AC field must start with an AC-n item')
+            break
+        begin, end = int(item[1]), int(item[2] or item[1])
         if end < begin or end - begin > 1000:
             raise ContractError('invalid or excessive AC range; enumerate criteria explicitly')
         found.update(f'AC-{n}' for n in range(begin, end + 1))
+        if item[3]:
+            notes.append((item.start(3), item[3]))
+        pos = item.end()
+        separator = _AC_SEPARATOR.match(text, pos)
+        if not separator or not _AC_ITEM.match(text, separator.end()):
+            break
+        pos = separator.end()
+    for at, chunk in notes + [(pos, text[pos:])]:
+        digit = re.search(r'\d', unicodedata.normalize('NFKC', chunk))
+        if digit:
+            # NFKC can change lengths; report the first raw character that normalizes to a digit.
+            at += next(i for i, c in enumerate(chunk) if re.search(r'\d', unicodedata.normalize('NFKC', c)))
+            refuse(at, 'digit outside the AC item list')
     return sorted(found)
 
 
