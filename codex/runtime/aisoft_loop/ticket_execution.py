@@ -98,19 +98,33 @@ def ids(text: str) -> list[str]:
 # there, and invisible format characters are refused anywhere. Earlier
 # blacklist attempts (至, ~, AC-1–8, CJK adjacency, ...) were bypassed in every
 # review round; anything outside this grammar fails loudly instead.
-_AC_ITEM = re.compile(r'AC-([1-9][0-9]*)(?:\s*[-–—]\s*AC-([1-9][0-9]*))?(?![0-9])'
-                      r'(?:\s*(（[^（）()]*）|\([^（）()]*\)))?')
+_AC_ITEM = re.compile(r'AC-([1-9][0-9]{0,5})(?:\s*[-–—]\s*AC-([1-9][0-9]{0,5}))?(?![0-9])')
 _AC_SEPARATOR = re.compile(r'\s*[、，,；;/]\s*|\s+')
+_AC_BRACKETS = {'（': '）', '(': ')'}
 
 
 def _acceptance_ids(text: str) -> list[str]:
     def refuse(at: int, what: str):
         raise ContractError(f'{what} at offset {at} of the AC field; '
                             'write the field as a list of AC-n or AC-a–AC-b items, then prose without digits')
+
+    def note_end(at: int) -> int:
+        # One outer bracket note, read by pairing so it may hold balanced inner brackets.
+        stack = []
+        for i in range(at, len(text)):
+            if text[i] in _AC_BRACKETS:
+                stack.append(_AC_BRACKETS[text[i]])
+            elif text[i] in _AC_BRACKETS.values():
+                if not stack or stack.pop() != text[i]:
+                    refuse(i, 'unbalanced bracket in an AC note')
+                if not stack:
+                    return i + 1
+        refuse(at, 'unclosed bracket in an AC note')
+
     for at, char in enumerate(text):
         if unicodedata.category(char) == 'Cf':
             refuse(at, 'invisible formatting character')
-    found, notes, pos = set(), [], 0
+    found, prose, pos = set(), [], 0
     while True:
         item = _AC_ITEM.match(text, pos)
         if not item:
@@ -119,21 +133,22 @@ def _acceptance_ids(text: str) -> list[str]:
             break
         begin, end = int(item[1]), int(item[2] or item[1])
         if end < begin or end - begin > 1000:
-            raise ContractError('invalid or excessive AC range; enumerate criteria explicitly')
+            refuse(item.start(), 'invalid or excessive AC range')
         found.update(f'AC-{n}' for n in range(begin, end + 1))
-        if item[3]:
-            notes.append((item.start(3), item[3]))
         pos = item.end()
+        bracket = re.compile(r'\s*').match(text, pos).end()
+        if bracket < len(text) and text[bracket] in _AC_BRACKETS:
+            pos = note_end(bracket)
+            prose.append((bracket, text[bracket:pos]))
         separator = _AC_SEPARATOR.match(text, pos)
         if not separator or not _AC_ITEM.match(text, separator.end()):
             break
         pos = separator.end()
-    for at, chunk in notes + [(pos, text[pos:])]:
-        digit = re.search(r'\d', unicodedata.normalize('NFKC', chunk))
-        if digit:
-            # NFKC can change lengths; report the first raw character that normalizes to a digit.
-            at += next(i for i, c in enumerate(chunk) if re.search(r'\d', unicodedata.normalize('NFKC', c)))
-            refuse(at, 'digit outside the AC item list')
+    prose.append((pos, text[pos:]))
+    for at, chunk in prose:
+        for i, char in enumerate(chunk):
+            if any(c.isdigit() for c in unicodedata.normalize('NFKC', char)):
+                refuse(at + i, 'digit outside the AC item list')
     return sorted(found)
 
 
@@ -202,6 +217,8 @@ def parse_plan(text: str) -> dict:
         if deps != rows[tid]['deps'] or tid in deps or set(deps) - rows.keys():
             raise ContractError('body/graph dependency mismatch or unknown dependency')
         scope = field(body, '交付/范围|scope')
+        if sum(1 for line in visible_lines(body) if re.match(r'^- \*\*AC\*\*[:：]', line)) != 1:
+            raise ContractError(f'{tid}: a ticket needs exactly one AC field')
         ac = _acceptance_ids(field(body, 'AC'))
         validation = field(body, '验证|validation')
         expected = field(body, 'Expected')

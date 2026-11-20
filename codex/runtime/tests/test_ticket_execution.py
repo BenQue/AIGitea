@@ -420,6 +420,17 @@ class AcceptanceRangeTests(unittest.TestCase):
                       'AC-1（2 个样例）、AC-3', 'AC-1 至少验证一项，另验 AC-2', 'AC-1. Also check AC-2.',
                       'AC-1；2FA 另验', 'AC-1；见 ① 项', 'AC-1²', 'AC-1、AC-2（T02 部分）'))
 
+    def test_r3_counterexamples_fail_loudly(self):
+        # Codex R3: decimal-only \d missed other Unicode digits; ranges and huge numbers lacked an offset.
+        self.refused(('AC-1、AC-❽', 'AC-1 至 AC-፰', 'AC-1（第❽项）', 'AC-1、AC-1234567'))
+        self.refused(('AC-8–AC-1', 'AC-1–AC-1002'), 'offset 0 .*AC-a–AC-b')
+        self.refused(('AC-' + '1' * 4301,))
+
+    def test_duplicate_ac_field_in_one_ticket_fails_loudly(self):
+        plan = PLAN.replace('**AC**: AC-1', '**AC**: AC-1\n- **AC**: AC-2–AC-8')
+        with self.assertRaisesRegex(ContractError, 'exactly one AC field'):
+            parse_plan(plan)
+
     def test_invisible_format_characters_fail_loudly(self):
         self.refused(('AC-1、A​C-8', 'AC-1​至AC-8', 'AC-1⁠、AC-2', '﻿AC-1'), 'invisible.*AC-a–AC-b')
 
@@ -441,6 +452,10 @@ class AcceptanceRangeTests(unittest.TestCase):
         self.assertEqual(self.ac('AC-1 -AC-3、AC-10'), ['AC-1', 'AC-10', 'AC-2', 'AC-3'])
         self.assertEqual(self.ac('AC-1 — 表本身'), ['AC-1'])
         self.assertEqual(self.ac('AC-12；复核全部 AC。'), ['AC-12'])
+        self.assertEqual(self.ac('AC-1（检查 print()）、AC-2'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-1、AC-2（检查 print()）'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-1（外层（内层）注释）、AC-3'), ['AC-1', 'AC-3'])
+        self.assertEqual(self.ac('AC-999999'), ['AC-999999'])
 
 class NestedFenceTests(unittest.TestCase):
     def test_pinned_brief_rejects_mixed_and_nonclosing_inner_delimiters(self):
