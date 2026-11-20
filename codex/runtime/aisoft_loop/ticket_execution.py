@@ -128,13 +128,14 @@ def _ac_field_label(normal: str) -> str | None:
     while i < len(normal):
         run = re.match(r'`+', normal[i:])
         if run:
-            close = normal.find(run[0], i + len(run[0]))
-            while close != -1 and normal[close + len(run[0]):close + len(run[0]) + 1] == '`':
-                close = normal.find(run[0], close + len(run[0]) + 1)
-            if close == -1:
+            # Only a complete run of exactly the same length closes; longer runs are text.
+            close = next((m for m in re.finditer(r'`+', normal[i + len(run[0]):])
+                          if len(m[0]) == len(run[0])), None)
+            if close is None:
                 return None
-            label.append(normal[i + len(run[0]):close])
-            i = close + len(run[0])
+            start = i + len(run[0])
+            label.append(normal[start:start + close.start()])
+            i = start + close.end()
             continue
         if normal.startswith('**', i):
             return ''.join(label) if re.match(r'[:：]', normal[i + 2:i + 3]) else None
