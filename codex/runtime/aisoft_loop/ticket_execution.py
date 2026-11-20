@@ -103,26 +103,44 @@ _AC_SEPARATOR = re.compile(r'\s*[、，,；;/]\s*|\s+')
 _AC_BRACKETS = {'（': '）', '(': ')'}
 
 
+_AC_CANONICAL_HEADER = re.compile(r'^- \*\*AC\*\*[:：]')
+# A standalone AC word (ASCII letter boundaries, any case) that is a label, not
+# an AC-n reference such as "spec AC-3".
+_AC_LABEL_WORD = re.compile(r'(?<![A-Za-z])AC(?![A-Za-z]|\s*[-‐‑–—−－]\s*[0-9])', re.IGNORECASE | re.ASCII)
+
+
 def _ac_field(tid: str, body: str) -> str:
     """The one single-line AC field of a ticket (#454).
 
-    Any list line whose bold label names AC (any case, spacing or width) is
-    an AC header, so a second or misspelled header cannot be skipped by the
-    generic field reader, and a continuation line cannot be cut off at the
-    next bold label.
+    Fail closed on structure: every visible line whose text before its first
+    colon names AC as a word (after NFKC; any list marker, emphasis or label
+    text) counts as an AC header, so a second, misspelled or decorated header
+    cannot be skipped by the generic field reader. Exactly one header, in the
+    canonical "- **AC**:" or "- **AC**：" form, and a single-line value.
     """
     hint = '; write one line "- **AC**：" with a list of AC-n or AC-a–AC-b items'
-    headers = [i for i, line in enumerate(visible_lines(body))
-               if re.match(r'^\s*[-*+]\s*\*\*[^*]*(?<![A-Za-z])AC(?![A-Za-z])[^*]*\*\*',
-                           unicodedata.normalize('NFKC', line), re.IGNORECASE)]
-    if len(headers) != 1 or not re.match(r'^- \*\*AC\*\*[:：]', visible_lines(body)[headers[0]]):
-        at = headers[1] if len(headers) > 1 else (headers[0] if headers else 0)
+    lines = visible_lines(body)
+    headers = []
+    for i, line in enumerate(lines):
+        normal = unicodedata.normalize('NFKC', line)
+        colon = re.search(r'[:：]', normal)
+        if colon and _AC_LABEL_WORD.search(normal[:colon.start()]):
+            headers.append(i)
+    canonical = [i for i in headers if _AC_CANONICAL_HEADER.match(lines[i])]
+    if len(headers) != 1 or len(canonical) != 1:
+        at = next((i for i in headers if i not in canonical), headers[1] if len(headers) > 1 else 0)
         raise ContractError(f'{tid}: a ticket needs exactly one canonical AC field; '
                             f'offending header at ticket line {at + 1}' + hint)
-    line = visible_lines(body)[headers[0]]
-    value = re.sub(r'^- \*\*AC\*\*[:：]\s*', '', line).strip()
+    head = headers[0]
+    value = _AC_CANONICAL_HEADER.sub('', lines[head]).strip()
     if not value:
         raise ContractError(f'{tid}: empty AC field at offset 0' + hint)
+    for i in range(head + 1, len(lines)):
+        if re.match(r'^- \*\*', lines[i]):
+            break
+        if lines[i].strip():
+            raise ContractError(f'{tid}: the AC field must be a single line; '
+                                f'continuation at ticket line {i + 1}' + hint)
     if field(body, 'AC') != value:
         raise ContractError(f'{tid}: the AC field must be a single line' + hint)
     return value

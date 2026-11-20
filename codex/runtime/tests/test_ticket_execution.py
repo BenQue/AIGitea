@@ -430,9 +430,18 @@ class AcceptanceRangeTests(unittest.TestCase):
         # Codex R3/R4: a second, spaced or misspelled AC header, or a continuation line,
         # must not let the generic field reader cut criteria off silently.
         for extra in ('\n- **AC**: AC-2–AC-8', '\n- **AC** ：AC-2–AC-8', '\n- **ac**：AC-2', '\n* **AC**: AC-2',
-                      '\n- **验收 AC**：AC-2', '\n- **ＡＣ**：AC-2'):
+                      '\n- **验收 AC**：AC-2', '\n- **ＡＣ**：AC-2', '\n- **AC（*.py）**：AC-40–AC-45',
+                      '\n- **ıAC**：AC-2', '\n- __AC__：AC-2–AC-8', '\n1. **AC**：AC-2–AC-8', '\nAC: AC-2',
+                      '\n- **AC**\uff1aAC-2'):
             with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field.*ticket line'):
                 parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1' + extra))
+        with self.assertRaisesRegex(ContractError, 'continuation at ticket line'):
+            self.ac('AC-1、\n  AC-2')
+        for prefix in ('\n- __AC__：AC-2–AC-8\n', '\n1. **AC**：AC-2–AC-8\n'):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field'):
+                parse_plan(PLAN.replace('- **AC**: AC-1', prefix.strip() + '\n- **AC**: AC-1', 1))
+        # References to criteria inside other fields are not headers.
+        self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**：AC-1\n- **备注**：覆盖 spec AC-3 的场景', 1))['tickets']['T01']['ac'], ['AC-1'])
         for value in ('AC-1（验收清单\n- **冒烟**\n）、AC-2', 'AC-1、\n  AC-2'):
             with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'single line|unclosed bracket'):
                 self.ac(value)
