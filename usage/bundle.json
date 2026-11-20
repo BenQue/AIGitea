@@ -16863,8 +16863,8 @@
     },
     {
       "version": "1.25.1",
-      "released": "2026-11-19",
-      "bundle_digest": "sha256:023e3710fecac6ff56a09d6f2cdbaf3ad3ed8bb2aa7e96bacd5a9d600761e3b7",
+      "released": "2026-11-20",
+      "bundle_digest": "sha256:2f6246d81f6c62e4024a3883281f4a72386b30251d3290b1c0f17af51e28a09f",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -16907,7 +16907,7 @@
           "mode": "exact",
           "target": "docs/changes/_template/plan.md",
           "check": "change-templates",
-          "sha256": "eb7c244aa9cc20a64701270de3bd985c69109b642b725a82afd6c8e57157c835"
+          "sha256": "8ddefee0ee9dd0aa54b810a1cc9bafd7d3aadff09e59ed5bff4a706590b6f231"
         },
         {
           "source": "templates/docs/changes/_template/verification.md",
@@ -17497,7 +17497,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_loop/ticket_execution.py",
           "check": "tool-provenance",
-          "sha256": "6418680ab5cd344ce13294dbde130cafbe70d3d20dfd808b92175ef51d5ec5c2"
+          "sha256": "0f988e80dfe4f56fcfa6a47fc79af2a164042b82bc569ba78ef4644d15f5b628"
         },
         {
           "source": "codex/runtime/aisoft_loop/review_candidate.py",
@@ -17507,7 +17507,7 @@
           "sha256": "66404e2440f16170372bb523df2749305e5ec3eb0681b54081ed2c40372deb15"
         }
       ],
-      "notes": "#454 plan AC 字段：不认识的范围写法、省略前缀范围与不规范编号改为报错；编号边界只按 ASCII，紧贴汉字不再丢号；plan 模板写明范围写法",
+      "notes": "#454 plan AC 字段改为白名单语法：以 AC-n 或 AC-a–AC-b 列表开头，注释与说明不得含数字，不可见字符拒绝；不合语法即报错而不是静默少取；plan 模板写明语法",
       "compatibility": "patch"
     }
   ]
