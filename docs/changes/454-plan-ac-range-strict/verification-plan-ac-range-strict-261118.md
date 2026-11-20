@@ -75,7 +75,98 @@ updated: 2026-11-18
 ```aisoft-execution
 {
   "change_base": "7ddd9b4ff252996f1cb8c1f8cb92f0dc13c9a1f7",
-  "tickets": {}
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 454,
+          "branch": "change/454-plan-ac-range-strict",
+          "owner": "183f7dd7-5a72-43b1-b398-955bc8341f01",
+          "worktree": "/private/tmp/issue-454-plan-ac-range-strict",
+          "provider": "claude",
+          "plan_path": "docs/changes/454-plan-ac-range-strict/plan-plan-ac-range-strict-261118.md",
+          "semantic_hash": "c2ce50954b9d972e01f5bbf9baef7da6eaff935d8d11fde07567fa26427109a9"
+        },
+        "ticket": "T01",
+        "ticket_base": "be98c27def436e37c18c9d80195356110a00e9ce",
+        "raw_plan_sha256": "6393a7335a23c9e4bc2f11056e3122f24ccc41e3c4d102f7911cc68fab8aa834",
+        "scope": [
+          "docs/changes/454-plan-ac-range-strict/summary-plan-ac-range-strict-261118.md",
+          "docs/changes/454-plan-ac-range-strict/spec-plan-ac-range-strict-261118.md",
+          "docs/changes/454-plan-ac-range-strict/plan-plan-ac-range-strict-261118.md",
+          "docs/changes/454-plan-ac-range-strict/verification-plan-ac-range-strict-261118.md",
+          "codex/runtime/aisoft_loop/ticket_execution.py",
+          "codex/runtime/tests/test_ticket_execution.py",
+          "templates/docs/changes/_template/plan.md",
+          "codex/config/change-template-sync.json",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/454/issue-454-5c4496dcfe1bb0dd-c2ce50954b9d972e.md",
+        "scratch": ".superpowers/sdd/issue-454-5c4496dcfe1bb0dd-c2ce50954b9d972e",
+        "policy_sha256": "850b91ae60b311eb6a48e52f372d0bfe1945ba60d9ff5da7bc540ff59183885d",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "be98c27def436e37c18c9d80195356110a00e9ce",
+      "head": "2f216263050b3991c8997deea58cfeb81633ddf5",
+      "semantic_hash": "c2ce50954b9d972e01f5bbf9baef7da6eaff935d8d11fde07567fa26427109a9",
+      "validation_sha256": "54e1106e18e5cd1183c4c26ff481307d7e77d7064b42df14df52ea574dffd0d9",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-4": "PASS",
+        "AC-5": "PASS"
+      },
+      "checks": [
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py",
+          "result": "PASS",
+          "evidence": "2026-11-20 owner 183f7dd7-5a72-43b1-b398-955bc8341f01 (claude-opus-5-5, session effort medium per get_session): R3 tests added first: Ran 30 FAILED (failures=7, errors=2) in the new R3/duplicate-field cases; after implementation Ran 30 OK; rerun on HEAD 2f216263 Ran 30 OK"
+        },
+        {
+          "command": "bash codex/tools/change-template-sync.sh --verify-digest",
+          "result": "PASS",
+          "evidence": "2026-11-20 owner 183f7dd7-5a72-43b1-b398-955bc8341f01 (claude-opus-5-5, session effort medium per get_session): --refresh-digest --today 2026-11-20 pinned sha256:17eabb7955f2362e1cbe8cff271c2c3471c447a5bf05497fa1597d3a9a6c42eb for the whitelist template line; --verify-digest exit 0 on 2f216263"
+        },
+        {
+          "command": "bash codex/tools/usage-bundle.sh --verify",
+          "result": "PASS",
+          "evidence": "2026-11-20 owner 183f7dd7-5a72-43b1-b398-955bc8341f01 (claude-opus-5-5, session effort medium per get_session): bundle restored from 7ddd9b4f and re-released same number: RELEASED 1.25.1 sha256:8a865a736c4d9ab3b728cb1ccb78e75b475b6935ee871cdd844cf212f20b1b17; --verify (also with --baseline-ref 7ddd9b4f) VERIFIED with the same digest"
+        }
+      ]
+    }
+  }
 }
 ```
 
