@@ -30,13 +30,13 @@ route:
   review: cross-provider
   confirm: 2
 confidence: high
-override_reason: 'effort: 路由 max，负责人 2026-11-18 选定按 xhigh 执行（同 #451 先例）'
+override_reason: 'effort: 路由 max，负责人 2026-11-18 选定 xhigh；会话不能调整自身强度，实际以 medium 执行，待确认点 2 认定'
 depends_on: []
 status: approved
 branch: change/454-plan-ac-range-strict
 pr_url:
 created: 2026-11-18
-updated: 2026-11-19
+updated: 2026-11-20
 ---
 
 ## 索引
@@ -62,7 +62,7 @@ required_docs:
   - plan
   - verification
 confidence: high
-override_reason: 'effort: 路由 max，负责人 2026-11-18 选定按 xhigh 执行（同 #451 先例）'
+override_reason: 'effort: 路由 max，负责人 2026-11-18 选定 xhigh；会话不能调整自身强度，实际以 medium 执行，待确认点 2 认定'
 ```
 
 ### 判级证据

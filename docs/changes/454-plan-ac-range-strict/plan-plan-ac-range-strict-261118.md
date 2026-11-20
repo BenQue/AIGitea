@@ -30,7 +30,7 @@ updated: 2026-11-20
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
 | T01 | 严格 AC 解析、回归用例、模板说明与 1.25.1 发版 | - | done |
-| T02 | 历史比对、反向证明、完整 smoke 与交叉审查证据 | T01 | pending |
+| T02 | 历史比对、反向证明、完整 smoke 与交叉审查证据 | T01 | done |
 
 ## T01：严格 AC 解析与发版
 
