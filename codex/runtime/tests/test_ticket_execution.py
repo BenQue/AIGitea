@@ -432,11 +432,18 @@ class AcceptanceRangeTests(unittest.TestCase):
         for extra in ('\n- **AC**: AC-2–AC-8', '\n- **AC** ：AC-2–AC-8', '\n- **ac**：AC-2', '\n* **AC**: AC-2',
                       '\n- **验收 AC**：AC-2', '\n- **ＡＣ**：AC-2', '\n- **AC（*.py）**：AC-40–AC-45',
                       '\n- **ıAC**：AC-2', '\n- __AC__：AC-2–AC-8', '\n1. **AC**：AC-2–AC-8', '\nAC: AC-2',
-                      '\n- **AC**\uff1aAC-2'):
+                      '\n- **AC**\uff1aAC-2', '\n- **AC-007**：AC-2–AC-8', '\n- **AC - 2**：AC-2–AC-8',
+                      '\n- **AC–2**：AC-2–AC-8', '\n- **AC-1234567**：AC-2–AC-8'):
             with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field.*ticket line'):
                 parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1' + extra))
         with self.assertRaisesRegex(ContractError, 'continuation at ticket line'):
             self.ac('AC-1、\n  AC-2')
+        for extra in ('\n- **AC** AC-2–AC-8', '\n- **AC-2–AC-8**'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field|continuation'):
+                parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1' + extra))
+        with self.assertRaisesRegex(ContractError, 'continuation at ticket line 6'):
+            parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1\n~~~\nAC-2–AC-8\n~~~'))
+        self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**：AC-1\n- **备注**：请对照 AC-8，spec AC-7', 1))['tickets']['T01']['ac'], ['AC-1'])
         for prefix in ('\n- __AC__：AC-2–AC-8\n', '\n1. **AC**：AC-2–AC-8\n'):
             with self.subTest(prefix=prefix), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field'):
                 parse_plan(PLAN.replace('- **AC**: AC-1', prefix.strip() + '\n- **AC**: AC-1', 1))
