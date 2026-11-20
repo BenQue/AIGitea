@@ -12,7 +12,7 @@ risk_flags:
 depends_on: []
 branch: change/454-plan-ac-range-strict
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-11-20
 ---
 
 # Implementation plan
@@ -22,18 +22,19 @@ updated: 2026-11-18
 - 只改 spec `git_scope` 列出的文件；`parse_plan` 签名与返回结构不变。
 - 认不出的范围或编号写法一律 `ContractError`，不猜语义；消息统一提示改写为 `AC-a–AC-b` 或逐条列出。
 - 历史 plan 只读比对，不改写。
-- 停止条件：需要改 broker、技能、CI 或安装器；历史比对出现 #451 之外的差异；同一根因连续三次失败。
+- AC 字段语法按 spec（2026-11-20 负责人裁决选项 A 的白名单）实现；本计划因该裁决于 2026-11-20 修订一次，修订前的执行回执只作历史证据，T01、T02 按修订后的计划重新开始与记录。
+- 停止条件：需要改 broker、技能、CI 或安装器；历史比对中被拒绝的票超出 #427 T02、#430 T02、#450 T01、#451 T01、#451 T02，或其中任何一张对应的 Issue 未关闭；同一根因连续三次失败。
 
 ## Ticket graph
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 严格 AC 解析、回归用例、模板说明与 1.25.1 发版 | - | done |
+| T01 | 严格 AC 解析、回归用例、模板说明与 1.25.1 发版 | - | pending |
 | T02 | 历史比对、反向证明、完整 smoke 与交叉审查证据 | T01 | pending |
 
 ## T01：严格 AC 解析与发版
 
-- **交付/范围**：`ticket_execution.py` 抽出 AC 提取函数并按 spec 语法实现；`test_ticket_execution.py` 加四类失败写法与汉字紧贴列表的用例；plan 模板 AC 行写明范围写法并刷新 digest；`usage-bundle.sh --release 1.25.1 --compatibility patch`。不含 smoke 全量与交叉审查。
+- **交付/范围**：`ticket_execution.py` 抽出 AC 提取函数并按 spec 语法实现；`test_ticket_execution.py` 加 Issue 四类写法、Codex 各轮反例与合法列表的用例，并加同一张票重复 AC 字段的整票用例；`field` 所在的 plan 解析对 AC 字段要求每票恰好一个；plan 模板 AC 行写明范围写法并刷新 digest；`usage-bundle.sh --release 1.25.1 --compatibility patch`。不含 smoke 全量与交叉审查。
 - **blocked_by**：无
 - **AC**：AC-1、AC-4、AC-5
 - **接口/约束**：见全局约束。新函数为模块内私有，不加入公共接口。
@@ -48,7 +49,7 @@ updated: 2026-11-18
 - **AC**：AC-1–AC-5
 - **接口/约束**：反向证明只在工作区临时改动，不提交；交叉审查只读。
 - **验证**：`LC_ALL=C bash codex/tests/smoke.sh`；比对脚本输出记入 verification；`git status --porcelain` 在反向证明后为空
-- **Expected**：smoke 退出 0；比对只有 #451 T02 由 `{AC-1, AC-8}` 变为报错；反向证明至少一条新用例失败。不覆盖下游项目的 plan。
+- **Expected**：smoke 退出 0；比对中符合白名单的票结果不变，只有 #427 T02、#430 T02、#450 T01、#451 T01、#451 T02 改为报错且对应 Issue 均已关闭；反向证明至少一条新用例失败。不覆盖下游项目的 plan。
 - **停止条件**：见全局约束。
 
 ## Expected touch points

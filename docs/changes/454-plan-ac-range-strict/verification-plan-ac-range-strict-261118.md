@@ -66,101 +66,16 @@ updated: 2026-11-18
 
 ## 执行记录
 
+### 计划修订前的历史回执（只作证据，不再用于完成校验）
+
+- 2026-11-19 T01 首次开始：ticket_base `efd37b2878524eaa3d6bab7c095541ac806003bc`，完成 head `d0474fd0f36b9507d1f1acfc4ace7f817cd049f4`，实现为黑名单写法；三条验证命令当时均通过（27 个用例 OK、digest 通过、`VERIFIED 1.25.1 sha256:b8a5d340…`）。
+- 2026-11-19 T02 首次开始：ticket_base `e773ab4ccdaa07a00fc75960a3f09176ac476688`。期间自查加固（`e81b97c9`）、Codex R1 修复（`d36c2863`）；`d36c2863` 上完整 smoke 退出 0（12 + 46 + 848 个用例 OK）。
+- 2026-11-20 负责人裁决选项 A 后修订 plan（停止条件、T01 范围、T02 Expected），语义摘要随之改变；按执行适配合同，原回执不能静默沿用，T01、T02 按修订后的计划重新开始与记录。
+
 ```aisoft-execution
 {
   "change_base": "7ddd9b4ff252996f1cb8c1f8cb92f0dc13c9a1f7",
-  "tickets": {
-    "T01": {
-      "start": {
-        "identity": {
-          "issue": 454,
-          "branch": "change/454-plan-ac-range-strict",
-          "owner": "183f7dd7-5a72-43b1-b398-955bc8341f01",
-          "worktree": "/private/tmp/issue-454-plan-ac-range-strict",
-          "provider": "claude",
-          "plan_path": "docs/changes/454-plan-ac-range-strict/plan-plan-ac-range-strict-261118.md",
-          "semantic_hash": "e8d30e58dbc6d586f8bc01f54230e72858b4b9cb711ee4c66be8177316390a18"
-        },
-        "ticket": "T01",
-        "ticket_base": "efd37b2878524eaa3d6bab7c095541ac806003bc",
-        "raw_plan_sha256": "e0d33f993a1742a67a90d72246920e84802a49418b84f1f6b88e72f5f6f9a92a",
-        "scope": [
-          "docs/changes/454-plan-ac-range-strict/summary-plan-ac-range-strict-261118.md",
-          "docs/changes/454-plan-ac-range-strict/spec-plan-ac-range-strict-261118.md",
-          "docs/changes/454-plan-ac-range-strict/plan-plan-ac-range-strict-261118.md",
-          "docs/changes/454-plan-ac-range-strict/verification-plan-ac-range-strict-261118.md",
-          "codex/runtime/aisoft_loop/ticket_execution.py",
-          "codex/runtime/tests/test_ticket_execution.py",
-          "templates/docs/changes/_template/plan.md",
-          "codex/config/change-template-sync.json",
-          "usage/bundle.json",
-          "docs/governance/review-evidence-index.md"
-        ],
-        "initial_state": {
-          "staged": {},
-          "unstaged": {},
-          "untracked": {}
-        },
-        "derived_plan": ".superpowers/aisoft/454/issue-454-5c4496dcfe1bb0dd-e8d30e58dbc6d586.md",
-        "scratch": ".superpowers/sdd/issue-454-5c4496dcfe1bb0dd-e8d30e58dbc6d586",
-        "policy_sha256": "850b91ae60b311eb6a48e52f372d0bfe1945ba60d9ff5da7bc540ff59183885d",
-        "route": {
-          "process": "complex-production",
-          "tier": "frontier",
-          "effort": "max",
-          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
-          "method": "spec-plan",
-          "verify": "full+reverse-proof",
-          "review": "cross-provider",
-          "confirm": "2"
-        },
-        "source_evidence": {
-          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
-            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
-            "tag": "v1.2.2",
-            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
-          },
-          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
-            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
-            "tag": "v1.3.1",
-            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
-          },
-          "codex/vendor/superpowers/v7.0.0/manifest.json": {
-            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
-            "tag": "v7.0.0",
-            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
-          }
-        },
-        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      },
-      "base": "efd37b2878524eaa3d6bab7c095541ac806003bc",
-      "head": "d0474fd0f36b9507d1f1acfc4ace7f817cd049f4",
-      "semantic_hash": "e8d30e58dbc6d586f8bc01f54230e72858b4b9cb711ee4c66be8177316390a18",
-      "validation_sha256": "54e1106e18e5cd1183c4c26ff481307d7e77d7064b42df14df52ea574dffd0d9",
-      "ac": {
-        "AC-1": "PASS",
-        "AC-4": "PASS",
-        "AC-5": "PASS"
-      },
-      "checks": [
-        {
-          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py",
-          "result": "PASS",
-          "evidence": "2026-11-19 owner 183f7dd7-5a72-43b1-b398-955bc8341f01 (claude-opus-5-5, effort medium): before implementation at the new tests Ran 27 FAILED (failures=26, errors=1), all in AcceptanceRangeTests; after implementation Ran 27 OK; rerun on HEAD d0474fd0 Ran 27 OK"
-        },
-        {
-          "command": "bash codex/tools/change-template-sync.sh --verify-digest",
-          "result": "PASS",
-          "evidence": "2026-11-19: --refresh-digest --today 2026-11-19 moved sha256:a411d8b8… to sha256:8f2cf3ab037fb9346eaa62c7a81d255dba8da509ad7ff6064cf05074284008c0; --verify-digest exit 0; downstream stale list (HSDB, LocalWMS) is out of scope, projects sync through bundle adoption"
-        },
-        {
-          "command": "bash codex/tools/usage-bundle.sh --verify",
-          "result": "PASS",
-          "evidence": "2026-11-19: --release 1.25.1 --today 2026-11-19 --compatibility patch printed RELEASED 1.25.1 sha256:b8a5d3407caff4ff0cba5bda4e8369672851a4dbfe32643ae6c29d15f0788a88; --verify printed VERIFIED 1.25.1 with the same digest; release changed only usage/bundle.json"
-        }
-      ]
-    }
-  }
+  "tickets": {}
 }
 ```
 
