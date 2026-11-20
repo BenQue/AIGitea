@@ -16864,7 +16864,7 @@
     {
       "version": "1.25.1",
       "released": "2026-11-20",
-      "bundle_digest": "sha256:66c0c091f8104ccbcc5fda8a8c4fcc27786cbfdd0f824f1315f5dd905a104045",
+      "bundle_digest": "sha256:105ff6b6b3c3d5536e32aa723020baccad2d54145f9c2960fc8ff2037f68a776",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -17497,7 +17497,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_loop/ticket_execution.py",
           "check": "tool-provenance",
-          "sha256": "58cbd49c4c96fd3d6403f102049d0b1b05533fff7ad14349a4e5be3ac05f5201"
+          "sha256": "61879f3853266faeb4fd58b52a4f15df10b912f59ad7b07ae2eec63e54dff3fd"
         },
         {
           "source": "codex/runtime/aisoft_loop/review_candidate.py",
