@@ -383,7 +383,7 @@ class ScopeAmendmentTests(GitFixture):
         with self.assertRaises(ContractError):
             self.prepare(resume=True)
 
-STRUCTURE = '(exactly one canonical AC field|incomplete field header|field label names AC|AC label outside the AC field).*ticket line'
+STRUCTURE = '(exactly one canonical AC field|incomplete field header|non-canonical field header|field label names AC|AC label outside the AC field).*ticket line'
 
 
 class AcceptanceRangeTests(unittest.TestCase):
@@ -452,6 +452,14 @@ class AcceptanceRangeTests(unittest.TestCase):
                               ('', '\n- **\u3000**：AC-2–AC-8'), ('- **验收：`**` AC**：AC-2–AC-8\n', '')):
             with self.subTest(before=before, after=after), self.assertRaisesRegex(ContractError, STRUCTURE):
                 parse_plan(PLAN.replace('- **AC**: AC-1', before + '- **AC**: AC-1' + after, 1))
+        # Codex R8: code spans with "**:" in a label, zero-width characters, list items with an AC word,
+        # a header written with a non-ASCII space.
+        for line in ('- **验收 `**:` AC**：AC-2–AC-8', '- **A\u200bC**：AC-2–AC-8', '- [ ] **AC** AC-2–AC-8',
+                     '- 本票另需 AC = AC-2–AC-8', '-\u3000**备注**：请对照 AC-8'):
+            for before in (True, False):
+                with self.subTest(line=line, before=before), self.assertRaisesRegex(ContractError, STRUCTURE):
+                    parse_plan(PLAN.replace('- **AC**: AC-1', (line + '\n- **AC**: AC-1') if before
+                                            else ('- **AC**: AC-1\n- **备注**：x\n' + line), 1))
         for note in ('- **编译（`*.py`）**：请对照 AC-8', '- **备注**：请对照 __AC-8__', '- **备注**：请对照 **AC-8**'):
             with self.subTest(note=note):
                 self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**: AC-1\n' + note, 1))['tickets']['T01']['ac'], ['AC-1'])

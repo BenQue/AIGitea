@@ -109,14 +109,22 @@ _AC_CANONICAL_HEADER = re.compile(r'^- \*\*AC\*\*[:：]')
 _AC_FIELD_HEADER = re.compile(r'^- \*\*(.+?)\*\*[:：]')
 _AC_REFERENCE = re.compile(r'(?<![A-Za-z0-9])AC-[1-9][0-9]{0,5}(?![0-9A-Za-z])')
 _AC_WORD = re.compile(r'(?<![A-Za-z])AC(?![A-Za-z])', re.IGNORECASE | re.ASCII)
-_AC_LIST_LEAD = re.compile(r'^\s*(?:[-*+]|[0-9]+[.)])\s+[*_`]*\s*AC(?![A-Za-z])', re.IGNORECASE | re.ASCII)
+_AC_LIST_MARKER = re.compile(r'^\s*(?:[-*+]|[0-9]+[.)])\s+')
+
+
+def _ac_structure_text(line: str) -> str:
+    """NFKC with invisible format characters dropped, so they cannot split a label word."""
+    return ''.join(c for c in unicodedata.normalize('NFKC', line) if unicodedata.category(c) != 'Cf')
 
 
 def _ac_structure_error(line: str) -> str | None:
     """Why a visible ticket line could hide a second AC declaration, if it could."""
-    normal = unicodedata.normalize('NFKC', line)
-    if normal.startswith('- **'):
-        header = _AC_FIELD_HEADER.match(normal)
+    normal = _ac_structure_text(line)
+    if normal.startswith('- **') or line.startswith('- **'):
+        if not line.startswith('- **'):
+            return 'non-canonical field header'
+        # Inline code may hold "**:"; it never closes the label.
+        header = _AC_FIELD_HEADER.match(re.sub(r'`[^`]*`', ' ', normal))
         if not header or not header[1].strip():
             return 'incomplete field header'
         if _AC_WORD.search(header[1]):  # the canonical header line is never passed here
@@ -124,7 +132,10 @@ def _ac_structure_error(line: str) -> str | None:
         return None
     prose = _AC_REFERENCE.sub(' ', normal)
     colon = re.search(r'[:：]', prose)
-    if (colon and _AC_WORD.search(prose[:colon.start()])) or _AC_LIST_LEAD.match(prose):
+    if colon and _AC_WORD.search(prose[:colon.start()]):
+        return 'AC label outside the AC field'
+    marker = _AC_LIST_MARKER.match(prose)
+    if marker and _AC_WORD.search(prose[marker.end():]):
         return 'AC label outside the AC field'
     return None
 
