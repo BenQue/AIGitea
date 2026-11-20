@@ -383,6 +383,9 @@ class ScopeAmendmentTests(GitFixture):
         with self.assertRaises(ContractError):
             self.prepare(resume=True)
 
+STRUCTURE = '(exactly one canonical AC field|incomplete field header|field label names AC|AC label outside the AC field).*ticket line'
+
+
 class AcceptanceRangeTests(unittest.TestCase):
     def test_acceptance_range_keeps_middle_criteria_and_rejects_bad_ranges(self):
         for dash in ('-', '–', '—'):
@@ -434,23 +437,35 @@ class AcceptanceRangeTests(unittest.TestCase):
                       '\n- **ıAC**：AC-2', '\n- __AC__：AC-2–AC-8', '\n1. **AC**：AC-2–AC-8', '\nAC: AC-2',
                       '\n- **AC**\uff1aAC-2', '\n- **AC-007**：AC-2–AC-8', '\n- **AC - 2**：AC-2–AC-8',
                       '\n- **AC–2**：AC-2–AC-8', '\n- **AC-1234567**：AC-2–AC-8'):
-            with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field.*ticket line'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, STRUCTURE):
                 parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1' + extra))
         with self.assertRaisesRegex(ContractError, 'continuation at ticket line'):
             self.ac('AC-1、\n  AC-2')
         for extra in ('\n- **AC** AC-2–AC-8', '\n- **AC-2–AC-8**'):
-            with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field|continuation'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, STRUCTURE + '|continuation'):
                 parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1' + extra))
         with self.assertRaisesRegex(ContractError, 'continuation at ticket line 6'):
             parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1\n~~~\nAC-2–AC-8\n~~~'))
         self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**：AC-1\n- **备注**：请对照 AC-8，spec AC-7', 1))['tickets']['T01']['ac'], ['AC-1'])
+        # Codex R7: range labels before or after the header, blank labels, code spans in labels.
+        for before, after in (('- **AC-2–AC-8**\n', ''), ('', '\n- **AC-2–AC-8**：x'), ('', '\n- ** **：AC-2–AC-8'),
+                              ('', '\n- **\u3000**：AC-2–AC-8'), ('- **验收：`**` AC**：AC-2–AC-8\n', '')):
+            with self.subTest(before=before, after=after), self.assertRaisesRegex(ContractError, STRUCTURE):
+                parse_plan(PLAN.replace('- **AC**: AC-1', before + '- **AC**: AC-1' + after, 1))
+        for note in ('- **编译（`*.py`）**：请对照 AC-8', '- **备注**：请对照 __AC-8__', '- **备注**：请对照 **AC-8**'):
+            with self.subTest(note=note):
+                self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**: AC-1\n' + note, 1))['tickets']['T01']['ac'], ['AC-1'])
+        scope = PLAN.replace('- **AC**: AC-1', '- **AC**: AC-1', 1)
+        first = scope.index('- **AC**: AC-1')
+        prose = scope[:first] + '  AC 是验收标准的简称。\n' + scope[first:]
+        self.assertEqual(parse_plan(prose)['tickets']['T01']['ac'], ['AC-1'])
         for prefix in ('\n- __AC__：AC-2–AC-8\n', '\n1. **AC**：AC-2–AC-8\n'):
-            with self.subTest(prefix=prefix), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field'):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ContractError, STRUCTURE):
                 parse_plan(PLAN.replace('- **AC**: AC-1', prefix.strip() + '\n- **AC**: AC-1', 1))
         # References to criteria inside other fields are not headers.
         self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**：AC-1\n- **备注**：覆盖 spec AC-3 的场景', 1))['tickets']['T01']['ac'], ['AC-1'])
         for value in ('AC-1（验收清单\n- **冒烟**\n）、AC-2', 'AC-1、\n  AC-2'):
-            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'single line|unclosed bracket'):
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'single line|unclosed bracket|' + STRUCTURE):
                 self.ac(value)
         with self.assertRaisesRegex(ContractError, 'empty AC field at offset 0'):
             self.ac('')

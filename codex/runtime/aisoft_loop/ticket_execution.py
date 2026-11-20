@@ -104,40 +104,52 @@ _AC_BRACKETS = {'（': '）', '(': ')'}
 
 
 _AC_CANONICAL_HEADER = re.compile(r'^- \*\*AC\*\*[:：]')
-_AC_FIELD_HEADER = re.compile(r'^- \*\*[^*]+\*\*[:：]')
-# Canonical AC-n references are allowed anywhere; any other standalone AC word
-# (ASCII letter boundaries, any case, after NFKC) is treated as a would-be label.
-_AC_REFERENCE = re.compile(r'(?<![A-Za-z0-9_])AC-[1-9][0-9]{0,5}(?![0-9A-Za-z_])')
+# A line beginning "- **" is field structure (field() ends a value there), so it
+# must be a complete header: a closed bold label with a name, then a colon.
+_AC_FIELD_HEADER = re.compile(r'^- \*\*(.+?)\*\*[:：]')
+_AC_REFERENCE = re.compile(r'(?<![A-Za-z0-9])AC-[1-9][0-9]{0,5}(?![0-9A-Za-z])')
 _AC_WORD = re.compile(r'(?<![A-Za-z])AC(?![A-Za-z])', re.IGNORECASE | re.ASCII)
+_AC_LIST_LEAD = re.compile(r'^\s*(?:[-*+]|[0-9]+[.)])\s+[*_`]*\s*AC(?![A-Za-z])', re.IGNORECASE | re.ASCII)
 
 
-def _ac_label_like(line: str) -> bool:
-    text = _AC_REFERENCE.sub(' ', unicodedata.normalize('NFKC', line))
-    colon = re.search(r'[:：]', text)
-    spans = re.findall(r'\*\*(.+?)\*\*|__(.+?)__', text)
-    lead = re.sub(r'^\s*(?:[-*+]|[0-9]+[.)])?\s*[*_]*\s*', '', text)
-    return bool((colon and _AC_WORD.search(text[:colon.start()]))
-                or any(_AC_WORD.search(a or b) for a, b in spans)
-                or _AC_WORD.match(lead))
+def _ac_structure_error(line: str) -> str | None:
+    """Why a visible ticket line could hide a second AC declaration, if it could."""
+    normal = unicodedata.normalize('NFKC', line)
+    if normal.startswith('- **'):
+        header = _AC_FIELD_HEADER.match(normal)
+        if not header or not header[1].strip():
+            return 'incomplete field header'
+        if _AC_WORD.search(header[1]):  # the canonical header line is never passed here
+            return 'field label names AC'
+        return None
+    prose = _AC_REFERENCE.sub(' ', normal)
+    colon = re.search(r'[:：]', prose)
+    if (colon and _AC_WORD.search(prose[:colon.start()])) or _AC_LIST_LEAD.match(prose):
+        return 'AC label outside the AC field'
+    return None
 
 
 def _ac_field(tid: str, body: str) -> str:
     """The one single-line AC field of a ticket (#454).
 
-    Fail closed on structure. Besides the canonical "- **AC**:" / "- **AC**："
-    header, any line that looks like an AC label is refused: an AC word before
-    the first colon, inside bold or underscore emphasis, or at the start of the
-    line after a list marker. Canonical AC-n references stay allowed. After the
-    header only blank lines may precede the next complete field header, so a
-    continuation, fence or colon-less label cannot be cut off silently.
+    Fail closed on structure: every "- **" line must be a complete field header
+    whose label does not name AC unless it is the canonical "- **AC**:" /
+    "- **AC**：" header, exactly once; other lines may not look like an AC label
+    (an AC word before the first colon, or right after a list marker).
+    Canonical AC-n references in prose stay allowed. After the AC header only
+    blank lines may precede the next field header, so a continuation, fence or
+    label cannot be cut off silently.
     """
     hint = '; write one line "- **AC**：" with a list of AC-n or AC-a–AC-b items'
     raw = body.splitlines()
     lines = visible_lines(body)
     canonical = [i for i, line in enumerate(lines) if _AC_CANONICAL_HEADER.match(line)]
-    stray = [i for i, line in enumerate(lines) if i not in canonical and _ac_label_like(line)]
-    if len(canonical) != 1 or stray:
-        at = stray[0] if stray else (canonical[1] if len(canonical) > 1 else 0)
+    for i, line in enumerate(lines):
+        problem = None if i in canonical else _ac_structure_error(line)
+        if problem:
+            raise ContractError(f'{tid}: {problem} at ticket line {i + 1}' + hint)
+    if len(canonical) != 1:
+        at = canonical[1] if len(canonical) > 1 else 0
         raise ContractError(f'{tid}: a ticket needs exactly one canonical AC field; '
                             f'offending header at ticket line {at + 1}' + hint)
     head = canonical[0]
@@ -145,7 +157,7 @@ def _ac_field(tid: str, body: str) -> str:
     if not value:
         raise ContractError(f'{tid}: empty AC field at offset 0' + hint)
     for i in range(head + 1, len(raw)):
-        if _AC_FIELD_HEADER.match(lines[i]):
+        if lines[i].startswith('- **'):
             break
         if raw[i].strip():
             raise ContractError(f'{tid}: the AC field must be a single line; '
