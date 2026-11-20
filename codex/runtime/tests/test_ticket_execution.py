@@ -460,7 +460,14 @@ class AcceptanceRangeTests(unittest.TestCase):
                 with self.subTest(line=line, before=before), self.assertRaisesRegex(ContractError, STRUCTURE):
                     parse_plan(PLAN.replace('- **AC**: AC-1', (line + '\n- **AC**: AC-1') if before
                                             else ('- **AC**: AC-1\n- **备注**：x\n' + line), 1))
-        for note in ('- **编译（`*.py`）**：请对照 AC-8', '- **备注**：请对照 __AC-8__', '- **备注**：请对照 **AC-8**'):
+        # Codex R9: code-formatted AC in a label; unreadable code spans fail loudly.
+        for line in ('- **补充 `AC`**：AC-2–AC-8', '- **补充 ``AC``**：AC-2–AC-8', '- **补充 `AC**：AC-2–AC-8'):
+            for before in (True, False):
+                with self.subTest(line=line, before=before), self.assertRaisesRegex(ContractError, STRUCTURE):
+                    parse_plan(PLAN.replace('- **AC**: AC-1', (line + '\n- **AC**: AC-1') if before
+                                            else ('- **AC**: AC-1\n- **备注**：x\n' + line), 1))
+        for note in ('- **编译（`*.py`）**：请对照 AC-8', '- **备注**：请对照 __AC-8__', '- **备注**：请对照 **AC-8**',
+                     '- **`pytest`**：运行单测', '- **验收 `**:` 说明**：x'):
             with self.subTest(note=note):
                 self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**: AC-1\n' + note, 1))['tickets']['T01']['ac'], ['AC-1'])
         scope = PLAN.replace('- **AC**: AC-1', '- **AC**: AC-1', 1)

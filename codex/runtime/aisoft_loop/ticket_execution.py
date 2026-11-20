@@ -105,8 +105,8 @@ _AC_BRACKETS = {'（': '）', '(': ')'}
 
 _AC_CANONICAL_HEADER = re.compile(r'^- \*\*AC\*\*[:：]')
 # A line beginning "- **" is field structure (field() ends a value there), so it
-# must be a complete header: a closed bold label with a name, then a colon.
-_AC_FIELD_HEADER = re.compile(r'^- \*\*(.+?)\*\*[:：]')
+# must be a complete header: a closed bold label with a name, then a colon
+# (read by _ac_field_label).
 _AC_REFERENCE = re.compile(r'(?<![A-Za-z0-9])AC-[1-9][0-9]{0,5}(?![0-9A-Za-z])')
 _AC_WORD = re.compile(r'(?<![A-Za-z])AC(?![A-Za-z])', re.IGNORECASE | re.ASCII)
 _AC_LIST_MARKER = re.compile(r'^\s*(?:[-*+]|[0-9]+[.)])\s+')
@@ -117,17 +117,42 @@ def _ac_structure_text(line: str) -> str:
     return ''.join(c for c in unicodedata.normalize('NFKC', line) if unicodedata.category(c) != 'Cf')
 
 
+def _ac_field_label(normal: str) -> str | None:
+    """Visible label text of "- **label**:" with code spans kept as text.
+
+    A code span (one or more backticks, closed by the same run) never closes
+    the label, so "**:" inside it is text. Anything else that cannot be read
+    this way (an unclosed code span, no closing "**" plus colon) is None.
+    """
+    i, label = 4, []
+    while i < len(normal):
+        run = re.match(r'`+', normal[i:])
+        if run:
+            close = normal.find(run[0], i + len(run[0]))
+            while close != -1 and normal[close + len(run[0]):close + len(run[0]) + 1] == '`':
+                close = normal.find(run[0], close + len(run[0]) + 1)
+            if close == -1:
+                return None
+            label.append(normal[i + len(run[0]):close])
+            i = close + len(run[0])
+            continue
+        if normal.startswith('**', i):
+            return ''.join(label) if re.match(r'[:：]', normal[i + 2:i + 3]) else None
+        label.append(normal[i])
+        i += 1
+    return None
+
+
 def _ac_structure_error(line: str) -> str | None:
     """Why a visible ticket line could hide a second AC declaration, if it could."""
     normal = _ac_structure_text(line)
     if normal.startswith('- **') or line.startswith('- **'):
         if not line.startswith('- **'):
             return 'non-canonical field header'
-        # Inline code may hold "**:"; it never closes the label.
-        header = _AC_FIELD_HEADER.match(re.sub(r'`[^`]*`', ' ', normal))
-        if not header or not header[1].strip():
+        label = _ac_field_label(normal)
+        if label is None or not label.strip():
             return 'incomplete field header'
-        if _AC_WORD.search(header[1]):  # the canonical header line is never passed here
+        if _AC_WORD.search(label):  # the canonical header line is never passed here
             return 'field label names AC'
         return None
     prose = _AC_REFERENCE.sub(' ', normal)
