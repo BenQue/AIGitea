@@ -103,6 +103,31 @@ _AC_SEPARATOR = re.compile(r'\s*[、，,；;/]\s*|\s+')
 _AC_BRACKETS = {'（': '）', '(': ')'}
 
 
+def _ac_field(tid: str, body: str) -> str:
+    """The one single-line AC field of a ticket (#454).
+
+    Any list line whose bold label names AC (any case, spacing or width) is
+    an AC header, so a second or misspelled header cannot be skipped by the
+    generic field reader, and a continuation line cannot be cut off at the
+    next bold label.
+    """
+    hint = '; write one line "- **AC**：" with a list of AC-n or AC-a–AC-b items'
+    headers = [i for i, line in enumerate(visible_lines(body))
+               if re.match(r'^\s*[-*+]\s*\*\*[^*]*(?<![A-Za-z])AC(?![A-Za-z])[^*]*\*\*',
+                           unicodedata.normalize('NFKC', line), re.IGNORECASE)]
+    if len(headers) != 1 or not re.match(r'^- \*\*AC\*\*[:：]', visible_lines(body)[headers[0]]):
+        at = headers[1] if len(headers) > 1 else (headers[0] if headers else 0)
+        raise ContractError(f'{tid}: a ticket needs exactly one canonical AC field; '
+                            f'offending header at ticket line {at + 1}' + hint)
+    line = visible_lines(body)[headers[0]]
+    value = re.sub(r'^- \*\*AC\*\*[:：]\s*', '', line).strip()
+    if not value:
+        raise ContractError(f'{tid}: empty AC field at offset 0' + hint)
+    if field(body, 'AC') != value:
+        raise ContractError(f'{tid}: the AC field must be a single line' + hint)
+    return value
+
+
 def _acceptance_ids(text: str) -> list[str]:
     def refuse(at: int, what: str):
         raise ContractError(f'{what} at offset {at} of the AC field; '
@@ -217,9 +242,7 @@ def parse_plan(text: str) -> dict:
         if deps != rows[tid]['deps'] or tid in deps or set(deps) - rows.keys():
             raise ContractError('body/graph dependency mismatch or unknown dependency')
         scope = field(body, '交付/范围|scope')
-        if sum(1 for line in visible_lines(body) if re.match(r'^- \*\*AC\*\*[:：]', line)) != 1:
-            raise ContractError(f'{tid}: a ticket needs exactly one AC field')
-        ac = _acceptance_ids(field(body, 'AC'))
+        ac = _acceptance_ids(_ac_field(tid, body))
         validation = field(body, '验证|validation')
         expected = field(body, 'Expected')
         constraints = field(body, '约束/停止|停止条件|constraints')

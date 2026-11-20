@@ -426,10 +426,18 @@ class AcceptanceRangeTests(unittest.TestCase):
         self.refused(('AC-8–AC-1', 'AC-1–AC-1002'), 'offset 0 .*AC-a–AC-b')
         self.refused(('AC-' + '1' * 4301,))
 
-    def test_duplicate_ac_field_in_one_ticket_fails_loudly(self):
-        plan = PLAN.replace('**AC**: AC-1', '**AC**: AC-1\n- **AC**: AC-2–AC-8')
-        with self.assertRaisesRegex(ContractError, 'exactly one AC field'):
-            parse_plan(plan)
+    def test_ac_field_structure_fails_loudly(self):
+        # Codex R3/R4: a second, spaced or misspelled AC header, or a continuation line,
+        # must not let the generic field reader cut criteria off silently.
+        for extra in ('\n- **AC**: AC-2–AC-8', '\n- **AC** ：AC-2–AC-8', '\n- **ac**：AC-2', '\n* **AC**: AC-2',
+                      '\n- **验收 AC**：AC-2', '\n- **ＡＣ**：AC-2'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, 'exactly one canonical AC field.*ticket line'):
+                parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1' + extra))
+        for value in ('AC-1（验收清单\n- **冒烟**\n）、AC-2', 'AC-1、\n  AC-2'):
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'single line|unclosed bracket'):
+                self.ac(value)
+        with self.assertRaisesRegex(ContractError, 'empty AC field at offset 0'):
+            self.ac('')
 
     def test_invisible_format_characters_fail_loudly(self):
         self.refused(('AC-1、A​C-8', 'AC-1​至AC-8', 'AC-1⁠、AC-2', '﻿AC-1'), 'invisible.*AC-a–AC-b')
