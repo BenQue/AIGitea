@@ -30,7 +30,7 @@ updated: 2026-12-04
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
 | T01 | `01` §4.1/§4.3、`06` §1.0.1/§1.0.2/踩坑、README §8 的文档改动 | - | done |
-| T02 | 负责人应用 `45m` 后的读回与反向证明，回填 as-built 日期与 verification | T01 | pending |
+| T02 | 负责人应用 `45m` 后的读回与反向证明，回填 as-built 日期与 verification | T01 | done |
 | T03 | 全量 smoke、文档检查、判级投影与 cross-provider 交叉审查 | T02 | pending |
 
 ## T01：文档改动
@@ -102,6 +102,11 @@ updated: 2026-12-04
   决定：立即通知 LocalWMS 调度会话与 #515 会话重跑；把「只重启一次、误重启后用 journal 核对并重跑」写进 `01` §4.1 改值步骤，
   `06` 加踩坑 36，README 未实施清单同一行补这一缺陷。理由：它是本票改值步骤（AC-4）的直接风险，证据只在本次出现；
   修复（runner 升级）仍属另立 Issue 的提议。若判断错：文档多一段告警，无运行影响。
+- T03 交叉审查 R1（Codex gpt-6.2-astra high，只读，Herdr 空间「AISoftPlatform #457 审核」terminal t15k，HEAD `41ddd5b6`）：FAIL，
+  P1×2、P2×5、P3×1，全部接受并修复：快照不能证明执行位空闲（改写 `01` 回读说明、`06` §1.0.1 首行与例外段，重启加 Gitea Idle 与重启后核对）；
+  按进程组清理前核对归属（`06` §1.0.2）；管道等待措辞收窄、#228 改为「相容」（`01`、踩坑 35、spec）；排队举例写明条件；
+  重启后 journal 核对改为读上一实例最后领取、注明 journal 权限、措辞改「可能记成 success」；broker 用完整路径、sed 零匹配提示；
+  verification 时间、属主权限 NOT RUN、AC 表与 Issue 评论定位；源码表补 run_context.go 与 ExitError 措辞、443 行。spec 只改措辞，AC 不变。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

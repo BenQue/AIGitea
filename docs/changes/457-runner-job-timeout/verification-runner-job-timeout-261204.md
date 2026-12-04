@@ -48,7 +48,7 @@ broker `--project localwms --operation gitea.actions.job.logs.read --job 3269`�
 |---|---|
 | 13:04:32.087 | `gitea-ci-runner(version:v1.0.7) received task 3027 of job test` |
 | 13:24:32 | 20m 时限应到点（无日志行） |
-| 13:24:32 之后 | 仍有 445 行带时间戳的测试输出 |
+| 13:24:32 之后 | 测试输出继续，broker 摘录（中段被截断）里到点后有 443 行带时间戳的记录，含 teardown 与最终状态行 |
 | 13:28:39.211 | `[checks] 全部通过 → 整体退出码 0` |
 | 13:30:27.962 | `[with-test-postgres] teardown ok: no postgres process, no listening port, no temp datadir` |
 | 13:30:28.134 | `##[error]this step has been cancelled: Process completed with exit code -1.` |
@@ -67,8 +67,8 @@ Issue #457 正文另列同一项目的 run 2852–2857（经 `gitea.actions.run.
 |---|---|
 | `internal/app/run/runner.go:199` | `context.WithTimeout(ctx, r.cfg.Runner.Timeout)`：整个 job 共用一个截止时间 |
 | `act/container/host_environment.go:316` | `exec.CommandContext(ctx, f)`，未设 `cmd.Cancel`、未设 `cmd.WaitDelay`：到点只对直接进程发 SIGKILL |
-| `act/container/host_environment.go:320–322` | `cmd.Stdout`/`cmd.Stderr` 是 Go writer 而非文件，Go 为它建管道并在 `Wait()` 里等管道读完 |
-| `act/container/host_environment.go:354–358` | `cmd.Wait()` 返回 `exitErr.ExitCode()`；被信号杀死的进程得到 `-1` |
+| `act/container/host_environment.go:320–322`；`act/runner/run_context.go:212,247` | `cmd.Stdout`/`cmd.Stderr` 是 `common.NewLineWriter` 生成的 writer 而非文件，Go 为它建管道；`Cmd.Wait()` 先回收进程、再等管道拷贝结束（Go 1.26 `os/exec`） |
+| `act/container/host_environment.go:354–358` | executor 从 `*exec.ExitError` 取退出码；被信号杀死的进程 `ExitCode()` 为 `-1` |
 | `act/container/host_environment.go:383` | 出错且 ctx 已结束时包装成 `this step has been cancelled: ...` |
 | `act/container/util.go` `getSysProcAttr` | 非 TTY 时 `Setpgid: true`：步骤自成进程组，但取消时不按组杀 |
 | `act/container/host_environment.go:457–458` `terminateRunningProcesses` | `runtime.GOOS != "windows"` 时直接返回：Linux 没有收尾杀进程 |
@@ -86,7 +86,8 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| 改值前空闲判定（会话只读） | PASS | 2026-12-04 20:00:16 +0800：`orbstack.runner.status` `child_count 0`、`last_task` 3036（19:51:04 +0800 领取）；`cgroup.procs` 只有主进程 `528`；20:00:5x 连续三次采样同样空闲 |
+| 改值前空闲快照（会话只读） | PASS | 2026-12-04 20:00:16 +0800：`orbstack.runner.status` `child_count 0`、`last_task` 3036（19:51:04 +0800 领取）；`cgroup.procs` 只有主进程 `528`。快照不能证明执行位空闲（见 `01` §4.1），job 3278 恰在 20:00:16 结束 |
+| 第一次重启前空闲快照（会话只读） | PASS | 约 20:00:39 +0800（`last_task.age_seconds` 575，晚于 20:00:27 改值、早于 20:00:42 第一次重启）连续三次：`child_count 0`、cgroup 只有 `528`、`last_task` 仍是 3036 |
 | 负责人 `orb -m gitea-ci sudo sed -i 's/^  timeout: 20m$/  timeout: 45m/' /opt/act-runner/config.yaml` | PASS | 无输出（预期） |
 | 负责人 `orb -m gitea-ci sudo cat /opt/act-runner/config.yaml`（改值后、重启前） | PASS | `runner:` / `capacity: 1` / `timeout: 45m` |
 | 负责人 `sudo systemctl restart act_runner` | PASS | 由下一行读回证明 |
@@ -96,7 +97,7 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 | **第二次重启（20:01:36–37）杀掉了一个 job** | **FAIL（操作事故）** | journal：20:01:01 新主进程 1580803 领 task 3037；20:01:36 `Stopping`、20:01:37 `cancelled in progress jobs during shutdown`、新主进程 1582688。task 3037 = LocalWMS PR 516 head `3f747b7` 的 run 2863 / job 3279：36 秒，测试跑到 `test/zone-putaway-http.test.mjs`，日志末尾 `##[error]this step has been cancelled: Process completed with exit code -1.` / `Job succeeded` / `context canceled`，Gitea `conclusion: success`。**假绿**。20:0x 已通知 LocalWMS W2 调度会话与 #515 会话重跑 |
 | 当前生效状态（第二次重启后） | PASS | `ActiveEnterTimestamp=Fri 2026-12-04 20:01:37 CST`，`MainPID=1582688`，`NRestarts=0`；`cgroup.procs` 只有 1582688；`orbstack.runner.status` `child_count 0`；配置仍是 `timeout: 45m`（文件未再改） |
 | 负责人 `orb -m gitea-ci sudo stat -c '%y' /opt/act-runner/config.yaml`（改值后） | PASS | `2026-12-04 20:00:27.057224349 +0800`：晚于改值前 mtime，早于两次重启（20:00:42、20:01:37） |
-| 配置文件属主与权限 | 未直接读回（间接 PASS） | 未回传 `%U:%G %a`；间接证据：`act_runner` 以 `gitea-runner` 身份带 `-c` 启动后正常领取 task 3037，配置可读 |
+| 配置文件属主与权限 | NOT RUN | 未回传 `%U:%G %a`。只知道 `act_runner` 以 `gitea-runner` 身份带 `-c` 启动后正常领取 task，配置对它可读；精确属主与权限未读回 |
 | `bash codex/tests/smoke.sh` | NOT RUN | 待 T03 |
 | `aisoft check-change-documents` | NOT RUN | 待 T03 |
 | `aisoft classify --verify 457` | NOT RUN | 待 T03 |
@@ -105,14 +106,14 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | 待填写 | 待填写 |
-| AC-2 | 待填写 | 上文源码与 job 3269 证据 |
-| AC-3 | 待填写 | 待填写 |
-| AC-4 | 待填写 | 待填写 |
-| AC-5 | 待填写 | 待填写 |
-| AC-6 | 待填写 | 待填写 |
-| AC-7 | PASS | 配置 `45m`、mtime 20:00:27 早于重启 20:01:37、`ExecStart` 带 `-c`、runner `PASS`；属主权限只有间接证据 |
-| AC-8 | 部分 | 改动前一侧已记录；改动后一侧待读回 |
+| AC-1 | PASS | `01` §4.1 as-built 表与配置全文为 `45m`、读回日期 2026-12-04；「为什么是 `45m`」段（diff review，交叉审查 R1 已核） |
+| AC-2 | PASS | `01` §4.1「到点时实际发生什么」段；旧句「截到 20 分钟」已删；依据见上文源码表与 job 3269 |
+| AC-3 | PASS | `01` §4.1「共用执行位的最坏占用」三档表与排队段 |
+| AC-4 | PASS | `01` §4.1 回读、改值、回滚命令，快照局限说明，重启后核对；负责人按它执行的回传见上表 |
+| AC-5 | PASS | `06` §1.0.1 阈值改引 `01` §4.1 实测、例外段；§1.0.2 归属核对与按进程组清理；踩坑 35、36（`origin/main` 最大编号 34） |
+| AC-6 | PASS | README「未实施清单」新增一行，承载「无」，指向 `01` §4.1 与 `06`「CI 停滞判定」 |
+| AC-7 | PASS | 配置 `45m`、mtime 20:00:27 早于重启 20:00:42/20:01:37、`ExecStart` 带 `-c`、runner `PASS`；Issue 评论 http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/457#issuecomment-22423 。属主权限未读回（上表 NOT RUN） |
+| AC-8 | PASS | 改动前：负责人 `sudo cat` 读回 `20m`、job 3269 在 20m 被截断；改动后：读回 `45m` 与重启时间。可选增强「超过 20 分钟仍成功的 job」本次未取得 |
 | AC-9 | NOT RUN | 待 T03 |
 
 ## 交叉审查
