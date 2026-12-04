@@ -110,13 +110,13 @@ FROM = "<站点名> Gitea" <gitea@<站点域名>>   # 真实值见 VM 上的 app
 
 ### 4.1 per-job 超时与并发（as-built）
 
-**as-built（2026-09-18 实测）**：`/opt/act-runner/config.yaml` **存在**
-（`gitea-runner:gitea-runner 644`，创建于 `2026-09-05 22:46:24 +0800`），内容只有 `runner` 段的两个键；
-`act_runner.service` 通过 drop-in 加载它，服务自 `2026-09-15 20:38:48 CST` 起以该配置运行：
+**as-built（`timeout` 于 2026-12-04 改为 `45m` 并读回，#457；其余同 2026-09-18 实测）**：
+`/opt/act-runner/config.yaml` **存在**（`gitea-runner:gitea-runner 644`，创建于 `2026-09-05 22:46:24 +0800`），
+内容只有 `runner` 段的两个键；`act_runner.service` 通过 drop-in 加载它，服务自 `2026-12-04 20:01:37 CST` 起以该配置运行（应用时重启了两次，见下文「重启只做一次」）：
 
 | 项 | 当前生效值 | 来源 |
 |---|---|---|
-| `runner.timeout`（per-job 超时） | `20m` | `/opt/act-runner/config.yaml` |
+| `runner.timeout`（per-job 超时） | `45m` | `/opt/act-runner/config.yaml` |
 | `runner.capacity`（并发） | `1` | `/opt/act-runner/config.yaml` |
 | `runner.shutdown_timeout` | `0s` | 内置默认，配置文件未声明 |
 
@@ -124,7 +124,7 @@ FROM = "<站点名> Gitea" <gitea@<站点域名>>   # 真实值见 VM 上的 app
 # /opt/act-runner/config.yaml 全文
 runner:
   capacity: 1
-  timeout: 20m
+  timeout: 45m
 ```
 
 **`-c` 的实际应用方式是 drop-in，不是 `systemctl edit --full`**。下面这段是主机上的真实状态：
@@ -139,12 +139,52 @@ ExecStart=/usr/local/bin/act_runner daemon -c /opt/act-runner/config.yaml
 base unit 的 `ExecStart` 仍是不带 `-c` 的原样，drop-in 先清空再重设——这是 systemd 覆盖单值
 指令的标准写法，改回去只需删掉这个 drop-in 文件并 `daemon-reload`。
 
-**为什么是 `20m`**：全平台最长合法 run 是 345s，20 分钟是它的 3.5 倍、最慢项目 p90 的 4.5 倍，
-冷缓存或弱网构建仍有余量；同时把一次停滞的代价截到 20 分钟。
-实例级 runner ＋ `capacity: 1` 意味着任何一个仓库的任何一个 job 都独占唯一执行位，
-这也是**为什么工具链必须预装、不能在 job 内现装**（见 §4.3）。
+**为什么是 `45m`**：一个业务项目的全量测试步骤在 2026-12-03 已到 1019–1543s，完整 job 最长约 26 分钟；
+在此前的 `20m` 下，它的 required CI 在测试全部通过后被截断，`main` 的 push run 也红了。
+`45m` 约为 26 分钟的 1.7 倍，能再容纳一次约 50% 的耗时增长（同一份代码的空提交重跑也差约 9%）。
+上界取不到 1 小时：执行位全平台只有一个，更大的值换不来更多容纳能力，只放大排队代价（见下文「最坏占用」）。
+runner 文档所述 Gitea 侧任务超时缺省为 3h（本机未回读，见本节末），`45m` 不会先被它截断。
+此前的 `20m`（#228）依据是当时全平台最长合法 run 345s。
 
-**三仓 CI 实测量级**（`gitea.actions.run.read`，2026-09-05，只统计 `success` run）：
+**到点时实际发生什么（Linux host executor，act_runner v1.0.7）**：时限从领取 job 起算、覆盖整个 job；
+在 Gitea 侧取消 run 走的是同一条取消路径。取消时 runner 只对当前步骤的**直接进程**发 SIGKILL；步骤虽以
+`Setpgid` 自成进程组，取消时并不按组杀。runner 先回收这个直接进程，再等步骤的输出管道读完，后一步没有等待上限
+（未设 `WaitDelay`），所以：
+
+- 后代进程（测试进程、包装脚本、临时数据库等）不受取消影响，照常运行；
+- 只要还有后代持有这条输出管道的写端，job 就结束不了，执行位一直被占。写端全部关闭后，runner 才把该步记为
+  `this step has been cancelled: Process completed with exit code -1.`（`-1` 是被信号杀死的直接进程的退出码）。
+  之后的记法按取消原因不同：时限到期时日志再记 `Job failed` 与 `context deadline exceeded`，Gitea 上 job 为失败；
+  在 Gitea 侧主动取消时，runner 收到服务端的取消结果后取消同一个 job context，步骤同样只杀直接进程、同样要等输出管道，
+  Gitea 可能先把 task 标成取消，runner 实际收尾在后；runner 关停的记法见下文「重启只做一次」（已观测到被记成 success）。
+  关掉或重定向了输出的后代可能在 job 结束后继续存活，但不再占执行位；
+- 持有写端且一直不关闭的后代（例如卡死），会让执行位一直被占。**`runner.timeout` 对这种 job 没有约束力**：
+  它只截断「直接进程一死、输出管道随即关闭」的 job，对其余 job 只能等管道关闭后才给出结果。
+
+依据是上游源码（`gitea.com/gitea/runner`，tag `v1.0.7` = `f17b6b9`，`act/container/host_environment.go`
+的 `exec` 与 `act/container/util.go` 的 `getSysProcAttr`；tag `v1.0.8` 的进程树修复只覆盖 Windows）
+和 live job：2026-12-03 一个业务项目的 job 13:04:32 领取，20m 应在 13:24:32 到点，测试 13:28:39 才全部通过，
+teardown 13:30:27 完成，13:30:28 才记为取消。逐行引用见 #457 的 verification。#228 记录的 task 821 在当时生效的
+默认 3h 下阻塞 4h19m，与这一机制相容（当时没有记录是谁持有输出管道）。
+
+到点之后直接进程已被回收，`orbstack.runner.status` 只数 act_runner 的直接子进程，`child_count` 可能读成 `0`；
+残留进程（通常被 reparent 到 `PID 1`）仍在 `act_runner.service` 的 cgroup 里，执行位仍被占。
+停滞检测见 `06` §1.0.1（含这一例外），处置见 `06` §1.0.2（按进程组清理）；修复列在 README「未实施清单」。
+
+**共用执行位的最坏占用**：实例级 runner ＋ `capacity: 1` 意味着任何一个仓库的任何一个 job 都独占唯一执行位，
+这也是**为什么工具链必须预装、不能在 job 内现装**（见 §4.3）。单个 job 对执行位的占用按它的结束方式分三档：
+
+| job 的情形 | 执行位最多被占多久 |
+|---|---|
+| 在时限内结束 | 它的实际耗时，不超过 `45m` |
+| 到点后仍有后代持有输出管道写端、但会自然退出或关闭输出 | `45m` ＋ 到那时为止的剩余时间（2026-12-03 实例多占约 6 分钟） |
+| 到点后有后代持有输出管道写端且一直不关闭（例如卡死） | 无上界，直到人按 `06` §1.0.2 处置 |
+
+其他仓的 job 在队列里要等「排在前面的各 job 剩余实际占用之和」，每个 job 的占用按上表；前面只要有一个 job 落在
+第三档，就没有有限上界。例如一个业务项目的 PR run 与 `main` push run 先后入队、各自在时限内结束，排在后面的平台仓
+1 分钟 CI 最坏要等约 90 分钟。
+
+**CI 实测量级**（`gitea.actions.run.read`，2026-09-05，只统计 `success` run）：
 
 | 仓库 | 样本 | 最短 | 中位 | p90 | 最长 |
 |---|---|---|---|---|---|
@@ -152,16 +192,75 @@ base unit 的 `ExecStart` 仍是不带 `-c` 的原样，drop-in 先清空再重�
 | 业务项目 A | 26 | 61s | 66s | 127s | 345s |
 | 业务项目 B | 22 | 236s | 259s | 269s | 296s |
 
-**回读命令**：
+2026-12-03 另有一个业务项目的 required CI（#457，job 级）：两个成功的 job 17m10s、19m08s；被 `20m` 截断的三个 job
+测试步骤 1246–1543s，完整 job 约 21–26 分钟。判断该仓是否停滞时按这一量级，不按上表。
+
+**回读命令**（VM 内执行，在 Mac 上加 `orb -m <site.orbstack_machine>` 前缀；broker 在 Mac 上用完整路径调用）：
 
 ```bash
 # 配置与生效值
 sudo cat /opt/act-runner/config.yaml
+sudo stat -c '%U:%G %a %y' /opt/act-runner/config.yaml
 systemctl show act_runner -p ExecStart | grep -o ' -c [^ ]*'
-# 改动前先确认 runner 空闲——重启会杀掉正在跑的 job
-host-access-broker --project aisoft-platform --operation orbstack.runner.status
-# 期望 execution.child_count == 0
+# 必须晚于上面的 mtime，否则新值还没有生效；--timestamp=us 给出微秒，同一秒内也能比较
+systemctl show --timestamp=us act_runner -p ActiveEnterTimestamp
+# 执行位快照（重启前用；重启会杀掉整个 cgroup，KillMode=control-group）
+/usr/local/libexec/aisoft/host-access-broker --project aisoft-platform --operation orbstack.runner.status
+# 期望 execution.child_count == 0，并记下 last_task；它只数直接子进程，到点后的残留看不到，所以再读 cgroup（无需 sudo）：
+cat /sys/fs/cgroup/system.slice/act_runner.service/cgroup.procs
+# 期望只有主进程一个 PID
 ```
+
+**这两项只是快照，不能证明执行位空闲。** runner 在领取 task 之前就占住执行位，要等本地任务函数返回、结果上报完才释放；
+准备 workflow、步骤之间、上报结果时都可能一个步骤进程也没有，采样之后也随时可能领到新 task。反过来，
+cgroup 里多出来的 PID 也可能属于正常步骤。Gitea 后台的 Idle 只按最近活动时间计算，也不能阻止下一次领取。
+
+**排空靠 Gitea 侧禁用 runner**：Gitea 1.26.4 的 Site Administration → Actions → Runners 可以禁用本机 runner，
+禁用后 Gitea 不再给它派新任务，已领取的 task 照常上报。重启前先记下本机 runner 当前是否已被禁用，再禁用它，
+然后只等**它已经领取的那个 task** 收尾。禁用生效之后，刷新 Gitea 后台该 runner 的详情页，看它的任务列表里
+最新分配的 task/job，核对它已结束（成功、失败、取消都算）；再取一次本地快照，确认没有步骤进程、`cgroup.procs`
+只剩主进程。不要用第 0 步快照里的 `last_task` 判断：改值期间 runner 可能已经领到新 task，而 broker 认的那行领取日志
+要等 runner 解析完 workflow 才打出来。服务端的最新任务与本地快照对不上时，暂停重启，先查清楚。同一 run 里还没被领取的 job 留在队列里，
+不要等整个 run 结束——runner 禁用期间它们领不到，恢复接单后才会跑。读回之后把 runner 恢复成维护前的状态
+（原本就禁用的保持禁用）。禁用与恢复是人在界面上的动作，没有 typed 操作。
+
+**改值与回滚**（负责人执行或批准；会话只给命令并只读回读）：
+
+```bash
+# 0. 取一次执行位快照并记下（改值前证据，见上方回读命令）
+# 1. 改值；回滚时把 45m 与 20m 对调。只改文件不影响正在跑的 job，runner 只在启动时读配置
+sudo sed -i 's/^  timeout: 20m$/  timeout: 45m/' /opt/act-runner/config.yaml
+# sed 匹配不到也会正常退出：读回必须恰好是 capacity: 1 与新的 timeout，否则不要往下做
+sudo cat /opt/act-runner/config.yaml
+# 2. 记下本机 runner 维护前是否已禁用，再在 Gitea 后台禁用它；在 runner 详情页核对最新分配的 task 已结束，
+#    再取一次本地快照（见上文「排空」）
+# 3. 记下当前服务实例，供重启后核对
+systemctl show act_runner -p InvocationID --value
+# 4. 只重启一次
+sudo systemctl restart act_runner
+# 5. 跑上面的回读命令；orbstack.runner.status 为 PASS，service.active_state 为 active
+# 6. Gitea 后台把本机 runner 恢复成维护前的状态
+# 7. 按下文核对跨越重启窗口的 job
+```
+
+**重启只做一次。** runner 关停时会取消正在跑的 job；act_runner v1.0.7 可能把这样被取消的 job 在 Gitea 上记成
+**success**：日志末尾是 `this step has been cancelled: Process completed with exit code -1.` 紧接着 `Job succeeded`
+与 `context canceled`，required CI 显示为绿，实际测试没有跑完（runner 在结果未定时本应记 failure，但实际出现过 success）。
+2026-12-04 应用本节时没有先禁用 runner，又多执行了一次重启，一个业务项目的 PR job 在第 36 秒被取消并记成 success
+（#457 verification）。
+
+每次重启之后，找出被重启打断的 job。用第 3 步记下的旧实例 ID 读它领取过的最后一个 task（读系统 journal 需要
+`systemd-journal`/`adm` 组或 sudo）：
+
+```bash
+journalctl _SYSTEMD_INVOCATION_ID=<旧实例 ID> --no-pager | grep -E 'task [0-9]+ repo is' | tail -1
+```
+
+读不到时，用重启前快照里的 `last_task` 和该仓 Gitea 上执行时间与重启窗口重叠的 run 交叉核对。
+对这样的 run 看日志里有没有测试完成标记和正常收尾；以 `exit code -1` 后接 `Job succeeded` 收尾、或没有完成标记的，
+一律当作没跑过，通知该仓重跑。
+`cancelled in progress jobs during shutdown` 这条告警不带 task 号，在 `shutdown_timeout: 0s` 下空闲时也可能出现，
+不能单凭它判断有没有 job 被取消。
 
 **Gitea 侧的第二道超时**：`/etc/gitea/app.ini` 的 `[actions]` 只有 `ENABLED = true`，
 没有 `[cron.cleanup_actions]` 段，因此 Gitea 1.26.4 的清理 cron 走它自己的内置默认
@@ -236,8 +335,8 @@ Flutter 是**按项目需求提供的 runner 能力，不是平台默认工具�
 而 Flutter 官方 Linux 归档**只发 x64**。arm64 的唯一路径是 clone tag 后让 SDK 自举 Dart，
 自举要解压 `dartsdk-linux-arm64`，因此主机必须有 `unzip`（本次一并补装）。
 
-**为什么必须预装、不能在 job 内装**：§4.1 的 `capacity: 1` + `timeout: 20m` 意味着冷启动
-clone 约 1 GiB 很可能撞满超时，并在此期间占死三仓共用的唯一执行位。
+**为什么必须预装、不能在 job 内装**：§4.1 的 `capacity: 1` ＋ per-job 超时意味着冷启动
+clone 约 1 GiB 可能撞上超时，并在此期间占死各仓共用的唯一执行位。
 
 **平台合同（消费方怎么用）**：平台只保证上面两个固定路径存在、对 `gitea-runner` 可读可执行。
 **runner 不注入 `PATH` 也不注入 `PUB_CACHE`**，消费方 workflow 自己声明。
@@ -442,6 +541,7 @@ Windows 新目标使用 Windows x64 Runner、IIS、ASP.NET Core、React `wwwroot
 | #35 | `69251fd` | governance manifest、平台 manager 与每仓 project agent，`ci-bot` 退出 collaborator |
 | #201 | `6f6c96e` | Verdaccio 是 CI 硬依赖：registry 存活断言与禁止绕过 |
 | #228 | `a790c13` | runner per-job 超时 `20m`、`capacity: 1` |
+| #457 | — | per-job 超时 `45m`；Linux host executor 到点不终止进程树、最坏占用 |
 | #252、#337 | `9a6a9fc`、`c9b5ef4` | 旧试点仓库退出平台治理；一个项目 CI 库保留 |
 | #290 | `a2f8854` | 仅 test 的共置例外 |
 | #309、#311 | `95c0f19`、`ee5d2ce` | Flutter runner 能力与 as-built 更正；node22 marker 补齐 |
