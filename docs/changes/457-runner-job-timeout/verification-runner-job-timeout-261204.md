@@ -1,0 +1,116 @@
+---
+issue: 457
+gitea_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/457
+change_type: reliability
+requested_complexity: auto
+assessed_complexity: complex
+effective_complexity: complex
+contract_effect: change
+confidence: high
+risk_flags:
+  - ci-change
+depends_on: []
+status: pending
+branch: change/457-runner-job-timeout
+created: 2026-12-04
+updated: 2026-12-04
+---
+
+# Verification · #457 runner per-job 超时
+
+## 基线与范围
+
+- Commit SHA：待候选 head 确定后填写
+- 基线：`origin/main` = `7ddd9b4f`（2026-12-04 broker `git.fetch.main` 读回）
+- 环境：Mac 平台检出；gitea-ci VM（只读）；act_runner `gitea-runner version v1.0.7`
+- 本记录负责证明的 acceptance criteria：AC-2 的事实依据、AC-7、AC-8、AC-9
+
+## 改动前证据（合并后不可重放）
+
+### 服务与执行位（2026-12-04 只读读回）
+
+| Command / check | Result | Evidence |
+|---|---|---|
+| `orb -m gitea-ci bash -lc '/usr/local/bin/act_runner --version'` | PASS | `gitea-runner version v1.0.7` |
+| `orb -m gitea-ci systemctl show act_runner -p ExecStart -p ActiveEnterTimestamp -p MainPID` | PASS | `ExecStart` 含 `daemon -c /opt/act-runner/config.yaml`；`ActiveEnterTimestamp=Mon 2026-11-23 00:28:07 CST`；`MainPID=528` |
+| `ls -l /etc/systemd/system/act_runner.service.d/` | PASS | `10-config.conf`，`root root`，`Sep 5 22:46`，与 `01` §4.1 记录一致 |
+| `cat /opt/act-runner/config.yaml`（会话身份，无 sudo） | 不可读 | `Permission denied`：会话读不到配置原文，原文读回须负责人 `sudo` |
+| broker `orbstack.runner.status` | PASS | `execution.child_count 0`、`service.active_state active`、`main_pid 528` |
+
+### 20m 时限下被截断的 job（反向证明的「改动前」一侧）
+
+broker `--project localwms --operation gitea.actions.job.logs.read --job 3269`（2026-12-04 读回，返回体
+`truncated: true`，保留首 16359 字节与尾 49078 字节）：
+
+| 时间（UTC） | 日志行 |
+|---|---|
+| 13:04:32.087 | `gitea-ci-runner(version:v1.0.7) received task 3027 of job test` |
+| 13:24:32 | 20m 时限应到点（无日志行） |
+| 13:24:32 之后 | 仍有 445 行带时间戳的测试输出 |
+| 13:28:39.211 | `[checks] 全部通过 → 整体退出码 0` |
+| 13:30:27.962 | `[with-test-postgres] teardown ok: no postgres process, no listening port, no temp datadir` |
+| 13:30:28.134 | `##[error]this step has been cancelled: Process completed with exit code -1.` |
+| 13:30:28.870 | `Job failed` |
+| 13:30:28.914 | `context deadline exceeded` |
+
+Issue #457 正文另列同一项目的 run 2852–2857（经 `gitea.actions.run.read` 读回）：成功的最长一个
+19 分 08 秒，失败的最短一个 21 分 00 秒。有效时限落在这两者之间，与配置的 `20m` 一致。
+
+### 到点语义的源码依据
+
+上游 `https://gitea.com/gitea/runner`（原 `gitea/act_runner`，已改名），tag `v1.0.7` =
+`f17b6b9fc3cdf32b046e96d6aa1e85398d91c9a4`，与 VM 二进制自报版本一致：
+
+| 位置 | 事实 |
+|---|---|
+| `internal/app/run/runner.go:199` | `context.WithTimeout(ctx, r.cfg.Runner.Timeout)`：整个 job 共用一个截止时间 |
+| `act/container/host_environment.go:316` | `exec.CommandContext(ctx, f)`，未设 `cmd.Cancel`、未设 `cmd.WaitDelay`：到点只对直接进程发 SIGKILL |
+| `act/container/host_environment.go:320–322` | `cmd.Stdout`/`cmd.Stderr` 是 Go writer 而非文件，Go 为它建管道并在 `Wait()` 里等管道读完 |
+| `act/container/host_environment.go:354–358` | `cmd.Wait()` 返回 `exitErr.ExitCode()`；被信号杀死的进程得到 `-1` |
+| `act/container/host_environment.go:383` | 出错且 ctx 已结束时包装成 `this step has been cancelled: ...` |
+| `act/container/util.go` `getSysProcAttr` | 非 TTY 时 `Setpgid: true`：步骤自成进程组，但取消时不按组杀 |
+| `act/container/host_environment.go:457–458` `terminateRunningProcesses` | `runtime.GOOS != "windows"` 时直接返回：Linux 没有收尾杀进程 |
+| `internal/pkg/config/config.go` | `allocate_pty` 缺省 `false`；本机配置未声明，走上面的非 TTY 分支 |
+
+tag `v1.0.8`（`c749e52bb712bf8029bc8d9193297e32740305c6`，提交说明「kill Windows step process tree on cancel
+to avoid hang (#1011)」）加了 `cmd.Cancel` 杀进程树与 `cmd.WaitDelay = 10s`，**只在
+`runtime.GOOS == "windows"` 分支**。更新的 tag 本次未核对。
+
+与 live 日志逐条对得上：到点后测试进程（直接进程的后代）照常输出 4 分钟；`with-test-postgres` 的
+teardown 正常执行，说明包装脚本没有被杀；所有持有管道的进程退出后 `Wait()` 才返回，退出码 `-1`。
+#228 记录的 task 821 在默认 3h 时限下阻塞 4h19m，是同一机制下「后代不退出则无上界」的既有实例。
+
+## 执行结果
+
+| Command / check | Result | Evidence |
+|---|---|---|
+| 负责人在 VM 应用 `45m` 并重启 | NOT RUN | 待负责人执行 |
+| 应用后读回 | NOT RUN | 待 T02 |
+| `bash codex/tests/smoke.sh` | NOT RUN | 待 T03 |
+| `aisoft check-change-documents` | NOT RUN | 待 T03 |
+| `aisoft classify --verify 457` | NOT RUN | 待 T03 |
+
+## Acceptance criteria 结果
+
+| AC | 结论 | 证据 |
+|---|---|---|
+| AC-1 | 待填写 | 待填写 |
+| AC-2 | 待填写 | 上文源码与 job 3269 证据 |
+| AC-3 | 待填写 | 待填写 |
+| AC-4 | 待填写 | 待填写 |
+| AC-5 | 待填写 | 待填写 |
+| AC-6 | 待填写 | 待填写 |
+| AC-7 | NOT RUN | 待负责人应用 |
+| AC-8 | 部分 | 改动前一侧已记录；改动后一侧待读回 |
+| AC-9 | NOT RUN | 待 T03 |
+
+## 交叉审查
+
+| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
+|---|---|---|---|---|---|
+| 1 | Claude（Opus 5.5 high） | Codex（GPT Astra 6.2 high） | 待填写 | NOT RUN | 待填写 |
+
+## 遗留风险与未完成项
+
+- Linux host executor 到点不终止进程树：本票只文档化，不修复；修复建议另立 Issue（待负责人决定）。
+- 不构造「超过 45m 被截断」的 job：那会占住全平台唯一执行位 45 分钟以上。

@@ -1,0 +1,100 @@
+---
+issue: 457
+gitea_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/457
+change_type: reliability
+requested_complexity: auto
+assessed_complexity: complex
+effective_complexity: complex
+contract_effect: change
+confidence: high
+risk_flags:
+  - ci-change
+depends_on: []
+branch: change/457-runner-job-timeout
+created: 2026-12-04
+updated: 2026-12-04
+---
+
+# Implementation plan · #457 runner per-job 超时
+
+## 全局约束与接口
+
+- 取值固定为 `45m`，到点语义与处置方向以 spec「方案与决策」为准；改值、改语义都是合同冲突，停下升级。
+- 会话不在 VM 上写任何东西、不重启服务。VM 应用与回滚由负责人执行；会话只给命令并只读读回。
+- 文档里不出现项目名，业务项目按 `01` §4.1 既有写法匿名（「业务项目 C」）。
+- `06` 踩坑编号是跨 PR 共享的手工编号，提交前与推送前各对照一次 `origin/main` 的最大编号。
+- Txx 是唯一任务身份；执行入口为 `executing-plans`，完成核验用 `verification-before-completion`。
+
+## Ticket graph
+
+| Ticket | Delivers | Blocked by | Status |
+|---|---|---|---|
+| T01 | `01` §4.1/§4.3、`06` §1.0.1/§1.0.2/踩坑、README §8 的文档改动 | - | pending |
+| T02 | 负责人应用 `45m` 后的读回与反向证明，回填 as-built 日期与 verification | T01 | pending |
+| T03 | 全量 smoke、文档检查、判级投影与 cross-provider 交叉审查 | T02 | pending |
+
+## T01：文档改动
+
+- **交付/范围**：按 spec 范围改 `01-基础设施-VM-Gitea-Runner.md`、`06-运维手册与踩坑集.md`、`README.md`。
+  as-built 表先写 `45m` 与「待读回」日期占位，T02 回填真实日期。
+- **blocked_by**：无。
+- **AC**：AC-1、AC-2、AC-3、AC-4、AC-5、AC-6。
+- **接口/约束**：见全局约束。
+- **验证**：`rg -n "20m|截到 20 分钟|345s" 01-基础设施-VM-Gitea-Runner.md 06-运维手册与踩坑集.md` 逐条复核残留是否属于历史叙述；
+  `bash codex/tests/smoke.sh`。
+- **Expected**：现行合同句里不再有 `20m` 作为当前值、不再有「截到 20 分钟」；历史叙述（#228、踩坑 25）保留原值；smoke 通过。
+- **停止条件**：smoke 的文档钉子要求改动范围外的文件；合同冲突。
+
+## T02：VM 应用后的读回与反向证明
+
+- **交付/范围**：负责人按 `01` §4.1 应用后，会话只读读回并写 verification、回填 as-built 日期；Issue 评论记录读回。
+- **blocked_by**：T01。
+- **AC**：AC-1（日期）、AC-7、AC-8。
+- **接口/约束**：读回只用 broker `orbstack.runner.status`、`orb -m gitea-ci systemctl show` 与负责人回传的 `sudo` 输出。
+- **验证**：`orbstack.runner.status`；`systemctl show act_runner -p ActiveEnterTimestamp -p ExecStart`；负责人回传 `sudo cat /opt/act-runner/config.yaml` 与 `sudo stat -c %y`。
+- **Expected**：配置 `timeout: 45m`、`capacity: 1`；重启时间晚于 mtime；runner `PASS`、active。不覆盖：一个超过 45m 的 job 被截断（不构造）。
+- **停止条件**：负责人尚未应用 → 状态 `BLOCKED_EXTERNAL`，不写读回；读回与预期不符 → 停下报告。
+
+## T03：闸门与交叉审查
+
+- **交付/范围**：全量 smoke、`check-change-documents`、`classify --apply/--verify`、Codex 只读交叉审查，结论写入 verification。
+- **blocked_by**：T02。
+- **AC**：AC-9。
+- **接口/约束**：交叉审查用 GPT Astra 6.2 high，经 Herdr 可见会话，空间「AISoftPlatform #457 审核」，审查固定候选 head。
+- **验证**：`bash codex/tests/smoke.sh`；`codex/tools/aisoft check-change-documents`；`codex/tools/aisoft classify --verify 457`。
+- **Expected**：smoke 退出 0；文档检查 PASS；两个维度 `projected`；审查 PASS 或发现已处置。
+- **停止条件**：同一根因连续三次失败；审查发现超出合同。
+
+## Expected touch points
+
+- T01：`01-基础设施-VM-Gitea-Runner.md`、`06-运维手册与踩坑集.md`、`README.md`。
+- T02/T03：本目录四份映射文档。
+
+## 数据库迁移
+
+无。
+
+## 测试与验收映射
+
+| Acceptance criterion | Verification command or review |
+|---|---|
+| AC-1 | diff review `01` §4.1；T02 读回日期 |
+| AC-2 | diff review `01` §4.1 对照 verification 的源码与 job 证据 |
+| AC-3 | diff review `01` §4.1 |
+| AC-4 | diff review `01` §4.1 命令；T02 负责人按它执行的回传 |
+| AC-5 | diff review `06`；对照 `origin/main` 踩坑最大编号 |
+| AC-6 | diff review README §8 |
+| AC-7 | T02 读回输出 |
+| AC-8 | verification 的改动前/后证据 |
+| AC-9 | T03 命令输出与交叉审查记录 |
+
+## 执行证据
+
+<!-- execution-evidence:start -->
+尚未执行。
+<!-- execution-evidence:end -->
+
+## 部署与回滚
+
+VM 配置改动不是应用部署，但需要回滚预案：把 `/opt/act-runner/config.yaml` 的 `timeout` 改回 `20m` 并重启 `act_runner`，
+重启前同样确认 `execution.child_count == 0`。命令写在 `01` §4.1，证据写在 verification。
