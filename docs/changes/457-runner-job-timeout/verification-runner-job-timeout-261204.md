@@ -95,7 +95,8 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 | 第一次重启（20:00:42）没有杀掉 job | PASS | task 3036 = LocalWMS run 2862 / job 3278（PR 516 前一提交 `9bfc676e`）于 20:00:16 结束，日志 `[checks] 全部通过 → 整体退出码 0`、`Job succeeded`，早于重启 26 秒 |
 | **第二次重启（20:01:36–37）杀掉了一个 job** | **FAIL（操作事故）** | journal：20:01:01 新主进程 1580803 领 task 3037；20:01:36 `Stopping`、20:01:37 `cancelled in progress jobs during shutdown`、新主进程 1582688。task 3037 = LocalWMS PR 516 head `3f747b7` 的 run 2863 / job 3279：36 秒，测试跑到 `test/zone-putaway-http.test.mjs`，日志末尾 `##[error]this step has been cancelled: Process completed with exit code -1.` / `Job succeeded` / `context canceled`，Gitea `conclusion: success`。**假绿**。20:0x 已通知 LocalWMS W2 调度会话与 #515 会话重跑 |
 | 当前生效状态（第二次重启后） | PASS | `ActiveEnterTimestamp=Fri 2026-12-04 20:01:37 CST`，`MainPID=1582688`，`NRestarts=0`；`cgroup.procs` 只有 1582688；`orbstack.runner.status` `child_count 0`；配置仍是 `timeout: 45m`（文件未再改） |
-| 配置文件 mtime、属主与权限（`sudo stat`） | 待负责人回传 | 须晚于改值前的 `2026-09-05 22:46:24.180971195 +0800`、早于重启时间；属主权限应仍为 `gitea-runner:gitea-runner 644` |
+| 负责人 `orb -m gitea-ci sudo stat -c '%y' /opt/act-runner/config.yaml`（改值后） | PASS | `2026-12-04 20:00:27.057224349 +0800`：晚于改值前 mtime，早于两次重启（20:00:42、20:01:37） |
+| 配置文件属主与权限 | 未直接读回（间接 PASS） | 未回传 `%U:%G %a`；间接证据：`act_runner` 以 `gitea-runner` 身份带 `-c` 启动后正常领取 task 3037，配置可读 |
 | `bash codex/tests/smoke.sh` | NOT RUN | 待 T03 |
 | `aisoft check-change-documents` | NOT RUN | 待 T03 |
 | `aisoft classify --verify 457` | NOT RUN | 待 T03 |
@@ -110,7 +111,7 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 | AC-4 | 待填写 | 待填写 |
 | AC-5 | 待填写 | 待填写 |
 | AC-6 | 待填写 | 待填写 |
-| AC-7 | 部分 | 配置 `45m`、重启时间、runner `PASS` 已读回；mtime 待回传 |
+| AC-7 | PASS | 配置 `45m`、mtime 20:00:27 早于重启 20:01:37、`ExecStart` 带 `-c`、runner `PASS`；属主权限只有间接证据 |
 | AC-8 | 部分 | 改动前一侧已记录；改动后一侧待读回 |
 | AC-9 | NOT RUN | 待 T03 |
 
