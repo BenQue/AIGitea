@@ -113,6 +113,9 @@ updated: 2026-12-04
   `_SYSTEMD_INVOCATION_ID`（VM 上试读可用）并给出读不到时的交叉核对；取消原因分开写（步骤退出码、deadline、Gitea 取消/关停）；
   verification 交叉审查表填入 R1/R2、AC-4 改为静态核对并注明现场只走了早期版本；`06` §1.0.2 区分 run 已结束与执行位已释放。
   P3：激活时间改用 `--timestamp=us`。全部接受，spec 只改措辞、AC 不变。
+- T03 交叉审查 R3（同一会话，HEAD `0a77bc9f`）：FAIL。P1：排空只等已领取的 task/job、记录并恢复 runner 维护前启用状态；
+  P2：改值步骤补第 0 步改值前快照；补 Gitea 主动取消的记法、假绿限定为关停；verification R1 行改为「处置见 R2」；
+  P3：`Wait()` 返回时机措辞。全部接受，AC 不变。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

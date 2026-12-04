@@ -155,10 +155,11 @@ runner 文档所述 Gitea 侧任务超时缺省为 3h（本机未回读，见本
 - 只要还有后代持有这条输出管道的写端，job 就结束不了，执行位一直被占。写端全部关闭后，runner 才把该步记为
   `this step has been cancelled: Process completed with exit code -1.`（`-1` 是被信号杀死的直接进程的退出码）。
   之后的记法按取消原因不同：时限到期时日志再记 `Job failed` 与 `context deadline exceeded`，Gitea 上 job 为失败；
-  Gitea 侧取消与 runner 关停的记法见下文「重启只做一次」。关掉或重定向了输出的后代可能在 job 结束后继续存活，
-  但不再占执行位；
+  在 Gitea 侧主动取消时，runner 收到服务端的取消结果后取消同一个 job context，步骤同样只杀直接进程、同样要等输出管道，
+  Gitea 可能先把 task 标成取消，runner 实际收尾在后；runner 关停的记法见下文「重启只做一次」（已观测到被记成 success）。
+  关掉或重定向了输出的后代可能在 job 结束后继续存活，但不再占执行位；
 - 持有写端且一直不关闭的后代（例如卡死），会让执行位一直被占。**`runner.timeout` 对这种 job 没有约束力**：
-  它只截断「直接进程一死、输出管道随即关闭」的 job，对其余 job 只是事后把结果记成失败。
+  它只截断「直接进程一死、输出管道随即关闭」的 job，对其余 job 只能等管道关闭后才给出结果。
 
 依据是上游源码（`gitea.com/gitea/runner`，tag `v1.0.7` = `f17b6b9`，`act/container/host_environment.go`
 的 `exec` 与 `act/container/util.go` 的 `getSysProcAttr`；tag `v1.0.8` 的进程树修复只覆盖 Windows）
@@ -215,24 +216,27 @@ cat /sys/fs/cgroup/system.slice/act_runner.service/cgroup.procs
 cgroup 里多出来的 PID 也可能属于正常步骤。Gitea 后台的 Idle 只按最近活动时间计算，也不能阻止下一次领取。
 
 **排空靠 Gitea 侧禁用 runner**：Gitea 1.26.4 的 Site Administration → Actions → Runners 可以禁用本机 runner，
-禁用后 Gitea 不再给它派新任务，已领取的 task 照常上报。重启前先禁用，等禁用前已领取的那个 task 收尾
-（它在 Gitea 上的 run 已结束，并且快照里没有步骤进程、`cgroup.procs` 只剩主进程），再重启；读回之后重新启用。
-禁用与启用是人在界面上的动作，没有 typed 操作。
+禁用后 Gitea 不再给它派新任务，已领取的 task 照常上报。重启前先记下本机 runner 当前是否已被禁用，再禁用它，
+然后只等**它已经领取的那个 task** 收尾：按快照里 `last_task` 的 task 号到 Gitea 核对对应 job 已结束（成功、失败、
+取消都算），并且快照里没有步骤进程、`cgroup.procs` 只剩主进程。同一 run 里还没被领取的 job 留在队列里，
+不要等整个 run 结束——runner 禁用期间它们领不到，恢复接单后才会跑。读回之后把 runner 恢复成维护前的状态
+（原本就禁用的保持禁用）。禁用与恢复是人在界面上的动作，没有 typed 操作。
 
 **改值与回滚**（负责人执行或批准；会话只给命令并只读回读）：
 
 ```bash
+# 0. 取一次执行位快照并记下（改值前证据，见上方回读命令）
 # 1. 改值；回滚时把 45m 与 20m 对调。只改文件不影响正在跑的 job，runner 只在启动时读配置
 sudo sed -i 's/^  timeout: 20m$/  timeout: 45m/' /opt/act-runner/config.yaml
 # sed 匹配不到也会正常退出：读回必须恰好是 capacity: 1 与新的 timeout，否则不要往下做
 sudo cat /opt/act-runner/config.yaml
-# 2. Gitea 后台禁用本机 runner，等禁用前已领取的 task 收尾（见上文「排空」）
+# 2. 记下本机 runner 维护前是否已禁用，再在 Gitea 后台禁用它，等它已领取的那个 task 收尾（见上文「排空」）
 # 3. 记下当前服务实例，供重启后核对
 systemctl show act_runner -p InvocationID --value
 # 4. 只重启一次
 sudo systemctl restart act_runner
 # 5. 跑上面的回读命令；orbstack.runner.status 为 PASS，service.active_state 为 active
-# 6. Gitea 后台重新启用本机 runner
+# 6. Gitea 后台把本机 runner 恢复成维护前的状态
 # 7. 按下文核对跨越重启窗口的 job
 ```
 
