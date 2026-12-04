@@ -98,6 +98,10 @@ updated: 2026-12-04
   在 `01` §4.1 回读/改值命令与 `06` §1.0.1/§1.0.2 增加读 `act_runner.service` 的 `cgroup.procs`（只剩主进程才算空闲），
   不改 broker（非范围），broker 侧按 cgroup 计数并入 README 未实施清单同一行。依据：broker.py `--ppid`、VM 只读读回
   `KillMode=control-group`、`cgroup.procs` 无需 sudo 可读。若判断错：多一条无害的只读检查。
+- T02 Ruling：负责人应用时 1 分钟内重启两次，第二次取消了 LocalWMS PR 516 的 job 3279，act_runner 把它记成 success（假绿）。
+  决定：立即通知 LocalWMS 调度会话与 #515 会话重跑；把「只重启一次、误重启后用 journal 核对并重跑」写进 `01` §4.1 改值步骤，
+  `06` 加踩坑 36，README 未实施清单同一行补这一缺陷。理由：它是本票改值步骤（AC-4）的直接风险，证据只在本次出现；
+  修复（runner 升级）仍属另立 Issue 的提议。若判断错：文档多一段告警，无运行影响。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

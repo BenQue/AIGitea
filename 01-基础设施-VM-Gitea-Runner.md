@@ -112,7 +112,7 @@ FROM = "<站点名> Gitea" <gitea@<站点域名>>   # 真实值见 VM 上的 app
 
 **as-built（`timeout` 于 2026-12-04 改为 `45m` 并读回，#457；其余同 2026-09-18 实测）**：
 `/opt/act-runner/config.yaml` **存在**（`gitea-runner:gitea-runner 644`，创建于 `2026-09-05 22:46:24 +0800`），
-内容只有 `runner` 段的两个键；`act_runner.service` 通过 drop-in 加载它，服务自 `2026-12-04 20:00:42 CST` 起以该配置运行：
+内容只有 `runner` 段的两个键；`act_runner.service` 通过 drop-in 加载它，服务自 `2026-12-04 20:01:37 CST` 起以该配置运行（应用时重启了两次，见下文「重启只做一次」）：
 
 | 项 | 当前生效值 | 来源 |
 |---|---|---|
@@ -215,6 +215,19 @@ sudo cat /opt/act-runner/config.yaml
 sudo systemctl restart act_runner
 # 4. 跑上面的回读命令；orbstack.runner.status 为 PASS，service.active_state 为 active
 ```
+
+**重启只做一次，而且只在空闲时做。** runner 关停时会取消正在跑的 job，act_runner v1.0.7 把这样被取消的 job
+在 Gitea 上记成 **success**：日志末尾是 `this step has been cancelled: Process completed with exit code -1.` 紧接着
+`Job succeeded`，required CI 显示为绿，实际测试没有跑完。2026-12-04 应用本节时多执行了一次重启，一个业务项目的
+PR job 在第 36 秒被取消并记成 success（#457 verification）。误重启之后，先用 journal 找出被取消的 task：
+
+```bash
+journalctl -u act_runner --since '<重启前几分钟>' --no-pager | grep -E 'task [0-9]+ repo is|cancelled in progress jobs'
+```
+
+再到对应仓库的 Gitea run 里核对；结束时间正好落在重启时刻、日志以 `exit code -1` 加 `Job succeeded` 收尾的，
+一律当作没跑过，通知该仓重跑。`cancelled in progress jobs during shutdown` 这条告警在 `shutdown_timeout: 0s` 下
+空闲时也可能出现，不能单凭它判断有没有 job 被取消。
 
 **Gitea 侧的第二道超时**：`/etc/gitea/app.ini` 的 `[actions]` 只有 `ENABLED = true`，
 没有 `[cron.cleanup_actions]` 段，因此 Gitea 1.26.4 的清理 cron 走它自己的内置默认

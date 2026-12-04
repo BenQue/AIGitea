@@ -92,7 +92,9 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 | 负责人 `sudo systemctl restart act_runner` | PASS | 由下一行读回证明 |
 | `orb -m gitea-ci systemctl show act_runner -p MainPID -p ActiveState -p SubState -p ActiveEnterTimestamp -p ExecStart` | PASS | `ActiveEnterTimestamp=Fri 2026-12-04 20:00:42 CST`；`MainPID=1580803`；`active/running`；`ExecStart` 仍为 `act_runner daemon -c /opt/act-runner/config.yaml` |
 | broker `orbstack.runner.status`（重启后） | PASS | `status PASS`，`service.active_state active`，`main_pid 1580803`；重启后 20:01:01 +0800 领取 LocalWMS task 3037 |
-| 重启没有杀掉 job | PASS | 重启前后 `last_task` 都是 3036 且之后才领 3037：重启窗口内没有在跑的 task |
+| 第一次重启（20:00:42）没有杀掉 job | PASS | task 3036 = LocalWMS run 2862 / job 3278（PR 516 前一提交 `9bfc676e`）于 20:00:16 结束，日志 `[checks] 全部通过 → 整体退出码 0`、`Job succeeded`，早于重启 26 秒 |
+| **第二次重启（20:01:36–37）杀掉了一个 job** | **FAIL（操作事故）** | journal：20:01:01 新主进程 1580803 领 task 3037；20:01:36 `Stopping`、20:01:37 `cancelled in progress jobs during shutdown`、新主进程 1582688。task 3037 = LocalWMS PR 516 head `3f747b7` 的 run 2863 / job 3279：36 秒，测试跑到 `test/zone-putaway-http.test.mjs`，日志末尾 `##[error]this step has been cancelled: Process completed with exit code -1.` / `Job succeeded` / `context canceled`，Gitea `conclusion: success`。**假绿**。20:0x 已通知 LocalWMS W2 调度会话与 #515 会话重跑 |
+| 当前生效状态（第二次重启后） | PASS | `ActiveEnterTimestamp=Fri 2026-12-04 20:01:37 CST`，`MainPID=1582688`，`NRestarts=0`；`cgroup.procs` 只有 1582688；`orbstack.runner.status` `child_count 0`；配置仍是 `timeout: 45m`（文件未再改） |
 | 配置文件 mtime、属主与权限（`sudo stat`） | 待负责人回传 | 须晚于改值前的 `2026-09-05 22:46:24.180971195 +0800`、早于重启时间；属主权限应仍为 `gitea-runner:gitea-runner 644` |
 | `bash codex/tests/smoke.sh` | NOT RUN | 待 T03 |
 | `aisoft check-change-documents` | NOT RUN | 待 T03 |
@@ -122,3 +124,4 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 
 - Linux host executor 到点不终止进程树：本票只文档化，不修复；修复建议另立 Issue（待负责人决定）。
 - 不构造「超过 45m 被截断」的 job：那会占住全平台唯一执行位 45 分钟以上。
+- 应用时多执行了一次重启，导致 LocalWMS PR 516 一个 job 假绿（见上表）。已据此在 `01` §4.1 写明「只重启一次」与误重启后的核对办法，`06` 加踩坑 36，README 未实施清单同一行补上「关停取消被记成 success」。修复属上游/另立 Issue，本票不做。
