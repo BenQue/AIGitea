@@ -80,7 +80,7 @@ to avoid hang (#1011)」）加了 `cmd.Cancel` 杀进程树与 `cmd.WaitDelay = 
 
 与 live 日志逐条对得上：到点后测试进程（直接进程的后代）照常输出 4 分钟；`with-test-postgres` 的
 teardown 正常执行，说明包装脚本没有被杀；所有持有管道的进程退出后 `Wait()` 才返回，退出码 `-1`。
-#228 记录的 task 821 在默认 3h 时限下阻塞 4h19m，是同一机制下「后代不退出则无上界」的既有实例。
+#228 记录的 task 821 在默认 3h 时限下阻塞 4h19m，与这一机制相容（当时没有记录是谁持有输出管道）。
 
 ## 执行结果
 
@@ -109,7 +109,7 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 | AC-1 | PASS | `01` §4.1 as-built 表与配置全文为 `45m`、读回日期 2026-12-04；「为什么是 `45m`」段（diff review，交叉审查 R1 已核） |
 | AC-2 | PASS | `01` §4.1「到点时实际发生什么」段；旧句「截到 20 分钟」已删；依据见上文源码表与 job 3269 |
 | AC-3 | PASS | `01` §4.1「共用执行位的最坏占用」三档表与排队段 |
-| AC-4 | PASS | `01` §4.1 回读、改值、回滚命令，快照局限说明，重启后核对；负责人按它执行的回传见上表 |
+| AC-4 | PASS（静态） | `01` §4.1 回读、改值、回滚命令，快照局限，Gitea 禁用排空，按旧实例 ID 的重启后核对。现场只按当时的早期版本做了改值与重启（见上表，未先禁用 runner、重启了两次）；排空与重启后核对的新步骤只做了静态核对与命令试读（`--timestamp=us`、`_SYSTEMD_INVOCATION_ID` 在 VM 上无 sudo 可读），未在一次真实重启中走完 |
 | AC-5 | PASS | `06` §1.0.1 阈值改引 `01` §4.1 实测、例外段；§1.0.2 归属核对与按进程组清理；踩坑 35、36（`origin/main` 最大编号 34） |
 | AC-6 | PASS | README「未实施清单」新增一行，承载「无」，指向 `01` §4.1 与 `06`「CI 停滞判定」 |
 | AC-7 | PASS | 配置 `45m`、mtime 20:00:27 早于重启 20:00:42/20:01:37、`ExecStart` 带 `-c`、runner `PASS`；Issue 评论 http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/457#issuecomment-22423 。属主权限未读回（上表 NOT RUN） |
@@ -120,7 +120,8 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
-| 1 | Claude（Opus 5.5 high） | Codex（GPT Astra 6.2 high） | 待填写 | NOT RUN | 待填写 |
+| 1 | Claude（Opus 5.5 high） | Codex（`gpt-6.2-astra`，`model_reasoning_effort=high`，只读沙箱；Herdr 空间「AISoftPlatform #457 审核」terminal t15k，状态栏读回 GPT-6.2-Astra high） | `41ddd5b6661989a69100c1c3752a20e6ce75bfc7` | FAIL | P1×2（快照当空闲证明；进程组清理缺归属核对）、P2×5、P3×1，全部接受并在 `c703dc9d` 修复，明细见 plan 执行证据 |
+| 2 | 同上 | 同上（同一会话） | `c703dc9d35ad28d75c96d69eaacb92243a395c97` | FAIL | R1-2、R1-6 已解决；P1：Gitea 1.26.4 可禁用 runner，「没有排空手段」写错；P2：无上界措辞未统一、journal 核对未绑定服务实例、取消原因混写、本表与 AC 记录矛盾；P3：激活时间精度。全部接受并修复，见 plan |
 
 ## 遗留风险与未完成项
 

@@ -56,7 +56,7 @@ gitea-ci 上实例级 act_runner 的 `runner.timeout` 是 `20m`（#228）。一�
 所以到点后：
 
 - 后代进程不受影响，照常运行；
-- 持有输出管道写端的后代全部退出（或关闭输出）后 job 才被记为 cancelled，退出码 `-1`（被信号杀死的直接进程）；
+- 持有输出管道写端的后代全部退出（或关闭输出）后，该步才被记为 cancelled，退出码 `-1` 是被信号杀死的直接进程；时限到期时 job 随后记为失败（`context deadline exceeded`）；
 - 持有写端的后代如果卡死不退出，执行位被无限期占住，`runner.timeout` 不提供任何上界。
 
 上游 v1.0.8 的修复（`cmd.Cancel` 杀进程树 + `WaitDelay`）只覆盖 Windows。

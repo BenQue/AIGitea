@@ -153,9 +153,11 @@ runner 文档所述 Gitea 侧任务超时缺省为 3h（本机未回读，见本
 
 - 后代进程（测试进程、包装脚本、临时数据库等）不受取消影响，照常运行；
 - 只要还有后代持有这条输出管道的写端，job 就结束不了，执行位一直被占。写端全部关闭后，runner 才把该步记为
-  `this step has been cancelled: Process completed with exit code -1.`，job 记为 `context deadline exceeded`。
-  关掉或重定向了输出的后代可能在 job 结束后继续存活，但不再占执行位；
-- 持有写端的后代卡死不退出时，执行位一直被占。**`runner.timeout` 对这种 job 没有约束力**：
+  `this step has been cancelled: Process completed with exit code -1.`（`-1` 是被信号杀死的直接进程的退出码）。
+  之后的记法按取消原因不同：时限到期时日志再记 `Job failed` 与 `context deadline exceeded`，Gitea 上 job 为失败；
+  Gitea 侧取消与 runner 关停的记法见下文「重启只做一次」。关掉或重定向了输出的后代可能在 job 结束后继续存活，
+  但不再占执行位；
+- 持有写端且一直不关闭的后代（例如卡死），会让执行位一直被占。**`runner.timeout` 对这种 job 没有约束力**：
   它只截断「直接进程一死、输出管道随即关闭」的 job，对其余 job 只是事后把结果记成失败。
 
 依据是上游源码（`gitea.com/gitea/runner`，tag `v1.0.7` = `f17b6b9`，`act/container/host_environment.go`
@@ -174,11 +176,11 @@ teardown 13:30:27 完成，13:30:28 才记为取消。逐行引用见 #457 的 v
 | job 的情形 | 执行位最多被占多久 |
 |---|---|
 | 在时限内结束 | 它的实际耗时，不超过 `45m` |
-| 到点后后代仍在运行、但会自然退出 | `45m` ＋ 后代的剩余运行时间（2026-12-03 实例多占约 6 分钟） |
-| 后代卡死 | 无上界，直到人按 `06` §1.0.2 处置 |
+| 到点后仍有后代持有输出管道写端、但会自然退出或关闭输出 | `45m` ＋ 到那时为止的剩余时间（2026-12-03 实例多占约 6 分钟） |
+| 到点后有后代持有输出管道写端且一直不关闭（例如卡死） | 无上界，直到人按 `06` §1.0.2 处置 |
 
-其他仓的 job 在队列里要等「排在前面的各 job 实际占用之和」，每个 job 的占用按上表；前面只要有一个 job 的后代卡死，
-就没有有限上界。例如一个业务项目的 PR run 与 `main` push run 先后入队、各自在时限内结束，排在后面的平台仓
+其他仓的 job 在队列里要等「排在前面的各 job 剩余实际占用之和」，每个 job 的占用按上表；前面只要有一个 job 落在
+第三档，就没有有限上界。例如一个业务项目的 PR run 与 `main` push run 先后入队、各自在时限内结束，排在后面的平台仓
 1 分钟 CI 最坏要等约 90 分钟。
 
 **CI 实测量级**（`gitea.actions.run.read`，2026-09-05，只统计 `success` run）：
@@ -199,8 +201,8 @@ teardown 13:30:27 完成，13:30:28 才记为取消。逐行引用见 #457 的 v
 sudo cat /opt/act-runner/config.yaml
 sudo stat -c '%U:%G %a %y' /opt/act-runner/config.yaml
 systemctl show act_runner -p ExecStart | grep -o ' -c [^ ]*'
-# 必须晚于上面的 mtime，否则新值还没有生效
-systemctl show act_runner -p ActiveEnterTimestamp
+# 必须晚于上面的 mtime，否则新值还没有生效；--timestamp=us 给出微秒，同一秒内也能比较
+systemctl show --timestamp=us act_runner -p ActiveEnterTimestamp
 # 执行位快照（重启前用；重启会杀掉整个 cgroup，KillMode=control-group）
 /usr/local/libexec/aisoft/host-access-broker --project aisoft-platform --operation orbstack.runner.status
 # 期望 execution.child_count == 0，并记下 last_task；它只数直接子进程，到点后的残留看不到，所以再读 cgroup（无需 sudo）：
@@ -208,40 +210,48 @@ cat /sys/fs/cgroup/system.slice/act_runner.service/cgroup.procs
 # 期望只有主进程一个 PID
 ```
 
-**这两项只是快照，不能证明执行位空闲。** runner 在领取 task 之前就占住执行位，要等 job 上报完才释放；
+**这两项只是快照，不能证明执行位空闲。** runner 在领取 task 之前就占住执行位，要等本地任务函数返回、结果上报完才释放；
 准备 workflow、步骤之间、上报结果时都可能一个步骤进程也没有，采样之后也随时可能领到新 task。反过来，
-cgroup 里多出来的 PID 也可能属于正常步骤。`shutdown_timeout: 0s` 下 act_runner 没有「停止接单、等在途 job 跑完」
-的排空手段，所以重启总有竞态：紧接重启前再取一次快照，并在 Gitea 后台 Actions → Runners 看到本机 runner 为 Idle；
-重启之后不论快照如何，都按下文核对跨越重启窗口的 job。
+cgroup 里多出来的 PID 也可能属于正常步骤。Gitea 后台的 Idle 只按最近活动时间计算，也不能阻止下一次领取。
+
+**排空靠 Gitea 侧禁用 runner**：Gitea 1.26.4 的 Site Administration → Actions → Runners 可以禁用本机 runner，
+禁用后 Gitea 不再给它派新任务，已领取的 task 照常上报。重启前先禁用，等禁用前已领取的那个 task 收尾
+（它在 Gitea 上的 run 已结束，并且快照里没有步骤进程、`cgroup.procs` 只剩主进程），再重启；读回之后重新启用。
+禁用与启用是人在界面上的动作，没有 typed 操作。
 
 **改值与回滚**（负责人执行或批准；会话只给命令并只读回读）：
 
 ```bash
-# 1. 取执行位快照（见上方回读命令与说明）
-# 2. 改值；回滚时把 45m 与 20m 对调
+# 1. 改值；回滚时把 45m 与 20m 对调。只改文件不影响正在跑的 job，runner 只在启动时读配置
 sudo sed -i 's/^  timeout: 20m$/  timeout: 45m/' /opt/act-runner/config.yaml
-# sed 匹配不到也会正常退出：读回必须恰好是 capacity: 1 与新的 timeout，否则不要重启
+# sed 匹配不到也会正常退出：读回必须恰好是 capacity: 1 与新的 timeout，否则不要往下做
 sudo cat /opt/act-runner/config.yaml
-# 3. 紧接重启前再取一次快照，然后只重启一次
+# 2. Gitea 后台禁用本机 runner，等禁用前已领取的 task 收尾（见上文「排空」）
+# 3. 记下当前服务实例，供重启后核对
+systemctl show act_runner -p InvocationID --value
+# 4. 只重启一次
 sudo systemctl restart act_runner
-# 4. 跑上面的回读命令；orbstack.runner.status 为 PASS，service.active_state 为 active
-# 5. 按下文核对跨越重启窗口的 job
+# 5. 跑上面的回读命令；orbstack.runner.status 为 PASS，service.active_state 为 active
+# 6. Gitea 后台重新启用本机 runner
+# 7. 按下文核对跨越重启窗口的 job
 ```
 
 **重启只做一次。** runner 关停时会取消正在跑的 job；act_runner v1.0.7 可能把这样被取消的 job 在 Gitea 上记成
-**success**：日志末尾是 `this step has been cancelled: Process completed with exit code -1.` 紧接着 `Job succeeded`，
-required CI 显示为绿，实际测试没有跑完（runner 在结果未定时本应记 failure，但实际出现过 success）。
-2026-12-04 应用本节时多执行了一次重启，一个业务项目的 PR job 在第 36 秒被取消并记成 success（#457 verification）。
+**success**：日志末尾是 `this step has been cancelled: Process completed with exit code -1.` 紧接着 `Job succeeded`
+与 `context canceled`，required CI 显示为绿，实际测试没有跑完（runner 在结果未定时本应记 failure，但实际出现过 success）。
+2026-12-04 应用本节时没有先禁用 runner，又多执行了一次重启，一个业务项目的 PR job 在第 36 秒被取消并记成 success
+（#457 verification）。
 
-每次重启之后，找出跨越重启窗口的 job。上一个服务实例最后一次领取 task 的日志行可能远早于重启时刻，
-不能只看重启前几分钟（读系统 journal 需要 `systemd-journal`/`adm` 组或 sudo）：
+每次重启之后，找出被重启打断的 job。用第 3 步记下的旧实例 ID 读它领取过的最后一个 task（读系统 journal 需要
+`systemd-journal`/`adm` 组或 sudo）：
 
 ```bash
-journalctl -u act_runner --until '<重启时刻>' -n 500 --no-pager | grep -E 'task [0-9]+ repo is' | tail -1
+journalctl _SYSTEMD_INVOCATION_ID=<旧实例 ID> --no-pager | grep -E 'task [0-9]+ repo is' | tail -1
 ```
 
-到该仓的 Gitea run 里核对这个 task：执行时间与重启窗口重叠的，看日志里有没有测试完成标记和正常收尾；
-以 `exit code -1` 后接 `Job succeeded` 收尾、或没有完成标记的，一律当作没跑过，通知该仓重跑。
+读不到时，用重启前快照里的 `last_task` 和该仓 Gitea 上执行时间与重启窗口重叠的 run 交叉核对。
+对这样的 run 看日志里有没有测试完成标记和正常收尾；以 `exit code -1` 后接 `Job succeeded` 收尾、或没有完成标记的，
+一律当作没跑过，通知该仓重跑。
 `cancelled in progress jobs during shutdown` 这条告警不带 task 号，在 `shutdown_timeout: 0s` 下空闲时也可能出现，
 不能单凭它判断有没有 job 被取消。
 

@@ -107,6 +107,12 @@ updated: 2026-12-04
   按进程组清理前核对归属（`06` §1.0.2）；管道等待措辞收窄、#228 改为「相容」（`01`、踩坑 35、spec）；排队举例写明条件；
   重启后 journal 核对改为读上一实例最后领取、注明 journal 权限、措辞改「可能记成 success」；broker 用完整路径、sed 零匹配提示；
   verification 时间、属主权限 NOT RUN、AC 表与 Issue 评论定位；源码表补 run_context.go 与 ExitError 措辞、443 行。spec 只改措辞，AC 不变。
+- T03 交叉审查 R2（同一会话，HEAD `c703dc9d`）：FAIL。P1：Gitea 1.26.4 可禁用 runner（已核上游 `models/actions/runner.go` `IsDisabled`、
+  `routers/api/actions/runner/runner.go` 派任务前重读、VM `gitea --version` 1.26.4），改为先禁用排空再重启、读回后启用；
+  P2：无上界统一为「持有输出管道写端且一直不关闭」（`01` 三档表与排队段、README）、#228 统一为「相容」；journal 核对改按旧实例
+  `_SYSTEMD_INVOCATION_ID`（VM 上试读可用）并给出读不到时的交叉核对；取消原因分开写（步骤退出码、deadline、Gitea 取消/关停）；
+  verification 交叉审查表填入 R1/R2、AC-4 改为静态核对并注明现场只走了早期版本；`06` §1.0.2 区分 run 已结束与执行位已释放。
+  P3：激活时间改用 `--timestamp=us`。全部接受，spec 只改措辞、AC 不变。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
