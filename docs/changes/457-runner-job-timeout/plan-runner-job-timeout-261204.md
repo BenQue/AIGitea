@@ -116,6 +116,8 @@ updated: 2026-12-04
 - T03 交叉审查 R3（同一会话，HEAD `0a77bc9f`）：FAIL。P1：排空只等已领取的 task/job、记录并恢复 runner 维护前启用状态；
   P2：改值步骤补第 0 步改值前快照；补 Gitea 主动取消的记法、假绿限定为关停；verification R1 行改为「处置见 R2」；
   P3：`Wait()` 返回时机措辞。全部接受，AC 不变。
+- T03 交叉审查 R4（同一会话，HEAD `b3290df6`）：FAIL。P1：禁用生效后从 Gitea runner 详情页核对最新分配的 task，不用旧 `last_task`
+  （broker 认的领取日志晚于实际领取）；P3：AC-4 快照执行者分开写。全部接受，AC 不变。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

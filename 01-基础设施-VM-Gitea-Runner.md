@@ -217,8 +217,10 @@ cgroup 里多出来的 PID 也可能属于正常步骤。Gitea 后台的 Idle �
 
 **排空靠 Gitea 侧禁用 runner**：Gitea 1.26.4 的 Site Administration → Actions → Runners 可以禁用本机 runner，
 禁用后 Gitea 不再给它派新任务，已领取的 task 照常上报。重启前先记下本机 runner 当前是否已被禁用，再禁用它，
-然后只等**它已经领取的那个 task** 收尾：按快照里 `last_task` 的 task 号到 Gitea 核对对应 job 已结束（成功、失败、
-取消都算），并且快照里没有步骤进程、`cgroup.procs` 只剩主进程。同一 run 里还没被领取的 job 留在队列里，
+然后只等**它已经领取的那个 task** 收尾。禁用生效之后，刷新 Gitea 后台该 runner 的详情页，看它的任务列表里
+最新分配的 task/job，核对它已结束（成功、失败、取消都算）；再取一次本地快照，确认没有步骤进程、`cgroup.procs`
+只剩主进程。不要用第 0 步快照里的 `last_task` 判断：改值期间 runner 可能已经领到新 task，而 broker 认的那行领取日志
+要等 runner 解析完 workflow 才打出来。服务端的最新任务与本地快照对不上时，暂停重启，先查清楚。同一 run 里还没被领取的 job 留在队列里，
 不要等整个 run 结束——runner 禁用期间它们领不到，恢复接单后才会跑。读回之后把 runner 恢复成维护前的状态
 （原本就禁用的保持禁用）。禁用与恢复是人在界面上的动作，没有 typed 操作。
 
@@ -230,7 +232,8 @@ cgroup 里多出来的 PID 也可能属于正常步骤。Gitea 后台的 Idle �
 sudo sed -i 's/^  timeout: 20m$/  timeout: 45m/' /opt/act-runner/config.yaml
 # sed 匹配不到也会正常退出：读回必须恰好是 capacity: 1 与新的 timeout，否则不要往下做
 sudo cat /opt/act-runner/config.yaml
-# 2. 记下本机 runner 维护前是否已禁用，再在 Gitea 后台禁用它，等它已领取的那个 task 收尾（见上文「排空」）
+# 2. 记下本机 runner 维护前是否已禁用，再在 Gitea 后台禁用它；在 runner 详情页核对最新分配的 task 已结束，
+#    再取一次本地快照（见上文「排空」）
 # 3. 记下当前服务实例，供重启后核对
 systemctl show act_runner -p InvocationID --value
 # 4. 只重启一次
