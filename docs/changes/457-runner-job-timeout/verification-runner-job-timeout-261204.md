@@ -35,6 +35,7 @@ updated: 2026-12-04
 | `orb -m gitea-ci systemctl show act_runner -p ExecStart -p ActiveEnterTimestamp -p MainPID` | PASS | `ExecStart` 含 `daemon -c /opt/act-runner/config.yaml`；`ActiveEnterTimestamp=Mon 2026-11-23 00:28:07 CST`；`MainPID=528` |
 | `ls -l /etc/systemd/system/act_runner.service.d/` | PASS | `10-config.conf`，`root root`，`Sep 5 22:46`，与 `01` §4.1 记录一致 |
 | `cat /opt/act-runner/config.yaml`（会话身份，无 sudo） | 不可读 | `Permission denied`：会话读不到配置原文，原文读回须负责人 `sudo` |
+| 负责人执行 `orb -m gitea-ci sudo cat /opt/act-runner/config.yaml`（2026-12-04，改值前） | PASS | `runner:` / `capacity: 1` / `timeout: 20m`，与 `01` §4.1 旧 as-built 一致 |
 | broker `orbstack.runner.status` | PASS | `execution.child_count 0`、`service.active_state active`、`main_pid 528` |
 
 ### 20m 时限下被截断的 job（反向证明的「改动前」一侧）
