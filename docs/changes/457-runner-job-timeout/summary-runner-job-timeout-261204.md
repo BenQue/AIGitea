@@ -30,9 +30,9 @@ route:
   review: cross-provider
   confirm: 2
 confidence: high
-override_reason: 'effort 一格由路由表 R3 的 max 改为 high，原因是负责人指定本票会话型号 Opus 5.5、推理强度 high；会话元数据读回 model claude-opus-5-5、effort high。其余各格不变。'
+override_reason: '负责人 2026-12-04 在本会话回复「批准，开始实现」，批准合同并启动实施。effort 一格由路由表 R3 的 max 改为 high，原因是负责人指定本票会话型号 Opus 5.5、推理强度 high；会话元数据读回 model claude-opus-5-5、effort high。其余各格不变。'
 depends_on: []
-status: analyzed
+status: approved
 branch: change/457-runner-job-timeout
 pr_url:
 created: 2026-12-04
@@ -61,7 +61,7 @@ required_docs:
   - plan
   - verification
 confidence: high
-override_reason: 'effort 一格由路由表 R3 的 max 改为 high，原因是负责人指定本票会话型号 Opus 5.5、推理强度 high；会话元数据读回 model claude-opus-5-5、effort high。其余各格不变。'
+override_reason: '负责人 2026-12-04 在本会话回复「批准，开始实现」，批准合同并启动实施。effort 一格由路由表 R3 的 max 改为 high，原因是负责人指定本票会话型号 Opus 5.5、推理强度 high；会话元数据读回 model claude-opus-5-5、effort high。其余各格不变。'
 ```
 
 ### 判级证据
