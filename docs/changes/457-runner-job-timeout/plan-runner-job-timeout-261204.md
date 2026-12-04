@@ -29,7 +29,7 @@ updated: 2026-12-04
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | `01` §4.1/§4.3、`06` §1.0.1/§1.0.2/踩坑、README §8 的文档改动 | - | pending |
+| T01 | `01` §4.1/§4.3、`06` §1.0.1/§1.0.2/踩坑、README §8 的文档改动 | - | done |
 | T02 | 负责人应用 `45m` 后的读回与反向证明，回填 as-built 日期与 verification | T01 | pending |
 | T03 | 全量 smoke、文档检查、判级投影与 cross-provider 交叉审查 | T02 | pending |
 
@@ -91,7 +91,13 @@ updated: 2026-12-04
 ## 执行证据
 
 <!-- execution-evidence:start -->
-尚未执行。
+- T01：provider claude，入口 `executing-plans`，会话读回 model claude-opus-5-5、effort high；`aisoft prepare-ticket 457 T01 --provider claude`
+  回执 `ticket_base` = `1619a1510c81dc1e01afc2ffe3e647a7537811a9`；提交 `af2f37cf`。
+- T01 Ruling：实现中发现 broker `orbstack.runner.status` 用 `ps --ppid <main_pid>` 只数直接子进程，到点后直接进程已被回收、
+  残留进程挂到 `PID 1`，`child_count` 会读成 0 而执行位仍被占。spec 的空闲前提（`child_count == 0`）因此不充分；
+  在 `01` §4.1 回读/改值命令与 `06` §1.0.1/§1.0.2 增加读 `act_runner.service` 的 `cgroup.procs`（只剩主进程才算空闲），
+  不改 broker（非范围），broker 侧按 cgroup 计数并入 README 未实施清单同一行。依据：broker.py `--ppid`、VM 只读读回
+  `KillMode=control-group`、`cgroup.procs` 无需 sudo 可读。若判断错：多一条无害的只读检查。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
