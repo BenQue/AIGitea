@@ -110,13 +110,13 @@ FROM = "<站点名> Gitea" <gitea@<站点域名>>   # 真实值见 VM 上的 app
 
 ### 4.1 per-job 超时与并发（as-built）
 
-**as-built（2026-09-18 实测）**：`/opt/act-runner/config.yaml` **存在**
-（`gitea-runner:gitea-runner 644`，创建于 `2026-09-05 22:46:24 +0800`），内容只有 `runner` 段的两个键；
-`act_runner.service` 通过 drop-in 加载它，服务自 `2026-09-15 20:38:48 CST` 起以该配置运行：
+**as-built（`timeout` 于 T02_READBACK_DATE 改为 `45m` 并读回，#457；其余同 2026-09-18 实测）**：
+`/opt/act-runner/config.yaml` **存在**（`gitea-runner:gitea-runner 644`，创建于 `2026-09-05 22:46:24 +0800`），
+内容只有 `runner` 段的两个键；`act_runner.service` 通过 drop-in 加载它，服务自 T02_RESTART_TIME 起以该配置运行：
 
 | 项 | 当前生效值 | 来源 |
 |---|---|---|
-| `runner.timeout`（per-job 超时） | `20m` | `/opt/act-runner/config.yaml` |
+| `runner.timeout`（per-job 超时） | `45m` | `/opt/act-runner/config.yaml` |
 | `runner.capacity`（并发） | `1` | `/opt/act-runner/config.yaml` |
 | `runner.shutdown_timeout` | `0s` | 内置默认，配置文件未声明 |
 
@@ -124,7 +124,7 @@ FROM = "<站点名> Gitea" <gitea@<站点域名>>   # 真实值见 VM 上的 app
 # /opt/act-runner/config.yaml 全文
 runner:
   capacity: 1
-  timeout: 20m
+  timeout: 45m
 ```
 
 **`-c` 的实际应用方式是 drop-in，不是 `systemctl edit --full`**。下面这段是主机上的真实状态：
@@ -139,12 +139,45 @@ ExecStart=/usr/local/bin/act_runner daemon -c /opt/act-runner/config.yaml
 base unit 的 `ExecStart` 仍是不带 `-c` 的原样，drop-in 先清空再重设——这是 systemd 覆盖单值
 指令的标准写法，改回去只需删掉这个 drop-in 文件并 `daemon-reload`。
 
-**为什么是 `20m`**：全平台最长合法 run 是 345s，20 分钟是它的 3.5 倍、最慢项目 p90 的 4.5 倍，
-冷缓存或弱网构建仍有余量；同时把一次停滞的代价截到 20 分钟。
-实例级 runner ＋ `capacity: 1` 意味着任何一个仓库的任何一个 job 都独占唯一执行位，
-这也是**为什么工具链必须预装、不能在 job 内现装**（见 §4.3）。
+**为什么是 `45m`**：一个业务项目的全量测试步骤在 2026-12-03 已到 1019–1543s，完整 job 最长约 26 分钟；
+在此前的 `20m` 下，它的 required CI 在测试全部通过后被截断，`main` 的 push run 也红了。
+`45m` 约为 26 分钟的 1.7 倍，能再容纳一次约 50% 的耗时增长（同一份代码的空提交重跑也差约 9%）。
+上界取不到 1 小时：执行位全平台只有一个，更大的值换不来更多容纳能力，只放大排队代价（见下文「最坏占用」）。
+runner 文档所述 Gitea 侧任务超时缺省为 3h（本机未回读，见本节末），`45m` 不会先被它截断。
+此前的 `20m`（#228）依据是当时全平台最长合法 run 345s。
 
-**三仓 CI 实测量级**（`gitea.actions.run.read`，2026-09-05，只统计 `success` run）：
+**到点时实际发生什么（Linux host executor，act_runner v1.0.7）**：时限从领取 job 起算、覆盖整个 job。
+到点时 runner 只对当前步骤的**直接进程**发 SIGKILL；步骤虽以 `Setpgid` 自成进程组，取消时并不按组杀。
+步骤的输出是 runner 侧的管道，等待它关闭没有上限，所以：
+
+- 仍持有该管道的后代进程（测试进程、包装脚本、临时数据库等）不受影响，照常运行、照常写日志；
+- 它们全部退出后，runner 才把该步记为 `this step has been cancelled: Process completed with exit code -1.`，
+  job 记为 `context deadline exceeded`；
+- 后代进程卡死不退出时，job 永远结束不了，执行位一直被占住。**`runner.timeout` 对卡死的 job 没有约束力**，
+  它只截断「直接进程一死、后代也随之退出」的 job，对其余 job 只是事后把结果记成失败。
+
+依据是上游源码（`gitea.com/gitea/runner`，tag `v1.0.7` = `f17b6b9`，`act/container/host_environment.go`
+的 `exec` 与 `act/container/util.go` 的 `getSysProcAttr`；tag `v1.0.8` 的进程树修复只覆盖 Windows）
+和 live job：2026-12-03 一个业务项目的 job 13:04:32 领取，20m 到点后测试又输出了 4 分钟，13:30:28 才记为取消。
+逐行引用见 #457 的 verification。#228 记录的 task 821 在当时生效的默认 3h 下阻塞 4h19m，是同一机制。
+到点之后直接进程已被回收，残留进程挂到 `PID 1` 上，`orbstack.runner.status` 的 `child_count` 会读成 `0`，
+但它们仍在 `act_runner.service` 的 cgroup 里，执行位仍被占。停滞检测见 `06` §1.0.1（含这一例外），
+处置见 `06` §1.0.2（按进程组清理）；修复列在 README「未实施清单」。
+
+**共用执行位的最坏占用**：实例级 runner ＋ `capacity: 1` 意味着任何一个仓库的任何一个 job 都独占唯一执行位，
+这也是**为什么工具链必须预装、不能在 job 内现装**（见 §4.3）。单个 job 对执行位的占用按它的结束方式分三档：
+
+| job 的情形 | 执行位最多被占多久 |
+|---|---|
+| 在时限内结束 | 它的实际耗时，不超过 `45m` |
+| 到点后后代仍在运行、但会自然退出 | `45m` ＋ 后代的剩余运行时间（2026-12-03 实例多占约 6 分钟） |
+| 后代卡死 | 无上界，直到人按 `06` §1.0.2 处置 |
+
+其他仓的 job 在队列里最多要等「排在前面的 job 数 × 上表的占用」。例如一个业务项目的 PR run 与 `main`
+push run 先后入队，排在后面的平台仓 1 分钟 CI 最坏要等约 90 分钟；`20m` 时同样的排队约 40 分钟，
+但那两个 job 都会被截断、重跑，总等待并不更短。
+
+**CI 实测量级**（`gitea.actions.run.read`，2026-09-05，只统计 `success` run）：
 
 | 仓库 | 样本 | 最短 | 中位 | p90 | 最长 |
 |---|---|---|---|---|---|
@@ -152,15 +185,35 @@ base unit 的 `ExecStart` 仍是不带 `-c` 的原样，drop-in 先清空再重�
 | 业务项目 A | 26 | 61s | 66s | 127s | 345s |
 | 业务项目 B | 22 | 236s | 259s | 269s | 296s |
 
-**回读命令**：
+2026-12-03 另有一个业务项目的 required CI（#457，job 级）：两个成功的 job 17m10s、19m08s；被 `20m` 截断的三个 job
+测试步骤 1246–1543s，完整 job 约 21–26 分钟。判断该仓是否停滞时按这一量级，不按上表。
+
+**回读命令**（VM 内执行；在 Mac 上加 `orb -m gitea-ci` 前缀，broker 调用在 Mac 上执行）：
 
 ```bash
 # 配置与生效值
 sudo cat /opt/act-runner/config.yaml
+sudo stat -c '%y' /opt/act-runner/config.yaml
 systemctl show act_runner -p ExecStart | grep -o ' -c [^ ]*'
-# 改动前先确认 runner 空闲——重启会杀掉正在跑的 job
+# 必须晚于上面的 mtime，否则新值还没有生效
+systemctl show act_runner -p ActiveEnterTimestamp
+# 改动前先确认 runner 空闲——重启会杀掉正在跑的 job（KillMode=control-group，整个 cgroup 一起杀）
 host-access-broker --project aisoft-platform --operation orbstack.runner.status
-# 期望 execution.child_count == 0
+# 期望 execution.child_count == 0；它只数直接子进程，到点后的残留看不到，所以再读 cgroup：
+cat /sys/fs/cgroup/system.slice/act_runner.service/cgroup.procs
+# 期望只有主进程一个 PID
+```
+
+**改值与回滚**（负责人执行或批准；会话只给命令并只读回读）：
+
+```bash
+# 1. 确认空闲：child_count == 0，且 cgroup.procs 只有主进程（见上方回读命令）
+# 2. 改值；回滚时把 45m 与 20m 对调
+sudo sed -i 's/^  timeout: 20m$/  timeout: 45m/' /opt/act-runner/config.yaml
+sudo cat /opt/act-runner/config.yaml
+# 3. 再确认一次空闲，然后重启
+sudo systemctl restart act_runner
+# 4. 跑上面的回读命令；orbstack.runner.status 为 PASS，service.active_state 为 active
 ```
 
 **Gitea 侧的第二道超时**：`/etc/gitea/app.ini` 的 `[actions]` 只有 `ENABLED = true`，
@@ -236,8 +289,8 @@ Flutter 是**按项目需求提供的 runner 能力，不是平台默认工具�
 而 Flutter 官方 Linux 归档**只发 x64**。arm64 的唯一路径是 clone tag 后让 SDK 自举 Dart，
 自举要解压 `dartsdk-linux-arm64`，因此主机必须有 `unzip`（本次一并补装）。
 
-**为什么必须预装、不能在 job 内装**：§4.1 的 `capacity: 1` + `timeout: 20m` 意味着冷启动
-clone 约 1 GiB 很可能撞满超时，并在此期间占死三仓共用的唯一执行位。
+**为什么必须预装、不能在 job 内装**：§4.1 的 `capacity: 1` ＋ per-job 超时意味着冷启动
+clone 约 1 GiB 可能撞上超时，并在此期间占死各仓共用的唯一执行位。
 
 **平台合同（消费方怎么用）**：平台只保证上面两个固定路径存在、对 `gitea-runner` 可读可执行。
 **runner 不注入 `PATH` 也不注入 `PUB_CACHE`**，消费方 workflow 自己声明。
@@ -442,6 +495,7 @@ Windows 新目标使用 Windows x64 Runner、IIS、ASP.NET Core、React `wwwroot
 | #35 | `69251fd` | governance manifest、平台 manager 与每仓 project agent，`ci-bot` 退出 collaborator |
 | #201 | `6f6c96e` | Verdaccio 是 CI 硬依赖：registry 存活断言与禁止绕过 |
 | #228 | `a790c13` | runner per-job 超时 `20m`、`capacity: 1` |
+| #457 | — | per-job 超时 `45m`；Linux host executor 到点不终止进程树、最坏占用 |
 | #252、#337 | `9a6a9fc`、`c9b5ef4` | 旧试点仓库退出平台治理；一个项目 CI 库保留 |
 | #290 | `a2f8854` | 仅 test 的共置例外 |
 | #309、#311 | `95c0f19`、`ee5d2ce` | Flutter runner 能力与 as-built 更正；node22 marker 补齐 |
