@@ -10,7 +10,7 @@ confidence: high
 risk_flags:
   - ci-change
 depends_on: []
-status: pending
+status: passed
 branch: change/457-runner-job-timeout
 created: 2026-12-04
 updated: 2026-12-04
@@ -20,7 +20,7 @@ updated: 2026-12-04
 
 ## 基线与范围
 
-- Commit SHA：待候选 head 确定后填写
+- Commit SHA：交叉审查与 smoke 的候选 `b401d6ebcd2b85c6d5e375e975d7248d670c9487`；之后只追加本记录与 plan 的证据提交
 - 基线：`origin/main` = `7ddd9b4f`（2026-12-04 broker `git.fetch.main` 读回）
 - 环境：Mac 平台检出；gitea-ci VM（只读）；act_runner `gitea-runner version v1.0.7`
 - 本记录负责证明的 acceptance criteria：AC-2 的事实依据、AC-7、AC-8、AC-9
@@ -96,11 +96,12 @@ teardown 正常执行，说明包装脚本没有被杀；最后一个管道写�
 | 第一次重启（20:00:42）没有杀掉 job | PASS | task 3036 = LocalWMS run 2862 / job 3278（PR 516 前一提交 `9bfc676e`）于 20:00:16 结束，日志 `[checks] 全部通过 → 整体退出码 0`、`Job succeeded`，早于重启 26 秒 |
 | **第二次重启（20:01:36–37）杀掉了一个 job** | **FAIL（操作事故）** | journal：20:01:01 新主进程 1580803 领 task 3037；20:01:36 `Stopping`、20:01:37 `cancelled in progress jobs during shutdown`、新主进程 1582688。task 3037 = LocalWMS PR 516 head `3f747b7` 的 run 2863 / job 3279：36 秒，测试跑到 `test/zone-putaway-http.test.mjs`，日志末尾 `##[error]this step has been cancelled: Process completed with exit code -1.` / `Job succeeded` / `context canceled`，Gitea `conclusion: success`。**假绿**。20:0x 已通知 LocalWMS W2 调度会话与 #515 会话重跑 |
 | 当前生效状态（第二次重启后） | PASS | `ActiveEnterTimestamp=Fri 2026-12-04 20:01:37 CST`，`MainPID=1582688`，`NRestarts=0`；`cgroup.procs` 只有 1582688；`orbstack.runner.status` `child_count 0`；配置仍是 `timeout: 45m`（文件未再改） |
-| 负责人 `orb -m gitea-ci sudo stat -c '%y' /opt/act-runner/config.yaml`（改值后） | PASS | `2026-12-04 20:00:27.057224349 +0800`：晚于改值前 mtime，早于两次重启（20:00:42、20:01:37） |
-| 配置文件属主与权限 | NOT RUN | 未回传 `%U:%G %a`。只知道 `act_runner` 以 `gitea-runner` 身份带 `-c` 启动后正常领取 task，配置对它可读；精确属主与权限未读回 |
-| `bash codex/tests/smoke.sh` | NOT RUN | 待 T03 |
-| `aisoft check-change-documents` | NOT RUN | 待 T03 |
-| `aisoft classify --verify 457` | NOT RUN | 待 T03 |
+| 负责人 `orb -m gitea-ci sudo stat -c '%y' /opt/act-runner/config.yaml`（改值后，第一次读） | PASS | `2026-12-04 20:00:27.057224349 +0800`：晚于改值前 mtime，早于第一次重启 20:00:42 |
+| 负责人 `orb -m gitea-ci sudo stat -c '%U:%G %a %y' /opt/act-runner/config.yaml`（20:23 后再读） | PASS | `gitea-runner:gitea-runner 644 2026-12-04 20:01:12.789789861 +0800`：属主权限与改动前一致；mtime 变为 20:01:12.79，是 20:01:12 第二次执行同一条 `sed`（锚定 `20m` 已无匹配，内容不变，GNU `sed -i` 仍重写文件）。仍早于当前服务实例激活时间 `20:01:37.629998`（`systemctl show --timestamp=us`），回读判据成立；负责人同时再读 `sudo cat` 仍为 `capacity: 1` / `timeout: 45m` |
+| 配置文件属主与权限 | PASS | 见上一行：`gitea-runner:gitea-runner 644` |
+| `bash codex/tests/smoke.sh`（HEAD `b401d6ebcd2b85c6d5e375e975d7248d670c9487`，交叉审查 R5 PASS 的候选） | PASS | 46 个 runtime 测试 `OK`、`Codex platform static smoke checks passed.`、rc=0。此前 `af2f37cf` 红于站点值守卫、`efac076f` 红于 README 版本号守卫，均已修复；`5624d9c8` 全绿 |
+| `aisoft check-change-documents` | PASS | `result: changes=210 pass=2 gap=0`（每次提交后复跑） |
+| `aisoft classify --apply 457` / `--verify 457` | PASS | 2026-12-04 确认点 1 后 apply；verify 读回 `result: projected`、`reliability` / `complex`；最终 head 上复读见下一次提交 |
 
 ## Acceptance criteria 结果
 
@@ -112,9 +113,9 @@ teardown 正常执行，说明包装脚本没有被杀；最后一个管道写�
 | AC-4 | PASS（静态） | `01` §4.1 回读、改值（第 0 步改值前快照）、回滚命令，快照局限，Gitea 禁用排空（只等已领取的 task、恢复维护前状态），按旧实例 ID 的重启后核对。现场按当时的早期版本取了改值前快照：会话只读快照见上表「改值前空闲快照」一行，负责人另自行调用一次 broker 读回 `child_count 0`；负责人执行了 sed、配置回读与重启（见上表，未先禁用 runner、重启了两次）；排空与重启后核对的新步骤只做了静态核对与命令试读（`--timestamp=us`、`_SYSTEMD_INVOCATION_ID` 在 VM 上无 sudo 可读），未在一次真实重启中走完 |
 | AC-5 | PASS | `06` §1.0.1 阈值改引 `01` §4.1 实测、例外段；§1.0.2 归属核对与按进程组清理；踩坑 35、36（`origin/main` 最大编号 34） |
 | AC-6 | PASS | README「未实施清单」新增一行，承载「无」，指向 `01` §4.1 与 `06`「CI 停滞判定」 |
-| AC-7 | PASS | 配置 `45m`、mtime 20:00:27 早于重启 20:00:42/20:01:37、`ExecStart` 带 `-c`、runner `PASS`；Issue 评论 http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/457#issuecomment-22423 。属主权限未读回（上表 NOT RUN） |
+| AC-7 | PASS | 配置 `45m`、属主权限 `gitea-runner:gitea-runner 644`、最新 mtime 20:01:12.79 早于当前实例激活 20:01:37.63、`ExecStart` 带 `-c`、runner `PASS`；Issue 评论 http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/457#issuecomment-22423  |
 | AC-8 | PASS | 改动前：负责人 `sudo cat` 读回 `20m`、job 3269 在 20m 被截断；改动后：读回 `45m` 与重启时间。可选增强「超过 20 分钟仍成功的 job」本次未取得 |
-| AC-9 | NOT RUN | 待 T03 |
+| AC-9 | PASS | smoke 全绿（`b401d6eb`）、`check-change-documents` PASS、`classify --verify` `projected`、交叉审查 R5 PASS（`b401d6eb`）；本记录提交后的最终 head 只改本文件与 plan |
 
 ## 交叉审查
 
@@ -123,7 +124,8 @@ teardown 正常执行，说明包装脚本没有被杀；最后一个管道写�
 | 1 | Claude（Opus 5.5 high） | Codex（`gpt-6.2-astra`，`model_reasoning_effort=high`，只读沙箱；Herdr 空间「AISoftPlatform #457 审核」terminal t15k，状态栏读回 GPT-6.2-Astra high） | `41ddd5b6661989a69100c1c3752a20e6ce75bfc7` | FAIL | P1×2（快照当空闲证明；进程组清理缺归属核对）、P2×5、P3×1，实现方在 `c703dc9d` 提交第一轮处置，逐项复核结果见 R2 |
 | 2 | 同上 | 同上（同一会话） | `c703dc9d35ad28d75c96d69eaacb92243a395c97` | FAIL | R1-2、R1-6 已解决；P1：Gitea 1.26.4 可禁用 runner，「没有排空手段」写错；P2：无上界措辞未统一、journal 核对未绑定服务实例、取消原因混写、本表与 AC 记录矛盾；P3：激活时间精度。实现方在 `0a77bc9f` 提交处置，逐项复核结果见 R3 |
 | 3 | 同上 | 同上（同一会话） | `0a77bc9f52c150964ce253e31a69b040dc6bce06` | FAIL | R2 的 journal 实例绑定与时间精度已解决；P1：排空应只等已领取的 task/job，并恢复维护前启用状态；P2：改值前快照缺步、Gitea 主动取消的交叉引用落空、R1 行与 R2 冲突；P3：`Wait()` 返回时机措辞。实现方在 `b3290df6` 提交处置，复核见 R4 |
-| 4 | 同上 | 同上（同一会话） | `b3290df695f067b0fd57d44a9c55a637596a1ecd` | FAIL | R3 五项中四项已解决；P1：禁用后须从 Gitea runner 详情页核对最新分配的 task，不能用旧 `last_task`；P3：AC-4 快照执行者归属。实现方提交处置，复核见下一轮 |
+| 4 | 同上 | 同上（同一会话） | `b3290df695f067b0fd57d44a9c55a637596a1ecd` | FAIL | R3 五项中四项已解决；P1：禁用后须从 Gitea runner 详情页核对最新分配的 task，不能用旧 `last_task`；P3：AC-4 快照执行者归属。实现方在 `b401d6eb` 提交处置，复核见 R5 |
+| 5 | 同上 | 同上（同一会话） | `b401d6ebcd2b85c6d5e375e975d7248d670c9487` | **PASS** | R4 的 P1、P3 已解决，本次增量未发现新问题；结论行由审查方按要求原样复述「结论：PASS b401d6eb…」 |
 
 ## 遗留风险与未完成项
 

@@ -31,7 +31,7 @@ updated: 2026-12-04
 |---|---|---|---|
 | T01 | `01` §4.1/§4.3、`06` §1.0.1/§1.0.2/踩坑、README §8 的文档改动 | - | done |
 | T02 | 负责人应用 `45m` 后的读回与反向证明，回填 as-built 日期与 verification | T01 | done |
-| T03 | 全量 smoke、文档检查、判级投影与 cross-provider 交叉审查 | T02 | pending |
+| T03 | 全量 smoke、文档检查、判级投影与 cross-provider 交叉审查 | T02 | done |
 
 ## T01：文档改动
 
@@ -118,6 +118,8 @@ updated: 2026-12-04
   P3：`Wait()` 返回时机措辞。全部接受，AC 不变。
 - T03 交叉审查 R4（同一会话，HEAD `b3290df6`）：FAIL。P1：禁用生效后从 Gitea runner 详情页核对最新分配的 task，不用旧 `last_task`
   （broker 认的领取日志晚于实际领取）；P3：AC-4 快照执行者分开写。全部接受，AC 不变。
+- T03 交叉审查 R5（同一会话，HEAD `b401d6eb`）：PASS。smoke 在 `b401d6eb` 全绿；`check-change-documents` PASS；`classify --verify` projected。
+  另记负责人 20:23 后补读：属主权限 `gitea-runner:gitea-runner 644`，mtime 20:01:12.79（第二次 sed 重写，内容不变）。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
