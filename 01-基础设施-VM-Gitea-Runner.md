@@ -188,7 +188,7 @@ push run 先后入队，排在后面的平台仓 1 分钟 CI 最坏要等约 90 
 2026-12-03 另有一个业务项目的 required CI（#457，job 级）：两个成功的 job 17m10s、19m08s；被 `20m` 截断的三个 job
 测试步骤 1246–1543s，完整 job 约 21–26 分钟。判断该仓是否停滞时按这一量级，不按上表。
 
-**回读命令**（VM 内执行；在 Mac 上加 `orb -m <机器名>` 前缀，机器名取 broker manifest 的 `site.orbstack_machine`；broker 调用在 Mac 上执行）：
+**回读命令**（VM 内执行；在 Mac 上加 `orb -m <site.orbstack_machine>` 前缀；broker 调用在 Mac 上执行）：
 
 ```bash
 # 配置与生效值
