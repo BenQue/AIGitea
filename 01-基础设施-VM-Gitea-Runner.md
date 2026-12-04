@@ -110,9 +110,9 @@ FROM = "<站点名> Gitea" <gitea@<站点域名>>   # 真实值见 VM 上的 app
 
 ### 4.1 per-job 超时与并发（as-built）
 
-**as-built（`timeout` 于 T02_READBACK_DATE 改为 `45m` 并读回，#457；其余同 2026-09-18 实测）**：
+**as-built（`timeout` 于 2026-12-04 改为 `45m` 并读回，#457；其余同 2026-09-18 实测）**：
 `/opt/act-runner/config.yaml` **存在**（`gitea-runner:gitea-runner 644`，创建于 `2026-09-05 22:46:24 +0800`），
-内容只有 `runner` 段的两个键；`act_runner.service` 通过 drop-in 加载它，服务自 T02_RESTART_TIME 起以该配置运行：
+内容只有 `runner` 段的两个键；`act_runner.service` 通过 drop-in 加载它，服务自 `2026-12-04 20:00:42 CST` 起以该配置运行：
 
 | 项 | 当前生效值 | 来源 |
 |---|---|---|

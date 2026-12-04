@@ -36,6 +36,7 @@ updated: 2026-12-04
 | `ls -l /etc/systemd/system/act_runner.service.d/` | PASS | `10-config.conf`，`root root`，`Sep 5 22:46`，与 `01` §4.1 记录一致 |
 | `cat /opt/act-runner/config.yaml`（会话身份，无 sudo） | 不可读 | `Permission denied`：会话读不到配置原文，原文读回须负责人 `sudo` |
 | 负责人执行 `orb -m gitea-ci sudo cat /opt/act-runner/config.yaml`（2026-12-04，改值前） | PASS | `runner:` / `capacity: 1` / `timeout: 20m`，与 `01` §4.1 旧 as-built 一致 |
+| 负责人执行 `orb -m gitea-ci sudo stat -c '%y' /opt/act-runner/config.yaml`（改值前） | PASS | `2026-09-05 22:46:24.180971195 +0800`，即文件创建时间，未被改过 |
 | broker `orbstack.runner.status` | PASS | `execution.child_count 0`、`service.active_state active`、`main_pid 528` |
 
 ### 20m 时限下被截断的 job（反向证明的「改动前」一侧）
@@ -85,8 +86,14 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| 负责人在 VM 应用 `45m` 并重启 | NOT RUN | 待负责人执行 |
-| 应用后读回 | NOT RUN | 待 T02 |
+| 改值前空闲判定（会话只读） | PASS | 2026-12-04 20:00:16 +0800：`orbstack.runner.status` `child_count 0`、`last_task` 3036（19:51:04 +0800 领取）；`cgroup.procs` 只有主进程 `528`；20:00:5x 连续三次采样同样空闲 |
+| 负责人 `orb -m gitea-ci sudo sed -i 's/^  timeout: 20m$/  timeout: 45m/' /opt/act-runner/config.yaml` | PASS | 无输出（预期） |
+| 负责人 `orb -m gitea-ci sudo cat /opt/act-runner/config.yaml`（改值后、重启前） | PASS | `runner:` / `capacity: 1` / `timeout: 45m` |
+| 负责人 `sudo systemctl restart act_runner` | PASS | 由下一行读回证明 |
+| `orb -m gitea-ci systemctl show act_runner -p MainPID -p ActiveState -p SubState -p ActiveEnterTimestamp -p ExecStart` | PASS | `ActiveEnterTimestamp=Fri 2026-12-04 20:00:42 CST`；`MainPID=1580803`；`active/running`；`ExecStart` 仍为 `act_runner daemon -c /opt/act-runner/config.yaml` |
+| broker `orbstack.runner.status`（重启后） | PASS | `status PASS`，`service.active_state active`，`main_pid 1580803`；重启后 20:01:01 +0800 领取 LocalWMS task 3037 |
+| 重启没有杀掉 job | PASS | 重启前后 `last_task` 都是 3036 且之后才领 3037：重启窗口内没有在跑的 task |
+| 配置文件 mtime、属主与权限（`sudo stat`） | 待负责人回传 | 须晚于改值前的 `2026-09-05 22:46:24.180971195 +0800`、早于重启时间；属主权限应仍为 `gitea-runner:gitea-runner 644` |
 | `bash codex/tests/smoke.sh` | NOT RUN | 待 T03 |
 | `aisoft check-change-documents` | NOT RUN | 待 T03 |
 | `aisoft classify --verify 457` | NOT RUN | 待 T03 |
@@ -101,7 +108,7 @@ teardown 正常执行，说明包装脚本没有被杀；所有持有管道的�
 | AC-4 | 待填写 | 待填写 |
 | AC-5 | 待填写 | 待填写 |
 | AC-6 | 待填写 | 待填写 |
-| AC-7 | NOT RUN | 待负责人应用 |
+| AC-7 | 部分 | 配置 `45m`、重启时间、runner `PASS` 已读回；mtime 待回传 |
 | AC-8 | 部分 | 改动前一侧已记录；改动后一侧待读回 |
 | AC-9 | NOT RUN | 待 T03 |
 
