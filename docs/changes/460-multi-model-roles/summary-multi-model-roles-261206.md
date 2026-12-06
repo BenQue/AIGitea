@@ -73,7 +73,7 @@ override_reason: ''
 
 ### 判级证据
 
-- 需求是新增能力：summary 新增可选的 `roles` 映射与校验，确认点 1 之前新增方案审查步骤，`contract_effect: add`，命中路由细化规则 G1，路由前面加 `grill-me`（Q1–Q5 即这一步）。
+- 需求是新增能力：summary 新增可选的 `roles` 映射与校验，确认点 1 之前新增方案审查步骤，`contract_effect: add`，命中路由细化规则 G1，路由前面加 `grill-me`（Q1–Q5 即这一步，负责人已于 2026-12-06 答复）。
 - 改动落在 `route-policy.md`、`issue-session-flow`、`aisoft-platform` 技能与 `03` 交叉审核节，属于 Agent 行为与平台治理文件，按 AGENTS.md 强制 complex。
 - `contract.py` 与 `route_policy.py` 是随使用发布包分发给所有项目的共享 runtime（shared-core）；summary front matter 格式与 change 模板是项目采用的外部契约（external-contract）。
 - 平台仓 `change_control` 为 production，含高风险 flag，命中推导表 R3 与文档义务 D4。实现方 provider 为 codex，`resolve_route` 读回 R3、G1 与上面的路由卡。
@@ -81,4 +81,4 @@ override_reason: ''
 
 ### 缺失的 acceptance criteria 或决策
 
-- Q1–Q5 五项决定等负责人答复，推荐答案与影响见 spec「未决问题」。答复前不进入确认点 1，也不派方案审查。
+- 无。Q1–Q5 已由负责人在 2026-12-06 答复，定案见 spec「已确认的决定」：方案审查只在 complex 做（校验第 9 条），角色绑定只用于开发类 Issue，日常运维默认不绑定，可手工指派。

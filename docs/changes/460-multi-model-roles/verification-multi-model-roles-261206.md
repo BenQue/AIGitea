@@ -23,7 +23,7 @@ updated: 2026-12-06
 
 ## 基线与范围
 
-- Commit SHA：合同文档尚未提交；提交后在「交叉审查」的方案轮记录 exact head。
+- Commit SHA：每轮方案审查与代码审查的 exact head 记在「交叉审查」表。
 - 基线：`origin/main` = `6e34eace94088c159030102c46200d36567a74dc`（2026-12-06 broker `git.fetch.main` 读回，worktree 由它创建）。
 - 环境：Mac 本机，worktree `/private/tmp/issue-460-multi-model-roles`，branch `change/460-multi-model-roles`。
 - 本记录负责证明的 acceptance criteria：AC-1 至 AC-9 的真实执行结果，以及 AC-8 要求的各阶段型号、推理强度、轮次与结论。
@@ -50,6 +50,7 @@ updated: 2026-12-06
 | `codex/tools/aisoft classify 460`（文档预检） | PASS | 「文档预检 #460: OK」；路由行与 summary 一致 |
 | `codex/tools/aisoft check-change-documents` | PASS | `result: changes=211 pass=2 gap=0` |
 | `codex/tools/aisoft resolve-route 460 --provider codex` | PASS | `matched_rules` R3、G1，`differences` 为空，文档义务 D4 |
+| Q1–Q5 定案写进合同后重跑：`codex/tools/aisoft classify 460`、`check-change-documents`、`resolve-route 460 --provider codex`、runtime `parse_plan` | PASS | 文档预检 OK；`changes=211 pass=2 gap=0`；R3、G1、D4，`differences` 为空；T01–T03 的依赖、AC 与验证命令都解析出来 |
 | T01–T03 的验证命令 | NOT RUN | 见 plan，确认点 1 之后执行 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
@@ -65,7 +66,7 @@ updated: 2026-12-06
 | AC-5 | NOT RUN | 待交接与 T01 |
 | AC-6 | NOT RUN | 待 T01 与代码审查 |
 | AC-7 | NOT RUN | 待 T03 |
-| AC-8 | NOT RUN | 方案审查待负责人答复 Q1–Q5 后开始 |
+| AC-8 | NOT RUN | Q1–Q5 已答复，方案审查待开始 |
 | AC-9 | NOT RUN | 待 T03 |
 
 ## 交叉审查
@@ -79,6 +80,6 @@ updated: 2026-12-06
 
 ## 遗留风险与未完成项
 
-- Q1–Q5 等负责人答复；答复前不派方案审查，不进入确认点 1。
+- Q1–Q5 已于 2026-12-06 答复并写进 spec「已确认的决定」；方案审查结束前不进入确认点 1。
 - 安装（Mac 两侧技能重装与漂移读回）、required CI 与项目采用都不在本记录内，未执行一律 NOT RUN。
 - 合格标准：每条 acceptance criterion 都有一条真实执行过的命令或一次真实观测支撑；不得把 NOT RUN 改写为通过。

@@ -22,7 +22,7 @@ updated: 2026-12-06
 
 ## 全局约束与接口
 
-- 合同以映射 spec 为准。spec「未决问题」的 Q1–Q5 在确认点 1 之前定案、写进 spec 并清空；本计划按定案执行。
+- 合同以映射 spec 为准。Q1–Q5 已由负责人在 2026-12-06 答复，定案见 spec「已确认的决定」，「未决问题」为无；本计划按定案执行。
 - 实现 provider 为 codex：执行入口 `$implement #460 Txx`，完成核验 `issue-session-flow`。Txx 是唯一任务合同。
 - 写者与交接：确认点 1 之前写者是出方案会话。批准后按 spec「交接三步」交给 Codex 实现会话；T01 之后的 STOP 由全新 Codex 会话再按三步 takeover。每次交接把交出 head 与 takeover 读回记进 verification。
 - 审查：审方案与审代码的会话都只读，不写 worktree；任务书只给合同、被审产物与 exact head，不转交出方案或实现会话的上下文。结论由当时的写者记进 verification `## 交叉审查`，轮次写 `方案-N`、`代码-N`。
@@ -36,12 +36,12 @@ updated: 2026-12-06
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
 | T01 | 治理文字：路由表角色节、03 交接与交叉审核、两个技能、两份模板与 digest、08、GLOSSARY、合同钉子测试 | - | pending |
-| T02 | runtime：roles 解析与八条校验、测试与反向证明，本票 summary 写入 roles | T01 | pending |
+| T02 | runtime：roles 解析与九条校验、测试与反向证明，本票 summary 写入 roles | T01 | pending |
 | T03 | 发布 1.26.0、全量验证、判级投影、Claude 只读审代码与证据 | T02 | pending |
 
 ## T01：治理文字与合同钉子
 
-- **交付/范围**：先在 `codex/runtime/tests/test_session_contract.py` 加钉子用例（交接三步与 `--takeover`、确认点 1 的「角色」「方案审查」两行、路由表「角色（可选）」的两条规则与两轮上限），带变异反证，确认它在改文字前失败；再按 spec「要改的」表改 `route-policy.md`、`03`、`issue-session-flow`、`aisoft-platform`、`08`、GLOSSARY 与两份模板；模板改完运行 `bash codex/tools/change-template-sync.sh --refresh-digest`。不改 runtime、发布包与审查证据索引。
+- **交付/范围**：先在 `codex/runtime/tests/test_session_contract.py` 加钉子用例（交接三步与 `--takeover`、确认点 1 的「角色」「方案审查」两行、路由表「角色（可选）」的适用范围、两条规则、只在 complex 审方案与两轮上限），带变异反证，确认它在改文字前失败；再按 spec「要改的」表改 `route-policy.md`、`03`、`issue-session-flow`、`aisoft-platform`、`08`、GLOSSARY 与两份模板；模板改完运行 `bash codex/tools/change-template-sync.sh --refresh-digest`。不改 runtime、发布包与审查证据索引。
 - **blocked_by**：无
 - **AC**：AC-3、AC-4、AC-5、AC-6
 - **接口/约束**：route 八键、推导表、细化规则与文档义务表不变；被技能与模板引用的小节标题不改（`03`「change worktree 的单写者归属」「交叉审核（平台仓 complex，ADR 0001 D6）」、`08` §7.3）；不新增 smoke 的 `grep -Fq`；新文字不出现任何项目名。
@@ -55,7 +55,7 @@ updated: 2026-12-06
 
 ## T02：roles 解析与校验
 
-- **交付/范围**：`contract.py` 的 `MAPPING_FIELDS` 加 `roles`，`validate_route` 在没有 `route_provider` 时拒绝 `roles`，有时调用角色校验；`route_policy.py` 加角色键常量与 spec 八条规则的校验，错误信息点名违反的规则；`test_route_policy.py` 加正例（含审查角色为 `none`）、每条规则一个失败用例、不写 `roles` 的回归用例，以及 Python 角色键与路由表「角色（可选）」表的漂移守卫。测试通过后把本票的角色绑定（planner claude、plan_reviewer codex、implementer codex、code_reviewer claude）写进本票 summary，用新 runtime 读回。不改 `PROVIDERS` 与其它 runtime 模块。
+- **交付/范围**：`contract.py` 的 `MAPPING_FIELDS` 加 `roles`，`validate_route` 在没有 `route_provider` 时拒绝 `roles`，有时调用角色校验；`route_policy.py` 加角色键常量与 spec 九条规则的校验，错误信息点名违反的规则；`test_route_policy.py` 加正例（含 small 的审方案方为 `none`）、每条规则至少一个失败用例（第 9 条两个方向各一个）、不写 `roles` 的回归用例，以及 Python 角色键与路由表「角色（可选）」表的漂移守卫。测试通过后把本票的角色绑定（planner claude、plan_reviewer codex、implementer codex、code_reviewer claude）写进本票 summary，用新 runtime 读回。不改 `PROVIDERS` 与其它 runtime 模块。
 - **blocked_by**：T01
 - **AC**：AC-1、AC-2、AC-8
 - **接口/约束**：规则与取值按 spec「接口、数据与兼容性影响」；校验只读 summary front matter，不从安装目录、技能可见性或会话环境猜 provider；既有用例的断言不改。
@@ -69,7 +69,7 @@ updated: 2026-12-06
 
 ## T03：发布、全量验证与审代码
 
-- **交付/范围**：用 `bash codex/tools/usage-bundle.sh --release 1.26.0 --today <实施日期> --compatibility minor --notes <一句话>` 追加发布（以 fresh `origin/main` 的最新版本为准，被占用就顺延）；跑完整 smoke；`aisoft classify 460` 看计划、`--apply` 投影、`--verify` 读回；形成候选 head 后由全新只读 Claude Opus 5.5 high 会话审 change_base 到候选 head 的全量 diff 与证据，FAIL 修复后对新 head 重审。审代码任务书固定为：只读，不运行写入命令；读 spec、plan 与 change_base 到候选 head 的全量 diff；逐条对照 AC-1 至 AC-9 与 spec「接口、数据与兼容性影响」的八条规则；输出 PASS 或 FAIL 与发现清单，每条写文件与行、严重度和理由。开会话的一方只填 BASE 与候选 HEAD，不增删要求；把各阶段的型号、推理强度、轮次、结论与交接读回写进 verification，在 `docs/governance/review-evidence-index.md` 说明里加轮次前缀并追加本票一行；整理确认点 2 候选，停在 `AWAITING_PR_CONFIRMATION`。
+- **交付/范围**：用 `bash codex/tools/usage-bundle.sh --release 1.26.0 --today <实施日期> --compatibility minor --notes <一句话>` 追加发布（以 fresh `origin/main` 的最新版本为准，被占用就顺延）；跑完整 smoke；`aisoft classify 460` 看计划、`--apply` 投影、`--verify` 读回；形成候选 head 后由全新只读 Claude Opus 5.5 high 会话审 change_base 到候选 head 的全量 diff 与证据，FAIL 修复后对新 head 重审。审代码任务书固定为：只读，不运行写入命令；读 spec、plan 与 change_base 到候选 head 的全量 diff；逐条对照 AC-1 至 AC-9 与 spec「接口、数据与兼容性影响」的九条规则；输出 PASS 或 FAIL 与发现清单，每条写文件与行、严重度和理由。开会话的一方只填 BASE 与候选 HEAD，不增删要求；把各阶段的型号、推理强度、轮次、结论与交接读回写进 verification，在 `docs/governance/review-evidence-index.md` 说明里加轮次前缀并追加本票一行；整理确认点 2 候选，停在 `AWAITING_PR_CONFIRMATION`。
 - **blocked_by**：T02
 - **AC**：AC-7、AC-8、AC-9
 - **接口/约束**：发布包只追加，不改已发布条目与成员集合；审代码会话不写 worktree，不继承出方案或实现会话的上下文；未运行的检查写 NOT RUN；不 push、不建 PR。

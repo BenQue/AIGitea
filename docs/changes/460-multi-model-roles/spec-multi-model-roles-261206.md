@@ -85,12 +85,13 @@ updated: 2026-12-06
 
 1. **角色写在 summary 顶层，不进 route 卡。** route 八键是闭集，路由表已写明「provider 写入 summary 顶层 `route_provider`，不加入 route 八键」。`roles` 与 `route_provider` 同级；实现方仍由 `route_provider` 决定执行技能，`roles.implementer` 必须与它相同。
 2. **交接链，不设固定编排者。** 平台的 Claude 与 Codex 对等。一个既写方案又改代码的固定编排者就不再是「未参与实现的一方」，审查独立性会被打破。谁来开下一个会话不限（当前写者、协调会话或人都可以），开会话的一方不写别人的 worktree，也不替审查方下结论；写者之间用已有的 `--takeover` 交接。
-3. **方案审查放在确认点 1 之前，不加人的确认点。** 只在绑定了审方案角色时必做（Q1）。最多两轮；两轮后仍有分歧，原样列进确认点 1 候选，由人在批准时一并裁决。
+3. **方案审查放在确认点 1 之前，不加人的确认点。** 绑定了角色的 complex Issue 必做，small 不做（Q1，校验第 9 条）。最多两轮；两轮后仍有分歧，原样列进确认点 1 候选，由人在批准时一并裁决。
 4. **「审查方不是作者」按 provider 判定（Q5）。** 同一 provider 新开的会话不算另一方。本地模型即使经某个 CLI 宿主运行，也登记为独立的 provider id，规则不用改。
 5. **记录沿用交叉审查表。** 不改表头，不新增节。绑定了角色时轮次写 `方案-1`、`代码-1` 区分两类，方案轮的「实现方」一格写出方案方。没有工具解析这张表，改表头只会让新旧文档不一致。
 6. **钉子放在合同钉子测试。** `codex/tests/smoke.sh` 的 `grep -Fq` 钉子是只减不增的棘轮（`codex/tests/smoke-pin-baseline.json` 当前为 80）。关键短语改由 `codex/runtime/tests/test_session_contract.py` 钉住，它随 smoke 运行，并带变异反证。
 7. **AGENTS.md 与 ADR 0001 不改。** 它们写的是「complex 平台变更由未参与实现的一方独立审查」，与角色绑定一致；只有 `03` §7 写死了默认分工。
 8. **绑定审查角色就要声明 `verification`。** 审查结论由另一个模型给出，按 `03` §3「何时声明 `verification`」本来就欠一份验证记录。runtime 把这条从靠作者判断变成校验。
+9. **只用于开发类 Issue。** 开发类指新增或变更功能与能力的 Issue，写合同的会话为它提出角色绑定；日常运维类 Issue（诊断、CI 与 runner 维护、依赖与配置调整、部署、回滚与事故处置）默认不绑定，沿用现行流程；负责人可以为特定任务手工指派。这一条写进路由表「角色（可选）」的「适用范围」，是写合同时的判断。runtime 不按 `change_type` 判断是否开发类，只校验写了的绑定，因为 `change_type` 与开发、运维的划分不一一对应（本票是 `platform`）。
 
 ## 范围与非范围
 
@@ -98,12 +99,12 @@ updated: 2026-12-06
 
 | 文件 | 改动 |
 |---|---|
-| `skills/aisoft-platform/references/route-policy.md` | 在「Provider 映射」之后新增「角色（可选）」节：四个角色的表、`roles` 写法示例、不写时的缺省、两条规则、方案审查的时机与轮次、与 `verification` 的关系 |
+| `skills/aisoft-platform/references/route-policy.md` | 在「Provider 映射」之后新增「角色（可选）」节：适用范围（开发类 Issue；日常运维默认不绑定；可手工指派）、四个角色的表、`roles` 写法示例、不写时的缺省、两条规则、方案审查的时机（只在 complex）与轮次、与 `verification` 的关系 |
 | `03-Issue-Spec-Plan与单闸门开发流程.md` | §1 单写者归属下新增「换写者（交接）」；§6 流程在 spec-review 一步注明方案审查；§7「交叉审核」去掉写死的默认分工，改为按 `route_provider` 与 `roles` 决定实现方与审查方，新增方案审查段，记录段加轮次前缀；来历表加一行 |
-| `skills/issue-session-flow/SKILL.md` | 单写者节补交接一段；派单节补审查会话任务书一条；确认点 1 在路由行下加「角色」「方案审查」两行（只在绑定 `roles` 时出现）；确认点 2 的「交叉审查」行写明按 `roles.code_reviewer` |
+| `skills/issue-session-flow/SKILL.md` | 单写者节补交接一段（确认点 1 的批准包括由当前写者开可见的接手会话）；派单节补审查会话任务书一条；确认点 1 在路由行下加「角色」「方案审查」两行（只在绑定 `roles` 时出现）；确认点 2 的「交叉审查」行写明按 `roles.code_reviewer` |
 | `skills/aisoft-platform/SKILL.md` | 「工具分工」加一句，指向路由表「角色（可选）」 |
 | `08-双工具共存与实施.md` | 现行合同行与 §1 补按角色分工和方案审查一步；新增 §7.4「接入新 provider（含本地模型）」；来历表加一行 |
-| `GLOSSARY.md` | 新增「角色绑定」「方案审查」「交接（换写者）」三条；「交叉审核」「Provider」两条按角色更新 |
+| `GLOSSARY.md` | 新增「角色绑定」（含适用范围）「方案审查」「交接（换写者）」三条；「交叉审核」「Provider」两条按角色更新 |
 | `templates/docs/changes/_template/summary.md` | 正文说明加一段 `roles` 写法；front matter 不放占位符 |
 | `templates/docs/changes/_template/verification.md` | `## 交叉审查` 的条件与说明：绑定了审查角色的 Issue 也保留本节；轮次前缀 |
 | `codex/config/change-template-sync.json` | 模板改动后用 `--refresh-digest` 刷新 |
@@ -143,8 +144,8 @@ updated: 2026-12-06
 ## Acceptance criteria
 
 - [ ] AC-1 兼容：不写 `roles` 的 summary，`aisoft resolve-route`、`aisoft check-change-documents`、`aisoft classify` 的文档预检与两个确认点的格式都和改动前一致；`codex/runtime/tests` 的既有用例不改断言即通过；按模板生成 summary 的 `codex/tests/test-aisoft-entry.sh` 照常通过。
-- [ ] AC-2 校验：`roles` 按「接口、数据与兼容性影响」的八条规则校验，每条各有一个失败用例，错误信息点名违反的是哪一条；合法绑定（含审查角色为 `none`）通过；Python 的角色键集合与路由表「角色（可选）」表一致，两边漂移时测试失败。
-- [ ] AC-3 文档一致：路由表、`03` §1/§6/§7、两个技能、两份模板、`08` 与 GLOSSARY 对角色、两条规则、方案审查的时机与轮次、交接步骤和记录格式的表述一致；`03` 不再写死「当前默认 Claude 实现、Codex 只读审查」；合同钉子测试钉住关键短语，删掉或改坏任一被钉短语时测试失败。
+- [ ] AC-2 校验：`roles` 按「接口、数据与兼容性影响」的九条规则校验，每条至少一个失败用例（第 9 条两个方向各一个），错误信息点名违反的是哪一条；合法绑定（含审查角色为 `none`）通过；Python 的角色键集合与路由表「角色（可选）」表一致，两边漂移时测试失败。
+- [ ] AC-3 文档一致：路由表、`03` §1/§6/§7、两个技能、两份模板、`08` 与 GLOSSARY 对角色、适用范围、两条规则、方案审查的时机与轮次、交接步骤和记录格式的表述一致；`03` 不再写死「当前默认 Claude 实现、Codex 只读审查」；合同钉子测试钉住关键短语，删掉或改坏任一被钉短语时测试失败。
 - [ ] AC-4 确认点：确认点 1 候选在绑定 `roles` 时含「角色」与「方案审查」两行，未绑定时格式不变；确认点 2 的「交叉审查」行按 `roles.code_reviewer`；确认点的数量与授权含义不变。
 - [ ] AC-5 交接：`03` §1 与 `issue-session-flow` 写明交接三步与 `--takeover`；本票出方案方到实现方的交接真实执行一次，读回 `taken-over`，owner 标记换成实现会话的 id，出方案会话此后不再写这个 worktree。
 - [ ] AC-6 新 provider：`08` §7.4 列出接入新 provider（含本地模型）要补的各处；本票 `PROVIDERS` 不变。
@@ -159,7 +160,9 @@ Issue 正文 AC-1 至 AC-6 与本节的对应：AC-1→AC-1，AC-2→AC-2，AC-3
 | 场景 | 按新合同应当发生什么 | 必须排除的误读 |
 |---|---|---|
 | summary 没写 `roles` | 一切照旧，平台仓 complex 照旧由另一方 provider 审代码 | 不因新规则要求历史或新 Issue 补写 `roles` |
-| 绑定了 `plan_reviewer: none` | 不做方案审查，确认点 1 写「方案审查: 未绑定」 | 不把未绑定当成缺项 |
+| 日常运维 Issue（如 CI 修复），判级为 complex | 默认不绑定，沿用现行流程，不做方案审查 | 不因为是 complex 就要求绑定角色或审方案 |
+| 负责人为一个 small 任务手工指派角色 | `plan_reviewer` 写 `none`，不做方案审查，确认点 1 写「方案审查: 未绑定」 | 不把未绑定当成缺项 |
+| 绑定了角色的 complex Issue 写了 `plan_reviewer: none`，或 small Issue 绑定了审方案方 | 校验失败（第 9 条）；small 也想审方案，就按现行规则显式要求 complex | 不靠作者自觉补审，也不给 small 加方案审查 |
 | 方案审查两轮仍 FAIL | 未解决的发现原样列进确认点 1 候选，人批准时裁决 | 不开第三轮，也不由出方案方自行认定通过 |
 | 人在确认点 1 改了实现方 | 按新 provider 重新解析路由卡，`route_provider` 与 `roles.implementer` 一起改，差异写 `override_reason` | 不只改一处让两者冲突 |
 | 审代码与实现同为 codex，只是另开会话 | 校验失败 | 不把同一 provider 的新会话当另一方 |
@@ -209,8 +212,9 @@ route:
 6. `code_reviewer` 不是 `none` 时不等于 `implementer`。
 7. route 卡 `review` 为 `cross-provider` 或 `cross-provider+security` 时，`code_reviewer` 不能是 `none`。
 8. `plan_reviewer` 或 `code_reviewer` 不是 `none` 时，`required_docs` 必须含 `verification`。
+9. route 卡 `process` 为 `complex-development` 或 `complex-production` 时，`plan_reviewer` 不能是 `none`；为 `small-direct` 或 `awaiting-triage` 时必须是 `none`。
 
-不写 `roles` 时一切照旧：没有角色约束，不做正式方案审查，平台仓 complex 由未参与实现的另一方 provider 审代码。
+是否绑定 `roles` 由写合同的会话按路由表「适用范围」判断，或由负责人手工指派；runtime 不校验适用范围。不写 `roles` 时一切照旧：没有角色约束，不做正式方案审查，平台仓 complex 由未参与实现的另一方 provider 审代码。
 
 ### 确认点格式
 
@@ -240,12 +244,17 @@ route:
 
 合并后的维护层动作不在本票授权内：负责人在 Mac 重装技能（`skills/` 与 `codex/runtime/` 有改动），会话读回 `check-installed-drift.sh` 与 `aisoft-platform-readiness.sh`，结论写成 Issue 评论。
 
+## 已确认的决定
+
+负责人 2026-12-06 在项目线程答复 Q1–Q5，原话：「Q1 方案审查只要复杂项目才需要。还有一点非常重要，这个多模型方案只会用于项目开发过程中。日常运维的 issues，不建议这么复杂。或者对于特定任务可以手工指派。其它按建议」。据此定案如下，上文已按定案改写。
+
+1. **Q1 方案审查只在 complex 做。** 绑定了角色的 Issue，路由卡 `process` 为 complex 时必须绑定审方案方，并在确认点 1 之前完成方案审查；small 不做，`plan_reviewer` 写 `none`。写成校验第 9 条。小任务也想审方案，就按现行规则显式要求 complex。
+2. **适用范围：只用于开发类 Issue。** 「开发」指新增或变更功能与能力的 Issue，不是 `change_control: development` 阶段；生产阶段的开发 Issue 同样适用，本票就是。日常运维 Issue 默认不绑定，沿用现行流程；负责人可以为特定任务手工指派（写进 Issue 正文、派单任务书或确认点 1 的答复）。写进路由表「角色（可选）」的「适用范围」，见决策 9。
+3. **Q2 两层都可以选用。** 平台仓与项目仓都可以写 `roles`，不写时行为不变；项目要先采用 1.26.0。
+4. **Q3 选 A。** 确认点 1 的批准同时授权当前写者开可见的实现会话，本票由出方案会话在 Herdr 开 Codex 会话；任务书自包含，负责人随时能接管，信任与登录提示由负责人处理。没有可见会话能力时，按 `issue-session-flow`「派单」把任务书交给人。
+5. **Q4 型号与推理强度。** 审方案 Codex gpt-6.2-astra / xhigh；实现 Codex gpt-6.2-astra / xhigh；审代码另开只读的 Claude Opus 5.5 / high 会话，不与出方案会话共用上下文。与路由 effort max 的差异由负责人在确认点 1 裁决，写进 `override_reason`。
+6. **Q5 按 provider 判定「审查方不是作者」。** 同一 provider 新开的会话不算另一方；以后的本地模型即使经某个 CLI 宿主运行，也登记成独立的 provider id。
+
 ## 未决问题
 
-以下五项等负责人在线程里答复，推荐答案已写进上文；答复后在这里记录原话与日期，再清空本节。答复前不派方案审查，不进入确认点 1。
-
-1. **Q1 方案审查什么时候必做**：推荐只在绑定了 `roles.plan_reviewer` 时必做，本票绑定；跑完再决定要不要设成平台仓 complex 的默认。另一选项是平台仓 complex 一律必做，那会改变所有在途 Issue 的确认点 1 准备工作。
-2. **Q2 项目仓能不能用**：推荐两层都可以选用，不绑定时行为不变。只限平台仓要在技能与模板里多写一层条件。
-3. **Q3 批准后 Codex 实现会话由谁开**：推荐 A，负责人在确认点 1 批准时一并授权，出方案会话在 Herdr 开可见的 Codex 会话，任务书自包含，负责人随时能接管；hooks 信任框仍由负责人处理。B 是把任务书交给负责人自己开。
-4. **Q4 各角色的型号与推理强度**：推荐审方案 Codex gpt-6.2-astra xhigh，实现 Codex gpt-6.2-astra xhigh（路由 effort 为 max，按负责人 11-20 的要求至少 xhigh），审代码另开只读的 Claude Opus 5.5 high 会话，不与出方案会话共用上下文。
-5. **Q5 「审查方不是作者」按什么算**：推荐按 provider 算；以后本地模型即使经 Codex CLI 运行，也登记成独立的 provider。另一选项按具体型号算，要在 summary 记录型号，`PROVIDERS` 的含义也要变。
+无。
