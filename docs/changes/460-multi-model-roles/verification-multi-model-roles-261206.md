@@ -38,8 +38,8 @@ updated: 2026-12-06
 | 审方案 | plan_reviewer | Codex，Herdr 空间「#460 方案审核」终端 `t162`，`-s read-only -a never` | codex | `gpt-6.2-astra` / `xhigh`（启动参数与窗格状态栏读回） | 方案-1：`dff5ec7e4ecf77023ca36a8b0ab81d6de22f5a8e`；方案-2：`03cf1733d173d95c413ccfedb8ac2246ab29bbfb` | 方案-1 FAIL；方案-2 FAIL，两轮上限已到，发现列进确认点 1 候选，见「交叉审查」 |
 | 交接 1 | 无 | `fc5965e6-b665-4541-811e-945261411707` → `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9` | 无 | 不适用 | `c99937bc29b2dfca69cd7c6b9662831a175a2059` | `result=taken-over`，`session=01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，owner 文件读回相同 |
 | 治理步骤 G0 | implementer | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · G0」，终端 `t167`，`-s workspace-write -a on-request` | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 的 `turn_context`；派单方在窗格状态栏读到 `GPT-6.2-Astra xhigh`） | `c99937bc` 之后的 G0 共两次提交。首次应用治理文字、模板摘要、钉子测试与验证记录，第二次补回三处既有边界句并记录复跑结果 | 完成并 STOP |
-| 交接 2 | 无 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
-| 实现 T01–T02 | implementer | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
+| 交接 2 | 无 | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9` → `01a24b9d-f728-7772-acb0-a2ced7c1131f` | 无 | 不适用 | `8880dceefd05c4725efec7d3feddb9e4ba5f8f84` | 分支、HEAD 与干净工作树均已核对。`claim-worktree --takeover` 退出 0，读回 `result=taken-over`、`session=01a24b9d-f728-7772-acb0-a2ced7c1131f`，owner 文件读回相同 |
+| 实现 T01–T02 | implementer | `01a24b9d-f728-7772-acb0-a2ced7c1131f`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · T01–T02」，终端 `t168`（位置据派单任务书） | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 最新 `turn_context` 的 `model` 与 `effort`） | T01、T02 | 已接手，待生成 T01 开始回执 |
 | 审代码 | code_reviewer | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN |
 
 ## 执行结果
