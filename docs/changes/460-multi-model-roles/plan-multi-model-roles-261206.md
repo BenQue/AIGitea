@@ -57,7 +57,7 @@ updated: 2026-12-06
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | runtime：roles 解析与九条校验、测试与反向证明、本票 summary 写入 roles、推送范围离线复现 | - | pending |
+| T01 | runtime：roles 解析与九条校验、测试与反向证明、本票 summary 写入 roles、推送范围离线复现 | - | in-progress |
 | T02 | 发布首个包含 #460 的版本、全量验证、判级投影、Claude 只读审代码与证据 | T01 | pending |
 
 ## T01：roles 解析与校验

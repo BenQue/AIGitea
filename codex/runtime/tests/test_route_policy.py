@@ -5,12 +5,13 @@ These tests read the Markdown table itself, so the five classifier cases of
 from what the skill tells a session to look up.
 """
 
+from dataclasses import asdict
 from pathlib import Path
 import re
 import unittest
 
 from aisoft_loop.classification import Classification
-from aisoft_loop.contract import ROUTE_KEYS, ROUTE_VALUES
+from aisoft_loop.contract import ContractError, ROUTE_KEYS, ROUTE_VALUES, validate_route
 
 POLICY = Path(__file__).parents[3] / "skills" / "aisoft-platform" / "references" / "route-policy.md"
 COLUMNS = (
@@ -326,6 +327,114 @@ class ExecutableRouteTests(unittest.TestCase):
         legacy = dict(front); legacy.pop('route_provider')
         validate_route(legacy)
 
+
+
+class RoleBindingTests(unittest.TestCase):
+    def summary(self, *, complex_issue=True, platform=False, verification=True):
+        from aisoft_loop.route_policy import resolve_route
+        docs = COMPLEX_DOCS if complex_issue else "\n  - summary\n  - spec"
+        if verification:
+            docs += "\n  - verification"
+        complexity = "complex" if complex_issue else "small"
+        classification = classified(assessed_complexity=complexity, effective_complexity=complexity,
+                                    required_docs=docs)
+        repository = "admin/aisoft-platform" if platform else "owner/repo"
+        return {
+            **asdict(classification),
+            "required_docs": list(classification.required_docs),
+            "risk_flags": list(classification.risk_flags),
+            "gitea_url": f"http://gitea.test/{repository}/issues/12",
+            "route_provider": "codex",
+            "route": resolve_route(classification, provider="codex", platform_repo=platform)["route"],
+            "roles": {"planner": "claude", "plan_reviewer": "codex" if complex_issue else "none",
+                      "implementer": "codex", "code_reviewer": "cursor" if verification else "none"},
+        }
+
+    def test_role_keys_match_the_policy_table(self):
+        from aisoft_loop.route_policy import ROLE_KEYS
+        rows = _section(POLICY.read_text(encoding="utf-8"), "## 角色（可选）")[1:]
+        self.assertEqual({_codes(_cells(row)[0])[0] for row in rows}, ROLE_KEYS)
+
+    def test_legal_bindings_and_unbound_summaries(self):
+        validate_route(self.summary(platform=True))
+        validate_route(self.summary(complex_issue=False))
+        validate_route(self.summary(complex_issue=False, platform=True, verification=False))
+        project = self.summary()
+        project["roles"]["code_reviewer"] = "none"
+        validate_route(project)
+        unbound = self.summary(platform=True, verification=False)
+        del unbound["roles"]
+        validate_route(unbound)
+        validate_route({})
+
+    def test_roles_require_provider_route_and_resolved_classification(self):
+        front = self.summary()
+        for absent in (("route",), ("route_provider",), ("route", "route_provider")):
+            with self.subTest(absent=absent), self.assertRaisesRegex(ContractError, "roles rule 1:"):
+                validate_route({k: v for k, v in front.items() if k not in absent})
+        # R1 wins even if effective_complexity still reads complex.
+        for process in ("awaiting-triage", "complex-production"):
+            with self.subTest(process=process), self.assertRaisesRegex(ContractError, "roles rule 1:"):
+                validate_route({**front, "confidence": "low", "route": {**front["route"], "process": process}})
+
+    def test_exact_role_keys_and_provider_domains(self):
+        front = self.summary()
+        roles = front["roles"]
+        for invalid in ("codex", [], {}, {**roles, "observer": "cursor"},
+                        {k: v for k, v in roles.items() if k != "planner"}):
+            with self.subTest(roles=invalid), self.assertRaisesRegex(ContractError, "roles rule 2:"):
+                validate_route({**front, "roles": invalid})
+        for key in roles:
+            invalid_values = ("unknown", "none") if key in ("planner", "implementer") else ("unknown",)
+            for value in invalid_values:
+                with self.subTest(key=key, value=value), self.assertRaisesRegex(ContractError, "roles rule 3:"):
+                    validate_route({**front, "roles": {**roles, key: value}})
+
+    def test_implementer_matches_route_provider(self):
+        front = self.summary()
+        front["roles"]["implementer"] = "claude"
+        with self.assertRaisesRegex(ContractError, "roles rule 4:"):
+            validate_route(front)
+
+    def test_planner_cannot_review_its_plan(self):
+        front = self.summary()
+        front["roles"]["plan_reviewer"] = "claude"
+        with self.assertRaisesRegex(ContractError, "roles rule 5:"):
+            validate_route(front)
+
+    def test_implementer_cannot_review_its_code(self):
+        front = self.summary()
+        front["roles"]["code_reviewer"] = "codex"
+        with self.assertRaisesRegex(ContractError, "roles rule 6:"):
+            validate_route(front)
+
+    def test_platform_complex_or_cross_provider_route_requires_code_reviewer(self):
+        for platform, review in ((True, "human-merge"), (False, "cross-provider"),
+                                 (False, "cross-provider+security")):
+            front = self.summary(platform=platform)
+            front["route"]["review"] = review
+            front["override_reason"] = "review override"
+            front["roles"]["code_reviewer"] = "none"
+            with self.subTest(platform=platform, review=review), self.assertRaisesRegex(ContractError, "roles rule 7:"):
+                validate_route(front)
+
+    def test_either_reviewer_requires_verification(self):
+        for complex_issue in (True, False):
+            front = self.summary(complex_issue=complex_issue, verification=False)
+            if not complex_issue:
+                front["roles"]["code_reviewer"] = "cursor"
+            with self.subTest(roles=front["roles"]), self.assertRaisesRegex(ContractError, "roles rule 8:"):
+                validate_route(front)
+
+    def test_plan_review_is_required_only_for_complex_processes(self):
+        for process in ("small-direct", "complex-development", "complex-production"):
+            small = process == "small-direct"
+            front = self.summary(complex_issue=not small)
+            front["route"]["process"] = process
+            front["override_reason"] = "process override"
+            front["roles"]["plan_reviewer"] = "codex" if small else "none"
+            with self.subTest(process=process), self.assertRaisesRegex(ContractError, "roles rule 9:"):
+                validate_route(front)
 
 
 class DocumentObligationTests(unittest.TestCase):

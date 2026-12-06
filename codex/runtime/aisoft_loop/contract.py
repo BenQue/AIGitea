@@ -276,7 +276,7 @@ def load_contract(
 
 
 # Front matter fields written as a two-space indented mapping of scalars.
-MAPPING_FIELDS = frozenset({"documents", "route"})
+MAPPING_FIELDS = frozenset({"documents", "route", "roles"})
 
 # The route card (ADR 0002 D1). The closed sets are copied from
 # skills/aisoft-platform/references/route-policy.md, the single routing table;
@@ -300,6 +300,9 @@ ROUTE_PROCESSES = {
 
 def validate_route(front_matter: Mapping[str, object], repo: Path | None = None) -> None:
     """Check an optional summary route card against the routing table's closed sets."""
+    bound = "roles" in front_matter
+    if bound and (not front_matter.get("route_provider") or not isinstance(front_matter.get("route"), dict)):
+        raise ContractError("roles rule 1: roles require route_provider and a route card")
     if "route" not in front_matter:
         if "route_provider" in front_matter:
             raise ContractError("route_provider requires a route card")
@@ -320,6 +323,8 @@ def validate_route(front_matter: Mapping[str, object], repo: Path | None = None)
     # classification is awaiting-triage whatever complexity it still carries.
     if front_matter.get("contract_effect") == "unclear" or front_matter.get("confidence") == "low":
         complexity = ""
+    if bound and (not complexity or route["process"] == "awaiting-triage"):
+        raise ContractError("roles rule 1: roles cannot be bound while classification is awaiting-triage")
     expected = ROUTE_PROCESSES.get(complexity, frozenset())
     if route["process"] not in expected:
         raise ContractError(

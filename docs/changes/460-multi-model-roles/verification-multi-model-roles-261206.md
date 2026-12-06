@@ -111,7 +111,82 @@ updated: 2026-12-06
 ```aisoft-execution
 {
   "change_base": "0ea0126ba9adf15d80b402a810546ed89b78558f",
-  "tickets": {}
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 460,
+          "branch": "change/460-multi-model-roles",
+          "owner": "01a24b9d-f728-7772-acb0-a2ced7c1131f",
+          "worktree": "/private/tmp/issue-460-multi-model-roles",
+          "provider": "codex",
+          "plan_path": "docs/changes/460-multi-model-roles/plan-multi-model-roles-261206.md",
+          "semantic_hash": "545d19d10235bf9f1be1d42fa16f5e493d5667929f102f73bb43a012e273bc67"
+        },
+        "ticket": "T01",
+        "ticket_base": "e336037e2fd38b1851072682e3dae0b02ac33eaf",
+        "raw_plan_sha256": "70597c1294eeca6bfa1dccb9968c56796c1439b447571dd3dcb8280109a97e9d",
+        "scope": [
+          "docs/changes/460-multi-model-roles/summary-multi-model-roles-261206.md",
+          "docs/changes/460-multi-model-roles/spec-multi-model-roles-261206.md",
+          "docs/changes/460-multi-model-roles/plan-multi-model-roles-261206.md",
+          "docs/changes/460-multi-model-roles/verification-multi-model-roles-261206.md",
+          "skills/aisoft-platform/references/route-policy.md",
+          "skills/aisoft-platform/SKILL.md",
+          "skills/issue-session-flow/SKILL.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "08-双工具共存与实施.md",
+          "GLOSSARY.md",
+          "templates/docs/changes/_template/summary.md",
+          "templates/docs/changes/_template/verification.md",
+          "codex/config/change-template-sync.json",
+          "codex/runtime/aisoft_loop/contract.py",
+          "codex/runtime/aisoft_loop/route_policy.py",
+          "codex/runtime/tests/test_route_policy.py",
+          "codex/runtime/tests/test_contract.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/460/issue-460-0191c0451c7d46b6-545d19d10235bf9f.md",
+        "scratch": ".superpowers/sdd/issue-460-0191c0451c7d46b6-545d19d10235bf9f",
+        "policy_sha256": "503c0259104b2f498611a090b10c2a827526e09cd718d3c07c8a8d6c4d57fd34",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "grill-me, to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
+    }
+  }
 }
 ```
 

@@ -23,6 +23,11 @@ documents:
   plan: plan-multi-model-roles-261206.md
   verification: verification-multi-model-roles-261206.md
 route_provider: codex
+roles:
+  planner: claude
+  plan_reviewer: codex
+  implementer: codex
+  code_reviewer: claude
 route:
   process: complex-production
   tier: frontier

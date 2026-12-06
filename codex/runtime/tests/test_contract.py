@@ -346,6 +346,18 @@ class ContractTests(unittest.TestCase):
         contract = load_contract(self.repo, self.issue(number=57))
         self.assertEqual(contract.effective_complexity, "small")
 
+    def test_roles_are_a_top_level_scalar_mapping(self) -> None:
+        from aisoft_loop.contract import parse_front_matter
+        binding = ("roles:\n  planner: claude\n  plan_reviewer: codex\n"
+                   "  implementer: codex\n  code_reviewer: claude")
+        fields = parse_front_matter("---\nroute_provider: codex\n" + binding + "\n---\n")
+        self.assertEqual(fields["roles"], {"planner": "claude", "plan_reviewer": "codex",
+                                           "implementer": "codex", "code_reviewer": "claude"})
+        with self.assertRaisesRegex(ContractError, "duplicate roles key"):
+            parse_front_matter("---\n" + binding + "\n  planner: cursor\n---\n")
+        with self.assertRaisesRegex(ContractError, "roles must be a mapping"):
+            parse_front_matter("---\nroles:\n  - codex\n---\n")
+
     def test_route_block_rejects_values_outside_the_closed_sets(self) -> None:
         cases = (
             ("tier: standard", "tier: huge", "route.tier"),

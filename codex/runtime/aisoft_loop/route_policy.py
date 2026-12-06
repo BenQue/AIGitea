@@ -18,6 +18,7 @@ from .contract import ContractError
 ROOT = Path(__file__).resolve().parents[3]
 POLICY_RELATIVE = Path('skills/aisoft-platform/references/route-policy.md')
 PROVIDERS = ('codex', 'claude', 'cursor')
+ROLE_KEYS = frozenset({'planner', 'plan_reviewer', 'implementer', 'code_reviewer'})
 
 
 def policy_path() -> Path:
@@ -331,6 +332,43 @@ def execution_entry(route: Mapping[str, str], provider: str) -> str:
     return _codes(next(row[1] for row in mappings if row[0] == provider))[0]
 
 
+def _validate_roles(summary: Mapping[str, object], route: dict, *, platform_repo: bool) -> None:
+    from .contract import _required_roles
+
+    roles = summary['roles']
+    if not isinstance(roles, dict) or set(roles) != ROLE_KEYS:
+        raise ContractError('roles rule 2: expected a mapping with exactly ' + ', '.join(sorted(ROLE_KEYS)))
+    for key, value in roles.items():
+        allowed = (*PROVIDERS, 'none') if key in ('plan_reviewer', 'code_reviewer') else PROVIDERS
+        if value not in allowed:
+            raise ContractError(f'roles rule 3: {key} must be one of ' + ', '.join(allowed))
+
+    plan_reviewer = roles['plan_reviewer']
+    code_reviewer = roles['code_reviewer']
+    if roles['implementer'] != summary['route_provider']:
+        raise ContractError('roles rule 4: implementer must match route_provider')
+    if plan_reviewer == roles['planner']:
+        raise ContractError('roles rule 5: plan_reviewer must differ from planner')
+    if code_reviewer == roles['implementer']:
+        raise ContractError('roles rule 6: code_reviewer must differ from implementer')
+
+    complex_process = route['process'] in ('complex-development', 'complex-production')
+    cross_provider = route['review'] in ('cross-provider', 'cross-provider+security')
+    if code_reviewer == 'none' and ((platform_repo and complex_process) or cross_provider):
+        raise ContractError('roles rule 7: platform complex changes and cross-provider reviews require a code_reviewer')
+    if plan_reviewer != 'none' or code_reviewer != 'none':
+        try:
+            documents = _required_roles(summary.get('required_docs'))
+        except ContractError as exc:
+            raise ContractError(f'roles rule 8: a bound reviewer requires verification in required_docs ({exc})') from exc
+        if 'verification' not in documents:
+            raise ContractError('roles rule 8: a bound reviewer requires verification in required_docs')
+    if complex_process and plan_reviewer == 'none':
+        raise ContractError('roles rule 9: complex changes require a plan_reviewer')
+    if route['process'] == 'small-direct' and plan_reviewer != 'none':
+        raise ContractError('roles rule 9: small-direct requires plan_reviewer to be none')
+
+
 def validate_provider_route(summary: Mapping[str, object], *, change_control: str | None = None,
                             platform_repo: bool | None = None, repo: Path | None = None) -> None:
     """Provider-aware cards are strict; historical cards remain read-only compatible."""
@@ -342,9 +380,11 @@ def validate_provider_route(summary: Mapping[str, object], *, change_control: st
     from .contract import _classification_from_front_matter
     if change_control is None or platform_repo is None:
         change_control, platform_repo = repository_context(summary, repo)
+    actual = summary['route']
+    if 'roles' in summary:
+        _validate_roles(summary, actual, platform_repo=platform_repo)
     expected = resolve_route(_classification_from_front_matter(summary), provider=provider,
                              change_control=change_control, platform_repo=platform_repo)['route']
-    actual = summary['route']
     concrete_skills(actual.get('skills'))
     differences = [key for key in expected if actual.get(key) != expected[key]]
     # #440: a card written before C1 keeps confirm 2 where the policy now says 1.
