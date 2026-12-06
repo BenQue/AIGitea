@@ -40,7 +40,7 @@ updated: 2026-12-06
 | 治理步骤 G0 | implementer | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · G0」，终端 `t167`，`-s workspace-write -a on-request` | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 的 `turn_context`；派单方在窗格状态栏读到 `GPT-6.2-Astra xhigh`） | `c99937bc` 之后的 G0 共两次提交。首次应用治理文字、模板摘要、钉子测试与验证记录，第二次补回三处既有边界句并记录复跑结果 | 完成并 STOP |
 | 交接 2 | 无 | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9` → `01a24b9d-f728-7772-acb0-a2ced7c1131f` | 无 | 不适用 | `8880dceefd05c4725efec7d3feddb9e4ba5f8f84` | 分支、HEAD 与干净工作树均已核对。`claim-worktree --takeover` 退出 0，读回 `result=taken-over`、`session=01a24b9d-f728-7772-acb0-a2ced7c1131f`，owner 文件读回相同 |
 | 实现 T01–T02 | implementer | `01a24b9d-f728-7772-acb0-a2ced7c1131f`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · T01–T02」，终端 `t168`（位置据派单任务书） | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 最新 `turn_context` 的 `model` 与 `effort`） | T01 实现提交 `23206bb8c02feb4fe2f8aadfb96532ed6ee02aba`，T02 起点 `1f1737162322b17346bc42632294f8d3c69e23aa` | T01 done。T02 发布包、全量单测、完整 smoke 与判级读回通过，in-progress，待派单方交付独立审代码结论 |
-| 审代码 | code_reviewer | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN |
+| 审代码 | code_reviewer | Claude Code `aaf6bd60-edd3-478c-8a56-5c4c9783493d`，Herdr 空间「AISoftPlatform #460 审代码」，标签页「Claude Opus 5.5 high · 代码-1」，终端 `t169`（派单方用 `herdr-app ls` 核实） | claude | `claude-opus-5-5` / `high`（派单方核对 transcript 中 47 条模型回复的 model 与会话 effort，启动横幅显示「Opus 5.5 with high effort」） | BASE `0ea0126ba9adf15d80b402a810546ed89b78558f`，HEAD `21b46872a8ca9762056a7a80a6b10365a562b485` | 代码-1 PASS。2026-12-06 22:17:10 送达，22:20:45 给出最终回复（transcript，本地时间 +0800） |
 
 ## 执行结果
 
@@ -84,6 +84,11 @@ updated: 2026-12-06
 | 隔离导出 1.26.0 并逐字节比对 | PASS，退出 0 | `bash codex/tools/usage-bundle.sh --build <隔离目录>` 读回 BUILT 1.26.0。逐个比较导出目录下 .agents、.claude、.cursor 的两个技能正文与 route-policy.md，共 9 份均与源码相同。 |
 | T02 全量验证 | PASS | 发布包与模板摘要、全量单测、完整 smoke 的逐条命令、退出码和关键输出见执行记录 T02.checks。首次单测的沙箱限制与完整复跑结果均已记录。 |
 | T02 判级投影 | PASS | `codex/tools/aisoft classify 460` 文档预检 OK，计划 set-classification，platform/complex。随后 `codex/tools/aisoft classify --apply 460` 返回 applied=true、result=updated。`codex/tools/aisoft classify --verify 460` 返回 result=projected、change_type=platform、complexity=complex。三条命令均退出 0。 |
+| 代码-1 独立复核范围与定向单测（审查方原样输出） | PASS | 全量 diff 为 12 个线性提交，20 个文件与 spec 的 20 个 exact 路径完全一致。`git diff --check BASE HEAD` 无输出。带 `-B` 复跑 test_route_policy、test_contract、test_session_contract、test_required_documents，依次 35、42、19、14 项，全部 OK。 |
+| 代码-1 独立复跑发布包与文档检查 | PASS | `usage-bundle.sh --verify --baseline-ref origin/main` 读回 VERIFIED 1.26.0、`sha256:8a0955…`，bundle.json 增 649 行、删 0 行。`change-template-sync.sh --verify-digest` 读回 pinned `sha256:5de426…`。`aisoft check-change-documents` 读回 changes=212 pass=2 gap=0，`aisoft resolve-route 460 --provider codex` 命中 R3、G1，differences={}。 |
+| 代码-1 独立复跑 T01 离线命令与变异探测 | PASS | 在受审 HEAD 读回 `roles+scope PASS 21b46872…`，planner=claude、plan_reviewer=codex、implementer=codex、code_reviewer=claude，20 个路径。对本票 summary 的 11 种变异均命中预期规则。 |
+| 代码-1 引用实现方证据 | 审查方未复跑 | `aisoft classify --verify`、全量单测与完整 smoke 的结果取自实现方 T02.checks。 |
+| 代码-1 会话权限与工作树核对（派单方核实） | 工作树只读 | 启动参数为 `claude --model claude-opus-5-5 --effort high --permission-mode manual --disallowedTools Edit,Write,NotebookEdit`。前 10 次工具调用为 manual（transcript 记作 default）。第 11 次只读单测触发许可框，负责人处理后，第 11 至 23 次记为 auto。共 Read 2 次、Bash 21 次。唯一写入是第 13 次在仓外会话 scratchpad 写临时 `probe.py`，随后以 `PYTHONDONTWRITEBYTECODE=1 python3 -B` 运行。审后 HEAD 仍为 `21b46872a8ca9762056a7a80a6b10365a562b485`，`git status --porcelain` 为空。派单方用 `find . -newermt '2026-12-06 22:17:00'` 排除 .git 后无输出，忽略的 `__pycache__/` 目录修改时间为 21:56–21:59。 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
 
@@ -93,13 +98,13 @@ updated: 2026-12-06
 |---|---|---|
 | AC-1 | PASS | 全量单测 864 项与完整 smoke 通过，覆盖历史 summary、CLI 预检、模板生成与平台仓默认分工。T01 对既有断言只增用例 |
 | AC-2 | PASS | T01 围栏列出九条规则、角色表对照、反向证明与七条验证命令；在 `23206bb8c02feb4fe2f8aadfb96532ed6ee02aba` 读回四个批准角色，源码范围与历史校验放行 20 个路径 |
-| AC-3 | 本地通过，待审 | G0 合同钉子、变异与旧表述检索已记录，T02 全量单测再次通过。各文件的语义一致性待独立审查 |
-| AC-4 | 本地通过，待审 | G0 与 T02 单测覆盖两个确认点、开发阶段 PR 前审代码与通知格式。待独立审查 |
+| AC-3 | PASS | G0 合同钉子、变异与旧表述检索已记录，T02 全量单测通过。代码-1 逐文件核对角色、适用范围、交接与审查格式，确认一致。两项措辞 nit 见遗留项 |
+| AC-4 | PASS | G0 与 T02 单测覆盖确认点格式。代码-1 核对了角色两行的显示条件、审代码方、开发阶段开 PR 前审查及通知格式，确认点数量和授权含义不变 |
 | AC-5 | PASS | 两次交接的分支、交出 HEAD、taken-over 与新 owner 均已核对，见试跑会话表。G0 合同钉子在 T01 复跑通过 |
-| AC-6 | 本地通过，待审 | 08 §7.4 已列出接入清单。T01 核对 PROVIDERS 与 CLI 两处 --provider 均为 codex、claude、cursor，cli.py 对 change_base 无差异。待独立审查 |
+| AC-6 | PASS | 代码-1 核对了 `08` §7.4 的 5 类接入位置、`PROVIDERS` 和 `cli.py:61,67` 的 `--provider` 取值。`cli.py` 不在受审 diff 内 |
 | AC-7 | PASS | 1.26.0 以 minor 追加，34 条历史记录逐项相同，97 个成员定义相同。发布包与模板摘要、9 份隔离导出文件、全量单测与完整 smoke 均通过 |
-| AC-8 | 进行中 | 方案两轮 FAIL 与确认点 1 裁决见下表。两次交接、G0、T01 与 T02 的回执及执行型号均已记录。待独立审代码、证据索引与记录核对 |
-| AC-9 | 候选阶段通过 | 两次交接、G0 后开始的 T01 回执、20 个 exact 路径、文档预检和两个判级维度均已核验。T02 保持 in-progress，等待审代码，push、PR 与确认点 2 均为 NOT RUN |
+| AC-8 | 待记录核对 | 代码-1 确认受审时已可核对的试跑记录通过。方案两轮 FAIL、确认点 1 裁决与两次交接见上文。本次已登记代码-1 PASS 及证据索引，待同一审查会话核对记录提交的完整 diff |
+| AC-9 | 候选阶段通过 | 代码-1 核对了 exact scope、文档预检、G0 与首张回执的顺序和 policy_sha256。判级投影取自实现方 T02 读回。T02 保持 in-progress，push、PR 与确认点 2 均为 NOT RUN |
 
 ## 交叉审查
 
@@ -109,7 +114,7 @@ updated: 2026-12-06
 |---|---|---|---|---|---|
 | 方案-1 | Claude（出方案） | Codex gpt-6.2-astra / xhigh（Herdr 终端 `t162`，只读） | `dff5ec7e4ecf77023ca36a8b0ab81d6de22f5a8e`（基于 `6e34eace`，重放前） | FAIL | 6 阻断、4 重要，逐条对照代码核实后全部接受：①路由表字节摘要进开始回执，票内改路由表会让回执失配 → 治理文字移到确认点 1 之后、首张票之前的治理步骤 G0，票改为 T01 runtime、T02 发布与审查；②采用夹具先校验最新发布，全量单测发布前必红 → G0、T01 只跑定向检查，全量单测与 smoke 移到 T02；③AC-8 跨两票会逼前票提前记 PASS → roles 写入读回归 AC-2，AC-8 只在末票，T01 touch points 加 plan；④第 7 条放过平台仓审代码，开发阶段没有确认点 2 → 第 7 条加平台仓 complex 来源，`confirm: 1` 时审代码在开 PR 之前、结论进 PR 通知；⑤本票确认点 1 两行与 roles 写入时序冲突 → 本票过渡写法，确认点 1 首次指派审方案方先审后更新候选；⑥真实推送早于确认点 2 → T01 源码离线复现，真实读回留到确认点 2 之后；⑦awaiting-triage 能绑审代码方 → 第 1 条禁止在判级未定时绑定，加低置信度反例；⑧PASS 与最终 head 对不齐 → 实质改动先提交再审，PASS 后只追加记录提交并在候选里写清；⑨未绑定默认分工无正向检查 → 保留 Claude↔Codex 默认搭配并正向钉住；⑩版本号顺延与 provider 清单 → 写成首个包含 #460 的版本，AC-6 列最低核对项 |
 | 方案-2 | Claude（出方案） | Codex gpt-6.2-astra / xhigh（同一只读会话，Herdr 终端 `t162`） | `03cf1733d173d95c413ccfedb8ac2246ab29bbfb`（基于 `0ea0126b`） | FAIL | 第 1 轮 10 条里 9 条已解决，第 8 条部分解决、仍阻断；新发现 3 阻断、1 重要。两轮上限已到：出方案方对照代码逐条核实后按审查建议修订，修订未经复审，原样列进确认点 1 候选由负责人裁决。⑧余项：审代码 PASS 之后的记录只用 `diff --stat` 核对，改写旧结论或抄错 SHA 也能通过 → 审查方先对受审 head 可观测的各项下结论（AC-8 里记下本次审查的部分除外），写者依原样输出追加记录提交，同一只读会话再核对受审 head 到最终 head 的完整 diff，记录核对结论与最终 head 放进确认点 2 候选与 Issue 评论，不回写仓库；R2-01：`review-candidate` 只认 verification 围栏里的 change_base，T01 完成前生成审查候选会报 `persisted change_base missing` → 在「执行记录」写入 change_base 与空 `tickets` 的围栏，各票记录追加进同一围栏（spec 决策 13）；R2-02：T01 离线命令对没有 `roles` 的提交也能打印 PASS → 改为在干净工作树上从 HEAD 的映射 summary 解析、校验并逐项比对四个角色，再对同一 SHA 运行 `scope()` 与 `verify_history()`，在 `03cf1733` 上实测停在角色断言；R2-03：T02 第一步改审查证据索引说明，触发「G0 之后不改治理文字」的停止条件 → 说明移到 G0，T02 只追加本票一行；R2-04（重要）：发布号被占用后集成 `main` 与候选线性历史冲突 → 首张开始回执之前可以 rebase 并更新 change_base，之后不集成，T02 发现 1.26.0 被占用就停下升级，写明要重建的回执与审查 |
-| 代码-1 | Codex | Claude Opus 5.5 / high（计划） | 待候选 head | NOT RUN | 待填写 |
+| 代码-1 | Codex gpt-6.2-astra / xhigh | Claude Opus 5.5 / high（全新会话，Herdr `t169`，对 worktree 只读） | `21b46872a8ca9762056a7a80a6b10365a562b485` | PASS | 无阻断或重要发现。审查方逐条核对九条规则与 AC，AC-8 限受审时可核对的部分，AC-9 限候选阶段。3 条 nit 均不阻断，本票不修，逐条处置见「遗留风险与未完成项」。 |
 
 ## 执行记录
 
@@ -348,3 +353,9 @@ updated: 2026-12-06
 - 确认点 1 候选发出后，负责人 2026-12-06 补充适用范围：只用于开发阶段的新项目，已发布项目默认不用，负责人明确说明的除外。合同已按负责人原话改写（spec 决策 9、「已确认的决定」第 7 条与场景表），没有改 runtime 范围与校验规则；这是负责人的决定，不另送方案审查。
 - 安装（Mac 两侧技能重装与漂移读回）、required CI、已安装 broker 的推送读回与项目采用都不在确认点 2 之前执行，未执行一律 NOT RUN。
 - 合格标准：每条 acceptance criterion 都有一条真实执行过的命令或一次真实观测支撑；不得把 NOT RUN 改写为通过。
+
+代码-1 的三条 nit 均带入确认点 2 候选，由负责人决定去向。
+
+1. **不修**。`skills/issue-session-flow/SKILL.md:94` 的「唯一的例外」可能让人误以为只有当前写者能开审查会话。审查方确认该句符合 spec 的改动表，建议后续明确谁可以开审查会话。该技能属于 G0 后冻结的治理文字，本轮 PASS 后只追加记录。
+2. **不修**。`skills/aisoft-platform/SKILL.md:106` 的「一 Issue 一会话」容易被理解为一张 Issue 只能有一个会话，与换写者的表述不一致。审查方建议在后续技能批次统一措辞。该技能同属 G0 后冻结的治理文字，本轮 PASS 后只追加记录。
+3. **不修**。`codex/runtime/aisoft_loop/route_policy.py:385` 的 `_validate_roles` 依赖 `validate_route` 先检查规则 1 和 process 与判级的一致性。当前生产入口满足前提，直接调用 `validate_provider_route` 的测试可跳过规则 1。审查方建议在 docstring 注明前提，本轮 PASS 后只追加记录。
