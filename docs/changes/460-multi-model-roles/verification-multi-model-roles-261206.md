@@ -76,7 +76,10 @@ updated: 2026-12-06
 | G0：`codex/tools/aisoft resolve-route 460 --provider codex` | PASS，退出 0 | `matched_rules=["R3","G1"]`，`differences={}`，文档义务 D4 |
 | G0：`git diff --check 0ea0126ba9adf15d80b402a810546ed89b78558f` | PASS，退出 0 | 无输出 |
 | 派单方核对 G0 后补回三处既有边界句 | 五条复跑均符合预期 | 实现会话复跑：钉子测试 19 个用例 OK（退出 0），`--verify-digest` 读回已钉住的模板摘要（退出 0），`rg` 无输出（退出 1），`resolve-route` 命中 R3、G1 且 `differences={}`（退出 0），对 change_base 的 `git diff --check` 无输出（退出 0） |
-| T01、T02 的验证命令 | NOT RUN | 交接 2 后由全新实现会话按 plan 执行 |
+| T01 开始、测试先红 | 已观测 | `prepare-ticket 460 T01 --provider codex` 退出 0，入口 Matt implement v1.3.1，开始回执见围栏。解析器新增用例先退出 1；九条规则实现前 RoleBindingTests 的 10 个用例退出 1（27 个断言失败、1 个错误）。 |
+| T01 定向验证与第 6 条反证 | PASS | 七条命令与结果见执行记录。移除第 6 条后只有对应反例失败，恢复后全部通过。 |
+| T01 候选范围 | PASS | `review-candidate 460 T01 --head 23206bb8c02feb4fe2f8aadfb96532ed6ee02aba` 退出 0，mechanical_checks=PASS，7 个本票文件，package_sha256 为 `71b21755462629e869871144fff4ee99cfdddbd9cc90300b53a45067a82a6754`；独立审代码待 T02。 |
+| T02 的验证命令 | NOT RUN | 待 T02 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
 
@@ -85,11 +88,11 @@ updated: 2026-12-06
 | AC | 结论 | 证据 |
 |---|---|---|
 | AC-1 | NOT RUN | G0 已验证平台仓 complex 未绑定时的两种默认分工；兼容性全量验证待 T02 |
-| AC-2 | NOT RUN | 待 T01 |
+| AC-2 | PASS | T01 围栏列出九条规则、角色表对照、反向证明与七条验证命令；在 `23206bb8c02feb4fe2f8aadfb96532ed6ee02aba` 读回四个批准角色，源码范围与历史校验放行 20 个路径 |
 | AC-3 | NOT RUN | G0 已跑合同钉子、逐项变异与旧表述检索；待 T02 全量复跑与逐文件代码审查 |
 | AC-4 | NOT RUN | G0 已核验确认点 1 两行、确认点 2 审查方及开发阶段开 PR 前审代码与通知格式；待代码审查 |
-| AC-5 | NOT RUN | 交接 1 已读回 taken-over 与新 owner，G0 已验证交接三步；待交接 2 |
-| AC-6 | NOT RUN | G0 已在 `08` §7.4 列出接入清单；待 T01 复核 provider 取值与代码审查 |
+| AC-5 | PASS | 两次交接的分支、交出 HEAD、taken-over 与新 owner 均已核对，见试跑会话表。G0 合同钉子在 T01 复跑通过 |
+| AC-6 | NOT RUN | G0 已在 `08` §7.4 列出接入清单；T01 已核对 PROVIDERS 与 CLI 两处 --provider 均为 codex、claude、cursor，cli.py 对 change_base 无差异。待独立代码审查 |
 | AC-7 | NOT RUN | G0 已刷新并校验模板摘要；发布包、全量单测与 smoke 待 T02 |
 | AC-8 | NOT RUN | 方案审查两轮已结束（方案-1、方案-2 均 FAIL），第 2 轮发现与修订列进确认点 1 候选，负责人选 A 一并裁决；交接 1 与 G0 的会话和型号读回已记录，待后续阶段 |
 | AC-9 | NOT RUN | G0 已核对路由与 diff，独立提交后 STOP；待全新会话接手、T01 首张开始回执与 T02 判级读回 |
@@ -184,7 +187,51 @@ updated: 2026-12-06
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      }
+      },
+      "base": "e336037e2fd38b1851072682e3dae0b02ac33eaf",
+      "head": "23206bb8c02feb4fe2f8aadfb96532ed6ee02aba",
+      "semantic_hash": "545d19d10235bf9f1be1d42fa16f5e493d5667929f102f73bb43a012e273bc67",
+      "validation_sha256": "745752eb8bc5ed72b430f3b1bcee1bc7aeb036ad5ec1a3de6c9ca6e74f034b30",
+      "ac": {
+        "AC-2": "PASS"
+      },
+      "checks": [
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_route_policy.py -v",
+          "result": "PASS",
+          "evidence": "35 tests OK，退出 0。临时移除第 6 条后同命令退出 1，仅 test_implementer_cannot_review_its_code 失败；逐字节恢复后复跑 35 tests OK，退出 0。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_contract.py -v",
+          "result": "PASS",
+          "evidence": "42 tests OK，退出 0。最初新增的 roles 解析用例先因 unsupported front matter syntax at line 4 失败。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_required_documents.py -v",
+          "result": "PASS",
+          "evidence": "14 tests OK，退出 0。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py -v",
+          "result": "PASS",
+          "evidence": "19 tests OK，退出 0。"
+        },
+        {
+          "command": "codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "changes=212 pass=2 gap=0，退出 0。"
+        },
+        {
+          "command": "codex/tools/aisoft resolve-route 460 --provider codex",
+          "result": "PASS",
+          "evidence": "R3、G1，D4，differences={}，退出 0。"
+        },
+        {
+          "command": "python3 -B -c 'import subprocess, sys; from pathlib import Path; sys.path.insert(0, \"codex/runtime\"); from aisoft_loop.contract import parse_front_matter, validate_route; from aisoft_main_integration import GitRepository; git = lambda *a: subprocess.check_output([\"git\", *a], text=True); assert git(\"status\", \"--porcelain\") == \"\", \"worktree not clean\"; h = git(\"rev-parse\", \"HEAD\").strip(); fm = parse_front_matter(git(\"show\", h + \":docs/changes/460-multi-model-roles/summary-multi-model-roles-261206.md\")); validate_route(fm, repo=Path(\".\").resolve()); want = {\"planner\": \"claude\", \"plan_reviewer\": \"codex\", \"implementer\": \"codex\", \"code_reviewer\": \"claude\"}; assert fm.get(\"roles\") == want, (\"roles\", fm.get(\"roles\")); r = GitRepository(\".\"); s = r.scope(h, \"change/460-multi-model-roles\"); r.verify_history(head=h, main=git(\"rev-parse\", \"origin/main\").strip(), original=None, remote=None, paths=s.paths, history_head=s.history_head, history_paths=s.history_paths); print(\"roles+scope PASS\", h, fm[\"roles\"], len(s.paths))'",
+          "result": "PASS",
+          "evidence": "roles+scope PASS 23206bb8c02feb4fe2f8aadfb96532ed6ee02aba {'planner': 'claude', 'plan_reviewer': 'codex', 'implementer': 'codex', 'code_reviewer': 'claude'} 20，退出 0。工作树干净，使用本地 origin/main。"
+        }
+      ]
     }
   }
 }
