@@ -41,6 +41,7 @@ updated: 2026-12-06
 | 交接 | 接手方 Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406`（任务书交接标记 `462-HANDOFF-7Q4K`，`grep -l` 只命中本会话 transcript）；交出方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` 已停写 | claude | `claude-opus-5-5` / `xhigh`（启动参数；本会话 transcript 读回 `"model":"claude-opus-5-5"`、`"effort":"xhigh"`，本机无 `get_session` 工具） | 交出 head `305978d23b521d0a0b42ef56c090455a3c9ecab4`，branch 与干净工作树核对一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
 | 实现 T01 | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | `a4a962f4507ac9474cf8e77aa21c051c86b03a81`..`a5af8fb85db7d3a511146c1c6adfca4759296526` | 完成，完成记录在「执行记录」围栏 |
 | 交回（治理步骤 G1） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-06 在项目线程批准把 #460 代码审查的两条技能措辞 nit 并入本票，由独立受控步骤 G1 应用；T01 完成后停写交回，T02 未开始、未运行 `prepare-ticket 462 T02` |
+| 治理步骤 G1 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh` | 基于交回 head `adabb82f4791e6a33c5e8c1a4dbd083a800a9db8` | 完成，独立提交后 STOP，见「执行结果」G1 行；之后交还 `0d8ca000` 做 T02 |
 | 实现 T02 | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN（G1 之后再次 takeover 再做） |
 | 交叉审查 | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
 
@@ -83,6 +84,13 @@ updated: 2026-12-06
 | T01 附加变异：条件改为所有 complex | 预期失败，退出 1 | `test_production_implement_entry_keeps_two_axes` 与 3 条既有用例变红，证明生产守卫能咬住过宽改动；已还原、未提交 |
 | `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py -v` | PASS，退出 0 | `Ran 30 tests`，`OK` |
 | `codex/tools/aisoft check-change-documents`（T01） | PASS，退出 0 | `changes=213 pass=2 gap=0` |
+| G1 交回读回：`claim-worktree --takeover`（会话 `6505f88a`） | PASS | 先核对 branch `change/462-review-cadence`、HEAD `adabb82f4791e6a33c5e8c1a4dbd083a800a9db8` 与干净的工作树，与交回说明一致；读回 `"result": "taken-over"`，owner `session` 为 `6505f88a-5c7c-4edf-88bc-d420bbb51172` |
+| G1 改文字前：`test_session_contract.py` | 预期失败，退出 1 | 先加 `test_review_session_opener_and_one_issue_per_session`：`Ran 24 tests`，`FAILED (failures=1)`；改两句后 24 项 `OK`。再加 `test_platform_skill_and_glossary_name_review_tiers`：`Ran 25 tests`，`FAILED (failures=1)`；补齐后 25 项 `OK` |
+| G1 变异反证（两个新增用例） | PASS | 读回 `G1 tests=2 rejected_mutations=5 failures=0 errors=0` |
+| G1 后路由表字节摘要 | PASS | `route-policy.md` 未改，SHA256 仍以 `e589e3f45d68c9ae` 开头，与 T01 开始回执一致 |
+| G1 后 runtime `context()` 与 `completed(repo, ctx, "T01")` | PASS | `policy e589e3f45d68c9ae scope 22 T01 completed True`：spec 只改正文，`git_scope` 与 plan 语义未变，T01 完成记录仍有效 |
+| G1 后 `cmp` 两份 issue-tracker、`change-template-sync.sh --verify-digest`、`check-change-documents`、`git diff --check adabb82f…` | PASS | 无输出；digest 退出 0；`changes=213 pass=2 gap=0`；退出 0 |
+| G1 后定向回归：`test_matt_install`、`test_route_policy`、`test_review_candidate` | PASS | 各模块 `OK` |
 
 ## Acceptance criteria 结果
 

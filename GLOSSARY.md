@@ -19,7 +19,7 @@
 | 角色绑定 | summary 顶层可选的 `roles` 为一张 Issue 指派出方案、审方案、实现、审代码四个角色。适用于开发阶段项目的开发类 Issue；已发布项目与日常运维默认不绑定，负责人明确指派时在合同中注明出处 | [路由表](skills/aisoft-platform/references/route-policy.md#角色可选) |
 | 方案审查 | 绑定角色的 complex 在确认点 1 前由不同于出方案方的 provider 只读审查合同，最多两轮，未解决的发现由负责人在该点裁决；small 的审方案方填 `none` | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#6-复杂变更路径) |
 | 交接（换写者） | 交出方提交并停写；接手方核对分支、HEAD 与干净的工作树，用自己的会话 id 执行 `claim-worktree --takeover` 并读回 `taken-over`；此后只有接手方可写 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#换写者交接) |
-| 交叉审核 | 平台仓 complex 必做的独立代码审查。已绑定时由 `roles.code_reviewer` 只读审实现方的候选 head；确认点 2 前取得结论，开发阶段绑定了审代码方时在开 PR 前完成；第 3 轮仍 FAIL 交负责人裁决 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy) |
+| 交叉审核 | 平台仓 complex 必做的独立代码审查，生产阶段逐票进行。已绑定时由 `roles.code_reviewer` 只读审实现方的候选 head；确认点 2 前取得结论，开发阶段绑定了审代码方时在开 PR 前完成；第 3 轮仍 FAIL 交负责人裁决 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy) |
 | 审查节奏 | 代码审查按仓库交付阶段与判级分三档：开发阶段只做阶段审查；生产 small 不逐票审；生产 complex（含平台仓全部 complex）照旧逐票审 | [路由表](skills/aisoft-platform/references/route-policy.md#审查节奏) |
 | 阶段审查 | 开发阶段在规划阶段收口、负责人指定的里程碑与首次生产发布前，由另一方只读审查上次阶段审查以来 `main` 的累计 diff；切换到 `production` 之前必做 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#阶段审查开发阶段) |
 | 记录核对 | 逐票代码审查 PASS 之后只改 verification（平台仓另加审查证据索引本票一行）的提交，由同一审查会话核对只动记录、与原输出一致，不再算一轮 | [路由表](skills/aisoft-platform/references/route-policy.md#审查节奏) |

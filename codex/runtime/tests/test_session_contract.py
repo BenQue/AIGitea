@@ -380,6 +380,26 @@ class SessionContractTests(unittest.TestCase):
             ("调度会话安排阶段审查", "调度会话直接进入下一阶段"),
         ))
 
+    def test_review_session_opener_and_one_issue_per_session(self):
+        # #462 G1: the two wording findings from #460 code review round 1.
+        self._check_role_contract(self.SESSION_FLOW, "## 派单", (
+            ("例外有两种，都按已批准合同进行", "唯一的例外"),
+            ("只读审查会话由当前写者或负责该 Issue 的会话开", "只读审查会话只能由当前写者开"),
+        ))
+        self._check_file_phrases(self.PLATFORM, (
+            ("一个 Issue 会话只处理一个 Issue，写者可按合同交接", "一 Issue 一会话"),
+        ))
+
+    def test_platform_skill_and_glossary_name_review_tiers(self):
+        # #462 G1: two spec rows that G0 left out.
+        self._check_file_phrases(self.PLATFORM, (
+            ("局部 complete 不替代平台最终另一 provider 新 HEAD 审查；开发阶段由阶段审查覆盖",
+             "局部 complete 不替代平台最终另一 provider 新 HEAD 审查"),
+        ))
+        self._check_file_phrases("GLOSSARY.md", (
+            ("平台仓 complex 必做的独立代码审查，生产阶段逐票进行", "平台仓 complex 必做的独立代码审查"),
+        ))
+
     def test_session_flow_requires_exact_classification_readback_before_pr(self):
         content = self._source(self.SESSION_FLOW)
         self._assert_confirmation_permissions(content)

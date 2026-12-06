@@ -103,7 +103,7 @@ summary-only 回填会产生一个合法的新 head。在后续 push 之前，�
 
 ## 会话标准动作（Mac 交互开发，最常见）
 
-> **会话本身的编排**（一 Issue 一会话、合同/启动确认、提交 PR 确认、人工合并、merge 后确定性收尾与归档）见 `issue-session-flow` 技能；本段只覆盖单个会话内部到 PR candidate 为止的动作。
+> **会话本身的编排**（一个 Issue 会话只处理一个 Issue，写者可按合同交接；合同/启动确认、提交 PR 确认、人工合并、merge 后确定性收尾与归档）见 `issue-session-flow` 技能；本段只覆盖单个会话内部到 PR candidate 为止的动作。
 
 本段与上文「PR URL 回填」里的「broker」，指当前来源的 typed 操作入口：项目来源是 `.aisoft/bin/aisoft-access`（不带 `--project`），站点来源是已安装的 broker。`aisoft` 子命令会自动选择来源。
 
@@ -187,7 +187,7 @@ v1.3.1，也不要自行注册 marketplace、安装或升级插件——那是�
 | `subagent-driven-development` 每个任务派一个实现子代理 | 只许顺序派发，一次一个写者，只写本 change worktree |
 | `brainstorming` 自己定级：快速任务直接做、小改动在聊天里确认后就做 | 它的定级与聊天内确认不替代平台判级与 `approved`；写文件前仍要有 Issue、判级与确认点 1 |
 | `executing-plans` / task-start 按 Task N 读取计划 | canonical Txx 保持唯一合同，通过 execution-adapter 生成派生视图；不直接把 Txx 文件当兼容 Task N |
-| task-done、一次修复裁决、清理 scratch | 依 execution-adapter 校验 AC/提交/真实结果并保全证据；局部 complete 不替代平台最终另一 provider 新 HEAD 审查 |
+| task-done、一次修复裁决、清理 scratch | 依 execution-adapter 校验 AC/提交/真实结果并保全证据；局部 complete 不替代平台最终另一 provider 新 HEAD 审查；开发阶段由阶段审查覆盖 |
 
 ## 接入新项目 / 项目对齐 / 私有访问
 
