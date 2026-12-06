@@ -58,7 +58,7 @@ updated: 2026-12-06
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
 | T01 | runtime：roles 解析与九条校验、测试与反向证明、本票 summary 写入 roles、推送范围离线复现 | - | done |
-| T02 | 发布首个包含 #460 的版本、全量验证、判级投影、Claude 只读审代码与证据 | T01 | pending |
+| T02 | 发布首个包含 #460 的版本、全量验证、判级投影、Claude 只读审代码与证据 | T01 | in-progress |
 
 ## T01：roles 解析与校验
 
@@ -121,8 +121,7 @@ updated: 2026-12-06
 ## 执行证据
 
 <!-- execution-evidence:start -->
-尚未执行。实际记录 ticket_base、起始状态、provider/入口来源、验证结果、candidate_head、
-审查范围与 findings；引用本 Issue 映射 verification，不另建证据权威。
+T01 已完成，T02 已完成发布包、全量验证与判级投影，待独立审代码。开始回执、命令及结果见本票映射 verification 的「执行记录」。
 <!-- execution-evidence:end -->
 
 语义摘要仅排除图中的 Status 单元、updated 与这段成对标识的执行证据；原始全文摘要另存审计。

@@ -39,7 +39,7 @@ updated: 2026-12-06
 | 交接 1 | 无 | `fc5965e6-b665-4541-811e-945261411707` → `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9` | 无 | 不适用 | `c99937bc29b2dfca69cd7c6b9662831a175a2059` | `result=taken-over`，`session=01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，owner 文件读回相同 |
 | 治理步骤 G0 | implementer | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · G0」，终端 `t167`，`-s workspace-write -a on-request` | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 的 `turn_context`；派单方在窗格状态栏读到 `GPT-6.2-Astra xhigh`） | `c99937bc` 之后的 G0 共两次提交。首次应用治理文字、模板摘要、钉子测试与验证记录，第二次补回三处既有边界句并记录复跑结果 | 完成并 STOP |
 | 交接 2 | 无 | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9` → `01a24b9d-f728-7772-acb0-a2ced7c1131f` | 无 | 不适用 | `8880dceefd05c4725efec7d3feddb9e4ba5f8f84` | 分支、HEAD 与干净工作树均已核对。`claim-worktree --takeover` 退出 0，读回 `result=taken-over`、`session=01a24b9d-f728-7772-acb0-a2ced7c1131f`，owner 文件读回相同 |
-| 实现 T01–T02 | implementer | `01a24b9d-f728-7772-acb0-a2ced7c1131f`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · T01–T02」，终端 `t168`（位置据派单任务书） | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 最新 `turn_context` 的 `model` 与 `effort`） | T01、T02 | 已接手，待生成 T01 开始回执 |
+| 实现 T01–T02 | implementer | `01a24b9d-f728-7772-acb0-a2ced7c1131f`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · T01–T02」，终端 `t168`（位置据派单任务书） | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 最新 `turn_context` 的 `model` 与 `effort`） | T01 实现提交 `23206bb8c02feb4fe2f8aadfb96532ed6ee02aba`，T02 起点 `1f1737162322b17346bc42632294f8d3c69e23aa` | T01 done。T02 发布包、全量单测、完整 smoke 与判级读回通过，in-progress，待派单方交付独立审代码结论 |
 | 审代码 | code_reviewer | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN |
 
 ## 执行结果
@@ -79,7 +79,11 @@ updated: 2026-12-06
 | T01 开始、测试先红 | 已观测 | `prepare-ticket 460 T01 --provider codex` 退出 0，入口 Matt implement v1.3.1，开始回执见围栏。解析器新增用例先退出 1；九条规则实现前 RoleBindingTests 的 10 个用例退出 1（27 个断言失败、1 个错误）。 |
 | T01 定向验证与第 6 条反证 | PASS | 七条命令与结果见执行记录。移除第 6 条后只有对应反例失败，恢复后全部通过。 |
 | T01 候选范围 | PASS | `review-candidate 460 T01 --head 23206bb8c02feb4fe2f8aadfb96532ed6ee02aba` 退出 0，mechanical_checks=PASS，7 个本票文件，package_sha256 为 `71b21755462629e869871144fff4ee99cfdddbd9cc90300b53a45067a82a6754`；独立审代码待 T02。 |
-| T02 的验证命令 | NOT RUN | 待 T02 |
+| T02 开始与发布前读回 | PASS | 开始回执见围栏。`git.fetch.main` 退出 0、status=PASS，`git rev-parse origin/main` 读回 `0ea0126ba9adf15d80b402a810546ed89b78558f`，等于 change_base。`git show origin/main:usage/bundle.json` 读回最新 1.25.1，1.26.0 可用。 |
+| T02 追加使用发布包 | PASS | `usage-bundle.sh --release 1.26.0` 于 2026-12-06 追加 minor，退出 0，RELEASED 1.26.0 sha256:8a095516b872afc780ac55776587278db90f88ed49ae34e48950f427bd278309 |
+| 隔离导出 1.26.0 并逐字节比对 | PASS，退出 0 | `bash codex/tools/usage-bundle.sh --build <隔离目录>` 读回 BUILT 1.26.0。逐个比较导出目录下 .agents、.claude、.cursor 的两个技能正文与 route-policy.md，共 9 份均与源码相同。 |
+| T02 全量验证 | PASS | 发布包与模板摘要、全量单测、完整 smoke 的逐条命令、退出码和关键输出见执行记录 T02.checks。首次单测的沙箱限制与完整复跑结果均已记录。 |
+| T02 判级投影 | PASS | `codex/tools/aisoft classify 460` 文档预检 OK，计划 set-classification，platform/complex。随后 `codex/tools/aisoft classify --apply 460` 返回 applied=true、result=updated。`codex/tools/aisoft classify --verify 460` 返回 result=projected、change_type=platform、complexity=complex。三条命令均退出 0。 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
 
@@ -87,15 +91,15 @@ updated: 2026-12-06
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | G0 已验证平台仓 complex 未绑定时的两种默认分工；兼容性全量验证待 T02 |
+| AC-1 | PASS | 全量单测 864 项与完整 smoke 通过，覆盖历史 summary、CLI 预检、模板生成与平台仓默认分工。T01 对既有断言只增用例 |
 | AC-2 | PASS | T01 围栏列出九条规则、角色表对照、反向证明与七条验证命令；在 `23206bb8c02feb4fe2f8aadfb96532ed6ee02aba` 读回四个批准角色，源码范围与历史校验放行 20 个路径 |
-| AC-3 | NOT RUN | G0 已跑合同钉子、逐项变异与旧表述检索；待 T02 全量复跑与逐文件代码审查 |
-| AC-4 | NOT RUN | G0 已核验确认点 1 两行、确认点 2 审查方及开发阶段开 PR 前审代码与通知格式；待代码审查 |
+| AC-3 | 本地通过，待审 | G0 合同钉子、变异与旧表述检索已记录，T02 全量单测再次通过。各文件的语义一致性待独立审查 |
+| AC-4 | 本地通过，待审 | G0 与 T02 单测覆盖两个确认点、开发阶段 PR 前审代码与通知格式。待独立审查 |
 | AC-5 | PASS | 两次交接的分支、交出 HEAD、taken-over 与新 owner 均已核对，见试跑会话表。G0 合同钉子在 T01 复跑通过 |
-| AC-6 | NOT RUN | G0 已在 `08` §7.4 列出接入清单；T01 已核对 PROVIDERS 与 CLI 两处 --provider 均为 codex、claude、cursor，cli.py 对 change_base 无差异。待独立代码审查 |
-| AC-7 | NOT RUN | G0 已刷新并校验模板摘要；发布包、全量单测与 smoke 待 T02 |
-| AC-8 | NOT RUN | 方案审查两轮已结束（方案-1、方案-2 均 FAIL），第 2 轮发现与修订列进确认点 1 候选，负责人选 A 一并裁决；交接 1 与 G0 的会话和型号读回已记录，待后续阶段 |
-| AC-9 | NOT RUN | G0 已核对路由与 diff，独立提交后 STOP；待全新会话接手、T01 首张开始回执与 T02 判级读回 |
+| AC-6 | 本地通过，待审 | 08 §7.4 已列出接入清单。T01 核对 PROVIDERS 与 CLI 两处 --provider 均为 codex、claude、cursor，cli.py 对 change_base 无差异。待独立审查 |
+| AC-7 | PASS | 1.26.0 以 minor 追加，34 条历史记录逐项相同，97 个成员定义相同。发布包与模板摘要、9 份隔离导出文件、全量单测与完整 smoke 均通过 |
+| AC-8 | 进行中 | 方案两轮 FAIL 与确认点 1 裁决见下表。两次交接、G0、T01 与 T02 的回执及执行型号均已记录。待独立审代码、证据索引与记录核对 |
+| AC-9 | 候选阶段通过 | 两次交接、G0 后开始的 T01 回执、20 个 exact 路径、文档预检和两个判级维度均已核验。T02 保持 in-progress，等待审代码，push、PR 与确认点 2 均为 NOT RUN |
 
 ## 交叉审查
 
@@ -230,6 +234,107 @@ updated: 2026-12-06
           "command": "python3 -B -c 'import subprocess, sys; from pathlib import Path; sys.path.insert(0, \"codex/runtime\"); from aisoft_loop.contract import parse_front_matter, validate_route; from aisoft_main_integration import GitRepository; git = lambda *a: subprocess.check_output([\"git\", *a], text=True); assert git(\"status\", \"--porcelain\") == \"\", \"worktree not clean\"; h = git(\"rev-parse\", \"HEAD\").strip(); fm = parse_front_matter(git(\"show\", h + \":docs/changes/460-multi-model-roles/summary-multi-model-roles-261206.md\")); validate_route(fm, repo=Path(\".\").resolve()); want = {\"planner\": \"claude\", \"plan_reviewer\": \"codex\", \"implementer\": \"codex\", \"code_reviewer\": \"claude\"}; assert fm.get(\"roles\") == want, (\"roles\", fm.get(\"roles\")); r = GitRepository(\".\"); s = r.scope(h, \"change/460-multi-model-roles\"); r.verify_history(head=h, main=git(\"rev-parse\", \"origin/main\").strip(), original=None, remote=None, paths=s.paths, history_head=s.history_head, history_paths=s.history_paths); print(\"roles+scope PASS\", h, fm[\"roles\"], len(s.paths))'",
           "result": "PASS",
           "evidence": "roles+scope PASS 23206bb8c02feb4fe2f8aadfb96532ed6ee02aba {'planner': 'claude', 'plan_reviewer': 'codex', 'implementer': 'codex', 'code_reviewer': 'claude'} 20，退出 0。工作树干净，使用本地 origin/main。"
+        }
+      ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 460,
+          "branch": "change/460-multi-model-roles",
+          "owner": "01a24b9d-f728-7772-acb0-a2ced7c1131f",
+          "worktree": "/private/tmp/issue-460-multi-model-roles",
+          "provider": "codex",
+          "plan_path": "docs/changes/460-multi-model-roles/plan-multi-model-roles-261206.md",
+          "semantic_hash": "545d19d10235bf9f1be1d42fa16f5e493d5667929f102f73bb43a012e273bc67"
+        },
+        "ticket": "T02",
+        "ticket_base": "1f1737162322b17346bc42632294f8d3c69e23aa",
+        "raw_plan_sha256": "cc92819ea599ec17c4bf0d73fe27f2d1a483a24815abd418d301fdb312f7b131",
+        "scope": [
+          "docs/changes/460-multi-model-roles/summary-multi-model-roles-261206.md",
+          "docs/changes/460-multi-model-roles/spec-multi-model-roles-261206.md",
+          "docs/changes/460-multi-model-roles/plan-multi-model-roles-261206.md",
+          "docs/changes/460-multi-model-roles/verification-multi-model-roles-261206.md",
+          "skills/aisoft-platform/references/route-policy.md",
+          "skills/aisoft-platform/SKILL.md",
+          "skills/issue-session-flow/SKILL.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "08-双工具共存与实施.md",
+          "GLOSSARY.md",
+          "templates/docs/changes/_template/summary.md",
+          "templates/docs/changes/_template/verification.md",
+          "codex/config/change-template-sync.json",
+          "codex/runtime/aisoft_loop/contract.py",
+          "codex/runtime/aisoft_loop/route_policy.py",
+          "codex/runtime/tests/test_route_policy.py",
+          "codex/runtime/tests/test_contract.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/460/issue-460-0191c0451c7d46b6-545d19d10235bf9f.md",
+        "scratch": ".superpowers/sdd/issue-460-0191c0451c7d46b6-545d19d10235bf9f",
+        "policy_sha256": "503c0259104b2f498611a090b10c2a827526e09cd718d3c07c8a8d6c4d57fd34",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "grill-me, to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "checks": [
+        {
+          "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main",
+          "result": "PASS",
+          "evidence": "VERIFIED 1.26.0 sha256:8a095516b872afc780ac55776587278db90f88ed49ae34e48950f427bd278309，退出 0。与 origin/main 比对，原 34 条发布相同，新旧版本的 97 个成员定义相同。"
+        },
+        {
+          "command": "bash codex/tools/change-template-sync.sh --verify-digest",
+          "result": "PASS",
+          "evidence": "digest: pinned sha256:5de42688614a6d7debdca632c5d8186ff413b8b4ccf19c42aaf6e2bcdf0b1ed7，退出 0。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -v",
+          "result": "PASS",
+          "evidence": "首次退出 1（864 tests，5 failures、1 error），项目端到端夹具内的 macOS sandbox-exec 被外层沙箱拒绝。获准在外层沙箱之外原样复跑，864 tests in 263.196s，OK，退出 0。"
+        },
+        {
+          "command": "bash codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "退出 0，Codex platform static smoke checks passed. 其中 test-aisoft-entry: PASS，test-usage-bundle: PASS，864 tests in 253.325s，OK。运行期间实现会话未改工作树。"
+        },
+        {
+          "command": "codex/tools/aisoft classify --verify 460",
+          "result": "PASS",
+          "evidence": "退出 0，result=projected，change_type=platform，complexity=complex。"
         }
       ]
     }

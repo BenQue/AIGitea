@@ -53,6 +53,8 @@ updated: 2026-12-06
 - 需求、方案决策、试跑编排、验收与风险见 spec；Txx 与验证计划见 plan；方案审查、实现与代码审查的真实记录见 verification。
 - 本票自身就是首次试跑：Claude 出方案，Codex 只读审方案，负责人批准后 Codex 接手实现与测试，另开 Claude 只读会话审代码。
 
+- 本票的源码使用发布包为 `1.26.0`（minor，2026-12-06）。发布校验与环境证据见 verification。
+
 ## AI 判级
 
 ```yaml
