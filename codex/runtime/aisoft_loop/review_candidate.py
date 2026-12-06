@@ -126,14 +126,18 @@ def review_candidate(repo: Path, number: int, tid: str, head: str, *,
     if 'spec' in docs:
         spec = summary_path.parent / docs['spec']
         sources[str(spec.relative_to(repo))] = digest(spec.read_bytes())
+    # #462: the development phase reviews code at stage reviews, never per
+    # ticket, so its package names no axes; mechanical checks above still run.
+    axes = [] if ctx['route']['process'] == 'complex-development' else (
+        ['Standards', 'Spec'] if (execution_entry(ctx['route'], ctx['provider']) == 'implement'
+                                  or 'code-review' in concrete_skills(ctx['route']['skills'])) else [])
     package = {'identity': receipt_identity(ctx), 'ticket': tid, 'ticket_range': ticket_range,
                'change_range': change_range, 'source_documents': sources,
                'policy_sha256': ctx['policy_sha256'], 'route': ctx['route'],
                'initial_state': before, 'current_state': after, 'dirty_dispositions': dispositions,
                'necessary_ignored': declared, 'source_evidence': start.get('source_evidence'),
                'resolved_execution_entry': execution_entry(ctx['route'], ctx['provider']),
-               'review_axes': ['Standards', 'Spec'] if (execution_entry(ctx['route'], ctx['provider']) == 'implement'
-                    or 'code-review' in concrete_skills(ctx['route']['skills'])) else [],
+               'review_axes': axes,
                'mechanical_checks': 'PASS', 'semantic_scope_review': 'NOT REVIEWED',
                'unsaved_editor_content': 'UNKNOWN', 'review_verdict': 'NOT REVIEWED'}
     package['package_sha256'] = digest(json.dumps(package, ensure_ascii=False, sort_keys=True))

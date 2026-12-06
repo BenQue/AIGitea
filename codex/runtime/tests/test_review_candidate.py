@@ -210,3 +210,59 @@ class RangeTests(GitFixture):
         self.write_evidence(data)
         with self.assertRaisesRegex(ContractError, 'scope no longer matches'):
             self.candidate()
+
+    # #462: the development phase reviews code at stage reviews, not per ticket,
+    # so its candidate package lists no review axes; production keeps both.
+    def declare_development(self, summary_lines=''):
+        project = self.repo / '.aisoft/project.json'
+        project.parent.mkdir()
+        project.write_text(json.dumps({'repository': 'admin/fixture', 'change_control': 'development'}))
+        if summary_lines:
+            self.summary.write_text(self.summary.read_text().replace('override_reason: ""\n', summary_lines))
+        self.run_git('add', '.aisoft/project.json', str(self.summary.relative_to(self.repo)))
+        self.run_git('commit', '-m', 'fixture development phase')
+        self.write_evidence({'change_base': self.run_git('rev-parse', 'HEAD').strip(), 'tickets': {}})
+        self.run_git('add', str(self.verification.relative_to(self.repo)))
+        self.run_git('commit', '-m', 'fixture new change base')
+
+    def assert_only_empty_reviews_accepted(self, package):
+        validate_reviews(self.repo, package, [], issue=self.issue)
+        fabricated = [{'axis': 'Standards', 'base': package['ticket_range']['base'],
+                       'head': package['ticket_range']['head'], 'package_sha256': package['package_sha256'],
+                       'verdict': 'PASS', 'reviewer': 'fixture Standards', 'evidence': 'fixture only'}]
+        with self.assertRaisesRegex(ContractError, 'review axes must match'):
+            validate_reviews(self.repo, package, fabricated, issue=self.issue)
+
+    def test_development_implement_entry_lists_no_review_axes(self):
+        self.declare_development()
+        self.prepare(); self.commit()
+        package = self.candidate()
+        self.assertEqual(package['route']['process'], 'complex-development')
+        self.assertEqual(package['resolved_execution_entry'], 'implement')
+        self.assertEqual(package['review_axes'], [])
+        self.assertEqual(package['mechanical_checks'], 'PASS')
+        self.assert_only_empty_reviews_accepted(package)
+        (self.repo/'src.txt').write_text('uncommitted')
+        with self.assertRaisesRegex(ContractError, 'omitted'):
+            self.candidate()
+
+    def test_production_implement_entry_keeps_two_axes(self):
+        self.prepare(); self.commit()
+        package = self.candidate()
+        self.assertEqual(package['route']['process'], 'complex-production')
+        self.assertEqual(package['resolved_execution_entry'], 'implement')
+        self.assertEqual(package['review_axes'], ['Standards', 'Spec'])
+
+    def test_development_route_with_code_review_lists_no_review_axes(self):
+        self.declare_development(
+            "override_reason: 'fixture owner asked for per-ticket review; skills adds code-review'\n"
+            'route_provider: claude\nroute:\n  process: complex-development\n  tier: frontier\n'
+            '  effort: high\n  skills: verification-before-completion, code-review\n  method: tdd\n'
+            '  verify: full\n  review: human-merge\n  confirm: 1\n')
+        self.prepare(provider='claude'); self.commit()
+        package = self.candidate()
+        self.assertEqual(package['route']['process'], 'complex-development')
+        self.assertEqual(package['route']['skills'], 'verification-before-completion, code-review')
+        self.assertEqual(package['resolved_execution_entry'], 'executing-plans')
+        self.assertEqual(package['review_axes'], [])
+        self.assert_only_empty_reviews_accepted(package)
