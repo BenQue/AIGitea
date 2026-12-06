@@ -23,7 +23,7 @@ updated: 2026-11-18
 - Commit SHA：代码与发布候选 `2db4fdce41f9d3659e4bfa5bf17d1dad535c3c6b`（Codex R11 PASS 的 head）；其后只有本记录等证据提交。
 - 基线：`origin/main` = `7ddd9b4ff252996f1cb8c1f8cb92f0dc13c9a1f7`（2026-11-18、11-19 broker `git.fetch.main` PASS 后读取；2026-11-20 收口时 broker `git.fetch.main` 返回 `HOST_COMMAND_FAILED`，本机 `git ls-remote` 连不上 3000 端口而 broker 的 Gitea API 读取正常，按已知的 macOS 本地网络问题处理，推送前须重新 fetch 核对）。
 - 环境：Mac 平台检出 `/Users/benque/MyDocs/AISoftPlatform`；change worktree `/private/tmp/issue-454-plan-ac-range-strict`。
-- 执行会话：Claude Code 会话 `183f7dd7-5a72-43b1-b398-955bc8341f01`，get_session 读回 model `claude-opus-5-5`、effort `medium`（全程未变）。路由 effort 为 max，负责人 2026-11-18 选择按 xhigh 执行；会话不能调整自身强度（工具拒绝），本次实际以 medium 完成，偏差记入 summary `override_reason`，交确认点 2 由负责人认定。
+- 执行会话：Claude Code 会话 `183f7dd7-5a72-43b1-b398-955bc8341f01`，get_session 读回 model `claude-opus-5-5`、effort `medium`（至 2026-12-06 集成时仍读回 medium；负责人 2026-11-20 表示已改为 xhigh，会话元数据未反映）。2026-12-06 原 worktree 被系统清掉，按原路径重建并重新认领；集成 main 时误用 rebase，经负责人执行 `reset --hard 99af8596` 恢复后改用 merge commit 集成。路由 effort 为 max，负责人 2026-11-18 选择按 xhigh 执行；会话不能调整自身强度（工具拒绝），本次实际以 medium 完成，偏差记入 summary `override_reason`，交确认点 2 由负责人认定。
 - 本记录负责证明的 acceptance criteria：AC-1–AC-5
 
 ## 改动前观测
@@ -47,12 +47,12 @@ updated: 2026-11-18
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py` | PASS | 2db4fdce 上 Ran 30 OK；每轮先加用例看红再实现（T01 修订后首跑 Ran 30 FAILED failures=7 errors=2） |
-| 反向证明（git archive 副本，把 `parse_plan` 的 AC 提取换回基线 `7ddd9b4f` 的正则循环） | PASS | 2db4fdce 副本：Ran 30 FAILED (failures=87, errors=1)，未改副本 Ran 30 OK；worktree 未动 |
-| 历史 plan 逐票比对（基线解析器 vs 候选解析器，`docs/changes/` 下 210 份 plan 文件） | PASS | 基线可解析 12 份（含本票）；逐票 32 张结果不变，5 张改为报错：#427 T02、#430 T02、#450 T01、#451 T01、#451 T02；四个 Issue 经 broker `gitea.issue.read` 读回均为 closed + completed |
+| `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py` | PASS | 2db4fdce 与集成后 23cb9208 上均 Ran 30 OK。先看红再实现有回执的轮次：T01 首版（Ran 27 FAILED failures=26 errors=1）、T01 修订后（Ran 30 FAILED failures=7 errors=2）；其余轮次是改实现与用例后直接跑绿，没有单独的红灯回执 |
+| 反向证明（git archive 副本，把 `parse_plan` 的 AC 提取换回基线 `7ddd9b4f` 的正则循环） | PASS | 2026-11-20 在 d738db9f 的副本上 Ran 30 FAILED (failures=87, errors=1)；2db4fdce 之后未单独重跑。2026-12-06 在集成后 23cb9208 的副本上重跑：改过的副本 Ran 30 FAILED (failures=87, errors=1)，未改副本 Ran 30 OK（#454 代码与测试在 2db4fdce 与 23cb9208 之间逐字相同，Codex R12 核对）；worktree 未动 |
+| 历史 plan 逐票比对（脚本见下文「AC-2 比对脚本」） | PASS | 2026-11-20 在 2db4fdce：基线可解析 12 份 plan（含本票），32 张不变、5 张改为报错；2026-12-06 在集成后 23cb9208：基线可解析 13 份（加入 #457），35 张不变（#457 三票一致）、5 张改为报错。报错的票始终是 #427 T02、#430 T02、#450 T01、#451 T01、#451 T02；四个 Issue 经 broker `gitea.issue.read` 读回均为 closed + completed |
 | `bash codex/tools/change-template-sync.sh --verify-digest` | PASS | `sha256:17eabb7955f2362e1cbe8cff271c2c3471c447a5bf05497fa1597d3a9a6c42eb` |
 | `bash codex/tools/usage-bundle.sh --verify --baseline-ref 7ddd9b4f…` | PASS | `VERIFIED 1.25.1 sha256:0d034c3c8b92b654582f9d18ca5560ed54f344cfd275c70ef7a62da4156350ff`；既有 33 条 release 不变，只追加 1.25.1 patch（每次代码变化后从基线恢复 bundle.json 重发同号） |
-| `AISOFT_USAGE_BASELINE_REF=7ddd9b4f… LC_ALL=C bash codex/tests/smoke.sh` | PASS | 2db4fdce 上 rc=0，Ran 12 + 46 + 849 OK；此前 d36c2863、d87920d6、2e24fe51、d738db9f 各跑一次均 rc=0；另有四次运行因运行期间改动 worktree 而中止，结果不采用 |
+| `AISOFT_USAGE_BASELINE_REF=7ddd9b4f… LC_ALL=C bash codex/tests/smoke.sh` | PASS | 2db4fdce 上 rc=0，Ran 12 + 46 + 849 OK；集成后 23cb9208 上（基线取当时 origin/main 6e34eace）`LC_ALL=C bash codex/tests/smoke.sh` rc=0，Ran 12 + 46 + 849 OK；此前 d36c2863、d87920d6、2e24fe51、d738db9f 各跑一次均 rc=0；另有四次运行因运行期间改动 worktree 而中止，结果不采用 |
 | `aisoft classify 454` 文档预检 | PASS | 确认点 1 前读回 OK |
 
 ## Acceptance criteria 结果
@@ -64,6 +64,45 @@ updated: 2026-11-18
 | AC-3 | PASS | 反向证明 87 个断言失败 + 1 个错误；候选 head 完整 smoke rc=0 |
 | AC-4 | PASS | plan 模板 AC 行写明白名单语法，模板示例本身可被新解析器解析为 `AC-1`；digest 校验通过 |
 | AC-5 | PASS | bundle 只追加 1.25.1 patch，`--verify` 通过 |
+
+## AC-2 比对脚本
+
+逐票比对用的脚本全文如下（`python3 -I -B compare-ac.py <候选检出> <基线 codex/runtime>`，基线由 `git archive 7ddd9b4f codex/runtime` 取出）。整份 plan 被新解析器拒绝时，仍按基线解析出的票逐张比较。
+
+```python
+"""#454 AC-2: per-ticket comparison of the baseline and candidate AC parsers.
+
+usage: python3 -I -B compare-ac.py <candidate checkout> <baseline codex/runtime>
+Tickets come from the baseline parse_plan (a plan the candidate refuses as a
+whole is still compared ticket by ticket); each ticket's AC set is recomputed
+with the candidate's _ac_field + _acceptance_ids.
+"""
+import glob, importlib, os, sys
+repo, old_rt = sys.argv[1], sys.argv[2]
+def load(rt):
+    for m in [k for k in sys.modules if k.startswith(('aisoft_loop', 'aisoft_worktree_owner'))]:
+        del sys.modules[m]
+    sys.path.insert(0, rt); mod = importlib.import_module('aisoft_loop.ticket_execution'); sys.path.pop(0); return mod
+old, new = load(old_rt), load(os.path.join(repo, 'codex/runtime'))
+same = changed = plans = 0
+for f in sorted(glob.glob(os.path.join(repo, 'docs/changes/**/*.md'), recursive=True)):
+    try:
+        parsed = old.parse_plan(open(f, encoding='utf-8').read())
+    except Exception:
+        continue
+    plans += 1
+    for tid, task in parsed['tickets'].items():
+        try:
+            got = new._acceptance_ids(new._ac_field(tid, task['body']))
+        except Exception as e:
+            got = 'REFUSED: ' + str(e).split(';')[0]
+        if got == task['ac']:
+            same += 1
+        else:
+            changed += 1
+            print(os.path.relpath(f, repo).split('/')[2], tid, task['ac'], '->', got)
+print(f'plans {plans} tickets same {same} changed {changed}')
+```
 
 ## 交叉审查
 
@@ -82,6 +121,7 @@ updated: 2026-11-18
 | 9 | Claude | Codex | `2e24fe51eb989c67767e28e6262c0137a64b8867` | FAIL | 代码格式的 AC 标签、`pytest` 标签误判；Codex 给出收敛边界（只修标签读取，复杂反引号无法判定即报错） → `008def8e` |
 | 10 | Claude | Codex | `d738db9f65d4b6efef6e6f84a301bbf285f4d9b0` | FAIL | 反引号闭合接受更长串的后缀 → `afd46901` |
 | 11 | Claude | Codex | `2db4fdce41f9d3659e4bfa5bf17d1dad535c3c6b` | PASS | 发现：无；独立验证 3,905 组反引号序列、81 次整票检查、648 组合法列表 |
+| 12（集成） | Claude | Codex（新 Herdr 空间「#454 集成复审 · 6.2 xhigh」终端 `t161`） | `23cb9208d1d0c8559f1580ee2de98cf7cfeff81e` | FAIL | 代码、bundle、digest 与 R11 逐字一致，merge 无交集；3 项证据记录问题（反向证明 SHA、AC-2 缺比对脚本、「每轮先红」措辞）在本节之后的证据提交里更正 |
 
 Codex 只读沙箱下 `smoke.sh`、需临时目录的单测与 `change-template-sync.sh` 不能运行（各轮注明 NOT RUN 或独立复算），这些由实现方在可写 worktree 运行，结果见执行结果表。
 
