@@ -27,7 +27,8 @@ Issue #N
 ### 开发阶段（首次生产发布前）
 
 `change_control: development` 就是「开发阶段」，`production` 就是「生产阶段」，不另设字段；未声明或读取失败按
-`production`。尚未首次生产发布的新项目在采用时声明 `development`。开发阶段与生产阶段只有下面三处不同，其余合同相同：
+`production`。尚未首次生产发布的新项目在采用时声明 `development`。两个阶段的必行流程有以下三处不同；
+按 Issue 选用角色绑定的适用范围见[路由表「角色（可选）」](skills/aisoft-platform/references/route-policy.md#角色可选)。
 
 - **批次 Issue。** 一张 Issue 承载一个功能或一组相关改动（批次），spec 用「条目」列出各项，每项有自己的验收。
   实现中发现的同一目标内的改动，先在 spec 追加条目、验收与 `git_scope` 并 commit，再实现；这不算范围扩张。
@@ -35,7 +36,7 @@ Issue #N
   零散 small 修复并入当前进行中的批次；没有进行中的批次时才单独开 small Issue。一张批次 Issue 仍对应一条 exact
   分支与一个最终 PR。
 - **只有确认点 1。** 路由表细化规则 C1 让开发阶段的 route 卡 `confirm: 1`：`approved` 同时授权本 Issue exact 分支的
-  push 与唯一最终 PR。本地验证完成、`aisoft classify --verify N` 读回 `projected` 后，会话直接 `aisoft open-pr`，
+  push 与唯一最终 PR。本地验证完成、`aisoft classify --verify N` 读回 `projected`，且已完成本 Issue 绑定的代码审查后，会话直接 `aisoft open-pr`，
   把 §7 的 handoff 字段写进 PR 通知，不再等确认点 2。PR 仍只由人合并，merge 不传递部署授权，§8 的升级条件不变。
 - **单向切换到生产。** 首次生产发布之前，先合并一张把 `change_control` 改为 `production` 的切换 Issue（按 complex
   判级）。切换前合并或关闭在途批次；切换后仍在途的 Issue 重新解析路由。之后不切回 `development`。
@@ -70,6 +71,15 @@ AISOFT_SESSION_ID=<本会话 id> PYTHONPATH=codex/runtime python3 -m aisoft_loop
 别的分支、`AISOFT_SESSION_ID` 缺失或与标记不符，`git.push.change` 一律 fail closed，四个
 错误码分别是 `WORKTREE_UNCLAIMED`、`WORKTREE_CLAIM_INVALID` 与两种
 `WORKTREE_OWNER_MISMATCH`，拒绝发生在解析凭据之前，不产生任何网络写。
+
+#### 换写者（交接）
+
+1. 交出方提交全部改动，确认工作树干净。在交接说明里记下 exact branch、40 位 HEAD 与下一步，然后停写。
+2. 接手方核对 branch、HEAD 与干净的工作树，均与交接说明一致后，用自己的会话 id 执行 `claim-worktree --takeover`，
+   带上该 branch 与 worktree；读回 `taken-over`，核对 owner 的 `session` 是自己。此后每次 broker 推送都带自己的会话 id。
+3. 交出方不得再写这个 worktree；旧会话 id 推送会被 `WORKTREE_OWNER_MISMATCH` 拒绝。需要再写时由当前写者按这三步交回。
+
+首票之前可交接；开始执行票以后，在票完成并留下执行记录时交接。接手方从下一票继续，进行中的票不得跨写者 `--resume`。
 
 #### 闸门拦不到什么，以及因此必须做的一步
 
@@ -361,7 +371,7 @@ Issue + needs-analysis
   → forced-risk and explicit-label checks
   → complexity/complex + spec-drafting
   → 人与 AI 完成映射的 spec，plan 按路由表「文档义务」，文档预检 OK
-  → spec-review（可选，不是硬闸门）
+  → spec-review（标签可选；绑定角色的 complex 必做方案审查，最多两轮，见 §7）
   → approved（合同完整）
   → 会话按 Txx 实现与验证
   → AWAITING_PR_CONFIRMATION
@@ -415,13 +425,20 @@ required CI 全绿后停在 `READY_FOR_REVIEW`；不授权部署。确认绑定 
 
 ### 交叉审核（平台仓 complex，ADR 0001 D6）
 
-平台仓的 complex 变更在进入确认点 2 之前，由未参与实现的另一方提供者对候选 head 做一次只读独立审查。
-**实现方 ≠ 审查方**：当前默认 Claude 实现、Codex 只读审查（负责人 2026-10-20 决定，#408 确认）；改由 Codex 实现的批次就由
-Claude 审。审查方只读、不写 worktree，按 spec 的验收标准与本次 diff 给出 PASS 或 FAIL 与发现清单；实现方修复 FAIL 项后对新
-head 重审，直到 PASS 或升级给人。这一步不增加人的确认点，也不替代 required CI 与人的合并；项目仓不适用本节（项目使用层按自己的合同）。
+**方案审查**：绑定 `roles` 的 complex Issue 由 `roles.plan_reviewer` 在确认点 1 之前只读审查出方案方的合同，最多两轮。
+仍有分歧时，把未解决的发现原样列进确认点 1 候选，由负责人一并裁决。负责人在该点首次指派或改变审方案方时，先审再更新同一候选。
+small 的 `plan_reviewer` 填 `none`；未绑定角色的 Issue 沿用原流程。
+
+**代码审查**：实现方取 `route_provider`，绑定时与 `roles.implementer` 相同。平台仓 complex 必须由未参与实现的另一方
+provider 审查候选 head。绑定时审查方取 `roles.code_reviewer`；平台仓 complex 未绑定审代码方时，Claude 实现由 Codex 审，Codex 实现由 Claude 审
+（负责人 2026-10-20 决定，#408 确认）。项目仓按自己的合同执行，绑定了审代码方的 Issue 同样履行这项审查。
+审查会话只读，按 spec 的验收标准与候选 diff 给出 PASS 或 FAIL 与发现清单。实现方修复 FAIL 项后对新 head 重审，直到 PASS 或升级给人。
+在确认点 2 前完成审查；`confirm: 1` 时在 `aisoft open-pr` 之前完成，结论写入 verification，并按「交叉审查」行格式写进 PR 通知。
+方案审查与代码审查都不增加人的确认点，也不替代 required CI 与人的合并。
 
 **记录**：每轮一行，写进该 Issue 映射 `verification-*` 的固定节 `## 交叉审查`，表头
-`| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |`，`exact head` 写 40 位 SHA。同一批在
+`| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |`，`exact head` 写 40 位 SHA。绑定角色时轮次写 `方案-N`、`代码-N`，
+方案轮的「实现方」格填出方案方。两类审查都按 provider 区分作者与审查方，并注明审查方实际型号与推理强度。平台仓 complex 同一批在
 `docs/governance/review-evidence-index.md` 追加一行（批次、Issue、实现方、审查方、各轮 head 与结论、来源），在本批自己的
 PR 里写，不等合并。确认点 2 的候选带一行交叉审查结论。
 
@@ -663,3 +680,4 @@ broker 因操作表陈旧而拒绝时，工具报 `broker-operation-missing`，d
 | #412 | — | 平台批次在本批 PR 里回写路线图与 E2E 表的行，收尾读回 `origin/main` |
 | #436 | — | 所有 Issue 交付 spec，small/development 用简版；plan 按路由表「文档义务」；summary 收为短索引；确认点 1 文档预检 |
 | #440 | — | 开发阶段（首次生产发布前）：批次 Issue、路由 C1 `confirm: 1` 只留确认点 1、单向切换到生产 |
+| #460 | — | 按 Issue 绑定角色，确认点 1 前审方案，换写者按三步交接，按轮记录方案与代码审查 |

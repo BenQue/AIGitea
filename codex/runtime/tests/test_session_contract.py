@@ -16,6 +16,8 @@ class SessionContractTests(unittest.TestCase):
     # single merged text under skills/.
     SESSION_FLOW = "skills/issue-session-flow/SKILL.md"
     PLATFORM = "skills/aisoft-platform/SKILL.md"
+    ROUTE_POLICY = "skills/aisoft-platform/references/route-policy.md"
+    ISSUE_FLOW = "03-Issue-Spec-Plan与单闸门开发流程.md"
     CONFIRM_1 = "## 确认点 1：合同/启动"
     CONFIRM_2 = "## 确认点 2：准备提交最终 PR"
     COMPLETION = "## 收尾（人确认已合并后执行）"
@@ -191,6 +193,71 @@ class SessionContractTests(unittest.TestCase):
                 self.assertNotEqual(mutated, content)
                 with self.assertRaises(AssertionError):
                     validator(mutated)
+
+    def _check_role_contract(self, path, heading, mutations):
+        section = self._section(self._source(path), heading)
+
+        def validate(content):
+            self._require(content, *(phrase for phrase, _ in mutations))
+
+        validate(section)
+        self._assert_rejects_mutations(validate, section, mutations)
+
+    def test_writer_handoff_requires_three_steps(self):
+        mutations = (
+            ("交出方提交全部改动，确认工作树干净", "交出方留下未提交的改动"),
+            ("记下 exact branch、40 位 HEAD 与下一步，然后停写", "只转告下一步"),
+            ("接手方核对 branch、HEAD 与干净的工作树", "接手方只核对 branch"),
+            ("用自己的会话 id 执行 `claim-worktree --takeover`", "沿用交出方的会话 id"),
+            ("读回 `taken-over`", "忽略接手结果"),
+            ("交出方不得再写这个 worktree", "交出方可继续写这个 worktree"),
+            ("旧会话 id 推送会被 `WORKTREE_OWNER_MISMATCH` 拒绝", "旧会话 id 仍可推送"),
+        )
+        for path, heading in (
+            (self.SESSION_FLOW, "## change worktree 的单写者归属"),
+            (self.ISSUE_FLOW, "#### 换写者（交接）"),
+        ):
+            with self.subTest(path=path):
+                self._check_role_contract(path, heading, mutations)
+
+    def test_role_policy_scope_and_review_rules(self):
+        self._check_role_contract(self.ROUTE_POLICY, "## 角色（可选）", (
+            ("开发阶段项目的开发类 Issue", "所有项目的 Issue"),
+            ("已发布项目与日常运维 Issue 默认不绑定", "已发布项目与日常运维 Issue 默认绑定"),
+            ("负责人明确说明时可以为特定 Issue 指派", "会话可以自行指派"),
+            ("审查方与对应作者必须是不同 provider", "同一 provider 可以自审"),
+            ("同一 worktree 同一时刻只有一个写者", "同一 worktree 可以有多个写者"),
+            ("绑定角色的 complex 必须在确认点 1 之前完成方案审查", "确认点 1 之后再审方案"),
+            ("small 不做方案审查，`plan_reviewer` 写 `none`", "small 也做方案审查"),
+            ("最多两轮", "不限轮次"),
+            ("未解决的发现原样列进确认点 1 候选，由负责人裁决", "未解决的发现由作者裁决"),
+        ))
+
+    def test_role_review_keeps_unbound_provider_pairings(self):
+        mutations = (
+            ("平台仓 complex 未绑定审代码方时", "所有项目未绑定审代码方时"),
+            ("Claude 实现由 Codex 审", "Claude 实现由 Claude 审"),
+            ("Codex 实现由 Claude 审", "Codex 实现由 Codex 审"),
+        )
+        for path, heading in (
+            (self.ROUTE_POLICY, "## 角色（可选）"),
+            (self.ISSUE_FLOW, "### 交叉审核（平台仓 complex，ADR 0001 D6）"),
+        ):
+            with self.subTest(path=path):
+                self._check_role_contract(path, heading, mutations)
+
+    def test_bound_roles_in_confirmations_and_development_pr(self):
+        self._check_role_contract(self.SESSION_FLOW, self.CONFIRM_1, (
+            ("只在 summary 绑定了 `roles` 时，在路由行下面加两行", "所有候选都加两行"),
+            ("角色: 出方案 <provider> · 审方案 <provider|none> · 实现 <provider> · 审代码 <provider|none>",
+             "角色: <provider>"),
+            ("方案审查: <审查方 型号/推理强度 · 第 N 轮 · PASS/FAIL", "方案审查: <已审"),
+        ))
+        self._check_role_contract(self.SESSION_FLOW, self.CONFIRM_2, (
+            ("绑定了审代码方时，审代码在 `aisoft open-pr` 之前完成", "开 PR 后再审代码"),
+            ("结论写进 verification，并按「交叉审查」行格式写进 PR 通知", "只在会话里报告结论"),
+            ("「交叉审查」行的审查方取 `roles.code_reviewer`", "「交叉审查」行的审查方取实现方"),
+        ))
 
     def test_session_flow_requires_exact_classification_readback_before_pr(self):
         content = self._source(self.SESSION_FLOW)

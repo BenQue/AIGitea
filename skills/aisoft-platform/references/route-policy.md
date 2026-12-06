@@ -52,6 +52,48 @@ R2 仍先于 R3：development 即使有高风险 flag 也保持现有命中顺�
 未知/缺失 provider、未展开引用、空/重复/不存在的具体技能或与 provider 矛盾的组合不得静默通过。
 R1 不因 provider 合法而获得实施权限。已批准的显式覆盖仍走 override_reason，不把默认当成不可覆盖的品牌选择。
 
+## 角色（可选）
+
+**适用范围**：开发阶段项目的开发类 Issue，由写合同的会话提出角色绑定。开发阶段指首次生产发布之前
+（`change_control: development`），开发类指新增或变更功能与能力。已发布项目与日常运维 Issue 默认不绑定，
+包括生产阶段的平台仓，以及诊断、CI 与 runner 维护、依赖与配置调整、部署、回滚与事故处置。
+负责人明确说明时可以为特定 Issue 指派，合同写明负责人原话的出处。适用范围在写合同时判断。
+
+判级确定、有路由卡后，可在 summary front matter 顶层写与 `route_provider` 同级的 `roles`。绑定时四键齐全，
+provider 取自上面的「Provider 映射」。角色只分配职责，权限与确认点仍按路由合同执行。
+
+| 角色 | 职责 | 取值 |
+|---|---|---|
+| `planner` | 出方案，编写合同 | provider |
+| `plan_reviewer` | 在确认点 1 之前只读审方案 | provider 或 `none` |
+| `implementer` | 接手实现与验证 | 与 `route_provider` 相同 |
+| `code_reviewer` | 对候选 head 只读审代码 | provider 或 `none` |
+
+```yaml
+route_provider: codex
+roles:
+  planner: claude
+  plan_reviewer: codex
+  implementer: codex
+  code_reviewer: claude
+```
+
+**两条规则**：
+
+1. 审查方与对应作者必须是不同 provider，分别比较审方案方与出方案方、审代码方与实现方。同一 provider 另开会话也算同一方。
+2. 同一 worktree 同一时刻只有一个写者。换写者按 `issue-session-flow` 的交接三步执行，审查会话只读。
+
+**方案审查**：绑定角色的 complex 必须在确认点 1 之前完成方案审查，最多两轮；未解决的发现原样列进确认点 1 候选，由负责人裁决。
+small 不做方案审查，`plan_reviewer` 写 `none`。负责人在确认点 1 首次指派或更换 complex 的审方案方时，先审方案，再更新同一候选。
+
+**代码审查与记录**：平台仓 complex 或路由 `review` 为 `cross-provider`、`cross-provider+security` 时，绑定中的
+`code_reviewer` 必须指定 provider。任一审查方有绑定就把 `verification` 加入 `required_docs` 并映射文件，按
+`方案-N`、`代码-N` 记录各轮。绑定了审代码方时，确认点 2 候选带审查结论；开发阶段 `confirm: 1` 时在
+`aisoft open-pr` 之前完成审代码，结论写进 verification，并按「交叉审查」行格式写进 PR 通知。
+
+省略 `roles` 时，实现方取 `route_provider`，沿用既有确认点格式，不做正式方案审查。
+平台仓 complex 未绑定审代码方时，Claude 实现由 Codex 审，Codex 实现由 Claude 审。
+
 ## 细化规则
 
 在推导表结果上按顺序应用，只改所列的格：
