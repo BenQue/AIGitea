@@ -434,6 +434,7 @@ provider 审查候选 head。绑定时审查方取 `roles.code_reviewer`；平�
 （负责人 2026-10-20 决定，#408 确认）。项目仓按自己的合同执行，绑定了审代码方的 Issue 同样履行这项审查。
 审查会话只读，按 spec 的验收标准与候选 diff 给出 PASS 或 FAIL 与发现清单。实现方修复 FAIL 项后对新 head 重审，直到 PASS 或升级给人。
 在确认点 2 前完成审查；`confirm: 1` 时在 `aisoft open-pr` 之前完成，结论写入 verification，并按「交叉审查」行格式写进 PR 通知。
+方案审查与代码审查都不增加人的确认点，也不替代 required CI 与人的合并。
 
 **记录**：每轮一行，写进该 Issue 映射 `verification-*` 的固定节 `## 交叉审查`，表头
 `| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |`，`exact head` 写 40 位 SHA。绑定角色时轮次写 `方案-N`、`代码-N`，

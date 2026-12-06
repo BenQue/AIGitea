@@ -37,7 +37,7 @@ updated: 2026-12-06
 | 出方案 | planner | Claude Code `fc5965e6-b665-4541-811e-945261411707`（桌面会话 `local_cf2f9a4b-022a-4ac2-85b5-29214380c69b`） | claude | `claude-opus-5-5` / `max`（2026-12-06 `get_session self` 读回） | change_base 起的四份映射文档 | 完成；确认点 1 批准后做交接 1，提交后停写 |
 | 审方案 | plan_reviewer | Codex，Herdr 空间「#460 方案审核」终端 `t162`，`-s read-only -a never` | codex | `gpt-6.2-astra` / `xhigh`（启动参数与窗格状态栏读回） | 方案-1：`dff5ec7e4ecf77023ca36a8b0ab81d6de22f5a8e`；方案-2：`03cf1733d173d95c413ccfedb8ac2246ab29bbfb` | 方案-1 FAIL；方案-2 FAIL，两轮上限已到，发现列进确认点 1 候选，见「交叉审查」 |
 | 交接 1 | 无 | `fc5965e6-b665-4541-811e-945261411707` → `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9` | 无 | 不适用 | `c99937bc29b2dfca69cd7c6b9662831a175a2059` | `result=taken-over`，`session=01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，owner 文件读回相同 |
-| 治理步骤 G0 | implementer | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · G0」，终端 `t167`，`-s workspace-write -a on-request` | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 的 `turn_context`；派单方在窗格状态栏读到 `GPT-6.2-Astra xhigh`） | `c99937bc` 之后的 G0 治理文字、模板摘要、钉子测试与验证记录 | 完成并 STOP |
+| 治理步骤 G0 | implementer | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · G0」，终端 `t167`，`-s workspace-write -a on-request` | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 的 `turn_context`；派单方在窗格状态栏读到 `GPT-6.2-Astra xhigh`） | `c99937bc` 之后的 G0 共两次提交。首次应用治理文字、模板摘要、钉子测试与验证记录，第二次补回三处既有边界句并记录复跑结果 | 完成并 STOP |
 | 交接 2 | 无 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
 | 实现 T01–T02 | implementer | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
 | 审代码 | code_reviewer | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN |
@@ -75,6 +75,7 @@ updated: 2026-12-06
 | G0：`rg -n '当前默认 Claude 实现' 03-Issue-Spec-Plan与单闸门开发流程.md` | 符合预期，退出 1 | 无输出 |
 | G0：`codex/tools/aisoft resolve-route 460 --provider codex` | PASS，退出 0 | `matched_rules=["R3","G1"]`，`differences={}`，文档义务 D4 |
 | G0：`git diff --check 0ea0126ba9adf15d80b402a810546ed89b78558f` | PASS，退出 0 | 无输出 |
+| 派单方核对 G0 后补回三处既有边界句 | 五条复跑均符合预期 | 实现会话复跑：钉子测试 19 个用例 OK（退出 0），`--verify-digest` 读回已钉住的模板摘要（退出 0），`rg` 无输出（退出 1），`resolve-route` 命中 R3、G1 且 `differences={}`（退出 0），对 change_base 的 `git diff --check` 无输出（退出 0） |
 | T01、T02 的验证命令 | NOT RUN | 交接 2 后由全新实现会话按 plan 执行 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
