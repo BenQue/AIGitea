@@ -48,6 +48,7 @@ updated: 2026-12-06
 - Issue：[#462](http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/462)。状态、PR 和文档映射以 front matter 为准。
 - 需求、方案决策、验收与风险见 spec；Txx 与验证计划见 plan；交叉审查与验证的真实记录见 verification。
 - 前置 #460：两票都改路由表与 `03` §7，本票等 #460 合并后把合同重放到新 `main` 上再实现。
+- 本票的源码使用发布包为 `1.27.0`（minor，2026-12-06）。发布校验与环境证据见 verification。
 
 ## AI 判级
 
