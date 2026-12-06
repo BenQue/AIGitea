@@ -92,6 +92,7 @@ updated: 2026-12-06
 9. **审查方。** 不是被审代码的实现 provider，按 provider 判定（与 #460 一致）。实现 provider 取各 Issue summary 的 `route_provider`，绑定 `roles` 时取 `roles.implementer`。范围里有多个实现 provider 时，按 Issue 分给各自的另一方，或交给不在其中的第三个已登记 provider。型号按 tier `frontier`（`08` §7.3）。
 10. **与 #460 对齐。** 开发阶段的 `roles.code_reviewer` 缺省为 `none`，由阶段审查覆盖；负责人明确要求逐票审时才绑定。#460 的九条校验不变：开发阶段 R2 的 review 是 `human-merge`，第 7 条本来就允许 `none`，所以不需要改 runtime 校验。`plan_reviewer`（方案审查）不在本票范围，照 #460 执行。
 11. **runtime 只改一处。** `review-candidate` 的候选包对 `implement` 入口或含 `code-review` 的路由固定列出 Standards、Spec 两轴。路由 `process` 为 `complex-development` 时改为空列表，其余不变，机械检查（祖先、净 diff、遗漏、身份）照旧。这样工具输出与「开发阶段每票不审」一致，不让会话照着候选包去跑审查。
+13. **保留的逐票审查加两条（负责人在确认点 1 选 B）。** 只管记入 verification `## 交叉审查` 表的代码审查轮次，即 `03` §7「交叉审核」与绑定了 `code_reviewer` 的逐票审查；方案审查（#460）与阶段审查（决策 7）各按自己的规则。第一条，第 3 轮仍 FAIL 时写者停下，把剩余发现、各轮结论与建议交负责人裁决：继续修复并复审、接受为非阻断并记为 residual，或改合同；裁决原话写进 verification，之后的轮次照常记录。第二条，PASS 之后只改本 Issue 映射 verification 与审查证据索引本票一行的提交，不再算一轮审查，由同一只读审查会话做记录核对：diff 只动这两份文件、记录与审查原输出一致、没有改写更早的结论。记录核对结论与它核对的最终 head 写进确认点 2 候选与 Issue 评论，不回写仓库。集成 `main` 之后的复审不在这一条里，照旧审。
 12. **治理文字在首张开始回执之前应用。** 路由表的字节摘要进开始回执，所以全部治理文字放在确认点 1 之后、首张票之前的治理步骤 G0 里独立应用，commit 后 STOP；全新会话接手后再做 runtime 与发布（plan「治理步骤 G0」）。
 
 ## 范围与非范围
@@ -100,19 +101,19 @@ updated: 2026-12-06
 
 | 文件 | 改动 |
 |---|---|
-| `skills/aisoft-platform/references/route-policy.md` | 新增「审查节奏」一节：两种审查的定义、三档表、阶段审查三件事、承载与记录、审查方、与角色绑定；「必用与禁用」的全局义务加一条开发阶段阶段审查，「禁用与限制」加一条开发阶段不执行实现技能自带的审查步骤；「默认入口」代码审查一行注明开发阶段改为阶段审查；#460 的「角色（可选）」注明开发阶段 `code_reviewer` 缺省 `none` |
-| `03-Issue-Spec-Plan与单闸门开发流程.md` | §1「开发阶段」的差异条目加「代码审查改为阶段审查」，「单向切换到生产」加阶段审查前置；§7 在「交叉审核」之后新增「阶段审查（开发阶段）」小节，写触发点、范围、修复、记录，审查规则引用路由表；来历表加一行 |
+| `skills/aisoft-platform/references/route-policy.md` | 新增「审查节奏」一节：两种审查的定义、三档表、阶段审查三件事、承载与记录、审查方、与角色绑定；「必用与禁用」的全局义务加一条开发阶段阶段审查，「禁用与限制」加一条开发阶段不执行实现技能自带的审查步骤；「默认入口」代码审查一行注明开发阶段改为阶段审查；#460 的「角色（可选）」注明开发阶段 `code_reviewer` 缺省 `none`；「审查节奏」写决策 13 的轮次上限与记录核对 |
+| `03-Issue-Spec-Plan与单闸门开发流程.md` | §1「开发阶段」的差异条目加「代码审查改为阶段审查」，「单向切换到生产」加阶段审查前置；§7「交叉审核」加决策 13 的轮次上限与记录核对；§7 在「交叉审核」之后新增「阶段审查（开发阶段）」小节，写触发点、范围、修复、记录，审查规则引用路由表；来历表加一行 |
 | `skills/aisoft-platform/references/execution-adapter.md` | 「Matt 候选与双轴审查」与「逐票与整批审查」写明开发阶段只保留 BASE、候选与遗漏检查，不做两轴审查与整批终审，审查由阶段审查覆盖 |
 | `skills/aisoft-platform/references/greenfield-planning.md` | §5 阶段结果核对加阶段审查；§7「当前阶段记录」模板加「阶段审查」一行 |
 | `skills/aisoft-platform/SKILL.md` | 「执行与审查适配」一句与「外部技能包边界」表的 task-done 一行注明开发阶段改为阶段审查 |
 | `skills/aisoft-matt-workflow/SKILL.md` | Codex 执行 Txx 的步骤注明开发阶段跳过 Matt `implement` 的 `/code-review` 一步 |
-| `skills/issue-session-flow/SKILL.md` | 调度会话的阶段收口安排阶段审查；`confirm: 1` 一节注明开发阶段开 PR 前不做逐票代码审查 |
+| `skills/issue-session-flow/SKILL.md` | 调度会话的阶段收口安排阶段审查；`confirm: 1` 一节注明开发阶段开 PR 前不做逐票代码审查；确认点 2 的「交叉审查」行带记录核对结论，「只在这些情况暂停」加交叉审查第 3 轮仍 FAIL |
 | `08-双工具共存与实施.md` | §5 技能映射表 `implement` 一行注明开发阶段不做两轴审查；来历表加一行 |
-| `GLOSSARY.md` | 新增「阶段审查」「审查节奏」两条，「交叉审核」一条补「生产阶段逐票」 |
+| `GLOSSARY.md` | 新增「阶段审查」「审查节奏」「记录核对」三条，「交叉审核」一条补「生产阶段逐票」与第 3 轮交负责人 |
 | `docs/agents/issue-tracker.md`、`templates/docs/agents/issue-tracker.md` | Matt 候选两轴审查一句补开发阶段例外，两份保持同字节 |
 | `codex/runtime/aisoft_loop/review_candidate.py` | `review_axes` 在路由 `process` 为 `complex-development` 时为空列表 |
 | `codex/runtime/tests/test_review_candidate.py` | 开发阶段 complex 的候选包不列审查轴；生产 `implement` 入口仍列两轴；变异反证 |
-| `codex/runtime/tests/test_session_contract.py` | 钉住三档、阶段审查三件事、首次生产发布前的硬性前置、开发阶段不执行实现技能自带审查、生产 complex 与平台仓逐票审查不变（正向断言），带变异反证 |
+| `codex/runtime/tests/test_session_contract.py` | 钉住三档、阶段审查三件事、首次生产发布前的硬性前置、开发阶段不执行实现技能自带审查、生产 complex 与平台仓逐票审查不变（正向断言）、第 3 轮交负责人与记录核对，带变异反证 |
 | `usage/bundle.json` | 按规则追加一个发布版本（#460 之后的下一个未占用版本，预计 1.27.0） |
 | `docs/governance/review-evidence-index.md` | 本票交叉审查一行；说明里加 `阶段-N` 轮次 |
 | 本目录四份映射文档 | 合同与证据 |
@@ -125,7 +126,7 @@ updated: 2026-12-06
 - 不改外部技能包原文，只在平台合同里约束用法。
 - 不追溯历史 Issue。进行中的 Issue 按批准时的合同完成，包括已批准、绑定了 `code_reviewer` 的 Issue。
 - 不在本票跑一次真实的阶段审查。
-- 保留的逐票审查要不要加轮次上限，见「未决问题」；负责人裁决之前不写进合同。
+- 轮次上限不追溯：已有轮次的历史记录不改，进行中的 Issue 从下一轮起适用。
 
 ## Acceptance criteria
 
@@ -138,6 +139,7 @@ updated: 2026-12-06
 - [ ] AC-7 与 #460 一致：路由表「角色（可选）」注明开发阶段 `code_reviewer` 缺省 `none`、由阶段审查覆盖；#460 的九条校验与既有测试不改断言。
 - [ ] AC-8 发布与回归：发布包追加一个版本，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与 `bash codex/tests/smoke.sh` 通过；两份 issue-tracker 同字节。
 - [ ] AC-9 流程：治理文字只在 G0 改，G0 独立 commit 后 STOP，首张开始回执在 G0 之后；平台仓 complex 交叉审查由 Codex 只读完成并记入 verification 与审查证据索引；判级投影读回 `projected`；推送与 PR 不早于确认点 2。
+- [ ] AC-10 轮次与记录核对：路由表「审查节奏」、`03` §7「交叉审核」、`issue-session-flow` 与 GLOSSARY 一致写明，记入交叉审查表的代码审查第 3 轮仍 FAIL 时交负责人裁决（三种裁决），PASS 之后只改 verification 与审查证据索引本票一行的提交只做记录核对、不计轮次，记录核对结论进确认点 2 候选与 Issue 评论；集成 `main` 之后的复审照旧；钉子测试钉住并经变异反证。
 
 ## 场景与反例
 
@@ -153,6 +155,9 @@ updated: 2026-12-06
 | 生产项目的 small Issue | 照旧不逐票审，`human-merge` | 为它新开阶段审查；把它升成 complex 来审 |
 | 平台仓的 complex（规则、技能、发布包、runtime） | 照旧由另一方逐票交叉审查 | 以「平台改动也可以阶段审」为由跳过 |
 | 已批准且绑定了 `code_reviewer` 的进行中 Issue | 按批准时的合同完成 | 中途删掉审代码一步 |
+| 平台仓 complex 交叉审查第 3 轮仍 FAIL | 写者停下，把剩余发现、各轮结论与建议交负责人裁决，裁决原话写进 verification | 自行继续第 4、第 5 轮；自行把阻断发现降为非阻断 |
+| 交叉审查 PASS 之后只追加 verification 与证据索引一行 | 同一审查会话做记录核对，不计轮次 | 为记录提交再开一轮完整审查 |
+| 交叉审查 PASS 之后集成了 `main` | 照旧复审集成后的 head | 当成记录提交只做核对 |
 | 开发阶段 `review-candidate` 候选包 | `review_axes` 为空，机械检查照常 | 列出 Standards、Spec 引导会话去审 |
 
 ## 风险与回滚约束
@@ -222,8 +227,10 @@ updated: 2026-12-06
 ## 已确认的决定
 
 1. 2026-12-06 负责人对按风险分档的提议回复「可以」：开发阶段改为阶段审查；生产 small 并进阶段审查；生产 complex 与平台仓的流程规则、发布包改动保留逐个审核；阶段审查定清触发点、范围与修复归属；等 #460 合并后实现。
-2. 本 spec 对提议的具体读法（确认点 1 一并确认）：开发阶段连实现技能自带的审查步骤也不做（决策 2）；生产 small 不新增必做审查（决策 3）；首次生产发布前的阶段审查是硬性的（决策 5）；开发阶段 `code_reviewer` 缺省 `none`（决策 10）。
+2. 本 spec 对提议的具体读法：开发阶段连实现技能自带的审查步骤也不做（决策 2）；生产 small 不新增必做审查（决策 3）；首次生产发布前的阶段审查是硬性的（决策 5）；开发阶段 `code_reviewer` 缺省 `none`（决策 10）。确认点 1 的候选逐条列出这几点，负责人批准时未提异议。
+3. 2026-12-06 负责人在本票线程回复「按你的推荐 B，本会话的复杂程度，我认为推理强度 xhigh 是可以接受的。」：批准合同，选 B，保留的逐票审查加第 3 轮交负责人与记录核对两条，写为决策 13 与 AC-10。
+4. 同一回复裁决推理强度：路由 effort 仍为 max，本票各会话按 xhigh 执行可以接受，写进 summary `override_reason`，路由卡不改。
 
 ## 未决问题
 
-1. 保留的逐票审查（生产 complex，主要是平台仓）要不要顺带加轮次上限？近 15 张平台仓 complex 的交叉审查中位 2 轮，#454 用了 14 轮。可选：(A) 不加，保持本票范围；(B) 加两条：第 3 轮仍 FAIL 时把剩余发现交负责人裁决，PASS 之后只改证据记录的提交只做记录核对、不再算一轮。确认点 1 由负责人裁决，结论写进「已确认的决定」后本节清空。
+无。确认点 1 的唯一未决项（保留的逐票审查是否加轮次上限）已由负责人选 B，见「已确认的决定」第 3 条。

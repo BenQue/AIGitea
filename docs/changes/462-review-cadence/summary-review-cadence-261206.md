@@ -33,10 +33,10 @@ route:
   review: cross-provider
   confirm: 2
 confidence: high
-override_reason: ''
+override_reason: '负责人 2026-12-06 在本票线程回复「按你的推荐 B，本会话的复杂程度，我认为推理强度 xhigh 是可以接受的。」，批准合同并选 B，给保留的逐票审查加第 3 轮交负责人与记录核对两条，见 spec 决策 13。路由卡各格不变，effort 仍为 max；本票各会话按 xhigh 执行，写合同会话元数据读回 model claude-opus-5-5、effort xhigh。'
 depends_on:
   - 460
-status: analyzed
+status: approved
 branch: change/462-review-cadence
 pr_url:
 created: 2026-12-06
@@ -69,7 +69,7 @@ required_docs:
   - plan
   - verification
 confidence: high
-override_reason: ''
+override_reason: '负责人 2026-12-06 在本票线程回复「按你的推荐 B，本会话的复杂程度，我认为推理强度 xhigh 是可以接受的。」，批准合同并选 B，给保留的逐票审查加第 3 轮交负责人与记录核对两条，见 spec 决策 13。路由卡各格不变，effort 仍为 max；本票各会话按 xhigh 执行，写合同会话元数据读回 model claude-opus-5-5、effort xhigh。'
 ```
 
 ### 判级证据
@@ -82,4 +82,4 @@ override_reason: ''
 
 ### 缺失的 acceptance criteria 或决策
 
-- 无。负责人尚需在确认点 1 裁决 spec「未决问题」的一项（保留的逐票审查是否加轮次上限）。
+- 无。确认点 1 的唯一未决项已由负责人选 B，写进 spec「已确认的决定」。
