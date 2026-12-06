@@ -1,0 +1,84 @@
+---
+issue: 460
+gitea_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/460
+change_type: platform
+requested_complexity: auto
+assessed_complexity: complex
+effective_complexity: complex
+contract_effect: add
+reason: 新增按 Issue 绑定的四个角色与确认点 1 之前的方案审查，改动路由表、会话技能、change 模板、03 交叉审核与 summary 解析校验，属于 Agent 与平台治理、共享核心与外部契约变更，按强制 complex 处理。
+risk_flags:
+  - agent-governance
+  - platform-governance
+  - shared-core
+  - external-contract
+required_docs:
+  - summary
+  - spec
+  - plan
+  - verification
+documents:
+  summary: summary-multi-model-roles-261206.md
+  spec: spec-multi-model-roles-261206.md
+  plan: plan-multi-model-roles-261206.md
+  verification: verification-multi-model-roles-261206.md
+route_provider: codex
+route:
+  process: complex-production
+  tier: frontier
+  effort: max
+  skills: grill-me, to-spec, to-tickets, implement, issue-session-flow
+  method: spec-plan
+  verify: full+reverse-proof
+  review: cross-provider
+  confirm: 2
+confidence: high
+override_reason: ''
+depends_on: []
+status: analyzed
+branch: change/460-multi-model-roles
+pr_url:
+created: 2026-12-06
+updated: 2026-12-06
+---
+
+## 索引
+
+- Issue：[#460](http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/460)。状态、PR 和文档映射以 front matter 为准。
+- 需求、方案决策、试跑编排、验收与风险见 spec；Txx 与验证计划见 plan；方案审查、实现与代码审查的真实记录见 verification。
+- 本票自身就是首次试跑：Claude 出方案，Codex 只读审方案，负责人批准后 Codex 接手实现与测试，另开 Claude 只读会话审代码。
+
+## AI 判级
+
+```yaml
+change_type: platform
+requested_complexity: auto
+assessed_complexity: complex
+effective_complexity: complex
+contract_effect: add
+reason: 新增按 Issue 绑定的四个角色与确认点 1 之前的方案审查，改动路由表、会话技能、change 模板、03 交叉审核与 summary 解析校验，属于 Agent 与平台治理、共享核心与外部契约变更，按强制 complex 处理。
+risk_flags:
+  - agent-governance
+  - platform-governance
+  - shared-core
+  - external-contract
+required_docs:
+  - summary
+  - spec
+  - plan
+  - verification
+confidence: high
+override_reason: ''
+```
+
+### 判级证据
+
+- 需求是新增能力：summary 新增可选的 `roles` 映射与校验，确认点 1 之前新增方案审查步骤，`contract_effect: add`，命中路由细化规则 G1，路由前面加 `grill-me`（Q1–Q5 即这一步）。
+- 改动落在 `route-policy.md`、`issue-session-flow`、`aisoft-platform` 技能与 `03` 交叉审核节，属于 Agent 行为与平台治理文件，按 AGENTS.md 强制 complex。
+- `contract.py` 与 `route_policy.py` 是随使用发布包分发给所有项目的共享 runtime（shared-core）；summary front matter 格式与 change 模板是项目采用的外部契约（external-contract）。
+- 平台仓 `change_control` 为 production，含高风险 flag，命中推导表 R3 与文档义务 D4。实现方 provider 为 codex，`resolve_route` 读回 R3、G1 与上面的路由卡。
+- 声明 `verification`：方案审查与代码审查由不同模型给出，本票还要记录各阶段的实际型号、推理强度与轮次，这些证据不能由 diff review 与 required CI 重放。
+
+### 缺失的 acceptance criteria 或决策
+
+- Q1–Q5 五项决定等负责人答复，推荐答案与影响见 spec「未决问题」。答复前不进入确认点 1，也不派方案审查。
