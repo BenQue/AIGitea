@@ -40,9 +40,9 @@ route:
 confidence: high
 override_reason: '负责人 2026-12-06 在本票线程回复「按你的推荐 A」，批准修订后的合同并启动实施，同时裁决第 2 轮方案审查之后未经复审的 5 条修订。路由卡各格不变，effort 仍为 max。执行强度按负责人 Q4 答复：治理步骤 G0 与实现由 Codex gpt-6.2-astra 以 xhigh 执行，审代码另开只读 Claude Opus 5.5 以 high 执行；出方案会话元数据读回 model claude-opus-5-5、effort max。'
 depends_on: []
-status: approved
+status: pr-open
 branch: change/460-multi-model-roles
-pr_url:
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/463
 created: 2026-12-06
 updated: 2026-12-06
 ---
