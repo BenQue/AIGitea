@@ -96,3 +96,9 @@ diff review 与 required CI 复现时，再追加 `verification`（判据见 `03
 provider 与 route 同写判级评论，在确认点 1 展示。人覆盖某格时把哪一格、为什么写进
 `override_reason`。历史缺 provider 的文档只读兼容，不批改；执行时显式重新解析，不能猜成 SP。
 现有格式检查 PASS 不代表新增 provider 语义或 helper 已实现；实际能力与证据按执行适配合同记录。
+
+按路由表「角色（可选）」绑定角色时，在 summary front matter 与 `route_provider` 同级处写 `roles:`，
+其下四个键各占一行、缩进两空格。例如，`route_provider: codex` 的 complex 可以写
+`planner: claude`、`plan_reviewer: codex`、`implementer: codex`、`code_reviewer: claude`。
+任一审查方有绑定，就在 `required_docs` 声明 `verification` 并在 `documents` 映射其文件。未绑定角色时省略整个
+`roles` 块；它不进入 route 八键或「AI 判级」YAML。项目先采用支持角色绑定的发布包，再填写这组字段。

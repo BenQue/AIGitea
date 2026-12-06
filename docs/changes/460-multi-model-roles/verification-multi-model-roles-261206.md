@@ -36,8 +36,8 @@ updated: 2026-12-06
 |---|---|---|---|---|---|---|
 | 出方案 | planner | Claude Code `fc5965e6-b665-4541-811e-945261411707`（桌面会话 `local_cf2f9a4b-022a-4ac2-85b5-29214380c69b`） | claude | `claude-opus-5-5` / `max`（2026-12-06 `get_session self` 读回） | change_base 起的四份映射文档 | 完成；确认点 1 批准后做交接 1，提交后停写 |
 | 审方案 | plan_reviewer | Codex，Herdr 空间「#460 方案审核」终端 `t162`，`-s read-only -a never` | codex | `gpt-6.2-astra` / `xhigh`（启动参数与窗格状态栏读回） | 方案-1：`dff5ec7e4ecf77023ca36a8b0ab81d6de22f5a8e`；方案-2：`03cf1733d173d95c413ccfedb8ac2246ab29bbfb` | 方案-1 FAIL；方案-2 FAIL，两轮上限已到，发现列进确认点 1 候选，见「交叉审查」 |
-| 交接 1 | 无 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
-| 治理步骤 G0 | implementer | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
+| 交接 1 | 无 | `fc5965e6-b665-4541-811e-945261411707` → `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9` | 无 | 不适用 | `c99937bc29b2dfca69cd7c6b9662831a175a2059` | `result=taken-over`，`session=01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，owner 文件读回相同 |
+| 治理步骤 G0 | implementer | `01a24b8f-74d7-7eb2-8bef-17159f1e1ef9`，Herdr 空间「AISoftPlatform #460 实施」，标签页「Codex gpt-6.2-astra xhigh · G0」，终端 `t167`，`-s workspace-write -a on-request` | codex | `gpt-6.2-astra` / `xhigh`（本会话 rollout 的 `turn_context`；派单方在窗格状态栏读到 `GPT-6.2-Astra xhigh`） | `c99937bc` 之后的 G0 治理文字、模板摘要、钉子测试与验证记录 | 完成并 STOP |
 | 交接 2 | 无 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
 | 实现 T01–T02 | implementer | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
 | 审代码 | code_reviewer | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN |
@@ -66,7 +66,16 @@ updated: 2026-12-06
 | 负责人补充适用范围后重跑（spec 决策 9 与「已确认的决定」第 7 条）：`codex/tools/aisoft classify 460`、`check-change-documents`、`resolve-route 460 --provider codex`、runtime `parse_plan` 与 `records`、`git diff --check` | PASS | 文档预检 OK；`changes=212 pass=2 gap=0`；R3、G1，`differences` 为空；T01 依赖无、AC-2、7 条命令，T02 依赖 T01、AC-1 与 AC-3 至 AC-9、5 条命令；`records` 读回不变；无空白错误 |
 | 确认点 1：负责人 2026-12-06 13:25（UTC）在本票线程回复「按你的推荐 A」 | 批准 | 批准修订后的合同并启动实施，同时裁决第 2 轮之后未复审的 5 条修订；summary `status` 改为 `approved`，`override_reason` 记录裁决与各阶段执行强度，路由卡不变；`codex/tools/aisoft classify 460` 文档预检 OK |
 | broker `gitea.issue.labels.set --number 460 --lifecycle approved`，再 `gitea.issue.read --number 460` 读回 | PASS | `result: updated`，before `triage/needs-triage`，after `approved`、`triage/needs-triage`；读回 Issue open，`html_url` 与 summary `gitea_url` 一致。`triage/*` 标签没有 broker 写路径，`triage/needs-triage` 保留 |
-| G0、T01、T02 的验证命令 | NOT RUN | 见 plan，确认点 1 之后执行 |
+| 交接 1：`AISOFT_SESSION_ID="$CODEX_THREAD_ID" codex/tools/aisoft claim-worktree --branch change/460-multi-model-roles --worktree /private/tmp/issue-460-multi-model-roles --takeover` | 已接手 | exact 分支、交出 HEAD 与干净的工作树核对一致。首次写 owner 标记被沙箱拒绝（退出 2）；获准重跑后退出 0，结果与 owner 读回见「试跑会话记录」 |
+| G0 改文字前：`PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py -v` | 预期失败，退出 1 | `Ran 19 tests`，`FAILED (failures=6)`。新增用例 `test_bound_roles_in_confirmations_and_development_pr`、`test_role_policy_scope_and_review_rules` 各 1 项失败；`test_role_review_keeps_unbound_provider_pairings`、`test_writer_handoff_requires_three_steps` 各在两个文件上失败。既有用例均通过 |
+| G0 刷新：`bash codex/tools/change-template-sync.sh --refresh-digest` | 摘要已刷新，退出 3 | `sha256:17eabb7955f2362e1cbe8cff271c2c3471c447a5bf05497fa1597d3a9a6c42eb` → `sha256:5de42688614a6d7debdca632c5d8186ff413b8b4ccf19c42aaf6e2bcdf0b1ed7`。下游盘点 `current=0 stale=4 missing=0 unverified=2`，4 个过期副本触发退出 3 |
+| G0 改文字后：`PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py -v` | PASS，退出 0 | `Ran 19 tests`，`OK` |
+| G0 变异反证（上述 4 个新增用例内，另用 `unittest.TestResult` 统计变异子用例） | PASS，退出 0 | 每次在内存中只改坏一个短语，再用同一断言检查，均触发预期的 `AssertionError`。交接 14 项、适用范围与审查规则 9 项、默认分工 6 项、确认点与开发阶段 PR 6 项。读回 `G0 tests=4 rejected_mutations=35 failures=0 errors=0` |
+| G0：`bash codex/tools/change-template-sync.sh --verify-digest` | PASS，退出 0 | `digest: pinned sha256:5de42688614a6d7debdca632c5d8186ff413b8b4ccf19c42aaf6e2bcdf0b1ed7` |
+| G0：`rg -n '当前默认 Claude 实现' 03-Issue-Spec-Plan与单闸门开发流程.md` | 符合预期，退出 1 | 无输出 |
+| G0：`codex/tools/aisoft resolve-route 460 --provider codex` | PASS，退出 0 | `matched_rules=["R3","G1"]`，`differences={}`，文档义务 D4 |
+| G0：`git diff --check 0ea0126ba9adf15d80b402a810546ed89b78558f` | PASS，退出 0 | 无输出 |
+| T01、T02 的验证命令 | NOT RUN | 交接 2 后由全新实现会话按 plan 执行 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
 
@@ -74,15 +83,15 @@ updated: 2026-12-06
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | 待 G0 与 T02 |
+| AC-1 | NOT RUN | G0 已验证平台仓 complex 未绑定时的两种默认分工；兼容性全量验证待 T02 |
 | AC-2 | NOT RUN | 待 T01 |
-| AC-3 | NOT RUN | 待 G0、T02 与代码审查 |
-| AC-4 | NOT RUN | 待 G0 与代码审查 |
-| AC-5 | NOT RUN | 待两次交接与 G0 |
-| AC-6 | NOT RUN | 待 G0、T01 与代码审查 |
-| AC-7 | NOT RUN | 待 T02 |
-| AC-8 | NOT RUN | 方案审查两轮已结束（方案-1、方案-2 均 FAIL），第 2 轮发现与修订列进确认点 1 候选，负责人选 A 一并裁决；其余阶段未开始 |
-| AC-9 | NOT RUN | 待 G0 与 T02 |
+| AC-3 | NOT RUN | G0 已跑合同钉子、逐项变异与旧表述检索；待 T02 全量复跑与逐文件代码审查 |
+| AC-4 | NOT RUN | G0 已核验确认点 1 两行、确认点 2 审查方及开发阶段开 PR 前审代码与通知格式；待代码审查 |
+| AC-5 | NOT RUN | 交接 1 已读回 taken-over 与新 owner，G0 已验证交接三步；待交接 2 |
+| AC-6 | NOT RUN | G0 已在 `08` §7.4 列出接入清单；待 T01 复核 provider 取值与代码审查 |
+| AC-7 | NOT RUN | G0 已刷新并校验模板摘要；发布包、全量单测与 smoke 待 T02 |
+| AC-8 | NOT RUN | 方案审查两轮已结束（方案-1、方案-2 均 FAIL），第 2 轮发现与修订列进确认点 1 候选，负责人选 A 一并裁决；交接 1 与 G0 的会话和型号读回已记录，待后续阶段 |
+| AC-9 | NOT RUN | G0 已核对路由与 diff，独立提交后 STOP；待全新会话接手、T01 首张开始回执与 T02 判级读回 |
 
 ## 交叉审查
 

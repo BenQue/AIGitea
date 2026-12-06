@@ -16,9 +16,12 @@
 | 合成 T01 | #444 之前已批准、未声明 plan 的 development complex 旧合同把 spec 的全部验收标准当作一个 ticket `T01` 实现 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | 确认点 1 / 确认点 2 | 两个人工确认：合同/启动确认（持久化 `approved`）与提交唯一最终 PR 前确认；都不授权合并或部署。开发阶段（`confirm: 1`）只有确认点 1，`approved` 同时授权 push 与唯一最终 PR | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | 执行引擎 | 把路由卡执行到 PR 候选的程序；VM 上的版本已退出，今后只在 Mac 上分阶段重建，产出止于 PR 候选 | [ADR 0002](docs/adr/0002-deterministic-development-flow.md) |
-| 交叉审核 | 平台仓 complex 变更在确认点 2 前由未参与实现的另一方提供者对候选 head 只读审查 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
+| 角色绑定 | summary 顶层可选的 `roles` 为一张 Issue 指派出方案、审方案、实现、审代码四个角色。适用于开发阶段项目的开发类 Issue；已发布项目与日常运维默认不绑定，负责人明确指派时在合同中注明出处 | [路由表](skills/aisoft-platform/references/route-policy.md#角色可选) |
+| 方案审查 | 绑定角色的 complex 在确认点 1 前由不同于出方案方的 provider 只读审查合同，最多两轮，未解决的发现由负责人在该点裁决；small 的审方案方填 `none` | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#6-复杂变更路径) |
+| 交接（换写者） | 交出方提交并停写；接手方核对分支、HEAD 与干净的工作树，用自己的会话 id 执行 `claim-worktree --takeover` 并读回 `taken-over`；此后只有接手方可写 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#换写者交接) |
+| 交叉审核 | 平台仓 complex 必做的独立代码审查。已绑定时由 `roles.code_reviewer` 只读审实现方的候选 head；确认点 2 前取得结论，开发阶段绑定了审代码方时在开 PR 前完成 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy) |
 | Controller | 已退出：VM 上加载合同、选择任务并管理远端交付状态的编排程序；现由会话按两个确认点执行 | [编排](04-Agent编排与定时任务.md) |
-| Provider | 执行实现的模型工具（Claude Code、Codex；项目使用层另有 Cursor） | [双工具](08-双工具共存与实施.md) |
+| Provider | 可承担出方案、审方案、实现或审代码的模型提供者。实现方由 `route_provider` 决定；审查独立性按 provider id 判定，另开会话不会改变该 id | [双工具](08-双工具共存与实施.md) |
 | Frontier ticket | Ticket graph 中前置依赖均已完成、当前可执行的任务 Txx | [编排](04-Agent编排与定时任务.md) |
 | approved | 合同与启动已获批准的 Issue 状态 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | AWAITING_PR_CONFIRMATION | 已备好最终 PR 候选、等待提交确认的持久状态 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |

@@ -5,7 +5,7 @@ description: Use when 开 Issue 解决问题、需要把一个大阶段任务拆
 
 # Issue 会话编排
 
-一个 Issue 一个会话；会话开在该 Issue 的**目标项目**里，全部实现都在该 Issue 的 exact 隔离 worktree 内。默认人工确认只有两处：确认合同并开始实现；提交唯一最终 PR 前确认。PR 由人合并（routine 自动合并已随 #391 退出）。merge 后终态、文档、本地清理与归档按确定性流程完成，不再询问。
+每个 Issue 在其**目标项目**的 exact 隔离 worktree 内实现，同一时刻只有一个写者。默认人工确认只有两处：确认合同并开始实现；提交唯一最终 PR 前确认。PR 由人合并（routine 自动合并已随 #391 退出）。merge 后终态、文档、本地清理与归档按确定性流程完成，不再询问。
 
 **核心事实**：会话在人确认 merge 后主动收尾，必须完成终态标签、文档自查、worktree/本地分支清理并归档，但不为这些确定性动作增加确认点。
 
@@ -72,6 +72,15 @@ aisoft scan-worktrees --repo <checkout>
 
 `rewritten`、`unclaimed`、`claim-invalid` 计入 GAP；`ahead` 与 `unpushed` 是实现期常态，照列不计。
 
+**换写者**：确认点 1 的批准包括由当前写者按合同开可见的接手会话。没有可见会话能力时把任务书交给人，登录、信任与权限提示由人处理。
+
+1. 交出方提交全部改动，确认工作树干净。在交接说明里记下 exact branch、40 位 HEAD 与下一步，然后停写。
+2. 接手方核对 branch、HEAD 与干净的工作树，均与交接说明一致后，用自己的会话 id 执行 `claim-worktree --takeover`，
+   带上该 branch 与 worktree；读回 `taken-over` 并核对 owner 的 `session` 是自己。以后每次 broker 推送带自己的会话 id。
+3. 交出方不得再写这个 worktree；旧会话 id 推送会被 `WORKTREE_OWNER_MISMATCH` 拒绝。要再次写入，由当前写者按这三步交回。
+
+可在首票之前换写者。已开始出票后，在完成记录落盘的票与下一票之间交接，进行中的票不得跨写者 `--resume`。
+
 ## 两种会话
 
 |  | 调度会话 | Issue 会话 |
@@ -82,12 +91,13 @@ aisoft scan-worktrees --repo <checkout>
 
 ## 派单
 
-派单产出的是**待人点击的卡片**（或交给人的任务书），人点了才开出会话。这是刻意保留的人工闸门，不要绕过，也不要因为「反正要开」就自己在本会话里动手。
+派单默认产出**待人点击的卡片**（或交给人的任务书），由人开会话。按已批准合同换写者时，当前写者可按上面的三步开可见的接手会话。
 
 - 工作目录 = 目标项目的本地 checkout。登记了站点加固访问的项目，从 `codex/config/host-access-broker.json` 的 `projects[].mac_checkout` 读；只用 `.aisoft/project.json` 的项目没有平台记录，checkout 路径由人在派单时给出，或取自调度会话已经核实过的、含该 `project.json` 的检出（ADR 0003）。
 - **两处都没有确定路径 → 停下来问人。不要拼路径、不要从别的项目类推。**
 - 任务书必须自包含：新会话没有本会话的上下文。至少写清 Issue 号、目标项目、可测验收标准、依赖的 Issue、以及回报地址（本调度会话的标识）。
 - 任务书带路由卡的 `process`、`tier`、`skills` 三项（Issue 还没判级时写 `awaiting-triage` 与 `frontier`）。卡片没有型号字段，人点卡片时按 tier 选型号，映射见 `08` §7.3；任务书里提醒一句。
+- 审查会话只读，任务书只给 Issue 合同、被审产物与固定的审查范围和 exact head，不转交作者的会话上下文。审查方给出结论与发现，开会话的一方把原样输出交给当前写者，记入 verification 的「交叉审查」表。
 
 **并行**：一次把所有无依赖的卡片派出去，各自的分支、worktree 与 PR 保持分开。
 **顺序**：只派当前无阻塞的。依赖写进 **Issue 正文**，再由 Issue 会话抄进 summary front matter 的 `depends_on`——依赖必须落在 Issue 上，不能只活在调度会话的上下文里（会话会被压缩，Issue 不会）。前置 Issue 完成时用会话间消息回报，调度会话再派下一张。
@@ -217,15 +227,28 @@ triage、判级与路由要求的 semantic docs 完整、`aisoft classify N` 的
 
 人可以改任何一格；改了就把哪一格、为什么写进 summary 的 `override_reason`，再把 summary 改为 `approved`。
 
+只在 summary 绑定了 `roles` 时，在路由行下面加两行：
+
+```text
+角色: 出方案 <provider> · 审方案 <provider|none> · 实现 <provider> · 审代码 <provider|none>
+方案审查: <审查方 型号/推理强度 · 第 N 轮 · PASS/FAIL；未解决的发现逐条列出；未绑定写「未绑定」>
+```
+
+绑定角色的 complex 在批准前审方案，最多两轮；未解决的发现由负责人在同一确认点裁决。负责人在此首次指派或更换
+审方案方，先完成审查再更新候选。small 的审方案方填 `none`，「方案审查」填「未绑定」。改实现方时同步更新
+`route_provider` 与 `roles.implementer`，按新 provider 重算路由，差异写入 `override_reason`。
+
 ## 确认点 2：准备提交最终 PR
 
 **开发阶段跳过本节**：route 卡 `confirm: 1`（`change_control: development`，首次生产发布前）时没有确认点 2。
+绑定了审代码方时，审代码在 `aisoft open-pr` 之前完成，结论写进 verification，并按「交叉审查」行格式写进 PR 通知。
 本地验证完成、`aisoft classify --verify N` 读回 `projected` 后直接 `aisoft open-pr`，把下面候选的字段写进给人的
 PR 通知（不问「是否提交」），然后停在 `READY_FOR_REVIEW` 等人合并。其余规则照旧适用。
 
 本地验证完成后进入 `AWAITING_PR_CONFIRMATION`；在人确认之前不 push、不建 PR。
 只给出一份候选，必须输出 branch、真实验证、判级和未执行项；
-平台仓的 complex 变更另加一行交叉审查结论（由未参与实现的另一方提供者对候选 head 只读审查，见 `03` §「交叉审核」）。
+平台仓 complex 或绑定了审代码方的 Issue 要列出审查结论。绑定时，「交叉审查」行的审查方取 `roles.code_reviewer`，
+由未参与实现的另一方提供者对候选 head 只读审查（见 `03` §「交叉审核」）。
 
 ```text
 🟠 准备提交最终 PR —— #N <标题>
@@ -233,7 +256,7 @@ Branch: change/N-<slug>
 变更: <一句话>
 验证: <真实结果；未运行写 NOT RUN>
 判级: <classification read-back>
-交叉审查: <平台仓 complex：实现方、审查方、审查的 head、PASS/FAIL；其它写“不适用”>
+交叉审查: <平台仓 complex 或绑定了审代码方：实现方、审查方、审查的 head、PASS/FAIL；其它写“不适用”>
 未执行: <install、credential、protection apply、deploy 等>
 
 请确认提交唯一最终 PR。确认后可继续当前合同内的 PR CI 修复；required CI 全绿后停在
