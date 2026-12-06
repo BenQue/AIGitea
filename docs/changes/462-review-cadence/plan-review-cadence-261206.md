@@ -58,7 +58,7 @@ updated: 2026-12-06
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | runtime：开发阶段 complex 的候选包不列审查轴，测试与反向证明 | - | pending |
+| T01 | runtime：开发阶段 complex 的候选包不列审查轴，测试与反向证明 | - | done |
 | T02 | 发布新版本、全量验证、判级投影、Codex 交叉审查与证据 | T01 | pending |
 
 ## T01：开发阶段候选包不列审查轴

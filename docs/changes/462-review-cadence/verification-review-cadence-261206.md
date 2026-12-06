@@ -39,7 +39,9 @@ updated: 2026-12-06
 | 重放到 #460 之后的 `main` | 同上 | claude | `claude-opus-5-5` / `xhigh` | `0ea0126b` → `3a4e95d6` | 完成，见「执行结果」 |
 | 治理步骤 G0 | 同上 | claude | `claude-opus-5-5` / `xhigh` | 治理文字与钉子测试，基于 `3a4e95d6` 之上的合同提交 | 完成，独立提交后 STOP，见「执行结果」G0 行 |
 | 交接 | 接手方 Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406`（任务书交接标记 `462-HANDOFF-7Q4K`，`grep -l` 只命中本会话 transcript）；交出方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` 已停写 | claude | `claude-opus-5-5` / `xhigh`（启动参数；本会话 transcript 读回 `"model":"claude-opus-5-5"`、`"effort":"xhigh"`，本机无 `get_session` 工具） | 交出 head `305978d23b521d0a0b42ef56c090455a3c9ecab4`，branch 与干净工作树核对一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
-| 实现 T01–T02 | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 进行中 | 进行中 |
+| 实现 T01 | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | `a4a962f4507ac9474cf8e77aa21c051c86b03a81`..`a5af8fb85db7d3a511146c1c6adfca4759296526` | 完成，完成记录在「执行记录」围栏 |
+| 交回（治理步骤 G1） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-06 在项目线程批准把 #460 代码审查的两条技能措辞 nit 并入本票，由独立受控步骤 G1 应用；T01 完成后停写交回，T02 未开始、未运行 `prepare-ticket 462 T02` |
+| 实现 T02 | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN（G1 之后再次 takeover 再做） |
 | 交叉审查 | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
 
 ## 执行结果
@@ -74,6 +76,13 @@ updated: 2026-12-06
 | G0 删除行逐条核对（`git diff -U0`） | PASS | 12 条删除行都被保留原意的新行替换，没有误删 |
 | 交接核对：`git branch --show-current`、`git rev-parse HEAD`、`git status --short` | PASS | `change/462-review-cadence`；`305978d23b521d0a0b42ef56c090455a3c9ecab4`；无输出 |
 | `AISOFT_SESSION_ID=0d8ca000-ca73-494f-9a93-64fc1b0a4406 codex/tools/aisoft claim-worktree --takeover --branch change/462-review-cadence --worktree /private/tmp/issue-462-review-cadence` | PASS，退出 0 | `"result": "taken-over"`，`"session": "0d8ca000-ca73-494f-9a93-64fc1b0a4406"`，`"last_push_head": null` |
+| `AISOFT_SESSION_ID=0d8ca000-ca73-494f-9a93-64fc1b0a4406 codex/tools/aisoft prepare-ticket 462 T01 --provider claude --repo .` | PASS，退出 0 | 开始回执 `.superpowers/aisoft/462/T01.json`：`ticket_base` `a4a962f4507ac9474cf8e77aa21c051c86b03a81`，`semantic_hash` `34e17cb04a53637ae4df0d62d72f17b70102c6344183c98abdfa902d0fc2257b`，`policy_sha256` `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`（与 G0 后读回一致），起始状态三项为空 |
+| T01 改实现前：`PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_review_candidate.py -v` | 预期失败，退出 1 | `Ran 19 tests`，`FAILED (failures=2)`，只有新增的两条开发阶段用例失败（`['Standards', 'Spec'] != []`）；新增的生产守卫与既有 16 项通过 |
+| T01 改实现后：同一命令 | PASS，退出 0 | `Ran 19 tests`，`OK` |
+| T01 反向证明：开发阶段分支条件临时改为 `False`，同一命令 | 预期失败，退出 1 | 只红在 `test_development_implement_entry_lists_no_review_axes` 与 `test_development_route_with_code_review_lists_no_review_axes`；逐字节还原（sha256 `6001c042…8e16`）后复跑 `Ran 19 tests`，`OK`；变异未提交 |
+| T01 附加变异：条件改为所有 complex | 预期失败，退出 1 | `test_production_implement_entry_keeps_two_axes` 与 3 条既有用例变红，证明生产守卫能咬住过宽改动；已还原、未提交 |
+| `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py -v` | PASS，退出 0 | `Ran 30 tests`，`OK` |
+| `codex/tools/aisoft check-change-documents`（T01） | PASS，退出 0 | `changes=213 pass=2 gap=0` |
 
 ## Acceptance criteria 结果
 
@@ -84,7 +93,7 @@ updated: 2026-12-06
 | AC-3 | 部分 | G0 钉子测试（切换前硬性的阶段审查）；交叉审查待做 |
 | AC-4 | NOT RUN | 待 G0、交叉审查 |
 | AC-5 | 部分 | G0 钉子测试（`阶段-N`、锚点、阶段记录模板与 verification 模板）与 digest 校验；交叉审查待做 |
-| AC-6 | NOT RUN | 待 T01 |
+| AC-6 | PASS | T01 定向单测 19 项通过，覆盖开发阶段 `implement` 入口、生产 `implement` 入口与开发阶段含 `code-review` 的路由三种情况，开发阶段 `validate_reviews` 只接受空审查列表；反向证明只红在两条开发阶段用例；机械检查（遗漏拒绝）在开发阶段照常 |
 | AC-7 | NOT RUN | 待 G0、T02 |
 | AC-8 | NOT RUN | 待 T02 |
 | AC-9 | NOT RUN | 待 G0 至 T02 |
@@ -105,7 +114,108 @@ updated: 2026-12-06
 ```aisoft-execution
 {
   "change_base": "3a4e95d6e261b9ba84436e737adb1672fbe1ad2a",
-  "tickets": {}
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 462,
+          "branch": "change/462-review-cadence",
+          "owner": "0d8ca000-ca73-494f-9a93-64fc1b0a4406",
+          "worktree": "/private/tmp/issue-462-review-cadence",
+          "provider": "claude",
+          "plan_path": "docs/changes/462-review-cadence/plan-review-cadence-261206.md",
+          "semantic_hash": "34e17cb04a53637ae4df0d62d72f17b70102c6344183c98abdfa902d0fc2257b"
+        },
+        "ticket": "T01",
+        "ticket_base": "a4a962f4507ac9474cf8e77aa21c051c86b03a81",
+        "raw_plan_sha256": "5d6c551e23adbc3be107b99172da36f85555c1f37d9a2fb282ba96e5533e830e",
+        "scope": [
+          "docs/changes/462-review-cadence/summary-review-cadence-261206.md",
+          "docs/changes/462-review-cadence/spec-review-cadence-261206.md",
+          "docs/changes/462-review-cadence/plan-review-cadence-261206.md",
+          "docs/changes/462-review-cadence/verification-review-cadence-261206.md",
+          "skills/aisoft-platform/references/route-policy.md",
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "skills/aisoft-platform/references/greenfield-planning.md",
+          "skills/aisoft-platform/SKILL.md",
+          "skills/aisoft-matt-workflow/SKILL.md",
+          "skills/issue-session-flow/SKILL.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "08-双工具共存与实施.md",
+          "GLOSSARY.md",
+          "docs/agents/issue-tracker.md",
+          "templates/docs/agents/issue-tracker.md",
+          "templates/docs/changes/_template/verification.md",
+          "codex/config/change-template-sync.json",
+          "codex/runtime/aisoft_loop/review_candidate.py",
+          "codex/runtime/tests/test_review_candidate.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/462/issue-462-d50fc844597184a4-34e17cb04a53637a.md",
+        "scratch": ".superpowers/sdd/issue-462-d50fc844597184a4-34e17cb04a53637a",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "a4a962f4507ac9474cf8e77aa21c051c86b03a81",
+      "head": "a5af8fb85db7d3a511146c1c6adfca4759296526",
+      "semantic_hash": "34e17cb04a53637ae4df0d62d72f17b70102c6344183c98abdfa902d0fc2257b",
+      "validation_sha256": "d88f8994a0fc50ccb22bc3ba58e3d7d8466a557ab936bf7f12088039fd146e2b",
+      "ac": {
+        "AC-6": "PASS"
+      },
+      "checks": [
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_review_candidate.py -v",
+          "result": "PASS",
+          "evidence": "19 tests OK，退出 0。改实现前同命令退出 1，只有新增的 test_development_implement_entry_lists_no_review_axes 与 test_development_route_with_code_review_lists_no_review_axes 失败（['Standards', 'Spec'] != []），新增的生产守卫 test_production_implement_entry_keeps_two_axes 与既有 16 项通过。反向证明：把开发阶段分支条件临时改为 False 后同命令退出 1，只红在上述两条开发阶段用例；逐字节还原（review_candidate.py sha256 6001c042af2ac739b830cba797733620dca88d03f8c5defcf8800ade8a158e16）后复跑 19 tests OK，退出 0。附加变异：条件改为所有 complex 时生产守卫与 3 条既有用例变红。变异均未提交；既有用例断言未改（测试文件 diff 0 删除行）。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py -v",
+          "result": "PASS",
+          "evidence": "30 tests OK，退出 0。"
+        },
+        {
+          "command": "codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "changes=213 pass=2 gap=0，退出 0（实现提交后、本记录提交前在 worktree 内复跑同一结果）。"
+        }
+      ]
+    }
+  }
 }
 ```
 
