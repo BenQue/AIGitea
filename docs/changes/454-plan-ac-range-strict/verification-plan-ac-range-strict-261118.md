@@ -123,6 +123,7 @@ print(f'plans {plans} tickets same {same} changed {changed}')
 | 11 | Claude | Codex | `2db4fdce41f9d3659e4bfa5bf17d1dad535c3c6b` | PASS | 发现：无；独立验证 3,905 组反引号序列、81 次整票检查、648 组合法列表 |
 | 12（集成） | Claude | Codex（新 Herdr 空间「#454 集成复审 · 6.2 xhigh」终端 `t161`） | `23cb9208d1d0c8559f1580ee2de98cf7cfeff81e` | FAIL | 代码、bundle、digest 与 R11 逐字一致，merge 无交集；3 项证据记录问题（反向证明 SHA、AC-2 缺比对脚本、「每轮先红」措辞）在本节之后的证据提交里更正 |
 | 13 | Claude | Codex（终端 `t161`） | `887f0bef67b051158d5301e9cd3db33027d581c2` | FAIL | R12 的反向证明与 AC-2 两项已关闭；单测执行点与「其余轮次」措辞两项在后续证据提交里更正 |
+| 14 | Claude | Codex（终端 `t161`） | `49d9fbfb329ecb2e754d9b4445d767c611404399` | PASS | 发现无；R13 两项已关闭。之后仅本行证据提交 |
 
 Codex 只读沙箱下 `smoke.sh`、需临时目录的单测与 `change-template-sync.sh` 不能运行（各轮注明 NOT RUN 或独立复算），这些由实现方在可写 worktree 运行，结果见执行结果表。
 
