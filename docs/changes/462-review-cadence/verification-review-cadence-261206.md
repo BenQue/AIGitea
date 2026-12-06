@@ -43,7 +43,7 @@ updated: 2026-12-06
 | 交回（治理步骤 G1） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-06 在项目线程批准把 #460 代码审查的两条技能措辞 nit 并入本票，由独立受控步骤 G1 应用；T01 完成后停写交回，T02 未开始、未运行 `prepare-ticket 462 T02` |
 | 治理步骤 G1 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh` | 基于交回 head `adabb82f4791e6a33c5e8c1a4dbd083a800a9db8` | 完成，独立提交后 STOP，见「执行结果」G1 行；之后交还 `0d8ca000` 做 T02 |
 | 交还（G1 之后） | 交出方 `6505f88a-5c7c-4edf-88bc-d420bbb51172`（已停写）→ 接手方 Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 交出 head `6753e8b6bea44609ef35c0353584a6486cd37b4e`；`git show 6753e8b6` 重读 G1 diff，路由表、plan、summary 未动，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
-| 实现 T02 | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN（G1 之后再次 takeover 再做） |
+| 实现 T02 | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | `ticket_base` `55366dec3b2632addb962d600036fffdc829a77e`；发布提交 `bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3`；候选 head 为本行所在提交 | 进行中：发布与全量验证完成，Ticket graph 保持 `in-progress`；交叉审查由交出方另开 Codex 只读会话，原样输出交回写者记录 |
 | 交叉审查 | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
 
 ## 执行结果
@@ -93,21 +93,37 @@ updated: 2026-12-06
 | G1 后 `cmp` 两份 issue-tracker、`change-template-sync.sh --verify-digest`、`check-change-documents`、`git diff --check adabb82f…` | PASS | 无输出；digest 退出 0；`changes=213 pass=2 gap=0`；退出 0 |
 | G1 后定向回归：`test_matt_install`、`test_route_policy`、`test_review_candidate` | PASS | 各模块 `OK` |
 | G1 交还读回：核对 branch、HEAD、工作树后 `AISOFT_SESSION_ID=0d8ca000-ca73-494f-9a93-64fc1b0a4406 codex/tools/aisoft claim-worktree --takeover --branch change/462-review-cadence --worktree /private/tmp/issue-462-review-cadence` | PASS，退出 0 | `change/462-review-cadence`、`6753e8b6bea44609ef35c0353584a6486cd37b4e`、`git status --short` 无输出；`route-policy.md` SHA256 `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`，`adabb82f..6753e8b6` 对路由表、plan、summary 的 diff 为空，spec `git_scope` 逐行相同；读回 `"result": "taken-over"`，`"session": "0d8ca000-ca73-494f-9a93-64fc1b0a4406"`，`"last_push_head": null` |
+| `AISOFT_SESSION_ID=0d8ca000-ca73-494f-9a93-64fc1b0a4406 codex/tools/aisoft prepare-ticket 462 T02 --provider claude --repo .`（不带 `--resume`） | PASS，退出 0 | 依赖校验确认 T01 完成；开始回执 `.superpowers/aisoft/462/T02.json`：`ticket_base` `55366dec3b2632addb962d600036fffdc829a77e`，`semantic_hash` `34e17cb04a53637ae4df0d62d72f17b70102c6344183c98abdfa902d0fc2257b`，`policy_sha256` `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`，起始状态三项为空 |
+| broker `git.fetch.main`（T02 发布前） | PASS | `"status": "PASS"`；`origin/main` = `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`，仍是 change_base；`origin/main` 上最新发布 `1.26.0`（35 条），`1.27.0` 未占用 |
+| `bash codex/tools/usage-bundle.sh --release 1.27.0 --today 2026-12-06 --compatibility minor --notes <一句话>` | PASS，退出 0 | `RELEASED 1.27.0 sha256:314afe3b2a58224476c3f0355621643b486f3a79a7c0f9647c82fbe83f0191f7`；提交 `bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3`，`usage/bundle.json` 只有新增行 |
+| `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | PASS，退出 0 | `VERIFIED 1.27.0 sha256:314afe3b…91f7`。另与 `origin/main` 的 `bundle.json` 逐项比对：原 35 条发布逐字节相同，只多 `1.27.0` 一条；97 个成员的集合不变，摘要变化的 9 个成员全在 `git_scope` 内（`review_candidate.py`、路由表、执行适配、greenfield-planning、三个技能、`templates/docs/agents/issue-tracker.md` 与 change 的 verification 模板） |
+| `cmp docs/agents/issue-tracker.md templates/docs/agents/issue-tracker.md` | PASS，退出 0 | 无输出 |
+| `bash codex/tools/change-template-sync.sh --verify-digest` | PASS，退出 0 | `digest: pinned sha256:9ae7731956ced36f1b59253f3c875bc11d5896dc821b935dbf6f416b444ced4b` |
+| `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -v`（发布之后，head `bbda3bf8`） | PASS，退出 0 | `Ran 873 tests in 557.447s`，`OK`，无 skip；工作树前后干净 |
+| `bash codex/tests/smoke.sh`（head `bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3`，后台运行，期间未改 worktree） | PASS，退出 0 | 耗时 1142 秒；内含全量单测 `Ran 873 tests`，`OK`，`PASS: project-leak`，末行 `Codex platform static smoke checks passed.`；结束后 HEAD 与工作树未变 |
+| `codex/tools/aisoft classify 462`（计划） | PASS，退出 0 | 路由行与 summary 一致；「文档预检 #462: OK」；计划 `set-classification`，`change_type` `platform`，`complexity` `complex`，`applied: false` |
+| `codex/tools/aisoft classify --apply 462` | PASS，退出 0 | `"applied": true`，`"result": "updated"`，`platform` / `complex` |
+| `codex/tools/aisoft classify --verify 462` | PASS，退出 0 | `"result": "projected"`，`"detail": "Issue #462 carries the classification its merged summary declares"`，两个维度 `platform` / `complex` |
+| broker `gitea.issue.labels.read --number 462` | PASS | 读回 `approved`、`complexity/complex`、`type/platform` |
+| `codex/tools/aisoft resolve-route 462 --provider claude`（T02） | PASS，退出 0 | `matched_rules` `["R3"]`，文档义务 D4，`differences` `{}`，`change_control` `production`，`policy_sha256` `e589e3f4…b9ae`，`policy_path` 为本 worktree |
+| `git diff --check 3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`（T02） | PASS，退出 0 | 无输出 |
+| #460 断言未改：`git diff 3a4e95d6..HEAD` 对 `test_route_policy.py`、`test_contract.py`、`route_policy.py`、`contract.py` | PASS | diff 为空；`test_session_contract.py` 与 `test_review_candidate.py` 的 diff 删除行均为 0 |
+| change_base..HEAD 提交路径对照 spec `git_scope` | PASS | 21 个文件全部在 `git_scope` 内；`docs/governance/review-evidence-index.md` 尚未改，按计划在交叉审查 PASS 后的记录提交里追加本票一行 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | 部分 | G0 钉子测试（三档表）与 resolve-route 读回 `differences` 为空；T02 待做 |
+| AC-1 | 部分 | G0 钉子测试（三档表）；G0 与 T02 的 resolve-route 读回 R3、`differences` 为空；交叉审查（推导表未改）待做 |
 | AC-2 | 部分 | G0 钉子测试与变异反证、两份 issue-tracker `cmp` 通过；交叉审查待做 |
 | AC-3 | 部分 | G0 钉子测试（切换前硬性的阶段审查）；交叉审查待做 |
-| AC-4 | NOT RUN | 待 G0、交叉审查 |
+| AC-4 | 部分 | G0 正向钉子（生产 complex 与平台仓逐票审查不变）；T02 全量单测与 smoke 通过；交叉审查核对 `03` §7、review 列、P1、S1 未改待做 |
 | AC-5 | 部分 | G0 钉子测试（`阶段-N`、锚点、阶段记录模板与 verification 模板）与 digest 校验；交叉审查待做 |
 | AC-6 | PASS | T01 定向单测 19 项通过，覆盖开发阶段 `implement` 入口、生产 `implement` 入口与开发阶段含 `code-review` 的路由三种情况，开发阶段 `validate_reviews` 只接受空审查列表；反向证明只红在两条开发阶段用例；机械检查（遗漏拒绝）在开发阶段照常 |
-| AC-7 | NOT RUN | 待 G0、T02 |
-| AC-8 | NOT RUN | 待 T02 |
-| AC-9 | NOT RUN | 待 G0 至 T02 |
-| AC-10 | NOT RUN | 待 G0、T02 |
+| AC-7 | 部分 | G0 钉子测试（开发阶段 `code_reviewer` 缺省 `none`）；T02 全量单测 873 项通过，#460 的 `test_route_policy.py`、`test_contract.py` 与 `route_policy.py`、`contract.py` 自 change_base 无 diff；交叉审查待做 |
+| AC-8 | PASS | 追加 `1.27.0`，`usage-bundle.sh --verify --baseline-ref origin/main` 通过，原 35 条发布不变；全量单测 873 项与 `bash codex/tests/smoke.sh` 在 `bbda3bf8` 上退出 0；两份 issue-tracker `cmp` 无输出 |
+| AC-9 | 部分 | G0 独立提交后 STOP，交接读回 `taken-over`；首张开始回执（T01，`a4a962f4`）在 G0 之后；G1 前后各一次交接均读回；`classify --verify 462` 读回 `projected`；推送与 PR 为 NOT RUN；交叉审查表与审查证据索引一行待做 |
+| AC-10 | 部分 | G0 钉子测试与变异反证（第 3 轮交负责人、记录核对、集成后照旧复审），G1 补 GLOSSARY「交叉审核」并加钉子；T02 全量单测与 smoke 通过；交叉审查核对措辞一致待做 |
 
 ## 交叉审查
 
@@ -222,6 +238,114 @@ updated: 2026-12-06
           "command": "codex/tools/aisoft check-change-documents",
           "result": "PASS",
           "evidence": "changes=213 pass=2 gap=0，退出 0（实现提交后、本记录提交前在 worktree 内复跑同一结果）。"
+        }
+      ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 462,
+          "branch": "change/462-review-cadence",
+          "owner": "0d8ca000-ca73-494f-9a93-64fc1b0a4406",
+          "worktree": "/private/tmp/issue-462-review-cadence",
+          "provider": "claude",
+          "plan_path": "docs/changes/462-review-cadence/plan-review-cadence-261206.md",
+          "semantic_hash": "34e17cb04a53637ae4df0d62d72f17b70102c6344183c98abdfa902d0fc2257b"
+        },
+        "ticket": "T02",
+        "ticket_base": "55366dec3b2632addb962d600036fffdc829a77e",
+        "raw_plan_sha256": "9da4f6d883e24f9aba82372199228854ba48e2274512bc1eca2b9c3a9770528f",
+        "scope": [
+          "docs/changes/462-review-cadence/summary-review-cadence-261206.md",
+          "docs/changes/462-review-cadence/spec-review-cadence-261206.md",
+          "docs/changes/462-review-cadence/plan-review-cadence-261206.md",
+          "docs/changes/462-review-cadence/verification-review-cadence-261206.md",
+          "skills/aisoft-platform/references/route-policy.md",
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "skills/aisoft-platform/references/greenfield-planning.md",
+          "skills/aisoft-platform/SKILL.md",
+          "skills/aisoft-matt-workflow/SKILL.md",
+          "skills/issue-session-flow/SKILL.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "08-双工具共存与实施.md",
+          "GLOSSARY.md",
+          "docs/agents/issue-tracker.md",
+          "templates/docs/agents/issue-tracker.md",
+          "templates/docs/changes/_template/verification.md",
+          "codex/config/change-template-sync.json",
+          "codex/runtime/aisoft_loop/review_candidate.py",
+          "codex/runtime/tests/test_review_candidate.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/462/issue-462-d50fc844597184a4-34e17cb04a53637a.md",
+        "scratch": ".superpowers/sdd/issue-462-d50fc844597184a4-34e17cb04a53637a",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "checks": [
+        {
+          "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main",
+          "result": "PASS",
+          "evidence": "VERIFIED 1.27.0 sha256:314afe3b2a58224476c3f0355621643b486f3a79a7c0f9647c82fbe83f0191f7，退出 0。与 origin/main（3a4e95d6）比对，原 35 条发布逐字节相同，只多 1.27.0；97 个成员集合不变，9 个成员摘要变化且都在 git_scope 内。"
+        },
+        {
+          "command": "cmp docs/agents/issue-tracker.md templates/docs/agents/issue-tracker.md",
+          "result": "PASS",
+          "evidence": "无输出，退出 0。"
+        },
+        {
+          "command": "bash codex/tools/change-template-sync.sh --verify-digest",
+          "result": "PASS",
+          "evidence": "digest: pinned sha256:9ae7731956ced36f1b59253f3c875bc11d5896dc821b935dbf6f416b444ced4b，退出 0。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -v",
+          "result": "PASS",
+          "evidence": "发布后在 bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3 上 Ran 873 tests in 557.447s，OK，无 skip，退出 0。"
+        },
+        {
+          "command": "bash codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "在 bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3 上退出 0，耗时 1142 秒；内含 Ran 873 tests OK、PASS: project-leak，末行 Codex platform static smoke checks passed.；运行期间未改 worktree。"
+        },
+        {
+          "command": "codex/tools/aisoft classify --verify 462",
+          "result": "PASS",
+          "evidence": "classify 462 计划 platform/complex 后 --apply 返回 applied true、result updated；--verify 读回 result projected，change_type platform，complexity complex，退出 0。"
         }
       ]
     }
