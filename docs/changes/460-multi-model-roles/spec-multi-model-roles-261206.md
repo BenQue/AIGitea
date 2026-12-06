@@ -92,7 +92,7 @@ updated: 2026-12-06
 6. **钉子放在合同钉子测试。** `codex/tests/smoke.sh` 的 `grep -Fq` 钉子是只减不增的棘轮（`codex/tests/smoke-pin-baseline.json` 当前为 80）。关键短语改由 `codex/runtime/tests/test_session_contract.py` 钉住，它随 smoke 运行，并带变异反证。
 7. **AGENTS.md 与 ADR 0001 不改。** 它们写的是「complex 平台变更由未参与实现的一方独立审查」，与角色绑定一致；只有 `03` §7 写死了默认分工。
 8. **绑定审查角色就要声明 `verification`。** 审查结论由另一个模型给出，按 `03` §3「何时声明 `verification`」本来就欠一份验证记录。runtime 把这条从靠作者判断变成校验。
-9. **只用于开发类 Issue。** 开发类指新增或变更功能与能力的 Issue，写合同的会话为它提出角色绑定；日常运维类 Issue（诊断、CI 与 runner 维护、依赖与配置调整、部署、回滚与事故处置）默认不绑定，沿用现行流程；负责人可以为特定任务手工指派。这一条写进路由表「角色（可选）」的「适用范围」，是写合同时的判断。runtime 不按 `change_type` 判断是否开发类，只校验写了的绑定，因为 `change_type` 与开发、运维的划分不一一对应（本票是 `platform`）。
+9. **只用于开发阶段项目的开发类 Issue。** 开发阶段指仓库 `change_control: development`，即首次生产发布之前（`03` §1「开发阶段」）；开发类指新增或变更功能与能力的 Issue，写合同的会话为它提出角色绑定。已发布版本的项目（`change_control: production`，包括平台仓）默认不绑定；日常运维类 Issue（诊断、CI 与 runner 维护、依赖与配置调整、部署、回滚与事故处置）也不绑定；两者都沿用现行流程。负责人明确说明时，可以为特定 Issue 指派，合同写明负责人原话的出处。这一条写进路由表「角色（可选）」的「适用范围」，是写合同时的判断。runtime 不按 `change_type` 或 `change_control` 判断适用范围，只校验写了的绑定：`change_type` 与开发、运维的划分不一一对应（本票是 `platform`），负责人的明确说明也不在 front matter 里。
 10. **不绑定时默认分工不变。** 实现方取 `route_provider`；平台仓 complex 没有绑定审代码方时，Claude 实现由 Codex 审，Codex 实现由 Claude 审（负责人 2026-10-20 决定）。`03` §7 删掉写死的「当前默认 Claude 实现」，保留这对默认搭配，并由钉子测试正向钉住。
 11. **没有确认点 2 时，审代码在开 PR 之前。** route 卡 `confirm: 1`（开发阶段）且绑定了审代码方时，审代码在 `aisoft open-pr` 之前完成，结论写进 verification，并按确认点 2 候选的格式写进 PR 通知。
 12. **治理文字在第一张开始回执之前应用。** `prepare-ticket` 把路由表文件的字节 SHA256 写进开始回执，`review-candidate` 与依赖票的完成校验都会复核它。哪张票改了路由表，它自己和后续票的回执就都失配。所以全部治理文字放在确认点 1 之后、首张票之前的治理步骤 G0 里独立应用，commit 后 STOP；全新会话按交接三步接手，再按新摘要出票（plan「治理步骤 G0」）。
@@ -104,7 +104,7 @@ updated: 2026-12-06
 
 | 文件 | 改动 |
 |---|---|
-| `skills/aisoft-platform/references/route-policy.md` | 在「Provider 映射」之后新增「角色（可选）」节：适用范围（开发类 Issue；日常运维默认不绑定；可手工指派）、四个角色的表、`roles` 写法示例、不写时的缺省与默认分工、两条规则、方案审查的时机（只在 complex）与轮次、开发阶段审代码的时机、与 `verification` 的关系；「必用与禁用」的全局审查义务不变 |
+| `skills/aisoft-platform/references/route-policy.md` | 在「Provider 映射」之后新增「角色（可选）」节：适用范围（开发阶段项目的开发类 Issue；已发布项目与日常运维默认不绑定；负责人明确说明时可以指派）、四个角色的表、`roles` 写法示例、不写时的缺省与默认分工、两条规则、方案审查的时机（只在 complex）与轮次、开发阶段审代码的时机、与 `verification` 的关系；「必用与禁用」的全局审查义务不变 |
 | `03-Issue-Spec-Plan与单闸门开发流程.md` | §1 单写者归属下新增「换写者（交接）」；§6 流程在 spec-review 一步注明方案审查；§7「交叉审核」删掉写死的「当前默认 Claude 实现」，改为按 `route_provider` 与 `roles` 决定实现方与审查方，保留未绑定时的默认搭配，新增方案审查段，记录段加轮次前缀；来历表加一行 |
 | `skills/issue-session-flow/SKILL.md` | 单写者节补交接一段（确认点 1 的批准包括由当前写者开可见的接手会话）；派单节补审查会话任务书一条；确认点 1 在路由行下加「角色」「方案审查」两行（只在绑定 `roles` 时出现）；确认点 2 的「交叉审查」行写明按 `roles.code_reviewer`；`confirm: 1` 时审代码在 `aisoft open-pr` 之前、结论进 PR 通知 |
 | `skills/aisoft-platform/SKILL.md` | 「工具分工」加一句，指向路由表「角色（可选）」 |
@@ -147,7 +147,7 @@ updated: 2026-12-06
 | 审代码 | code_reviewer | 全新 Claude Code 会话，只读，不继承出方案上下文；由本线程会话在 Herdr 代开 | Opus 5.5 / high（Q4） | 任务书用 plan T02 的固定写法，只填 BASE 与候选 HEAD；修复后对新 head 重审；记录提交之后由同一会话核对完整 diff，给出记录核对结论 |
 | 确认点 2 | 人 | 负责人 | 不适用 | 「交叉审查」行写审代码结论、受审 head、最终 head 与记录核对结论 |
 
-本票的角色绑定：planner claude、plan_reviewer codex、implementer codex、code_reviewer claude。现行 runtime 会把 `roles` 当成不支持的 front matter，所以 T01 落地解析器之后才写进本票 summary，写入后用新 runtime 读回，值必须与确认点 1 批准的一致。在此之前，确认点 1 的「角色」「方案审查」两行按「确认点格式」的过渡写法给出。各阶段的实际型号、推理强度、轮次与结论逐阶段记进 verification。
+本票的角色绑定：planner claude、plan_reviewer codex、implementer codex、code_reviewer claude。平台仓是生产阶段，按决策 9 默认不绑定；本票是负责人明确要求的首次试跑（2026-12-06 线程里的提案、「开 issue」与 Q1–Q5 答复），属于「已确认的决定」第 7 条的明确说明。现行 runtime 会把 `roles` 当成不支持的 front matter，所以 T01 落地解析器之后才写进本票 summary，写入后用新 runtime 读回，值必须与确认点 1 批准的一致。在此之前，确认点 1 的「角色」「方案审查」两行按「确认点格式」的过渡写法给出。各阶段的实际型号、推理强度、轮次与结论逐阶段记进 verification。
 
 ## Acceptance criteria
 
@@ -169,11 +169,13 @@ Issue 正文 AC-1 至 AC-6 与本节的对应：AC-1→AC-1，AC-2→AC-2，AC-3
 |---|---|---|
 | summary 没写 `roles` | 一切照旧；平台仓 complex 照旧由另一方审代码，Claude 实现由 Codex 审，Codex 实现由 Claude 审 | 不因新规则要求历史或新 Issue 补写 `roles`，也不把默认审查方换成第三个 provider |
 | 日常运维 Issue（如 CI 修复），判级为 complex | 默认不绑定，沿用现行流程，不做方案审查 | 不因为是 complex 就要求绑定角色或审方案 |
+| 已发布项目（`change_control: production`，包括平台仓）的开发类 Issue | 默认不绑定，沿用现行流程；平台仓 complex 照旧由另一方审代码 | 不因为是开发类 Issue 就绑定角色或审方案 |
+| 负责人明确要求某个已发布项目的 Issue 使用角色绑定（本票即此例） | 可以绑定，合同写明负责人原话的出处 | 不把会话自己的判断、路由结果或「看起来适合」当成负责人的明确说明 |
 | 负责人为一个 small 任务手工指派角色 | `plan_reviewer` 写 `none`，不做方案审查，确认点 1 写「方案审查: 未绑定」 | 不把未绑定当成缺项 |
 | 绑定了角色的 complex Issue 写了 `plan_reviewer: none`，或 small Issue 绑定了审方案方 | 校验失败（第 9 条）；small 也想审方案，就按现行规则显式要求 complex | 不靠作者自觉补审，也不给 small 加方案审查 |
 | 判级未定（`awaiting-triage`），包括 `confidence: low` 但仍写着 complex | 校验失败（第 1 条），判级定了再绑定 | 不按写着的 complex 要求方案审查或 verification |
 | 平台仓 complex 把 route 的 review 覆盖成 `human-merge`，并写 `code_reviewer: none` | 校验失败（第 7 条） | 不靠路由覆盖跳过平台仓的审代码义务 |
-| 项目仓开发阶段（`confirm: 1`）手工绑定了审代码方 | 审代码在 `aisoft open-pr` 之前完成，结论写进 verification 并带进 PR 通知 | 不因没有确认点 2 就省掉或推迟审代码 |
+| 开发阶段项目（`confirm: 1`）绑定了审代码方 | 审代码在 `aisoft open-pr` 之前完成，结论写进 verification 并带进 PR 通知 | 不因没有确认点 2 就省掉或推迟审代码 |
 | T02 发布前发现 `origin/main` 已发布 1.26.0 | 停下升级，写明哪些开始回执、完成记录与审查要重建，负责人裁决后再发布 | 不在已有回执的分支上集成 `main`，也不 rebase 后沿用旧回执 |
 | 负责人在确认点 1 才首次给 complex Issue 指派审方案方 | 先完成方案审查，再更新同一确认点的候选 | 不先批准、后补审 |
 | 方案审查两轮仍 FAIL | 未解决的发现原样列进确认点 1 候选，人批准时裁决 | 不开第三轮，也不由出方案方自行认定通过 |
@@ -230,7 +232,7 @@ route:
 8. `plan_reviewer` 或 `code_reviewer` 不是 `none` 时，`required_docs` 必须含 `verification`。
 9. route 卡 `process` 为 `complex-development` 或 `complex-production` 时，`plan_reviewer` 不能是 `none`；为 `small-direct` 时必须是 `none`。
 
-是否绑定 `roles` 由写合同的会话按路由表「适用范围」判断，或由负责人手工指派；runtime 不校验适用范围。不写 `roles` 时一切照旧：没有角色约束，不做正式方案审查；平台仓 complex 由未参与实现的另一方审代码，Claude 实现由 Codex 审，Codex 实现由 Claude 审。
+是否绑定 `roles` 由写合同的会话按路由表「适用范围」判断，或由负责人明确指派；runtime 不校验适用范围（不按 `change_type` 或 `change_control` 判断）。不写 `roles` 时一切照旧：没有角色约束，不做正式方案审查；平台仓 complex 由未参与实现的另一方审代码，Claude 实现由 Codex 审，Codex 实现由 Claude 审。
 
 ### 确认点格式
 
@@ -265,14 +267,15 @@ route:
 
 ## 已确认的决定
 
-负责人 2026-12-06 在项目线程答复 Q1–Q5，原话：「Q1 方案审查只要复杂项目才需要。还有一点非常重要，这个多模型方案只会用于项目开发过程中。日常运维的 issues，不建议这么复杂。或者对于特定任务可以手工指派。其它按建议」。据此定案如下，上文已按定案改写。
+负责人 2026-12-06 在项目线程答复 Q1–Q5，原话：「Q1 方案审查只要复杂项目才需要。还有一点非常重要，这个多模型方案只会用于项目开发过程中。日常运维的 issues，不建议这么复杂。或者对于特定任务可以手工指派。其它按建议」。确认点 1 候选发出后，负责人同日在项目对话补充适用范围，原话：「我建议当前多模型协作方案只用于新项目的开发。已经发布版本的项目先不要使用这个方案。除非我明确说明。」据此定案如下，上文已按定案改写。
 
 1. **Q1 方案审查只在 complex 做。** 绑定了角色的 Issue，路由卡 `process` 为 complex 时必须绑定审方案方，并在确认点 1 之前完成方案审查；small 不做，`plan_reviewer` 写 `none`。写成校验第 9 条。小任务也想审方案，就按现行规则显式要求 complex。
-2. **适用范围：只用于开发类 Issue。** 「开发」指新增或变更功能与能力的 Issue，不是 `change_control: development` 阶段；生产阶段的开发 Issue 同样适用，本票就是。日常运维 Issue 默认不绑定，沿用现行流程；负责人可以为特定任务手工指派（写进 Issue 正文、派单任务书或确认点 1 的答复）。写进路由表「角色（可选）」的「适用范围」，见决策 9。
-3. **Q2 两层都可以选用。** 平台仓与项目仓都可以写 `roles`，不写时行为不变；项目要先采用首个包含 #460 的发布包版本。
+2. **适用范围：只用于开发类 Issue。** 「开发」指新增或变更功能与能力的 Issue。日常运维 Issue 默认不绑定，沿用现行流程；负责人可以为特定任务手工指派（写进 Issue 正文、派单任务书或确认点 1 的答复）。项目阶段的限制见第 7 条，两条合起来写进路由表「角色（可选）」的「适用范围」，见决策 9。
+3. **Q2 两层都可以选用。** runtime 对平台仓与项目仓一视同仁，不写 `roles` 时行为不变；项目要先采用首个包含 #460 的发布包版本。按第 7 条，默认只有开发阶段的项目绑定；平台仓已是生产阶段，默认不绑定。
 4. **Q3 选 A。** 确认点 1 的批准同时授权当前写者开可见的实现会话，本票由出方案会话在 Herdr 开 Codex 会话；任务书自包含，负责人随时能接管，信任与登录提示由负责人处理。没有可见会话能力时，按 `issue-session-flow`「派单」把任务书交给人。
 5. **Q4 型号与推理强度。** 审方案 Codex gpt-6.2-astra / xhigh；实现 Codex gpt-6.2-astra / xhigh；审代码另开只读的 Claude Opus 5.5 / high 会话，不与出方案会话共用上下文。与路由 effort max 的差异由负责人在确认点 1 裁决，写进 `override_reason`。
 6. **Q5 按 provider 判定「审查方不是作者」。** 同一 provider 新开的会话不算另一方；以后的本地模型即使经某个 CLI 宿主运行，也登记成独立的 provider id。
+7. **只用于还没发布版本的新项目（适用范围补充）。** 「新项目的开发」对应开发阶段，即仓库 `change_control: development`、首次生产发布之前；「已经发布版本的项目」对应生产阶段 `change_control: production`，包括平台仓。生产阶段的项目默认不绑定角色，沿用现行流程；负责人明确说明时可以为特定 Issue 绑定，合同写明负责人原话的出处。本票在平台仓，属于负责人明确要求的首次试跑（见「本票试跑编排」）。runtime 不按 `change_control` 判断，理由见决策 9。
 
 ## 未决问题
 

@@ -63,6 +63,7 @@ updated: 2026-12-06
 | `hc send t162`（方案审查第 2 轮，同一只读会话） | PASS | `hc wait t162` 读回 `status: done`（turn 2），用时 6m 29s；结论 FAIL，见「交叉审查」方案-2 |
 | T01 新的角色读回与范围命令在确认点 1 之前试跑（HEAD `03cf1733`，summary 没有 `roles`） | 按设计拒绝 | `AssertionError: ('roles', None)`：停在角色断言，没有打印 PASS，这是 R2-02 要求的反向证明；T01 在带 `roles` 的提交上复跑才算证据 |
 | 第 2 轮修订后重跑：`codex/tools/aisoft classify 460`、`check-change-documents`、`resolve-route 460 --provider codex`、runtime `parse_plan` 与 `records`、`git diff --check` | PASS | 文档预检 OK；`changes=212 pass=2 gap=0`；R3、G1，`differences` 为空；T01 依赖无、AC-2、7 条命令，T02 依赖 T01、AC-1 与 AC-3 至 AC-9、5 条命令；`records` 读回 change_base `0ea0126b…` 与空 `tickets`；无空白错误 |
+| 负责人补充适用范围后重跑（spec 决策 9 与「已确认的决定」第 7 条）：`codex/tools/aisoft classify 460`、`check-change-documents`、`resolve-route 460 --provider codex`、runtime `parse_plan` 与 `records`、`git diff --check` | PASS | 文档预检 OK；`changes=212 pass=2 gap=0`；R3、G1，`differences` 为空；T01 依赖无、AC-2、7 条命令，T02 依赖 T01、AC-1 与 AC-3 至 AC-9、5 条命令；`records` 读回不变；无空白错误 |
 | G0、T01、T02 的验证命令 | NOT RUN | 见 plan，确认点 1 之后执行 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
@@ -105,5 +106,6 @@ updated: 2026-12-06
 ## 遗留风险与未完成项
 
 - Q1–Q5 已于 2026-12-06 答复并写进 spec「已确认的决定」。方案审查两轮已结束，方案-2 仍为 FAIL；第 2 轮发现已按审查建议修订但未经复审，原样列进确认点 1 候选，由负责人裁决。
+- 确认点 1 候选发出后，负责人 2026-12-06 补充适用范围：只用于开发阶段的新项目，已发布项目默认不用，负责人明确说明的除外。合同已按负责人原话改写（spec 决策 9、「已确认的决定」第 7 条与场景表），没有改 runtime 范围与校验规则；这是负责人的决定，不另送方案审查。
 - 安装（Mac 两侧技能重装与漂移读回）、required CI、已安装 broker 的推送读回与项目采用都不在确认点 2 之前执行，未执行一律 NOT RUN。
 - 合格标准：每条 acceptance criterion 都有一条真实执行过的命令或一次真实观测支撑；不得把 NOT RUN 改写为通过。

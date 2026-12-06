@@ -22,7 +22,7 @@ updated: 2026-12-06
 
 ## 全局约束与接口
 
-- 合同以映射 spec 为准。Q1–Q5 已由负责人在 2026-12-06 答复，定案见 spec「已确认的决定」，「未决问题」为无；本计划按定案执行。
+- 合同以映射 spec 为准。Q1–Q5 与适用范围补充已由负责人在 2026-12-06 答复，定案见 spec「已确认的决定」，「未决问题」为无；本计划按定案执行。
 - change_base 为 `0ea0126ba9adf15d80b402a810546ed89b78558f`，见 spec「授权与基线」，也写在 verification「执行记录」的 `aisoft-execution` 围栏里。首张开始回执之前 `origin/main` 前进时，可以把从未推送的分支 rebase 到新 `main`，同步更新这几处并重跑文档预检；首张开始回执之后不再集成 `main`，需要集成就停下升级。
 - 实现 provider 为 codex。治理步骤 G0 按本计划执行；T01、T02 的入口是 `$implement #460 Txx`，完成核验 `issue-session-flow`。Txx 是唯一任务合同；G0 不是票，不生成开始回执。
 - 顺序：确认点 1 → 交接 1 → G0 → STOP → 交接 2 → T01 → T02。路由表文件的字节 SHA256 写进 `prepare-ticket` 的开始回执，`review-candidate` 与依赖票的完成校验都会复核它，所以路由表与全部治理文字只在 G0 改，T01、T02 都不再改；需要改就停下升级。
@@ -37,7 +37,7 @@ updated: 2026-12-06
 
 在确认点 1 之后、首张开始回执之前，由交接 1 接手的 Codex 会话独立应用全部治理文字。
 
-交付与范围：先在 `codex/runtime/tests/test_session_contract.py` 加钉子用例，覆盖交接三步与 `--takeover`、确认点 1 的「角色」「方案审查」两行、开发阶段审代码在开 PR 之前、路由表「角色（可选）」的适用范围、两条规则、只在 complex 审方案与两轮上限，以及未绑定时默认分工的正向断言（Claude 实现由 Codex 审，Codex 实现由 Claude 审）；带变异反证，确认改文字前失败。再按 spec「要改的」表改 `route-policy.md`、`03`、`issue-session-flow`、`aisoft-platform`、`08`、GLOSSARY 与两份模板；模板改完运行 `bash codex/tools/change-template-sync.sh --refresh-digest`。审查证据索引只改说明（绑定角色时轮次写 `方案-N`、`代码-N`），本票一行留到 T02 的记录提交。不改 runtime 与发布包。
+交付与范围：先在 `codex/runtime/tests/test_session_contract.py` 加钉子用例，覆盖交接三步与 `--takeover`、确认点 1 的「角色」「方案审查」两行、开发阶段审代码在开 PR 之前、路由表「角色（可选）」的适用范围（开发阶段项目的开发类 Issue；已发布项目与日常运维默认不绑定，负责人明确说明除外）、两条规则、只在 complex 审方案与两轮上限，以及未绑定时默认分工的正向断言（Claude 实现由 Codex 审，Codex 实现由 Claude 审）；带变异反证，确认改文字前失败。再按 spec「要改的」表改 `route-policy.md`、`03`、`issue-session-flow`、`aisoft-platform`、`08`、GLOSSARY 与两份模板；模板改完运行 `bash codex/tools/change-template-sync.sh --refresh-digest`。审查证据索引只改说明（绑定角色时轮次写 `方案-N`、`代码-N`），本票一行留到 T02 的记录提交。不改 runtime 与发布包。
 
 约束：route 八键、推导表、细化规则与文档义务表不变；被技能与模板引用的小节标题不改（`03`「change worktree 的单写者归属」「交叉审核（平台仓 complex，ADR 0001 D6）」、`08` §7.3）；不新增 smoke 的 `grep -Fq`；新文字不出现任何项目名。
 
