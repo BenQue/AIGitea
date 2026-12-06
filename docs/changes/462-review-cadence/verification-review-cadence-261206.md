@@ -25,7 +25,7 @@ updated: 2026-12-06
 ## 基线与范围
 
 - Commit SHA：交叉审查的 exact head 记在「交叉审查」表。
-- 基线：开票时 broker `git.fetch.main` 读回 `origin/main` = `0ea0126ba9adf15d80b402a810546ed89b78558f`，worktree 由它创建。#460 合并后重新 fetch，合同提交 rebase 到新 `main`，change_base 以那时读回的 SHA 为准并更新本节。
+- 基线：开票时 broker `git.fetch.main` 读回 `origin/main` = `0ea0126ba9adf15d80b402a810546ed89b78558f`，worktree 由它创建。2026-12-06 #460 合并（PR #463）后 broker `git.fetch.main` 再读回 `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`；本分支从未推送、没有开始回执，三笔合同提交用 `git rebase origin/main` 重放到它之上，change_base 以它为准。
 - 环境：Mac 本机，worktree `/private/tmp/issue-462-review-cadence`，branch `change/462-review-cadence`。
 - 本记录负责证明的 acceptance criteria：AC-1 至 AC-10 的真实执行结果。
 
@@ -36,7 +36,7 @@ updated: 2026-12-06
 | 阶段 | 会话 | provider | 型号 / 推理强度（读回） | 范围或 head | 结果 |
 |---|---|---|---|---|---|
 | 写合同 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（桌面会话 `local_f4b2aa1c-3370-451f-ba8c-7623bc86e857`） | claude | `claude-opus-5-5` / `xhigh`（2026-12-06 `get_session self` 读回；负责人裁决 xhigh 可接受） | change_base 起的四份映射文档 | 2026-12-06 负责人批准并选 B，合同已改为 `approved` |
-| 重放到 #460 之后的 `main` | 同上 | claude | NOT RUN | NOT RUN | NOT RUN |
+| 重放到 #460 之后的 `main` | 同上 | claude | `claude-opus-5-5` / `xhigh` | `0ea0126b` → `3a4e95d6` | 完成，见「执行结果」 |
 | 治理步骤 G0 | 同上 | claude | NOT RUN | NOT RUN | NOT RUN |
 | 交接 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
 | 实现 T01–T02 | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN |
@@ -59,6 +59,10 @@ updated: 2026-12-06
 | 确认点 1 | PASS | 2026-12-06 负责人在本票线程回复「按你的推荐 B，本会话的复杂程度，我认为推理强度 xhigh 是可以接受的。」；spec 决策 13、AC-10 与「已确认的决定」第 3、4 条，summary `override_reason`，`status: approved` |
 | 批准后重跑 `codex/tools/aisoft classify 462`、`check-change-documents --repo .`、`resolve-route 462 --provider claude`、runtime `parse_plan` | PASS | 文档预检 OK；`changes=212 pass=2 gap=0`；R3、D4，`differences` 为空；T02 的 AC 含 AC-10 |
 | broker `gitea.issue.labels.set --number 462 --lifecycle approved` 并读回 | PASS | `gitea.issue.labels.read` 读回只有 `approved` |
+| broker `git.fetch.main`（#460 合并后） | PASS | `origin/main` = `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`，即 PR #463「#460 按 Issue 绑定多模型协作角色」的 merge；最新发布 1.26.0 |
+| owner 标记 `last_push_at` | PASS | `null`，本分支从未推送 |
+| `git rebase origin/main`（三笔从未推送的合同提交） | PASS | 无冲突，只动本目录四份文档 |
+| 对齐 #460 后重跑：worktree 内 `codex/tools/aisoft classify 462`、`check-change-documents`、`resolve-route 462 --provider claude`、runtime `parse_plan` | PASS | 文档预检 OK；`changes=213 pass=2 gap=0`；R3、D4，`differences` 为空，`policy_path` 为本 worktree，`policy_sha256` `503c0259104b2f498611a090b10c2a827526e09cd718d3c07c8a8d6c4d57fd34`（G0 前）；T01 三条命令、T02 六条命令 |
 
 ## Acceptance criteria 结果
 
@@ -85,17 +89,16 @@ updated: 2026-12-06
 
 ## 执行记录
 
-`review-candidate` 从下面的围栏读整批 BASE；T01、T02 的开始回执与完成记录都追加进这一个围栏，不另起。重放到 #460 之后的 `main` 时同步更新 `change_base`。
+`review-candidate` 从下面的围栏读整批 BASE；T01、T02 的开始回执与完成记录都追加进这一个围栏，不另起。`change_base` 已随重放更新。
 
 ```aisoft-execution
 {
-  "change_base": "0ea0126ba9adf15d80b402a810546ed89b78558f",
+  "change_base": "3a4e95d6e261b9ba84436e737adb1672fbe1ad2a",
   "tickets": {}
 }
 ```
 
 ## 遗留风险与未完成项
 
-- 本票在 #460 合并之前不做 G0、T01、T02。
 - 安装（Mac 两侧技能重装与漂移读回）、required CI 与项目采用都不在确认点 2 之前执行，未执行一律 NOT RUN。
 - 合格标准：每条 acceptance criterion 都有一条真实执行过的命令或一次真实观测支撑；不得把 NOT RUN 改写为通过。

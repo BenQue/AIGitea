@@ -30,6 +30,8 @@ git_scope:
   - GLOSSARY.md
   - docs/agents/issue-tracker.md
   - templates/docs/agents/issue-tracker.md
+  - templates/docs/changes/_template/verification.md
+  - codex/config/change-template-sync.json
   - codex/runtime/aisoft_loop/review_candidate.py
   - codex/runtime/tests/test_review_candidate.py
   - codex/runtime/tests/test_session_contract.py
@@ -64,7 +66,7 @@ updated: 2026-12-06
 ### 授权与基线
 
 - 2026-12-06 负责人在项目线程对按风险分档的提议回复「可以」，并同意开 Issue、等 #460 合并后实现。本 spec 是那份提议的正式合同，确认点 1 批准后生效。
-- change_base 是 broker `git.fetch.main` 读回的 `origin/main`。开票时为 `0ea0126ba9adf15d80b402a810546ed89b78558f`。本分支在 #460 合并之前不推送；#460 合并后重新 fetch，把合同提交 rebase 到新 `main`，change_base 改为那时读回的 SHA，并把本 spec 对 #460 文字的引用与 `git_scope` 对齐到合并后的实际文件。
+- change_base 是 broker `git.fetch.main` 读回的 `origin/main`。开票时为 `0ea0126ba9adf15d80b402a810546ed89b78558f`。#460 于 2026-12-06 由负责人合并（PR #463），再次 fetch 读回 `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`；本分支从未推送、也没有开始回执，三笔合同提交 rebase 到它之上，change_base 以它为准，本 spec 的引用与 `git_scope` 已对齐 #460 合并后的实际文字。基线最新发布包为 1.26.0。
 - exact branch `change/462-review-cadence`，worktree `/private/tmp/issue-462-review-cadence`。确认点 1 之前的写者是本线程的 Claude Code 会话 `6505f88a-5c7c-4edf-88bc-d420bbb51172`（claim 结果 `created`）。
 - 硬前置 #460：两票都改路由表、`03` §7、`issue-session-flow` 与 `test_session_contract.py`，并且路由表的字节摘要会进入开始回执。
 
@@ -88,7 +90,7 @@ updated: 2026-12-06
 5. **阶段审查的触发点。** 开发阶段有三个：规划阶段收口（greenfield-planning §5 的阶段结果核对）、负责人指定的里程碑、首次生产发布前。第三个是硬性的：把 `change_control` 切到 `production` 的 Issue（`03` §1）合并之前，必须已有一次阶段审查覆盖到它的 change_base，阻断发现已修复或由负责人裁决接受。这样任何代码进入生产之前都至少经过一次独立审查。
 6. **阶段审查的范围。** 上次阶段审查的终点锚到本次终点锚之间 `main` 的累计 diff。终点锚取开审时 broker `git.fetch.main` 读回的 `origin/main`，两个锚点写 40 位 SHA。首次阶段审查的起点是仓库首个提交，或负责人指定并写明理由的提交（例如导入既有代码时）。累计 diff 太大时可以按模块或 Issue 拆成几份审查包，每份都要 PASS。生产阶段做阶段审查时，已逐票审过的改动不再逐行审，只看跨 Issue 影响。
 7. **修复归属。** 承载阶段审查的 Issue 的会话负责修，审查方只读。阻断发现属于被审 Issue 已批准合同之内（与 spec 或验收不符的缺陷）时在承载 Issue 里修，开发阶段批次 Issue 按 `03` §1 先追加条目、验收与 `git_scope`；需要改合同、加功能或属于下一阶段的发现开新 Issue，记进阶段记录的剩余缺口。复审只看修复 diff 与上一轮发现；两轮后仍 FAIL，把剩余发现交负责人裁决。反复出现的同类发现另记一条测试或 lint 规则候选，由人决定是否采纳。
-8. **承载与记录。** 阶段审查由一张 Issue 承载：规划阶段的收口 Issue、切换到 `production` 的 Issue，或负责人要求时开的审查 Issue。记录写进它映射的 `verification` 的 `## 交叉审查` 表，轮次写 `阶段-N`，表下写范围的两个锚点与覆盖的 Issue。规划阶段记录模板加一行「阶段审查」，写范围、审查方、结论与记录位置，下一次阶段审查从这里取起点。不新建跨 Issue 的记录文件，不新增 summary 字段。
+8. **承载与记录。** 阶段审查由一张 Issue 承载：规划阶段的收口 Issue、切换到 `production` 的 Issue，或负责人要求时开的审查 Issue。承载 Issue 在 `required_docs` 声明 `verification`，记录写进它映射的 `verification` 的 `## 交叉审查` 表，轮次写 `阶段-N`，表下写范围的两个锚点与覆盖的 Issue。规划阶段记录模板加一行「阶段审查」，写范围、审查方、结论与记录位置，下一次阶段审查从这里取起点。不新建跨 Issue 的记录文件，不新增 summary 字段。
 9. **审查方。** 不是被审代码的实现 provider，按 provider 判定（与 #460 一致）。实现 provider 取各 Issue summary 的 `route_provider`，绑定 `roles` 时取 `roles.implementer`。范围里有多个实现 provider 时，按 Issue 分给各自的另一方，或交给不在其中的第三个已登记 provider。型号按 tier `frontier`（`08` §7.3）。
 10. **与 #460 对齐。** 开发阶段的 `roles.code_reviewer` 缺省为 `none`，由阶段审查覆盖；负责人明确要求逐票审时才绑定。#460 的九条校验不变：开发阶段 R2 的 review 是 `human-merge`，第 7 条本来就允许 `none`，所以不需要改 runtime 校验。`plan_reviewer`（方案审查）不在本票范围，照 #460 执行。
 11. **runtime 只改一处。** `review-candidate` 的候选包对 `implement` 入口或含 `code-review` 的路由固定列出 Standards、Spec 两轴。路由 `process` 为 `complex-development` 时改为空列表，其余不变，机械检查（祖先、净 diff、遗漏、身份）照旧。这样工具输出与「开发阶段每票不审」一致，不让会话照着候选包去跑审查。
@@ -102,7 +104,7 @@ updated: 2026-12-06
 | 文件 | 改动 |
 |---|---|
 | `skills/aisoft-platform/references/route-policy.md` | 新增「审查节奏」一节：两种审查的定义、三档表、阶段审查三件事、承载与记录、审查方、与角色绑定；「必用与禁用」的全局义务加一条开发阶段阶段审查，「禁用与限制」加一条开发阶段不执行实现技能自带的审查步骤；「默认入口」代码审查一行注明开发阶段改为阶段审查；#460 的「角色（可选）」注明开发阶段 `code_reviewer` 缺省 `none`；「审查节奏」写决策 13 的轮次上限与记录核对 |
-| `03-Issue-Spec-Plan与单闸门开发流程.md` | §1「开发阶段」的差异条目加「代码审查改为阶段审查」，「单向切换到生产」加阶段审查前置；§7「交叉审核」加决策 13 的轮次上限与记录核对；§7 在「交叉审核」之后新增「阶段审查（开发阶段）」小节，写触发点、范围、修复、记录，审查规则引用路由表；来历表加一行 |
+| `03-Issue-Spec-Plan与单闸门开发流程.md` | §1「开发阶段」的必行流程差异由三处改为四处，加「代码审查改为阶段审查」，「单向切换到生产」加阶段审查前置；§7「交叉审核」加决策 13 的轮次上限与记录核对；§7 在「交叉审核」之后新增「阶段审查（开发阶段）」小节，写触发点、范围、修复、记录，审查规则引用路由表；来历表加一行 |
 | `skills/aisoft-platform/references/execution-adapter.md` | 「Matt 候选与双轴审查」与「逐票与整批审查」写明开发阶段只保留 BASE、候选与遗漏检查，不做两轴审查与整批终审，审查由阶段审查覆盖 |
 | `skills/aisoft-platform/references/greenfield-planning.md` | §5 阶段结果核对加阶段审查；§7「当前阶段记录」模板加「阶段审查」一行 |
 | `skills/aisoft-platform/SKILL.md` | 「执行与审查适配」一句与「外部技能包边界」表的 task-done 一行注明开发阶段改为阶段审查 |
@@ -115,7 +117,8 @@ updated: 2026-12-06
 | `codex/runtime/tests/test_review_candidate.py` | 开发阶段 complex 的候选包不列审查轴；生产 `implement` 入口仍列两轴；变异反证 |
 | `codex/runtime/tests/test_session_contract.py` | 钉住三档、阶段审查三件事、首次生产发布前的硬性前置、开发阶段不执行实现技能自带审查、生产 complex 与平台仓逐票审查不变（正向断言）、第 3 轮交负责人与记录核对，带变异反证 |
 | `usage/bundle.json` | 按规则追加一个发布版本（#460 之后的下一个未占用版本，预计 1.27.0） |
-| `docs/governance/review-evidence-index.md` | 本票交叉审查一行；说明里加 `阶段-N` 轮次 |
+| `templates/docs/changes/_template/verification.md`、`codex/config/change-template-sync.json` | 模板开头的条件注释与「交叉审查」节说明加：承载阶段审查的 Issue 保留本节，轮次写 `阶段-N`，表下写范围两个锚点与覆盖的 Issue；改完刷新模板 digest |
+| `docs/governance/review-evidence-index.md` | 本票交叉审查一行（平台仓没有必做的阶段审查，说明不改） |
 | 本目录四份映射文档 | 合同与证据 |
 
 ### 不纳入
@@ -134,7 +137,7 @@ updated: 2026-12-06
 - [ ] AC-2 开发阶段：路由表、`03`、`execution-adapter`、三个技能、`08` 与 tracker 模板一致写明开发阶段单个 Issue 只跑测试、`@completion` 与 required CI，不做另一方审查，也不执行实现技能自带的审查步骤；负责人明确要求时可以逐票审。
 - [ ] AC-3 硬性前置：`03` §1「单向切换到生产」与路由表写明切换到 `production` 的 Issue 合并前，必须有一次覆盖到它 change_base 的阶段审查，阻断发现已修复或由负责人裁决接受。
 - [ ] AC-4 生产不变：`03` §7「交叉审核」、路由表 review 列、P1、S1 的逐票审查义务字面不变；钉子测试正向钉住「生产 complex 与平台仓逐票审查」。
-- [ ] AC-5 记录：阶段审查记在承载 Issue 的 verification `## 交叉审查` 表，轮次写 `阶段-N`，表下写两个 40 位锚点与覆盖的 Issue；greenfield-planning 的阶段记录模板有「阶段审查」一行；审查证据索引的说明含 `阶段-N`。
+- [ ] AC-5 记录：阶段审查记在承载 Issue 的 verification `## 交叉审查` 表，轮次写 `阶段-N`，表下写两个 40 位锚点与覆盖的 Issue；greenfield-planning 的阶段记录模板有「阶段审查」一行；change 的 verification 模板写明承载阶段审查的 Issue 保留「交叉审查」节，模板 digest 已刷新并通过校验。
 - [ ] AC-6 runtime：路由 `process` 为 `complex-development` 时 `review-candidate` 的 `review_axes` 为空列表；`complex-production` 的 `implement` 入口与含 `code-review` 的路由仍是 Standards、Spec；机械检查不变；单测覆盖三种情况，并经变异反证。
 - [ ] AC-7 与 #460 一致：路由表「角色（可选）」注明开发阶段 `code_reviewer` 缺省 `none`、由阶段审查覆盖；#460 的九条校验与既有测试不改断言。
 - [ ] AC-8 发布与回归：发布包追加一个版本，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与 `bash codex/tests/smoke.sh` 通过；两份 issue-tracker 同字节。
