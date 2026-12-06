@@ -38,8 +38,8 @@ updated: 2026-12-06
 | 写合同 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（桌面会话 `local_f4b2aa1c-3370-451f-ba8c-7623bc86e857`） | claude | `claude-opus-5-5` / `xhigh`（2026-12-06 `get_session self` 读回；负责人裁决 xhigh 可接受） | change_base 起的四份映射文档 | 2026-12-06 负责人批准并选 B，合同已改为 `approved` |
 | 重放到 #460 之后的 `main` | 同上 | claude | `claude-opus-5-5` / `xhigh` | `0ea0126b` → `3a4e95d6` | 完成，见「执行结果」 |
 | 治理步骤 G0 | 同上 | claude | `claude-opus-5-5` / `xhigh` | 治理文字与钉子测试，基于 `3a4e95d6` 之上的合同提交 | 完成，独立提交后 STOP，见「执行结果」G0 行 |
-| 交接 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
-| 实现 T01–T02 | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN |
+| 交接 | 接手方 Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406`（任务书交接标记 `462-HANDOFF-7Q4K`，`grep -l` 只命中本会话 transcript）；交出方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` 已停写 | claude | `claude-opus-5-5` / `xhigh`（启动参数；本会话 transcript 读回 `"model":"claude-opus-5-5"`、`"effort":"xhigh"`，本机无 `get_session` 工具） | 交出 head `305978d23b521d0a0b42ef56c090455a3c9ecab4`，branch 与干净工作树核对一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
+| 实现 T01–T02 | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 进行中 | 进行中 |
 | 交叉审查 | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
 
 ## 执行结果
@@ -72,6 +72,8 @@ updated: 2026-12-06
 | `git diff --check 3a4e95d6e261b9ba84436e737adb1672fbe1ad2a` | PASS | 无输出，退出 0 |
 | G0 定向回归：`test_route_policy`、`test_contract`、`test_required_documents`、`test_review_candidate`、`test_ticket_execution`、`test_matt_install`、`test_host_access` | PASS | 各模块 `OK`；全量单测与 smoke 依赖发布包，留到 T02 |
 | G0 删除行逐条核对（`git diff -U0`） | PASS | 12 条删除行都被保留原意的新行替换，没有误删 |
+| 交接核对：`git branch --show-current`、`git rev-parse HEAD`、`git status --short` | PASS | `change/462-review-cadence`；`305978d23b521d0a0b42ef56c090455a3c9ecab4`；无输出 |
+| `AISOFT_SESSION_ID=0d8ca000-ca73-494f-9a93-64fc1b0a4406 codex/tools/aisoft claim-worktree --takeover --branch change/462-review-cadence --worktree /private/tmp/issue-462-review-cadence` | PASS，退出 0 | `"result": "taken-over"`，`"session": "0d8ca000-ca73-494f-9a93-64fc1b0a4406"`，`"last_push_head": null` |
 
 ## Acceptance criteria 结果
 
