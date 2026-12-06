@@ -29,6 +29,8 @@ exact URL, owner and repository from the platform's broker manifest or `origin`;
   BASE/HEAD; check omitted staged/unstaged/untracked work without committing or deleting unrelated user files.
   The final change BASE and platform complex cross-provider review remain separate from per-ticket review.
 - Task completion, findings and cleanup use the shared execution adapter; small/SP gain no new Matt per-ticket review duty.
+  In the development phase (`change_control: development`), skip per-ticket and per-Issue code review, including Matt `implement`'s `/code-review` step;
+  the stage review in the route policy's `审查节奏` covers it.
   Ticket helpers never push, create/merge PRs, change labels or deploy. Only the existing session flow performs authorized
   broker mutations. Governance commits stop for a fresh run; the approved contract continues without another start confirmation.
 

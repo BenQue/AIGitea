@@ -37,7 +37,7 @@ updated: 2026-12-06
 |---|---|---|---|---|---|
 | 写合同 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（桌面会话 `local_f4b2aa1c-3370-451f-ba8c-7623bc86e857`） | claude | `claude-opus-5-5` / `xhigh`（2026-12-06 `get_session self` 读回；负责人裁决 xhigh 可接受） | change_base 起的四份映射文档 | 2026-12-06 负责人批准并选 B，合同已改为 `approved` |
 | 重放到 #460 之后的 `main` | 同上 | claude | `claude-opus-5-5` / `xhigh` | `0ea0126b` → `3a4e95d6` | 完成，见「执行结果」 |
-| 治理步骤 G0 | 同上 | claude | NOT RUN | NOT RUN | NOT RUN |
+| 治理步骤 G0 | 同上 | claude | `claude-opus-5-5` / `xhigh` | 治理文字与钉子测试，基于 `3a4e95d6` 之上的合同提交 | 完成，独立提交后 STOP，见「执行结果」G0 行 |
 | 交接 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
 | 实现 T01–T02 | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN |
 | 交叉审查 | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
@@ -63,16 +63,25 @@ updated: 2026-12-06
 | owner 标记 `last_push_at` | PASS | `null`，本分支从未推送 |
 | `git rebase origin/main`（三笔从未推送的合同提交） | PASS | 无冲突，只动本目录四份文档 |
 | 对齐 #460 后重跑：worktree 内 `codex/tools/aisoft classify 462`、`check-change-documents`、`resolve-route 462 --provider claude`、runtime `parse_plan` | PASS | 文档预检 OK；`changes=213 pass=2 gap=0`；R3、D4，`differences` 为空，`policy_path` 为本 worktree，`policy_sha256` `503c0259104b2f498611a090b10c2a827526e09cd718d3c07c8a8d6c4d57fd34`（G0 前）；T01 三条命令、T02 六条命令 |
+| G0 改文字前：`PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py -v`（在 `git archive HEAD` 副本上替换为新测试文件） | 预期失败，退出 1 | `Ran 23 tests`，`FAILED (failures=4)`，失败的正是新增的 `test_review_cadence_tiers`、`test_stage_review_trigger_scope_fixer_and_record`、`test_per_issue_review_round_cap_and_record_check`、`test_development_stage_skips_skill_reviews`；既有 19 项通过 |
+| G0 改文字后：同一命令 | PASS，退出 0 | `Ran 23 tests`，`OK` |
+| G0 变异反证（上述 4 个新增用例，`unittest.TestResult` 统计 `_assert_rejects_mutations` 的变异数） | PASS，退出 0 | 每个被钉短语在内存中改坏一次，均触发预期的 `AssertionError`；读回 `G0 tests=4 rejected_mutations=46 failures=0 errors=0` |
+| `bash codex/tools/change-template-sync.sh --refresh-digest` 后 `--verify-digest` | PASS，退出 0 | `codex/config/change-template-sync.json` 的 `template_digest` 随 verification 模板更新 |
+| `cmp docs/agents/issue-tracker.md templates/docs/agents/issue-tracker.md` | PASS | 无输出，两份同字节 |
+| `codex/tools/aisoft resolve-route 462 --provider claude`（G0 后） | PASS | R3、D4，`differences` 为空；`policy_sha256` `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`（G0 后的路由表，此后的开始回执以它为准） |
+| `git diff --check 3a4e95d6e261b9ba84436e737adb1672fbe1ad2a` | PASS | 无输出，退出 0 |
+| G0 定向回归：`test_route_policy`、`test_contract`、`test_required_documents`、`test_review_candidate`、`test_ticket_execution`、`test_matt_install`、`test_host_access` | PASS | 各模块 `OK`；全量单测与 smoke 依赖发布包，留到 T02 |
+| G0 删除行逐条核对（`git diff -U0`） | PASS | 12 条删除行都被保留原意的新行替换，没有误删 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | 待 G0、T02 |
-| AC-2 | NOT RUN | 待 G0 |
-| AC-3 | NOT RUN | 待 G0 |
+| AC-1 | 部分 | G0 钉子测试（三档表）与 resolve-route 读回 `differences` 为空；T02 待做 |
+| AC-2 | 部分 | G0 钉子测试与变异反证、两份 issue-tracker `cmp` 通过；交叉审查待做 |
+| AC-3 | 部分 | G0 钉子测试（切换前硬性的阶段审查）；交叉审查待做 |
 | AC-4 | NOT RUN | 待 G0、交叉审查 |
-| AC-5 | NOT RUN | 待 G0 |
+| AC-5 | 部分 | G0 钉子测试（`阶段-N`、锚点、阶段记录模板与 verification 模板）与 digest 校验；交叉审查待做 |
 | AC-6 | NOT RUN | 待 T01 |
 | AC-7 | NOT RUN | 待 G0、T02 |
 | AC-8 | NOT RUN | 待 T02 |
