@@ -45,6 +45,7 @@ updated: 2026-12-06
 | 交还（G1 之后） | 交出方 `6505f88a-5c7c-4edf-88bc-d420bbb51172`（已停写）→ 接手方 Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 交出 head `6753e8b6bea44609ef35c0353584a6486cd37b4e`；`git show 6753e8b6` 重读 G1 diff，路由表、plan、summary 未动，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
 | 实现 T02 | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | `ticket_base` `55366dec3b2632addb962d600036fffdc829a77e`；发布提交 `bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3`；候选 head 为本行所在提交 | 进行中：发布与全量验证完成，Ticket graph 保持 `in-progress`；交叉审查由交出方另开 Codex 只读会话，原样输出交回写者记录 |
 | 交叉审查 代码-1 | Codex 只读会话（Herdr 空间「#462 交叉审查 · Codex 6.2 xhigh」终端 `t16f`，codex-cli 0.166.0，启动参数 `-s read-only -a never`；由交出方 `6505f88a` 开启，原样输出交写者记录） | codex | `gpt-6.2-astra` / `xhigh`（rollout `turn_context` 读回） | `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`..`e5c5c9b717de3e0c22a85fbd1e9e18a536d128fd` | FAIL，6 条 P2，见「交叉审查」表；待负责人裁决 |
+| 交回（治理步骤 G2） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-07 在项目线程回复「A」：代码-1 的 6 条由本票新增的独立受控治理步骤 G2 修复，路由表不动；G2 之后重发 1.27.0、重跑全量单测、smoke 与判级读回，再交 Codex 第 2 轮。写者记录裁决后停写交回，T02 在 Ticket graph 保持 `in-progress`，未写完成记录，未运行 `prepare-ticket` |
 
 ## 执行结果
 
@@ -134,6 +135,8 @@ updated: 2026-12-06
 | 代码-1 | Claude | Codex `gpt-6.2-astra` / `xhigh` | `e5c5c9b717de3e0c22a85fbd1e9e18a536d128fd` | FAIL | 1. P2 方案审查的启动条件与 #460 冲突：G1 把换写者与开只读审查会话都限定为「按已批准合同进行」，绑定角色的 complex 却要在批准前完成方案审查（`issue-session-flow` 第 96、240 行，`test_session_contract.py` 第 386 行）；2. P2 单 Issue 阶段无法按约定交付覆盖自身代码的阶段审查记录：唯一实现 Issue 兼任规划 Issue 时，终点锚取开审时的 `origin/main`，合并前审漏掉本 PR，合并后审写不回同一 PR（`greenfield-planning` 第 48、92 行，路由表第 208 行）；3. P2 生产项目 R4 被写成必须逐票独立审查：`03` 与 GLOSSARY 把生产 complex 统一写成逐票审，测试钉住，而项目 R4 解析为 `human-merge`、无 `code-review`（`03` 第 456 行，GLOSSARY 第 23 行，`test_session_contract.py` 第 316 行）；4. P2 开发阶段执行入口会跳过负责人明确绑定的代码审查：两份 tracker 与执行适配写成跳过逐票代码审查，与 `issue-session-flow` 要求已绑定 `roles.code_reviewer` 时在 `aisoft open-pr` 前取得结论冲突（tracker 模板第 32 行，执行适配第 92 行，`issue-session-flow` 第 247 行）；5. P2 首次阶段审查的默认范围会漏掉根提交已有的代码：以首个提交为起点时 `git diff` 不显示此后未改的文件，本仓根提交 6 个路径以它为起终点时 diff 为 0 字节（路由表第 208 行）；6. P2 两项关键约束被反转后合同测试仍全绿：「阻断发现已修复或由负责人裁决接受」与「记录与审查原输出一致，没有改写更早的结论」分别在内存中改坏，25 项仍通过（`test_session_contract.py` 第 299、331 行）。处置：待负责人裁决：修复需改治理文字。G1 之后治理文字冻结，写者未修任何发现，未改治理文字或测试 |
 
 代码-1 审查范围：`3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`..`e5c5c9b717de3e0c22a85fbd1e9e18a536d128fd`。审查方已运行：`git` 只读核对 12 笔提交与 21 个文件，`test_session_contract.py`（25 项通过）与内存变异，`resolve-route 462 --provider claude`、`check-change-documents --repo .`、`usage-bundle.sh --verify --baseline-ref origin/main`、两份 issue-tracker `cmp`、`check-project-leak.py`；本轮 NOT RUN：`test_review_candidate.py`、全量单测、smoke、`classify --verify 462`（按候选 verification 读回），记录核对、推送、PR 与 required CI 尚未发生。
+
+代码-1 负责人裁决：2026-12-07 负责人在项目线程回复「A」：代码-1 的 6 条由本票新增的独立受控治理步骤 G2 修复，路由表不动；G2 之后重发 1.27.0、重跑全量单测、smoke 与判级读回，再交 Codex 第 2 轮。上表代码-1 行的结论与处置保持原样，不改写。
 
 ## 执行记录
 
