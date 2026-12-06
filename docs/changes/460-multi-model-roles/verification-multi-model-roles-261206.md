@@ -34,7 +34,7 @@ updated: 2026-12-06
 
 | 阶段 | 角色 | 会话 | provider | 型号 / 推理强度（读回） | 范围或 head | 结果 |
 |---|---|---|---|---|---|---|
-| 出方案 | planner | Claude Code `fc5965e6-b665-4541-811e-945261411707`（桌面会话 `local_cf2f9a4b-022a-4ac2-85b5-29214380c69b`） | claude | `claude-opus-5-5` / `max`（2026-12-06 `get_session self` 读回） | change_base 起的四份映射文档 | 进行中 |
+| 出方案 | planner | Claude Code `fc5965e6-b665-4541-811e-945261411707`（桌面会话 `local_cf2f9a4b-022a-4ac2-85b5-29214380c69b`） | claude | `claude-opus-5-5` / `max`（2026-12-06 `get_session self` 读回） | change_base 起的四份映射文档 | 完成；确认点 1 批准后做交接 1，提交后停写 |
 | 审方案 | plan_reviewer | Codex，Herdr 空间「#460 方案审核」终端 `t162`，`-s read-only -a never` | codex | `gpt-6.2-astra` / `xhigh`（启动参数与窗格状态栏读回） | 方案-1：`dff5ec7e4ecf77023ca36a8b0ab81d6de22f5a8e`；方案-2：`03cf1733d173d95c413ccfedb8ac2246ab29bbfb` | 方案-1 FAIL；方案-2 FAIL，两轮上限已到，发现列进确认点 1 候选，见「交叉审查」 |
 | 交接 1 | 无 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
 | 治理步骤 G0 | implementer | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
@@ -64,6 +64,8 @@ updated: 2026-12-06
 | T01 新的角色读回与范围命令在确认点 1 之前试跑（HEAD `03cf1733`，summary 没有 `roles`） | 按设计拒绝 | `AssertionError: ('roles', None)`：停在角色断言，没有打印 PASS，这是 R2-02 要求的反向证明；T01 在带 `roles` 的提交上复跑才算证据 |
 | 第 2 轮修订后重跑：`codex/tools/aisoft classify 460`、`check-change-documents`、`resolve-route 460 --provider codex`、runtime `parse_plan` 与 `records`、`git diff --check` | PASS | 文档预检 OK；`changes=212 pass=2 gap=0`；R3、G1，`differences` 为空；T01 依赖无、AC-2、7 条命令，T02 依赖 T01、AC-1 与 AC-3 至 AC-9、5 条命令；`records` 读回 change_base `0ea0126b…` 与空 `tickets`；无空白错误 |
 | 负责人补充适用范围后重跑（spec 决策 9 与「已确认的决定」第 7 条）：`codex/tools/aisoft classify 460`、`check-change-documents`、`resolve-route 460 --provider codex`、runtime `parse_plan` 与 `records`、`git diff --check` | PASS | 文档预检 OK；`changes=212 pass=2 gap=0`；R3、G1，`differences` 为空；T01 依赖无、AC-2、7 条命令，T02 依赖 T01、AC-1 与 AC-3 至 AC-9、5 条命令；`records` 读回不变；无空白错误 |
+| 确认点 1：负责人 2026-12-06 13:25（UTC）在本票线程回复「按你的推荐 A」 | 批准 | 批准修订后的合同并启动实施，同时裁决第 2 轮之后未复审的 5 条修订；summary `status` 改为 `approved`，`override_reason` 记录裁决与各阶段执行强度，路由卡不变；`codex/tools/aisoft classify 460` 文档预检 OK |
+| broker `gitea.issue.labels.set --number 460 --lifecycle approved`，再 `gitea.issue.read --number 460` 读回 | PASS | `result: updated`，before `triage/needs-triage`，after `approved`、`triage/needs-triage`；读回 Issue open，`html_url` 与 summary `gitea_url` 一致。`triage/*` 标签没有 broker 写路径，`triage/needs-triage` 保留 |
 | G0、T01、T02 的验证命令 | NOT RUN | 见 plan，确认点 1 之后执行 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
@@ -79,7 +81,7 @@ updated: 2026-12-06
 | AC-5 | NOT RUN | 待两次交接与 G0 |
 | AC-6 | NOT RUN | 待 G0、T01 与代码审查 |
 | AC-7 | NOT RUN | 待 T02 |
-| AC-8 | NOT RUN | 方案审查两轮已结束（方案-1、方案-2 均 FAIL），第 2 轮发现与修订列进确认点 1 候选；其余阶段未开始 |
+| AC-8 | NOT RUN | 方案审查两轮已结束（方案-1、方案-2 均 FAIL），第 2 轮发现与修订列进确认点 1 候选，负责人选 A 一并裁决；其余阶段未开始 |
 | AC-9 | NOT RUN | 待 G0 与 T02 |
 
 ## 交叉审查
