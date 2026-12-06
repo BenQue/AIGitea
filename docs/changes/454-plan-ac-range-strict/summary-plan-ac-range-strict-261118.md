@@ -32,9 +32,9 @@ route:
 confidence: high
 override_reason: 'effort: 路由 max，负责人 2026-11-18 选定 xhigh；会话不能调整自身强度，实际以 medium 执行，待确认点 2 认定'
 depends_on: []
-status: approved
+status: pr-open
 branch: change/454-plan-ac-range-strict
-pr_url:
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/461
 created: 2026-11-18
 updated: 2026-11-20
 ---
