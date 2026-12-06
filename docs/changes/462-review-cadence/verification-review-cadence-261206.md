@@ -42,6 +42,7 @@ updated: 2026-12-06
 | 实现 T01 | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | `a4a962f4507ac9474cf8e77aa21c051c86b03a81`..`a5af8fb85db7d3a511146c1c6adfca4759296526` | 完成，完成记录在「执行记录」围栏 |
 | 交回（治理步骤 G1） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-06 在项目线程批准把 #460 代码审查的两条技能措辞 nit 并入本票，由独立受控步骤 G1 应用；T01 完成后停写交回，T02 未开始、未运行 `prepare-ticket 462 T02` |
 | 治理步骤 G1 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh` | 基于交回 head `adabb82f4791e6a33c5e8c1a4dbd083a800a9db8` | 完成，独立提交后 STOP，见「执行结果」G1 行；之后交还 `0d8ca000` 做 T02 |
+| 交还（G1 之后） | 交出方 `6505f88a-5c7c-4edf-88bc-d420bbb51172`（已停写）→ 接手方 Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 交出 head `6753e8b6bea44609ef35c0353584a6486cd37b4e`；`git show 6753e8b6` 重读 G1 diff，路由表、plan、summary 未动，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
 | 实现 T02 | 未开始 | claude | NOT RUN | NOT RUN | NOT RUN（G1 之后再次 takeover 再做） |
 | 交叉审查 | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
 
@@ -91,6 +92,7 @@ updated: 2026-12-06
 | G1 后 runtime `context()` 与 `completed(repo, ctx, "T01")` | PASS | `policy e589e3f45d68c9ae scope 22 T01 completed True`：spec 只改正文，`git_scope` 与 plan 语义未变，T01 完成记录仍有效 |
 | G1 后 `cmp` 两份 issue-tracker、`change-template-sync.sh --verify-digest`、`check-change-documents`、`git diff --check adabb82f…` | PASS | 无输出；digest 退出 0；`changes=213 pass=2 gap=0`；退出 0 |
 | G1 后定向回归：`test_matt_install`、`test_route_policy`、`test_review_candidate` | PASS | 各模块 `OK` |
+| G1 交还读回：核对 branch、HEAD、工作树后 `AISOFT_SESSION_ID=0d8ca000-ca73-494f-9a93-64fc1b0a4406 codex/tools/aisoft claim-worktree --takeover --branch change/462-review-cadence --worktree /private/tmp/issue-462-review-cadence` | PASS，退出 0 | `change/462-review-cadence`、`6753e8b6bea44609ef35c0353584a6486cd37b4e`、`git status --short` 无输出；`route-policy.md` SHA256 `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`，`adabb82f..6753e8b6` 对路由表、plan、summary 的 diff 为空，spec `git_scope` 逐行相同；读回 `"result": "taken-over"`，`"session": "0d8ca000-ca73-494f-9a93-64fc1b0a4406"`，`"last_push_head": null` |
 
 ## Acceptance criteria 结果
 
