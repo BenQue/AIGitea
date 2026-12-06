@@ -383,6 +383,9 @@ class ScopeAmendmentTests(GitFixture):
         with self.assertRaises(ContractError):
             self.prepare(resume=True)
 
+STRUCTURE = '(exactly one canonical AC field|incomplete field header|non-canonical field header|field label names AC|AC label outside the AC field).*ticket line'
+
+
 class AcceptanceRangeTests(unittest.TestCase):
     def test_acceptance_range_keeps_middle_criteria_and_rejects_bad_ranges(self):
         for dash in ('-', '–', '—'):
@@ -391,6 +394,123 @@ class AcceptanceRangeTests(unittest.TestCase):
         for value in ('AC-8–AC-5', 'AC-1–AC-999999999999'):
             with self.assertRaises(ContractError):
                 parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: '+value))
+
+    def ac(self, value):
+        return parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: '+value))['tickets']['T01']['ac']
+
+    def refused(self, values, pattern='AC-a–AC-b'):
+        for value in values:
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, pattern):
+                self.ac(value)
+
+    def test_issue_454_silent_forms_fail_loudly(self):
+        # #454: each of these used to parse as a subset, silently.
+        self.refused(('AC-1 至 AC-8', 'AC-1至AC-8', 'AC-1 到 AC-8', 'AC-1到AC-8、AC-9', 'AC-1 ~ AC-8',
+                      'AC-1～AC-8', 'AC-1〜AC-8', 'AC-1..AC-8', 'AC-1…AC-8', 'AC-1 to AC-8',
+                      'AC-1 through AC-8', 'AC-1−AC-8', 'AC-1 ‒ AC-8', 'AC-1―AC-8', 'AC-1–AC-3–AC-5',
+                      'AC-1–8', 'AC-1-8', 'AC-1 至 8', 'AC-1, 2', 'AC-1、2、3',
+                      'ac-1', 'Ac-1、AC-2', 'AC1', 'AC- 1', 'AC-1、ac-2', 'AC1–AC8', 'AC-１', 'AC‑1', 'AC-01'))
+
+    def test_review_counterexamples_fail_loudly(self):
+        # Codex R1 and R2 (gpt-6.2-astra xhigh) counterexamples against the blacklist parser.
+        self.refused(('AC-1....8', 'AC-1  –  8', 'AC-1–\n 8', '1 至 AC-8', 'AC-1、AC-  8', 'AC-1、AC-\n8',
+                      '`AC-1` 至 `AC-8`', '**AC-1** ~ **AC-8**', 'AC-1 ．． AC-8', 'AC-1 → AC-8',
+                      '「AC-1」至「AC-8」', 'AC-1（起点）至8', 'AC-1 toAC-8', 'AC-1、AC_8', '①AC-1、ac-1–8',
+                      'AC-1、ＡＣ-8', 'AC-1、AC 8', 'AC-1 TO AC-8', 'AC-1 一直到 AC-8'))
+
+    def test_identifiers_or_digits_in_prose_and_notes_fail_loudly(self):
+        self.refused(('AC-1和AC-2', 'AC-5，以及AC-7的发布部分', '覆盖AC-3–AC-4的部分', 'AC-1；配合 AC-6/AC-7。',
+                      'AC-1（2 个样例）、AC-3', 'AC-1 至少验证一项，另验 AC-2', 'AC-1. Also check AC-2.',
+                      'AC-1；2FA 另验', 'AC-1；见 ① 项', 'AC-1²', 'AC-1、AC-2（T02 部分）'))
+
+    def test_r3_counterexamples_fail_loudly(self):
+        # Codex R3: decimal-only \d missed other Unicode digits; ranges and huge numbers lacked an offset.
+        self.refused(('AC-1、AC-❽', 'AC-1 至 AC-፰', 'AC-1（第❽项）', 'AC-1、AC-1234567'))
+        self.refused(('AC-8–AC-1', 'AC-1–AC-1002'), 'offset 0 .*AC-a–AC-b')
+        self.refused(('AC-' + '1' * 4301,))
+
+    def test_ac_field_structure_fails_loudly(self):
+        # Codex R3/R4: a second, spaced or misspelled AC header, or a continuation line,
+        # must not let the generic field reader cut criteria off silently.
+        for extra in ('\n- **AC**: AC-2–AC-8', '\n- **AC** ：AC-2–AC-8', '\n- **ac**：AC-2', '\n* **AC**: AC-2',
+                      '\n- **验收 AC**：AC-2', '\n- **ＡＣ**：AC-2', '\n- **AC（*.py）**：AC-40–AC-45',
+                      '\n- **ıAC**：AC-2', '\n- __AC__：AC-2–AC-8', '\n1. **AC**：AC-2–AC-8', '\nAC: AC-2',
+                      '\n- **AC**\uff1aAC-2', '\n- **AC-007**：AC-2–AC-8', '\n- **AC - 2**：AC-2–AC-8',
+                      '\n- **AC–2**：AC-2–AC-8', '\n- **AC-1234567**：AC-2–AC-8'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, STRUCTURE):
+                parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1' + extra))
+        with self.assertRaisesRegex(ContractError, 'continuation at ticket line'):
+            self.ac('AC-1、\n  AC-2')
+        for extra in ('\n- **AC** AC-2–AC-8', '\n- **AC-2–AC-8**'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ContractError, STRUCTURE + '|continuation'):
+                parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1' + extra))
+        with self.assertRaisesRegex(ContractError, 'continuation at ticket line 6'):
+            parse_plan(PLAN.replace('**AC**: AC-1', '**AC**: AC-1\n~~~\nAC-2–AC-8\n~~~'))
+        self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**：AC-1\n- **备注**：请对照 AC-8，spec AC-7', 1))['tickets']['T01']['ac'], ['AC-1'])
+        # Codex R7: range labels before or after the header, blank labels, code spans in labels.
+        for before, after in (('- **AC-2–AC-8**\n', ''), ('', '\n- **AC-2–AC-8**：x'), ('', '\n- ** **：AC-2–AC-8'),
+                              ('', '\n- **\u3000**：AC-2–AC-8'), ('- **验收：`**` AC**：AC-2–AC-8\n', '')):
+            with self.subTest(before=before, after=after), self.assertRaisesRegex(ContractError, STRUCTURE):
+                parse_plan(PLAN.replace('- **AC**: AC-1', before + '- **AC**: AC-1' + after, 1))
+        # Codex R8: code spans with "**:" in a label, zero-width characters, list items with an AC word,
+        # a header written with a non-ASCII space.
+        for line in ('- **验收 `**:` AC**：AC-2–AC-8', '- **A\u200bC**：AC-2–AC-8', '- [ ] **AC** AC-2–AC-8',
+                     '- 本票另需 AC = AC-2–AC-8', '-\u3000**备注**：请对照 AC-8'):
+            for before in (True, False):
+                with self.subTest(line=line, before=before), self.assertRaisesRegex(ContractError, STRUCTURE):
+                    parse_plan(PLAN.replace('- **AC**: AC-1', (line + '\n- **AC**: AC-1') if before
+                                            else ('- **AC**: AC-1\n- **备注**：x\n' + line), 1))
+        # Codex R9: code-formatted AC in a label; unreadable code spans fail loudly.
+        for line in ('- **补充 `AC`**：AC-2–AC-8', '- **补充 ``AC``**：AC-2–AC-8', '- **补充 `AC**：AC-2–AC-8',
+                     '- **验收 ` ``` **: ` AC**：AC-2–AC-8', '- **补充 `x```**：AC-2–AC-8'):
+            for before in (True, False):
+                with self.subTest(line=line, before=before), self.assertRaisesRegex(ContractError, STRUCTURE):
+                    parse_plan(PLAN.replace('- **AC**: AC-1', (line + '\n- **AC**: AC-1') if before
+                                            else ('- **AC**: AC-1\n- **备注**：x\n' + line), 1))
+        for note in ('- **编译（`*.py`）**：请对照 AC-8', '- **备注**：请对照 __AC-8__', '- **备注**：请对照 **AC-8**',
+                     '- **`pytest`**：运行单测', '- **验收 `**:` 说明**：x', '- **验收 ` ``` ` 说明**：x'):
+            with self.subTest(note=note):
+                self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**: AC-1\n' + note, 1))['tickets']['T01']['ac'], ['AC-1'])
+        scope = PLAN.replace('- **AC**: AC-1', '- **AC**: AC-1', 1)
+        first = scope.index('- **AC**: AC-1')
+        prose = scope[:first] + '  AC 是验收标准的简称。\n' + scope[first:]
+        self.assertEqual(parse_plan(prose)['tickets']['T01']['ac'], ['AC-1'])
+        for prefix in ('\n- __AC__：AC-2–AC-8\n', '\n1. **AC**：AC-2–AC-8\n'):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ContractError, STRUCTURE):
+                parse_plan(PLAN.replace('- **AC**: AC-1', prefix.strip() + '\n- **AC**: AC-1', 1))
+        # References to criteria inside other fields are not headers.
+        self.assertEqual(parse_plan(PLAN.replace('- **AC**: AC-1', '- **AC**：AC-1\n- **备注**：覆盖 spec AC-3 的场景', 1))['tickets']['T01']['ac'], ['AC-1'])
+        for value in ('AC-1（验收清单\n- **冒烟**\n）、AC-2', 'AC-1、\n  AC-2'):
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'single line|unclosed bracket|' + STRUCTURE):
+                self.ac(value)
+        with self.assertRaisesRegex(ContractError, 'empty AC field at offset 0'):
+            self.ac('')
+
+    def test_invisible_format_characters_fail_loudly(self):
+        self.refused(('AC-1、A​C-8', 'AC-1​至AC-8', 'AC-1⁠、AC-2', '﻿AC-1'), 'invisible.*AC-a–AC-b')
+
+    def test_refusal_reports_offset_not_field_text(self):
+        with self.assertRaises(ContractError) as caught:
+            self.ac('AC-1、ac-2 SAMPLE_MARKER_42')
+        self.assertNotIn('SAMPLE_MARKER_42', str(caught.exception))
+        self.assertIn('offset 8', str(caught.exception))
+
+    def test_list_grammar_parses_items_ranges_notes_and_prose(self):
+        self.assertEqual(self.ac('AC-1、AC-6、AC-7；此票是治理切片，不宣称新 runtime 可用。'), ['AC-1', 'AC-6', 'AC-7'])
+        self.assertEqual(self.ac('AC-1, AC-2。'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-1 AC-2'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-6/AC-7'), ['AC-6', 'AC-7'])
+        self.assertEqual(self.ac('AC-2（反向部分）、AC-3。'), ['AC-2', 'AC-3'])
+        self.assertEqual(self.ac('AC-1(table) AC-3 – AC-4'), ['AC-1', 'AC-3', 'AC-4'])
+        self.assertEqual(self.ac('AC-1（覆盖…分支）、AC-3'), ['AC-1', 'AC-3'])
+        self.assertEqual(self.ac('AC-5–AC-8，闭合所有 AC。'), ['AC-5', 'AC-6', 'AC-7', 'AC-8'])
+        self.assertEqual(self.ac('AC-1 -AC-3、AC-10'), ['AC-1', 'AC-10', 'AC-2', 'AC-3'])
+        self.assertEqual(self.ac('AC-1 — 表本身'), ['AC-1'])
+        self.assertEqual(self.ac('AC-12；复核全部 AC。'), ['AC-12'])
+        self.assertEqual(self.ac('AC-1（检查 print()）、AC-2'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-1、AC-2（检查 print()）'), ['AC-1', 'AC-2'])
+        self.assertEqual(self.ac('AC-1（外层（内层）注释）、AC-3'), ['AC-1', 'AC-3'])
+        self.assertEqual(self.ac('AC-999999'), ['AC-999999'])
 
 class NestedFenceTests(unittest.TestCase):
     def test_pinned_brief_rejects_mixed_and_nonclosing_inner_delimiters(self):

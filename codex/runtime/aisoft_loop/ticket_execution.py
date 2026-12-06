@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import unicodedata
 
 from aisoft_worktree_owner import SESSION_RE, caller_session, read_marker
 from .contract import (ContractError, _acceptance_criteria, _classification_from_front_matter, _label_names,
@@ -89,6 +90,169 @@ def ids(text: str) -> list[str]:
     return values
 
 
+# AC field grammar (#454). The completion gate checks exactly the set parsed
+# here, so the field is a whitelist, not a guess: it must open with a list of
+# AC-n or AC-a–AC-b items (dash ranges only), each optionally followed by one
+# bracket note, separated by 、，,；;/ or whitespace. Notes and any trailing
+# prose may hold no digit at all after NFKC, so no second identifier can hide
+# there, and invisible format characters are refused anywhere. Earlier
+# blacklist attempts (至, ~, AC-1–8, CJK adjacency, ...) were bypassed in every
+# review round; anything outside this grammar fails loudly instead.
+_AC_ITEM = re.compile(r'AC-([1-9][0-9]{0,5})(?:\s*[-–—]\s*AC-([1-9][0-9]{0,5}))?(?![0-9])')
+_AC_SEPARATOR = re.compile(r'\s*[、，,；;/]\s*|\s+')
+_AC_BRACKETS = {'（': '）', '(': ')'}
+
+
+_AC_CANONICAL_HEADER = re.compile(r'^- \*\*AC\*\*[:：]')
+# A line beginning "- **" is field structure (field() ends a value there), so it
+# must be a complete header: a closed bold label with a name, then a colon
+# (read by _ac_field_label).
+_AC_REFERENCE = re.compile(r'(?<![A-Za-z0-9])AC-[1-9][0-9]{0,5}(?![0-9A-Za-z])')
+_AC_WORD = re.compile(r'(?<![A-Za-z])AC(?![A-Za-z])', re.IGNORECASE | re.ASCII)
+_AC_LIST_MARKER = re.compile(r'^\s*(?:[-*+]|[0-9]+[.)])\s+')
+
+
+def _ac_structure_text(line: str) -> str:
+    """NFKC with invisible format characters dropped, so they cannot split a label word."""
+    return ''.join(c for c in unicodedata.normalize('NFKC', line) if unicodedata.category(c) != 'Cf')
+
+
+def _ac_field_label(normal: str) -> str | None:
+    """Visible label text of "- **label**:" with code spans kept as text.
+
+    A code span (one or more backticks, closed by the same run) never closes
+    the label, so "**:" inside it is text. Anything else that cannot be read
+    this way (an unclosed code span, no closing "**" plus colon) is None.
+    """
+    i, label = 4, []
+    while i < len(normal):
+        run = re.match(r'`+', normal[i:])
+        if run:
+            # Only a complete run of exactly the same length closes; longer runs are text.
+            close = next((m for m in re.finditer(r'`+', normal[i + len(run[0]):])
+                          if len(m[0]) == len(run[0])), None)
+            if close is None:
+                return None
+            start = i + len(run[0])
+            label.append(normal[start:start + close.start()])
+            i = start + close.end()
+            continue
+        if normal.startswith('**', i):
+            return ''.join(label) if re.match(r'[:：]', normal[i + 2:i + 3]) else None
+        label.append(normal[i])
+        i += 1
+    return None
+
+
+def _ac_structure_error(line: str) -> str | None:
+    """Why a visible ticket line could hide a second AC declaration, if it could."""
+    normal = _ac_structure_text(line)
+    if normal.startswith('- **') or line.startswith('- **'):
+        if not line.startswith('- **'):
+            return 'non-canonical field header'
+        label = _ac_field_label(normal)
+        if label is None or not label.strip():
+            return 'incomplete field header'
+        if _AC_WORD.search(label):  # the canonical header line is never passed here
+            return 'field label names AC'
+        return None
+    prose = _AC_REFERENCE.sub(' ', normal)
+    colon = re.search(r'[:：]', prose)
+    if colon and _AC_WORD.search(prose[:colon.start()]):
+        return 'AC label outside the AC field'
+    marker = _AC_LIST_MARKER.match(prose)
+    if marker and _AC_WORD.search(prose[marker.end():]):
+        return 'AC label outside the AC field'
+    return None
+
+
+def _ac_field(tid: str, body: str) -> str:
+    """The one single-line AC field of a ticket (#454).
+
+    Fail closed on structure: every "- **" line must be a complete field header
+    whose label does not name AC unless it is the canonical "- **AC**:" /
+    "- **AC**：" header, exactly once; other lines may not look like an AC label
+    (an AC word before the first colon, or right after a list marker).
+    Canonical AC-n references in prose stay allowed. After the AC header only
+    blank lines may precede the next field header, so a continuation, fence or
+    label cannot be cut off silently.
+    """
+    hint = '; write one line "- **AC**：" with a list of AC-n or AC-a–AC-b items'
+    raw = body.splitlines()
+    lines = visible_lines(body)
+    canonical = [i for i, line in enumerate(lines) if _AC_CANONICAL_HEADER.match(line)]
+    for i, line in enumerate(lines):
+        problem = None if i in canonical else _ac_structure_error(line)
+        if problem:
+            raise ContractError(f'{tid}: {problem} at ticket line {i + 1}' + hint)
+    if len(canonical) != 1:
+        at = canonical[1] if len(canonical) > 1 else 0
+        raise ContractError(f'{tid}: a ticket needs exactly one canonical AC field; '
+                            f'offending header at ticket line {at + 1}' + hint)
+    head = canonical[0]
+    value = _AC_CANONICAL_HEADER.sub('', lines[head]).strip()
+    if not value:
+        raise ContractError(f'{tid}: empty AC field at offset 0' + hint)
+    for i in range(head + 1, len(raw)):
+        if lines[i].startswith('- **'):
+            break
+        if raw[i].strip():
+            raise ContractError(f'{tid}: the AC field must be a single line; '
+                                f'continuation at ticket line {i + 1}' + hint)
+    if field(body, 'AC') != value:
+        raise ContractError(f'{tid}: the AC field must be a single line' + hint)
+    return value
+
+
+def _acceptance_ids(text: str) -> list[str]:
+    def refuse(at: int, what: str):
+        raise ContractError(f'{what} at offset {at} of the AC field; '
+                            'write the field as a list of AC-n or AC-a–AC-b items, then prose without digits')
+
+    def note_end(at: int) -> int:
+        # One outer bracket note, read by pairing so it may hold balanced inner brackets.
+        stack = []
+        for i in range(at, len(text)):
+            if text[i] in _AC_BRACKETS:
+                stack.append(_AC_BRACKETS[text[i]])
+            elif text[i] in _AC_BRACKETS.values():
+                if not stack or stack.pop() != text[i]:
+                    refuse(i, 'unbalanced bracket in an AC note')
+                if not stack:
+                    return i + 1
+        refuse(at, 'unclosed bracket in an AC note')
+
+    for at, char in enumerate(text):
+        if unicodedata.category(char) == 'Cf':
+            refuse(at, 'invisible formatting character')
+    found, prose, pos = set(), [], 0
+    while True:
+        item = _AC_ITEM.match(text, pos)
+        if not item:
+            if pos == 0:
+                refuse(0, 'AC field must start with an AC-n item')
+            break
+        begin, end = int(item[1]), int(item[2] or item[1])
+        if end < begin or end - begin > 1000:
+            refuse(item.start(), 'invalid or excessive AC range')
+        found.update(f'AC-{n}' for n in range(begin, end + 1))
+        pos = item.end()
+        bracket = re.compile(r'\s*').match(text, pos).end()
+        if bracket < len(text) and text[bracket] in _AC_BRACKETS:
+            pos = note_end(bracket)
+            prose.append((bracket, text[bracket:pos]))
+        separator = _AC_SEPARATOR.match(text, pos)
+        if not separator or not _AC_ITEM.match(text, separator.end()):
+            break
+        pos = separator.end()
+    prose.append((pos, text[pos:]))
+    for at, chunk in prose:
+        for i, char in enumerate(chunk):
+            if any(c.isdigit() for c in unicodedata.normalize('NFKC', char)):
+                refuse(at + i, 'digit outside the AC item list')
+    return sorted(found)
+
+
 def _without_evidence(text: str) -> str:
     if START not in text and END not in text:
         return text
@@ -154,13 +318,7 @@ def parse_plan(text: str) -> dict:
         if deps != rows[tid]['deps'] or tid in deps or set(deps) - rows.keys():
             raise ContractError('body/graph dependency mismatch or unknown dependency')
         scope = field(body, '交付/范围|scope')
-        ac_ids = set()
-        for first, last in re.findall(r'\bAC-([0-9]+)\b(?:\s*[-–—]\s*AC-([0-9]+)\b)?', field(body, 'AC')):
-            begin_ac, end_ac = int(first), int(last or first)
-            if end_ac < begin_ac or end_ac - begin_ac > 1000:
-                raise ContractError('invalid or excessive AC range; enumerate criteria explicitly')
-            ac_ids.update(f'AC-{n}' for n in range(begin_ac, end_ac + 1))
-        ac = sorted(ac_ids)
+        ac = _acceptance_ids(_ac_field(tid, body))
         validation = field(body, '验证|validation')
         expected = field(body, 'Expected')
         constraints = field(body, '约束/停止|停止条件|constraints')
