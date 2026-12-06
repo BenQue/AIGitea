@@ -47,7 +47,7 @@ updated: 2026-11-18
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py` | PASS | 2db4fdce 与集成后 23cb9208 上均 Ran 30 OK。先看红再实现有回执的轮次：T01 首版（Ran 27 FAILED failures=26 errors=1）、T01 修订后（Ran 30 FAILED failures=7 errors=2）；其余轮次是改实现与用例后直接跑绿，没有单独的红灯回执 |
+| `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_ticket_execution.py` | PASS | 三个执行点：R10 修复后、提交 2db4fdce 之前在 worktree 上 Ran 30 OK；2db4fdce 上完整 smoke 通过（smoke 含本测试）；集成后 23cb9208 的未改 git archive 副本上 Ran 30 OK。先看红再实现有回执的两次：T01 首版（Ran 27 FAILED failures=26 errors=1）、T01 修订后（Ran 30 FAILED failures=7 errors=2） |
 | 反向证明（git archive 副本，把 `parse_plan` 的 AC 提取换回基线 `7ddd9b4f` 的正则循环） | PASS | 2026-11-20 在 d738db9f 的副本上 Ran 30 FAILED (failures=87, errors=1)；2db4fdce 之后未单独重跑。2026-12-06 在集成后 23cb9208 的副本上重跑：改过的副本 Ran 30 FAILED (failures=87, errors=1)，未改副本 Ran 30 OK（#454 代码与测试在 2db4fdce 与 23cb9208 之间逐字相同，Codex R12 核对）；worktree 未动 |
 | 历史 plan 逐票比对（脚本见下文「AC-2 比对脚本」） | PASS | 2026-11-20 在 2db4fdce：基线可解析 12 份 plan（含本票），32 张不变、5 张改为报错；2026-12-06 在集成后 23cb9208：基线可解析 13 份（加入 #457），35 张不变（#457 三票一致）、5 张改为报错。报错的票始终是 #427 T02、#430 T02、#450 T01、#451 T01、#451 T02；四个 Issue 经 broker `gitea.issue.read` 读回均为 closed + completed |
 | `bash codex/tools/change-template-sync.sh --verify-digest` | PASS | `sha256:17eabb7955f2362e1cbe8cff271c2c3471c447a5bf05497fa1597d3a9a6c42eb` |
@@ -122,6 +122,7 @@ print(f'plans {plans} tickets same {same} changed {changed}')
 | 10 | Claude | Codex | `d738db9f65d4b6efef6e6f84a301bbf285f4d9b0` | FAIL | 反引号闭合接受更长串的后缀 → `afd46901` |
 | 11 | Claude | Codex | `2db4fdce41f9d3659e4bfa5bf17d1dad535c3c6b` | PASS | 发现：无；独立验证 3,905 组反引号序列、81 次整票检查、648 组合法列表 |
 | 12（集成） | Claude | Codex（新 Herdr 空间「#454 集成复审 · 6.2 xhigh」终端 `t161`） | `23cb9208d1d0c8559f1580ee2de98cf7cfeff81e` | FAIL | 代码、bundle、digest 与 R11 逐字一致，merge 无交集；3 项证据记录问题（反向证明 SHA、AC-2 缺比对脚本、「每轮先红」措辞）在本节之后的证据提交里更正 |
+| 13 | Claude | Codex（终端 `t161`） | `887f0bef67b051158d5301e9cd3db33027d581c2` | FAIL | R12 的反向证明与 AC-2 两项已关闭；单测执行点与「其余轮次」措辞两项在后续证据提交里更正 |
 
 Codex 只读沙箱下 `smoke.sh`、需临时目录的单测与 `change-template-sync.sh` 不能运行（各轮注明 NOT RUN 或独立复算），这些由实现方在可写 worktree 运行，结果见执行结果表。
 
