@@ -96,6 +96,7 @@ updated: 2026-12-06
 10. **不绑定时默认分工不变。** 实现方取 `route_provider`；平台仓 complex 没有绑定审代码方时，Claude 实现由 Codex 审，Codex 实现由 Claude 审（负责人 2026-10-20 决定）。`03` §7 删掉写死的「当前默认 Claude 实现」，保留这对默认搭配，并由钉子测试正向钉住。
 11. **没有确认点 2 时，审代码在开 PR 之前。** route 卡 `confirm: 1`（开发阶段）且绑定了审代码方时，审代码在 `aisoft open-pr` 之前完成，结论写进 verification，并按确认点 2 候选的格式写进 PR 通知。
 12. **治理文字在第一张开始回执之前应用。** `prepare-ticket` 把路由表文件的字节 SHA256 写进开始回执，`review-candidate` 与依赖票的完成校验都会复核它。哪张票改了路由表，它自己和后续票的回执就都失配。所以全部治理文字放在确认点 1 之后、首张票之前的治理步骤 G0 里独立应用，commit 后 STOP；全新会话按交接三步接手，再按新摘要出票（plan「治理步骤 G0」）。
+13. **整批 BASE 在确认点 1 之前落盘。** `review-candidate` 只认 verification `aisoft-execution` 围栏里的 change_base，不从票的 BASE 推导；Codex 用 Matt `implement` 时，T01 完成前就要生成审查候选。所以围栏在确认点 1 之前写入 change_base 与空的 `tickets`，各票的开始回执与完成记录追加进同一围栏。
 
 ## 范围与非范围
 
@@ -117,8 +118,8 @@ updated: 2026-12-06
 | `codex/runtime/tests/test_route_policy.py` | 角色绑定的正例、每条规则的失败用例、与路由表「角色（可选）」表的漂移守卫 |
 | `codex/runtime/tests/test_contract.py` | `roles` 映射的解析用例（`MAPPING_FIELDS`）；既有断言不改 |
 | `codex/runtime/tests/test_session_contract.py` | 钉住技能与路由表里的交接、确认点 1 两行、开发阶段审代码时机、两条规则与默认分工，带变异反证 |
-| `usage/bundle.json` | 追加首个包含 #460 的 minor 版本（拟 1.26.0，基线最新为 1.25.1）；实施时以 fresh `origin/main` 的最新版本为准，被占用就顺延，实际版本记在 summary 与 verification |
-| `docs/governance/review-evidence-index.md` | 说明加轮次前缀；追加本票一行 |
+| `usage/bundle.json` | 追加首个包含 #460 的 minor 版本（拟 1.26.0，基线最新为 1.25.1）；T02 发布前 fresh 读回 `origin/main`，1.26.0 被占用时按「风险与回滚约束」停下升级；实际版本记在 summary 与 verification |
+| `docs/governance/review-evidence-index.md` | 说明加轮次前缀（G0）；追加本票一行（T02 的记录提交） |
 | 本目录四份映射文档 | 本票合同与证据 |
 
 以上 20 个 exact 路径是全部 git_scope。
@@ -143,8 +144,8 @@ updated: 2026-12-06
 | 治理步骤 G0 | implementer | 该 Codex 会话，Herdr 可见窗格（Q3） | gpt-6.2-astra / xhigh（Q4） | 按 plan「治理步骤 G0」改治理文字与钉子测试，独立 commit 后 STOP |
 | 交接 2 | 无 | G0 会话交给全新 Codex 会话 | 不适用 | 同交接三步，读回 `taken-over` |
 | 实现 | implementer | 全新 Codex 会话，Herdr 可见窗格 | gpt-6.2-astra / xhigh（Q4） | `$implement #460 T01`，完成记录后 `$implement #460 T02` |
-| 审代码 | code_reviewer | 全新 Claude Code 会话，只读，不继承出方案上下文；由本线程会话在 Herdr 代开 | Opus 5.5 / high（Q4） | 任务书用 plan T02 的固定写法，只填 BASE 与候选 HEAD；修复后对新 head 重审 |
-| 确认点 2 | 人 | 负责人 | 不适用 | 「交叉审查」行写审代码结论 |
+| 审代码 | code_reviewer | 全新 Claude Code 会话，只读，不继承出方案上下文；由本线程会话在 Herdr 代开 | Opus 5.5 / high（Q4） | 任务书用 plan T02 的固定写法，只填 BASE 与候选 HEAD；修复后对新 head 重审；记录提交之后由同一会话核对完整 diff，给出记录核对结论 |
+| 确认点 2 | 人 | 负责人 | 不适用 | 「交叉审查」行写审代码结论、受审 head、最终 head 与记录核对结论 |
 
 本票的角色绑定：planner claude、plan_reviewer codex、implementer codex、code_reviewer claude。现行 runtime 会把 `roles` 当成不支持的 front matter，所以 T01 落地解析器之后才写进本票 summary，写入后用新 runtime 读回，值必须与确认点 1 批准的一致。在此之前，确认点 1 的「角色」「方案审查」两行按「确认点格式」的过渡写法给出。各阶段的实际型号、推理强度、轮次与结论逐阶段记进 verification。
 
@@ -157,7 +158,7 @@ updated: 2026-12-06
 - [ ] AC-5 交接：`03` §1 与 `issue-session-flow` 写明交接三步与 `--takeover`；本票的两次交接（出方案会话到 G0 会话、G0 会话到全新实现会话）真实执行，每次读回 `taken-over`，owner 标记换成接手会话的 id，交出方此后不再写这个 worktree。
 - [ ] AC-6 新 provider：`08` §7.4 列出接入新 provider（含本地模型）要补的各处，至少含路由表 Provider 映射、`route_policy.PROVIDERS`、`cli.py` 两处 `--provider` 取值、`08` §7.3 型号映射、发布包与安装落点、回归测试；本票 `PROVIDERS` 与 `--provider` 取值不变。
 - [ ] AC-7 发布：使用发布包追加首个包含 #460 的 minor 版本（拟 1.26.0），既有历史与成员集合不变，实际版本记进 summary 与 verification；模板 digest 已刷新；`usage-bundle.sh --verify`、`change-template-sync.sh --verify-digest`、`codex/runtime/tests` 全量单测与 `bash codex/tests/smoke.sh` 通过；安装与项目采用保持未执行。
-- [ ] AC-8 试跑：本票按「本票试跑编排」完成。方案审查不超过两轮，结论写进确认点 1 候选；实现由 Codex 经交接接手；代码审查由全新的只读 Claude 会话对实际候选 head 给出 PASS，其后只追加记录提交；每个阶段的实际型号、推理强度、轮次与结论记入 verification 与审查证据索引。
+- [ ] AC-8 试跑：本票按「本票试跑编排」完成。方案审查不超过两轮，结论写进确认点 1 候选；实现由 Codex 经交接接手；代码审查由全新的只读 Claude 会话对实际候选 head 给出 PASS，其后只追加记录提交，同一会话核对记录提交的完整 diff 后给出记录核对结论并写明最终 head（放进确认点 2 候选与 Issue 评论，不回写仓库）；每个阶段的实际型号、推理强度、轮次与结论记入 verification 与审查证据索引。
 - [ ] AC-9 闸门：exact scope、文档预检 OK、判级投影读回 `projected`；治理步骤 G0 独立 commit 后 STOP，全新会话重读后继续，首张开始回执在 G0 之后生成；最终停在确认点 2 之前，推送与 PR 不早于确认点 2。
 
 Issue 正文 AC-1 至 AC-6 与本节的对应：AC-1→AC-1，AC-2→AC-2，AC-3→AC-3 与 AC-5，AC-4→AC-4，AC-5→AC-7，AC-6→AC-8。AC-6 与 AC-9 来自 Issue「要做的」第 5 条与平台闸门。
@@ -173,6 +174,7 @@ Issue 正文 AC-1 至 AC-6 与本节的对应：AC-1→AC-1，AC-2→AC-2，AC-3
 | 判级未定（`awaiting-triage`），包括 `confidence: low` 但仍写着 complex | 校验失败（第 1 条），判级定了再绑定 | 不按写着的 complex 要求方案审查或 verification |
 | 平台仓 complex 把 route 的 review 覆盖成 `human-merge`，并写 `code_reviewer: none` | 校验失败（第 7 条） | 不靠路由覆盖跳过平台仓的审代码义务 |
 | 项目仓开发阶段（`confirm: 1`）手工绑定了审代码方 | 审代码在 `aisoft open-pr` 之前完成，结论写进 verification 并带进 PR 通知 | 不因没有确认点 2 就省掉或推迟审代码 |
+| T02 发布前发现 `origin/main` 已发布 1.26.0 | 停下升级，写明哪些开始回执、完成记录与审查要重建，负责人裁决后再发布 | 不在已有回执的分支上集成 `main`，也不 rebase 后沿用旧回执 |
 | 负责人在确认点 1 才首次给 complex Issue 指派审方案方 | 先完成方案审查，再更新同一确认点的候选 | 不先批准、后补审 |
 | 方案审查两轮仍 FAIL | 未解决的发现原样列进确认点 1 候选，人批准时裁决 | 不开第三轮，也不由出方案方自行认定通过 |
 | 人在确认点 1 改了实现方 | 按新 provider 重新解析路由卡，`route_provider` 与 `roles.implementer` 一起改，差异写 `override_reason` | 不只改一处让两者冲突 |
@@ -191,10 +193,10 @@ Issue 正文 AC-1 至 AC-6 与本节的对应：AC-1→AC-1，AC-2→AC-2，AC-3
 - 旧 runtime 读到 `roles` 失败：见下节「兼容性」。本票自己的 summary 在 T01 落地解析器之后才写 `roles`。
 - 治理文件与开始回执：路由表的字节摘要进开始回执，所以全部治理文字在治理步骤 G0 独立受控应用、commit 后 STOP，G0 之后不再改。全新会话按交接三步 takeover，重读批准合同、治理 diff、当前规则与 worktree/owner/HEAD 后再出票，原批准持续有效。
 - 验证分层：全量单测与完整 smoke 依赖发布包与源码一致（采用夹具先校验最新发布），所以只在 T02 发布之后跑；G0、T01 只跑定向检查，不把定向通过写成全量通过。
-- 推送：确认点 2 之前不推送、不建 PR。带 `roles` 的 summary 能否过推送范围闸门，T01 用源码 runtime 离线复现；已安装 broker 的真实读回在确认点 2 获批后的首次推送时取得，此前记 NOT RUN。
-- 审代码与最终 head：审查证据索引的说明等实质改动先提交再派审；PASS 之后只追加记录提交（verification 与证据索引的本票一行），确认点 2 候选写明受审 head、其后的记录提交与最终 head。
+- 推送：确认点 2 之前不推送、不建 PR。带 `roles` 的 summary 能否过推送范围闸门，T01 提交之后在干净工作树上从同一 SHA 读回四个角色，再用源码 runtime 对它离线复现；已安装 broker 的真实读回在确认点 2 获批后的首次推送时取得，此前记 NOT RUN。
+- 审代码与最终 head：实质改动都在受审 head 之前提交（审查证据索引的说明在 G0）。PASS 之后写者依据审查方的原样输出只追加记录提交（verification 与证据索引的本票一行）。同一只读审查会话再核对受审 head 到最终 head 的完整 diff：只动这两份文件，记录与原输出一致，没有改写更早的结论；给出记录核对结论并写明最终 head。这条结论放进确认点 2 候选与 Issue 评论，不回写仓库，免得为记下它的 SHA 再追加提交。
 - 推理强度：路由 effort 为 max。实现会话按 Q4 用 Codex xhigh，审代码按负责人全局规则用 Claude high。负责人在确认点 1 的裁决写进 `override_reason`，路由卡不改；实际读到的值如实记录，不由会话自行认定已满足。
-- 发布包版本：并行批次可能先占用 1.26.0。后合并的一方集成 `main` 后把 `usage/bundle.json` 退回 `main` 原文，再重发自己的版本，不手工拼接别人的 release 条目；实际版本以 verification 为准。
+- 发布包版本与 `main` 前进：`review-candidate` 要求 change_base 到候选 head 是线性历史，开始回执又钉住各票的 BASE。所以首张开始回执之前 `origin/main` 前进时，可以把从未推送的分支 rebase 到新 `main`，同步更新 change_base（本 spec「授权与基线」、plan 与 verification 的执行记录围栏）并重跑文档预检；首张开始回执之后不再集成 `main`。T02 发布前 fresh 读回 `origin/main`：1.26.0 没被占用就照常发布；已被占用就停下升级，写明哪些开始回执、完成记录与审查要重建，由负责人裁决后再发布，不手工拼接别人的 release 条目。确认点 2 之后首次推送遇到 `BASE_BRANCH_STALE` 时按现行推送规则集成，结果记进 verification。实际版本以 verification 为准。
 - 派发依赖 Herdr 与负责人处理的信任、登录提示。Herdr 或权限不可用时报告具体障碍，不改用不可见的会话，也不声称已完成。
 - 回滚：未合并前在本分支追加 revert 提交。合并后回退开新 Issue，追加修正版发布包，不改已发布历史；回退前先确认没有采用新版本的项目写了 `roles`（本票自己的 summary 要一并去掉 `roles`），否则旧解析器会拒绝那些 summary。
 - 停止条件：需要新引擎、新 provider、扩大权限或修改「不纳入」里的文件时停下升级；smoke 暴露本票范围外必须同步的钉子时按范围扩张处理；同一根因连续三次失败时停下。
@@ -255,7 +257,7 @@ route:
 ### 兼容性
 
 - summary 的解析器只有一个：`contract.parse_front_matter`。首个包含 #460 的发布包版本（拟 1.26.0）之前的 runtime 读到 `roles` 会报 `unsupported front matter syntax`，所以项目要先采用这个版本再写 `roles`；已采用项目继续 pin 原版本，行为不变。
-- broker 的推送范围守卫（`codex/runtime/aisoft_main_integration.py` 的 `scope()`）只用正则读 summary 的 `issue`、`branch`、`status`、`gitea_url`、`pr_url` 与 `documents` 里的 `spec`，不调用上述解析器；`roles` 的四个键都不叫 `spec`。T01 用源码 runtime 离线复现（`GitRepository.scope` 与 `verify_history`）；已安装 broker 的真实读回在确认点 2 获批后的首次推送时取得。
+- broker 的推送范围守卫（`codex/runtime/aisoft_main_integration.py` 的 `scope()`）只用正则读 summary 的 `issue`、`branch`、`status`、`gitea_url`、`pr_url` 与 `documents` 里的 `spec`，不调用上述解析器；`roles` 的四个键都不叫 `spec`。T01 提交之后从同一 SHA 读回四个角色，再用源码 runtime 对它离线复现（`GitRepository.scope` 与 `verify_history`）；已安装 broker 的真实读回在确认点 2 获批后的首次推送时取得。
 - 模板只加说明，不改 front matter 字段；按模板生成 summary 的测试不受影响。
 - 没有 API、数据迁移或部署影响；broker 操作表、manifest、标签集合不变。使用包成员集合不变，只追加一个 minor 版本。
 

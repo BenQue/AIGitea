@@ -35,7 +35,7 @@ updated: 2026-12-06
 | 阶段 | 角色 | 会话 | provider | 型号 / 推理强度（读回） | 范围或 head | 结果 |
 |---|---|---|---|---|---|---|
 | 出方案 | planner | Claude Code `fc5965e6-b665-4541-811e-945261411707`（桌面会话 `local_cf2f9a4b-022a-4ac2-85b5-29214380c69b`） | claude | `claude-opus-5-5` / `max`（2026-12-06 `get_session self` 读回） | change_base 起的四份映射文档 | 进行中 |
-| 审方案 | plan_reviewer | Codex，Herdr 空间「#460 方案审核」终端 `t162`，`-s read-only -a never` | codex | `gpt-6.2-astra` / `xhigh`（启动参数与窗格状态栏读回） | 方案-1：`dff5ec7e4ecf77023ca36a8b0ab81d6de22f5a8e` | 方案-1 FAIL，见「交叉审查」 |
+| 审方案 | plan_reviewer | Codex，Herdr 空间「#460 方案审核」终端 `t162`，`-s read-only -a never` | codex | `gpt-6.2-astra` / `xhigh`（启动参数与窗格状态栏读回） | 方案-1：`dff5ec7e4ecf77023ca36a8b0ab81d6de22f5a8e`；方案-2：`03cf1733d173d95c413ccfedb8ac2246ab29bbfb` | 方案-1 FAIL；方案-2 FAIL，两轮上限已到，发现列进确认点 1 候选，见「交叉审查」 |
 | 交接 1 | 无 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
 | 治理步骤 G0 | implementer | 未开始 | codex | NOT RUN | NOT RUN | NOT RUN |
 | 交接 2 | 无 | 未开始 | 无 | 不适用 | NOT RUN | NOT RUN |
@@ -58,8 +58,11 @@ updated: 2026-12-06
 | broker `git.fetch.main`（第 1 轮之后） | PASS | `origin/main` = `0ea0126ba9adf15d80b402a810546ed89b78558f`（#454 已合并，最新发布 1.25.1） |
 | `git rebase origin/main`（从未推送的两笔合同提交） | PASS | 无冲突，新 head `e4ff9a996e3058808ba736837aae46cc63630193`，只动本目录四份文档 |
 | 新 parser 下 `parse_plan`（#454 的 AC 字段白名单语法） | PASS | 按第 1 轮修订后的计划：T01 依赖无、AC-2、7 条命令；T02 依赖 T01、AC-1 与 AC-3 至 AC-9、5 条命令 |
-| T01 推送范围离线复现命令在确认点 1 之前试跑 | 按设计拒绝 | `GitError: mapped summary lifecycle differs`：summary 仍为 `analyzed`，命令可以运行到状态检查；T01 在 `approved` 状态下复跑才算证据 |
+| T01 推送范围离线复现的旧命令（第 2 轮后已替换）在确认点 1 之前试跑 | 按设计拒绝 | `GitError: mapped summary lifecycle differs`：summary 仍为 `analyzed`，命令可以运行到状态检查；T01 在 `approved` 状态下复跑才算证据 |
 | 第 1 轮修订后重跑：`codex/tools/aisoft classify 460`、`check-change-documents`、`resolve-route 460 --provider codex`、`git diff --check` | PASS | 文档预检 OK；`changes=212 pass=2 gap=0`；R3、G1、D4，`differences` 为空；无空白错误 |
+| `hc send t162`（方案审查第 2 轮，同一只读会话） | PASS | `hc wait t162` 读回 `status: done`（turn 2），用时 6m 29s；结论 FAIL，见「交叉审查」方案-2 |
+| T01 新的角色读回与范围命令在确认点 1 之前试跑（HEAD `03cf1733`，summary 没有 `roles`） | 按设计拒绝 | `AssertionError: ('roles', None)`：停在角色断言，没有打印 PASS，这是 R2-02 要求的反向证明；T01 在带 `roles` 的提交上复跑才算证据 |
+| 第 2 轮修订后重跑：`codex/tools/aisoft classify 460`、`check-change-documents`、`resolve-route 460 --provider codex`、runtime `parse_plan` 与 `records`、`git diff --check` | PASS | 文档预检 OK；`changes=212 pass=2 gap=0`；R3、G1，`differences` 为空；T01 依赖无、AC-2、7 条命令，T02 依赖 T01、AC-1 与 AC-3 至 AC-9、5 条命令；`records` 读回 change_base `0ea0126b…` 与空 `tickets`；无空白错误 |
 | G0、T01、T02 的验证命令 | NOT RUN | 见 plan，确认点 1 之后执行 |
 
 命令与输出照实抄。改动前才观测得到的证据（钉子测试先红、反向证明）只有写在这里才留得下来。
@@ -75,7 +78,7 @@ updated: 2026-12-06
 | AC-5 | NOT RUN | 待两次交接与 G0 |
 | AC-6 | NOT RUN | 待 G0、T01 与代码审查 |
 | AC-7 | NOT RUN | 待 T02 |
-| AC-8 | NOT RUN | 方案审查进行中（方案-1 FAIL，已修订） |
+| AC-8 | NOT RUN | 方案审查两轮已结束（方案-1、方案-2 均 FAIL），第 2 轮发现与修订列进确认点 1 候选；其余阶段未开始 |
 | AC-9 | NOT RUN | 待 G0 与 T02 |
 
 ## 交叉审查
@@ -85,11 +88,22 @@ updated: 2026-12-06
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
 | 方案-1 | Claude（出方案） | Codex gpt-6.2-astra / xhigh（Herdr 终端 `t162`，只读） | `dff5ec7e4ecf77023ca36a8b0ab81d6de22f5a8e`（基于 `6e34eace`，重放前） | FAIL | 6 阻断、4 重要，逐条对照代码核实后全部接受：①路由表字节摘要进开始回执，票内改路由表会让回执失配 → 治理文字移到确认点 1 之后、首张票之前的治理步骤 G0，票改为 T01 runtime、T02 发布与审查；②采用夹具先校验最新发布，全量单测发布前必红 → G0、T01 只跑定向检查，全量单测与 smoke 移到 T02；③AC-8 跨两票会逼前票提前记 PASS → roles 写入读回归 AC-2，AC-8 只在末票，T01 touch points 加 plan；④第 7 条放过平台仓审代码，开发阶段没有确认点 2 → 第 7 条加平台仓 complex 来源，`confirm: 1` 时审代码在开 PR 之前、结论进 PR 通知；⑤本票确认点 1 两行与 roles 写入时序冲突 → 本票过渡写法，确认点 1 首次指派审方案方先审后更新候选；⑥真实推送早于确认点 2 → T01 源码离线复现，真实读回留到确认点 2 之后；⑦awaiting-triage 能绑审代码方 → 第 1 条禁止在判级未定时绑定，加低置信度反例；⑧PASS 与最终 head 对不齐 → 实质改动先提交再审，PASS 后只追加记录提交并在候选里写清；⑨未绑定默认分工无正向检查 → 保留 Claude↔Codex 默认搭配并正向钉住；⑩版本号顺延与 provider 清单 → 写成首个包含 #460 的版本，AC-6 列最低核对项 |
-| 方案-2 | Claude（出方案） | Codex gpt-6.2-astra / xhigh（计划，同一只读会话） | 待提交 | NOT RUN | 待填写 |
+| 方案-2 | Claude（出方案） | Codex gpt-6.2-astra / xhigh（同一只读会话，Herdr 终端 `t162`） | `03cf1733d173d95c413ccfedb8ac2246ab29bbfb`（基于 `0ea0126b`） | FAIL | 第 1 轮 10 条里 9 条已解决，第 8 条部分解决、仍阻断；新发现 3 阻断、1 重要。两轮上限已到：出方案方对照代码逐条核实后按审查建议修订，修订未经复审，原样列进确认点 1 候选由负责人裁决。⑧余项：审代码 PASS 之后的记录只用 `diff --stat` 核对，改写旧结论或抄错 SHA 也能通过 → 审查方先对受审 head 可观测的各项下结论（AC-8 里记下本次审查的部分除外），写者依原样输出追加记录提交，同一只读会话再核对受审 head 到最终 head 的完整 diff，记录核对结论与最终 head 放进确认点 2 候选与 Issue 评论，不回写仓库；R2-01：`review-candidate` 只认 verification 围栏里的 change_base，T01 完成前生成审查候选会报 `persisted change_base missing` → 在「执行记录」写入 change_base 与空 `tickets` 的围栏，各票记录追加进同一围栏（spec 决策 13）；R2-02：T01 离线命令对没有 `roles` 的提交也能打印 PASS → 改为在干净工作树上从 HEAD 的映射 summary 解析、校验并逐项比对四个角色，再对同一 SHA 运行 `scope()` 与 `verify_history()`，在 `03cf1733` 上实测停在角色断言；R2-03：T02 第一步改审查证据索引说明，触发「G0 之后不改治理文字」的停止条件 → 说明移到 G0，T02 只追加本票一行；R2-04（重要）：发布号被占用后集成 `main` 与候选线性历史冲突 → 首张开始回执之前可以 rebase 并更新 change_base，之后不集成，T02 发现 1.26.0 被占用就停下升级，写明要重建的回执与审查 |
 | 代码-1 | Codex | Claude Opus 5.5 / high（计划） | 待候选 head | NOT RUN | 待填写 |
+
+## 执行记录
+
+整批 BASE 与各票回执只有这一个记录围栏。确认点 1 之前由出方案会话写入 change_base 与空的 `tickets`（spec 决策 13）；T01、T02 的开始回执与完成记录由当时的写者追加进这个围栏，不另起。
+
+```aisoft-execution
+{
+  "change_base": "0ea0126ba9adf15d80b402a810546ed89b78558f",
+  "tickets": {}
+}
+```
 
 ## 遗留风险与未完成项
 
-- Q1–Q5 已于 2026-12-06 答复并写进 spec「已确认的决定」；方案审查结束前不进入确认点 1。方案审查最多两轮，第 2 轮仍有未解决发现时原样列进确认点 1 候选。
+- Q1–Q5 已于 2026-12-06 答复并写进 spec「已确认的决定」。方案审查两轮已结束，方案-2 仍为 FAIL；第 2 轮发现已按审查建议修订但未经复审，原样列进确认点 1 候选，由负责人裁决。
 - 安装（Mac 两侧技能重装与漂移读回）、required CI、已安装 broker 的推送读回与项目采用都不在确认点 2 之前执行，未执行一律 NOT RUN。
 - 合格标准：每条 acceptance criterion 都有一条真实执行过的命令或一次真实观测支撑；不得把 NOT RUN 改写为通过。
