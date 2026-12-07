@@ -36,9 +36,9 @@ confidence: high
 override_reason: '负责人 2026-12-06 在本票线程回复「按你的推荐 B，本会话的复杂程度，我认为推理强度 xhigh 是可以接受的。」，批准合同并选 B，给保留的逐票审查加第 3 轮交负责人与记录核对两条，见 spec 决策 13。路由卡各格不变，effort 仍为 max；本票各会话按 xhigh 执行，写合同会话元数据读回 model claude-opus-5-5、effort xhigh。'
 depends_on:
   - 460
-status: approved
+status: pr-open
 branch: change/462-review-cadence
-pr_url:
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/465
 created: 2026-12-06
 updated: 2026-12-06
 ---
