@@ -51,6 +51,7 @@ updated: 2026-12-06
 | 实现 T02（G2 之后） | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `55366dec3b2632addb962d600036fffdc829a77e`；同号重发提交 `41e6551934795c1b3a7bc29ab21282c837a391e5`；候选 head 为本行所在提交 | 进行中：1.27.0 同号重发与全量验证完成，Ticket graph 保持 `in-progress`，未写完成记录；交 Codex 第 2 轮 |
 | 交叉审查 代码-2 | Codex 只读会话（同第 1 轮：Herdr 空间「#462 交叉审查 · Codex 6.2 xhigh」终端 `t16f`；任务书 `review-462-code2.md`；由交出方 `6505f88a` 开启，原样输出交写者记录） | codex | `gpt-6.2-astra` / `xhigh`（rollout `turn_context` 读回，sandbox `read-only`，approval `never`） | `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`..`ba0adb02e3be0ccebcf6f322168e3a5fcd0a79a0`（重点 `e5c5c9b7..ba0adb02` 修复 diff） | FAIL：代码-1 六条中 5 条已解决、第 2 条仍为 P2 未解决，新增 1 条 P3，见「交叉审查」表 |
 | 交回（治理步骤 G3） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 交出方处置判断：代码-2 未解决的第 2 条仍在负责人「A」批准修完的 6 条之内，由独立受控步骤 G3 修 `greenfield-planning` §5 并加钉子；P3 在下次同号重发 1.27.0 时改 notes；修完交第 3 轮（决策 13），第 3 轮仍 FAIL 停下交负责人。写者记录后停写交回，T02 保持 `in-progress`，未写完成记录，未运行 `prepare-ticket` |
+| 治理步骤 G3 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh` | 基于交回 head `0331483a41a47bfaa92c0149fc59ae4674a93359` | 完成，独立提交后 STOP，见「执行结果」G3 行；之后交还 `0d8ca000` 续做 T02（沿用原开始回执）、同号重发 1.27.0（改发布说明）与全量验证 |
 
 ## 执行结果
 
@@ -137,6 +138,11 @@ updated: 2026-12-06
 | `git diff --check 3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`（G2 后） | PASS，退出 0 | 无输出 |
 | change_base..HEAD 提交路径对照 spec `git_scope`（G2 后，`core.quotePath=false`） | PASS | 17 个提交、0 个 merge；21 个文件全部在 `git_scope` 内；`docs/governance/review-evidence-index.md` 尚未改，按计划在交叉审查 PASS 后的记录提交里追加 |
 | #460 断言未改（G2 后）：`git diff 3a4e95d6..HEAD` 对 `test_route_policy.py`、`test_contract.py`、`route_policy.py`、`contract.py` | PASS | diff 为空；`test_session_contract.py` 与 `test_review_candidate.py` 相对 change_base 的删除行均为 0 |
+| G3 交回读回：`claim-worktree --takeover`（会话 `6505f88a`） | PASS，退出 0 | 先核对 branch `change/462-review-cadence`、HEAD `0331483a41a47bfaa92c0149fc59ae4674a93359` 与干净的工作树；读回 `"result": "taken-over"`，`"session": "6505f88a-5c7c-4edf-88bc-d420bbb51172"`，`"last_push_head": null` |
+| G3 改文字前：`test_session_contract.py`（先在 `test_single_issue_stage_and_first_stage_review_scope` 加两个钉子与 `assertNotIn("计入下一次阶段审查", …)`） | 预期失败，退出 1 | `Ran 29 tests`，`FAILED (failures=1)`，只有该用例失败 |
+| G3 改文字后：同一命令 | PASS，退出 0 | `Ran 29 tests`，`OK`；该用例的变异反证读回 `G3 tests=1 rejected_mutations=6 failures=0 errors=0` |
+| G3 后路由表字节摘要与回执核对、`git diff --check`、`check-project-leak.py`、定向回归（`test_session_contract`、`test_matt_install`、`test_route_policy`、`test_review_candidate`、`test_ticket_execution`） | PASS | SHA256 仍以 `e589e3f45d68c9ae` 开头；`T01 completed True`，T02 回执的 policy、route、scope 与当前一致，`git_scope` 22 项，plan 语义摘要仍以 `34e17cb04a53637a` 开头；无输出；退出 0；各模块 `OK` |
+| G3 后 `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | 预期失败 | 只有 `greenfield-planning.md` 与已发的 1.27.0 不一致；由写者在 T02 里同号重发，并按代码-2 的 P3 改发布说明，之后重跑全量单测与 smoke |
 
 ## Acceptance criteria 结果
 

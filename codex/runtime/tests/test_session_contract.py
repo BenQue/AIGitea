@@ -436,7 +436,12 @@ class SessionContractTests(unittest.TestCase):
         self._check_role_contract(planning, "## 5. 核对结果并滚动调整", (
             ("阶段审查不进它自己的 PR", "阶段审查随它自己的 PR 交付"),
             ("「阶段审查」一行写「待合并后审查」", "「阶段审查」一行留空"),
+            # #462 G3 (code-2): the stage still closes with its own review.
+            ("合并后由本阶段的收口 Issue 或负责人指定的审查 Issue 承载", "合并后计入下一阶段收口的累计范围"),
+            ("不推迟到下一阶段收口", "可以推迟到下一阶段收口"),
         ))
+        section = self._section(self._source(planning), "## 5. 核对结果并滚动调整")
+        self.assertNotIn("计入下一次阶段审查", section)
         # Finding 5: the first review from the root commit covers that commit's tree.
         self._check_role_contract(self.ISSUE_FLOW, "### 阶段审查（开发阶段）", (
             ("范围包含该提交本身的初始树", "范围从该提交之后开始"),
