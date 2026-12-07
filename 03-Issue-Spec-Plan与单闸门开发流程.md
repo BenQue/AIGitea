@@ -27,7 +27,7 @@ Issue #N
 ### 开发阶段（首次生产发布前）
 
 `change_control: development` 就是「开发阶段」，`production` 就是「生产阶段」，不另设字段；未声明或读取失败按
-`production`。尚未首次生产发布的新项目在采用时声明 `development`。两个阶段的必行流程有以下三处不同；
+`production`。尚未首次生产发布的新项目在采用时声明 `development`。两个阶段的必行流程有以下四处不同；
 按 Issue 选用角色绑定的适用范围见[路由表「角色（可选）」](skills/aisoft-platform/references/route-policy.md#角色可选)。
 
 - **批次 Issue。** 一张 Issue 承载一个功能或一组相关改动（批次），spec 用「条目」列出各项，每项有自己的验收。
@@ -38,8 +38,11 @@ Issue #N
 - **只有确认点 1。** 路由表细化规则 C1 让开发阶段的 route 卡 `confirm: 1`：`approved` 同时授权本 Issue exact 分支的
   push 与唯一最终 PR。本地验证完成、`aisoft classify --verify N` 读回 `projected`，且已完成本 Issue 绑定的代码审查后，会话直接 `aisoft open-pr`，
   把 §7 的 handoff 字段写进 PR 通知，不再等确认点 2。PR 仍只由人合并，merge 不传递部署授权，§8 的升级条件不变。
+- **代码审查改为阶段审查。** 单个 Issue 不做另一方代码审查，也不执行实现技能自带的审查步骤，每票只跑测试、`@completion` 与 required CI；
+  在规划阶段收口、负责人指定的里程碑与首次生产发布前做阶段审查（§7「阶段审查（开发阶段）」）。负责人明确要求时可以逐票审。
 - **单向切换到生产。** 首次生产发布之前，先合并一张把 `change_control` 改为 `production` 的切换 Issue（按 complex
   判级）。切换前合并或关闭在途批次；切换后仍在途的 Issue 重新解析路由。之后不切回 `development`。
+  切换 Issue 合并之前，必须已有一次覆盖到它 change_base 的阶段审查，阻断发现已修复或由负责人裁决接受。
 
 ### change worktree 的单写者归属
 
@@ -432,7 +435,9 @@ small 的 `plan_reviewer` 填 `none`；未绑定角色的 Issue 沿用原流程�
 **代码审查**：实现方取 `route_provider`，绑定时与 `roles.implementer` 相同。平台仓 complex 必须由未参与实现的另一方
 provider 审查候选 head。绑定时审查方取 `roles.code_reviewer`；平台仓 complex 未绑定审代码方时，Claude 实现由 Codex 审，Codex 实现由 Claude 审
 （负责人 2026-10-20 决定，#408 确认）。项目仓按自己的合同执行，绑定了审代码方的 Issue 同样履行这项审查。
-审查会话只读，按 spec 的验收标准与候选 diff 给出 PASS 或 FAIL 与发现清单。实现方修复 FAIL 项后对新 head 重审，直到 PASS 或升级给人。
+审查会话只读，按 spec 的验收标准与候选 diff 给出 PASS 或 FAIL 与发现清单。实现方修复 FAIL 项后对新 head 重审，直到 PASS；
+第 3 轮仍 FAIL 时停下交负责人裁决（继续修复并复审、接受为非阻断并记为 residual，或改合同），裁决原话写进 verification。
+PASS 之后只改记录的提交，只做记录核对、不计轮次，集成 `main` 之后的复审照旧，细则见[路由表「审查节奏」](skills/aisoft-platform/references/route-policy.md#审查节奏)。
 在确认点 2 前完成审查；`confirm: 1` 时在 `aisoft open-pr` 之前完成，结论写入 verification，并按「交叉审查」行格式写进 PR 通知。
 方案审查与代码审查都不增加人的确认点，也不替代 required CI 与人的合并。
 
@@ -441,6 +446,15 @@ provider 审查候选 head。绑定时审查方取 `roles.code_reviewer`；平�
 方案轮的「实现方」格填出方案方。两类审查都按 provider 区分作者与审查方，并注明审查方实际型号与推理强度。平台仓 complex 同一批在
 `docs/governance/review-evidence-index.md` 追加一行（批次、Issue、实现方、审查方、各轮 head 与结论、来源），在本批自己的
 PR 里写，不等合并。确认点 2 的候选带一行交叉审查结论。
+
+### 阶段审查（开发阶段）
+
+开发阶段（`change_control: development`）的单个 Issue 不做逐票代码审查，代码审查集中在阶段节点：规划阶段收口、负责人指定的里程碑与首次生产发布前。
+把 `change_control` 切到 `production` 的 Issue 合并之前，必须已有一次覆盖到它 change_base 的阶段审查。审查范围是上次阶段审查以来 `main` 的累计 diff；
+承载阶段审查的 Issue 的会话负责修复，审查方只读；记录写进承载 Issue 的 `## 交叉审查` 表，轮次写 `阶段-N`。
+触发点、范围、修复、承载与审查方的完整规则见[路由表「审查节奏」](skills/aisoft-platform/references/route-policy.md#审查节奏)，本册不复述，
+只补一条范围的执行细节：首次阶段审查从仓库首个提交开始时，范围包含该提交本身的初始树（按对空树的 diff 审），两个锚点仍写 40 位 SHA。
+生产阶段的 complex 照旧：平台仓按上一节逐票交叉审查；项目仓按路由，R3 按 P1 跑 `code-review`，R4 是 `human-merge`，不新增逐票审查。
 
 ### 治理表回写（平台仓）
 
@@ -681,3 +695,4 @@ broker 因操作表陈旧而拒绝时，工具报 `broker-operation-missing`，d
 | #436 | — | 所有 Issue 交付 spec，small/development 用简版；plan 按路由表「文档义务」；summary 收为短索引；确认点 1 文档预检 |
 | #440 | — | 开发阶段（首次生产发布前）：批次 Issue、路由 C1 `confirm: 1` 只留确认点 1、单向切换到生产 |
 | #460 | — | 按 Issue 绑定角色，确认点 1 前审方案，换写者按三步交接，按轮记录方案与代码审查 |
+| #462 | — | 代码审查按风险分档：开发阶段改为阶段审查、首次生产发布前硬性；逐票审查第 3 轮仍 FAIL 交负责人，PASS 后只做记录核对 |

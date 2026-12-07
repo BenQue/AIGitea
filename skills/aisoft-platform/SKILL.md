@@ -29,7 +29,7 @@ description: AISoft 自托管交付平台（v3.6）的合同与操作入口。Us
 - **文档要求**：每个 Issue 都有映射的 summary（短索引）与 spec；简版/完整版与 plan 是否必须查 [路由表](references/route-policy.md)「文档义务」：small 用简版 spec、不写 plan，无高风险的 development complex 用简版 spec 加 plan，其余 complex 用完整版 spec 加 plan（#444 起开发阶段 complex 一律要 plan）。spec 的 `git_scope` 是推送守卫的唯一范围来源；确认点 1 前 `aisoft classify N` 的「文档预检」须为 OK。验收证据不能由 diff review 与 required CI 重放时声明 `verification`；部署与迁移总要它，但 `verification` 不等于部署。
 - **Matt 主路径**：开发方式以 [路由表](references/route-policy.md) 为准。每个 Issue 走 `$triage #N` → production complex `$to-spec #N` → `$to-tickets #N` → 按计划执行（Claude 与 Cursor 用 superpowers `executing-plans`，Codex 用 `$implement #N Txx`）（平台适配规则见下文「外部技能包边界」；`$to-spec` 对每个 Issue 都产出 spec，small 出简版并跳过 `$to-tickets`，无高风险的 development complex 出简版后照常 `$to-tickets`）。`triage/ready-for-agent` ≠ `approved`；`approved` 只授权开始实现，不授权 merge 或部署。仓库初始化调用 `$setup-matt-pocock-skills`（tracker 选 `Other`），使用 `templates/docs/agents/` 的 tracker、triage、domain 三份文件；Codex 侧经 `aisoft-matt-workflow` 适配器串起这一步。
 - **路由**：`$triage #N` 与平台判级之后，显式指定 provider，查 [route-policy](references/route-policy.md) 得到八键 `route:` 与 summary 顶层 `route_provider`，把执行/核验义务展开为具体技能再写入合同与判级评论。历史卡只读兼容，执行时重新解析，不猜 provider。确认点 1 展示具体路由；人覆盖某格写入 `override_reason`，不能把强制 complex 降为 small。默认分工不变，其余技能按 Issue 选择并记录；模型按 tier 选，型号映射见 `08` §7.3。
-- **执行与审查适配**：按 [execution-adapter](references/execution-adapter.md) 处理 Txx→Task N、frontier/恢复、开始前 BASE、本地提交后的固定候选与实际新 HEAD 审查。small/SP 不增加 Matt 每票双轴义务。新 helper 的接口合同不是运行可用证明，缺能力如实报告 GAP。
+- **执行与审查适配**：按 [execution-adapter](references/execution-adapter.md) 处理 Txx→Task N、frontier/恢复、开始前 BASE、本地提交后的固定候选与实际新 HEAD 审查。small/SP 不增加 Matt 每票双轴义务；开发阶段不做逐票代码审查，改为阶段审查（路由表「审查节奏」），绑定了 `roles.code_reviewer` 的 Issue 除外。新 helper 的接口合同不是运行可用证明，缺能力如实报告 GAP。
 - **27 标签四维正交**：10 `type/*`（bugfix/feature/docs/test/refactor/maintenance/platform/security/reliability/data，Issue 作者输入，AI 按证据核对或更正一个主类型）+ 2 `complexity/*`（AI 输出，不是作者覆盖）+ 8 生命周期（`completed` 与 `deployed` 互斥终态；`completed` 是合并且无需部署，`deployed` 要求确定性部署与验证）+ 7 `triage/*`（Matt 编排）。
 - **单闸门**：最终 PR merge 是唯一交付硬闸门，只由人合并。会话与 project agent 不 merge、不直推受保护 `main`；部署需独立授权。
 - **一切 Gitea/Git 远端访问走 typed 操作引擎，来源二选一**（[ADR 0003](../../docs/adr/0003-adoption-access-decoupling.md)）：
@@ -103,7 +103,7 @@ summary-only 回填会产生一个合法的新 head。在后续 push 之前，�
 
 ## 会话标准动作（Mac 交互开发，最常见）
 
-> **会话本身的编排**（一 Issue 一会话、合同/启动确认、提交 PR 确认、人工合并、merge 后确定性收尾与归档）见 `issue-session-flow` 技能；本段只覆盖单个会话内部到 PR candidate 为止的动作。
+> **会话本身的编排**（一个 Issue 会话只处理一个 Issue，写者可按合同交接；合同/启动确认、提交 PR 确认、人工合并、merge 后确定性收尾与归档）见 `issue-session-flow` 技能；本段只覆盖单个会话内部到 PR candidate 为止的动作。
 
 本段与上文「PR URL 回填」里的「broker」，指当前来源的 typed 操作入口：项目来源是 `.aisoft/bin/aisoft-access`（不带 `--project`），站点来源是已安装的 broker。`aisoft` 子命令会自动选择来源。
 
@@ -187,7 +187,7 @@ v1.3.1，也不要自行注册 marketplace、安装或升级插件——那是�
 | `subagent-driven-development` 每个任务派一个实现子代理 | 只许顺序派发，一次一个写者，只写本 change worktree |
 | `brainstorming` 自己定级：快速任务直接做、小改动在聊天里确认后就做 | 它的定级与聊天内确认不替代平台判级与 `approved`；写文件前仍要有 Issue、判级与确认点 1 |
 | `executing-plans` / task-start 按 Task N 读取计划 | canonical Txx 保持唯一合同，通过 execution-adapter 生成派生视图；不直接把 Txx 文件当兼容 Task N |
-| task-done、一次修复裁决、清理 scratch | 依 execution-adapter 校验 AC/提交/真实结果并保全证据；局部 complete 不替代平台最终另一 provider 新 HEAD 审查 |
+| task-done、一次修复裁决、清理 scratch | 依 execution-adapter 校验 AC/提交/真实结果并保全证据；局部 complete 不替代平台最终另一 provider 新 HEAD 审查；开发阶段由阶段审查覆盖 |
 
 ## 接入新项目 / 项目对齐 / 私有访问
 

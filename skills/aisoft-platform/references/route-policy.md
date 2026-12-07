@@ -90,6 +90,7 @@ small 不做方案审查，`plan_reviewer` 写 `none`。负责人在确认点 1 
 `code_reviewer` 必须指定 provider。任一审查方有绑定就把 `verification` 加入 `required_docs` 并映射文件，按
 `方案-N`、`代码-N` 记录各轮。绑定了审代码方时，确认点 2 候选带审查结论；开发阶段 `confirm: 1` 时在
 `aisoft open-pr` 之前完成审代码，结论写进 verification，并按「交叉审查」行格式写进 PR 通知。
+开发阶段的 `code_reviewer` 缺省为 `none`，由「审查节奏」的阶段审查覆盖；负责人明确要求某张 Issue 逐票审时才绑定。
 
 省略 `roles` 时，实现方取 `route_provider`，沿用既有确认点格式，不做正式方案审查。
 平台仓 complex 未绑定审代码方时，Claude 实现由 Codex 审，Codex 实现由 Claude 审。
@@ -174,7 +175,7 @@ route:
 
 ## 必用与禁用
 
-推导表经 provider 展开后的 skills 只列**必用**项，另有两条全局必用：route 卡 `confirm` 规定的确认点（`2` 为两个，开发阶段 `1` 为一个）；平台仓 complex 由未参与实现的另一方提供者只读交叉审查。
+推导表经 provider 展开后的 skills 只列**必用**项，另有三条全局必用：route 卡 `confirm` 规定的确认点（`2` 为两个，开发阶段 `1` 为一个）；平台仓 complex 由未参与实现的另一方提供者只读交叉审查；开发阶段的仓库按「审查节奏」做阶段审查。
 
 **禁用与限制**（所有 process）：
 
@@ -182,6 +183,37 @@ route:
 - `brainstorming` 不自行定级，只在 how 未收敛时用、只问 how，以 `grill-me` 的结论为输入，结论写进映射 spec 的「方案与决策」节；`grill-me` 与 `brainstorming` 都在确认点 1 之前完成。
 - `subagent-driven-development` 只许顺序派发，同一时刻一个写者；`dispatching-parallel-agents` 只做只读调查；并行子代理不写同一 change worktree。
 - `finishing-a-development-branch` 的本地 merge、`git push`、建 PR 不可用，停在 `AWAITING_PR_CONFIRMATION`（`confirm: 1` 时改用 `aisoft open-pr` 直接开 PR）。
+- 开发阶段（`change_control: development`）不执行实现技能自带的审查步骤，代码审查留给「审查节奏」的阶段审查。
+
+## 审查节奏
+
+代码审查分两种，都由未参与实现的另一方 provider 只读进行，按 provider 区分作者与审查方。它们不授予权限，不增加人的确认点，也不替代 required CI 与人的合并。
+
+- **逐票审查**：一张 Issue 开最终 PR 之前，审它自己的候选 head。
+- **阶段审查**：在阶段节点，审上次阶段审查以来 `main` 的累计 diff。
+
+按仓库交付阶段与判级分三档：
+
+| 档 | 条件 | 逐票审查 | 阶段审查 |
+|---|---|---|---|
+| 开发阶段 | `change_control: development` | 不做；每票只跑测试、`@completion` 与 required CI，不执行实现技能自带的审查步骤；负责人明确要求时才做 | 必做，首次生产发布前硬性 |
+| 生产 small | `production` 且 R5 | 不做（`human-merge`） | 负责人要求时做，计入累计范围 |
+| 生产 complex | `production` 且 R3、R4，包括平台仓全部 complex | 照旧：平台仓按 review 列由另一方交叉审查，项目仓 R3 按 P1 跑 `code-review` | 负责人要求时做，已逐票审过的改动只看跨 Issue 影响 |
+
+开发阶段不执行的实现技能自带审查步骤是：Matt `implement` 末尾的 `/code-review`、superpowers `executing-plans` 的整分支终审，以及按「默认入口」另跑的 `requesting-code-review` 或 Matt `code-review`。开发阶段含高风险 flag 的 Issue 同样不逐票审。
+
+**阶段审查**（开发阶段必做）：
+
+- **触发点**：规划阶段收口（[greenfield-planning](greenfield-planning.md) §5 的阶段结果核对）、负责人指定的里程碑、首次生产发布前。首次生产发布前是硬性的：把 `change_control` 切到 `production` 的 Issue 合并之前，必须已有一次覆盖到它 change_base 的阶段审查，阻断发现已修复或由负责人裁决接受。
+- **范围**：上次阶段审查的终点锚到本次终点锚之间 `main` 的累计 diff。终点锚取开审时经 typed 操作 `git.fetch.main` 读回的 `origin/main`，两个锚点都写 40 位 SHA。首次阶段审查从仓库首个提交开始，或从负责人指定并写明理由的提交开始。累计 diff 太大时按模块或 Issue 拆成几份审查包，每份都要 PASS。
+- **修复**：承载阶段审查的 Issue 的会话负责修复，审查方只读。属于被审 Issue 已批准合同之内的阻断发现在承载 Issue 里修，开发阶段先按 `03` §1 追加条目、验收与 `git_scope`；需要改合同、加功能或属于下一阶段的发现开新 Issue，记进阶段记录的剩余缺口。复审只看修复 diff 与上一轮发现，两轮后仍 FAIL 交负责人裁决。反复出现的同类发现另记一条测试或 lint 规则候选，由人决定是否采纳。
+- **承载与记录**：由规划阶段的收口 Issue、切换到 `production` 的 Issue，或负责人要求时开的审查 Issue 承载。承载 Issue 在 `required_docs` 声明 `verification`，记录写进它的 `## 交叉审查` 表，轮次写 `阶段-N`，表下写范围的两个锚点与覆盖的 Issue；规划阶段记录的「阶段审查」一行指向它。
+- **审查方**：不是被审代码的实现 provider。实现 provider 取各 Issue 的 `route_provider`，绑定 `roles` 时取 `roles.implementer`。范围里有多个实现 provider 时，按 Issue 分给各自的另一方，或交给不在其中的已登记 provider。型号按 tier `frontier`（`08` §7.3）。
+
+**逐票审查的轮次与记录核对**：适用于记入 `## 交叉审查` 表的逐票代码审查，即 `03` §7「交叉审核」与绑定了 `code_reviewer` 的审查；方案审查与阶段审查按各自的规则。
+
+- 第 3 轮仍 FAIL 时写者停下，把剩余发现、各轮结论与建议交负责人裁决：继续修复并复审、接受为非阻断并记为 residual，或改合同。裁决原话写进 verification，之后的轮次照常记录。
+- PASS 之后只改本 Issue 映射 verification（平台仓另加审查证据索引的本票一行）的提交，不再算一轮审查，由同一审查会话做记录核对：diff 只动这些记录，记录与审查原输出一致，没有改写更早的结论。记录核对结论与它核对的最终 head 写进确认点 2 候选（`confirm: 1` 时写进 PR 通知）与 Issue 评论，不回写仓库。集成 `main` 之后的复审照旧算一轮。
 
 ## 默认入口（不是硬规则）
 
@@ -195,7 +227,7 @@ route:
 | 按计划执行 | 按本文件「Provider 映射」的 `@plan` 选一个入口；执行/审查范围见 execution-adapter |
 | 测试驱动、排错 | Claude、Cursor：superpowers `test-driven-development`、`systematic-debugging`；Codex：Matt `tdd`、`diagnosing-bugs` |
 | 完成前核验 | 按本文件「Provider 映射」的 `@completion`；报告真实结果 / NOT RUN |
-| 代码审查 | 项目仓：superpowers `requesting-code-review` 或 Matt `code-review`；平台仓 complex：另一方只读交叉审查 |
+| 代码审查 | 节奏按「审查节奏」：开发阶段只做阶段审查；生产阶段项目仓用 superpowers `requesting-code-review` 或 Matt `code-review`，平台仓 complex 由另一方只读交叉审查 |
 | worktree 与收尾 | 平台技能 `issue-session-flow` |
 
 ## 档位到型号

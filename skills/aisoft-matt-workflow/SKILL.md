@@ -40,7 +40,9 @@ implementation and review. Read them on first use; do not reload if already read
 5. After contract validation sets `approved`, the Codex session runs `$implement #N Txx` for one frontier ticket at a time.
    Follow the shared [execution adapter](../aisoft-platform/references/execution-adapter.md): record the ticket BASE before
    implementation, test, commit only this ticket locally, pin HEAD and check omissions, then review the same fixed candidate
-   on both axes. Fixes append commits and revalidate the new HEAD under the existing contract.
+   on both axes. Fixes append commits and revalidate the new HEAD under the existing contract. In the development phase
+   (route `process` `complex-development`, route-policy `审查节奏`), skip Matt `implement`'s `/code-review` step and both axes:
+   test, pin HEAD and check omissions only; the stage review covers code review.
 6. Local verification first produces the final-PR candidate handoff and enters `AWAITING_PR_CONFIRMATION`. In the
    development phase (route card `confirm: 1`, #440) there is no second confirmation: after the classification read-back
    is `projected` the session opens the PR directly with `aisoft open-pr`. Otherwise, only after

@@ -77,6 +77,9 @@ small 按 small-direct 执行简版 spec，不因这些接口增加票图或双�
 6. 修复后重新验证、追加 commit，记录 findings 的 fixed/residual/new，再按现合同复核新 HEAD。
    HEAD、branch、owner 改变时，旧 PASS 不代表当前候选；不可通过重写历史保留旧结论。
 
+开发阶段（路由 `process` 为 `complex-development`）只做第 1–4 步，不做第 5–6 步的两轴审查，候选包的 `review_axes` 为空；
+代码审查由路由表「审查节奏」的阶段审查覆盖。
+
 机器只证明祖先、净 diff、状态与身份等确定性条件。文件路径白名单不能证明语义归属，
 它也不能证明编辑器未保存内容不存在。候选包须区分“机械检查已通过”与“范围归属仍需审查”，
 不能把未知项写成完整。
@@ -85,7 +88,9 @@ small 按 small-direct 执行简版 spec，不因这些接口增加票图或双�
 
 每票审查不自动等于最终整批审查。全部票完成后使用 change_base 覆盖第一票到最终 HEAD，
 核对整个合同、AC 和跨票影响。平台 complex 最终仍由未参与实现的另一 provider 只读审查实际候选 HEAD；
-FAIL 修复后按平台合同复核新 HEAD，此规则优先于 SP 的“一次修复后不再 review”。
+FAIL 修复后按平台合同复核新 HEAD（第 3 轮仍 FAIL 交负责人裁决），此规则优先于 SP 的“一次修复后不再 review”。
+开发阶段不做逐票与整批代码审查，只跑测试、`@completion` 与 required CI，代码审查由阶段审查覆盖；
+例外是绑定了 `roles.code_reviewer` 的 Issue 仍在 `aisoft open-pr` 之前完成那次审查。
 项目仓依自己的已批准合同执行，不把平台 cross-provider gate 外推所有项目。
 已有一次审查真正覆盖同一范围/职责时复用证据，不为了技能名字再叠加同义轮次。
 
