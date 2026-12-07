@@ -18161,8 +18161,8 @@
     },
     {
       "version": "1.27.0",
-      "released": "2026-12-06",
-      "bundle_digest": "sha256:314afe3b2a58224476c3f0355621643b486f3a79a7c0f9647c82fbe83f0191f7",
+      "released": "2026-12-07",
+      "bundle_digest": "sha256:e9052fe930179102725ef8bc4d8fd32045f32bb7640a5b014f6380600902e889",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -18212,7 +18212,7 @@
           "mode": "exact",
           "target": "docs/changes/_template/verification.md",
           "check": "change-templates",
-          "sha256": "78312b3bd338372f262c4f550455dd074ef9ebe8e743c4a73c620fc4cbf7a068"
+          "sha256": "fd98e258d4ab705228e353db758b6addaf7b7f9343b4306f71b11f556718e3f9"
         },
         {
           "source": "templates/docs/agents/domain.md",
@@ -18224,7 +18224,7 @@
           "source": "templates/docs/agents/issue-tracker.md",
           "mode": "seed",
           "target": "docs/agents/issue-tracker.md",
-          "sha256": "9782fe17c93b3a4f638ecd6e8a98f2b130bdc8048a7b6e86f3f8c9352de6a89e"
+          "sha256": "23815ddff051efb6de9f039c03f816cd129550d4ade593558bba63a036ffdd46"
         },
         {
           "source": "templates/docs/agents/triage-labels.md",
@@ -18270,7 +18270,7 @@
         {
           "source": "skills/aisoft-platform/SKILL.md",
           "mode": "skill",
-          "sha256": "4ada7f31e2b0e47ff4ab09b998250ef182b36d28ea53a584597ba8c082f5266d"
+          "sha256": "22c6f59e1703251260fcfbfac8fc45644a8899ec342921faf4a985d560a751d4"
         },
         {
           "source": "skills/aisoft-platform/agents/openai.yaml",
@@ -18285,7 +18285,7 @@
         {
           "source": "skills/aisoft-platform/references/greenfield-planning.md",
           "mode": "skill",
-          "sha256": "4e19e2a5e28a7ff0fa5f911534a72b94631cb2b9944e97eadc2df31ded8ad6d0"
+          "sha256": "0ced470207d224553e5787c3d0450a03478a1e339bdc624e27adc91a4a17a8bf"
         },
         {
           "source": "skills/aisoft-platform/references/getting-started.md",
@@ -18315,7 +18315,7 @@
         {
           "source": "skills/issue-session-flow/SKILL.md",
           "mode": "skill",
-          "sha256": "8c3b824524d2fc34efa14a82e6f7c4dd4e20508bf46a5a60b73779ef3fe42893"
+          "sha256": "92ecda532906c09c2361456334aacbacd3e94852244db7872169ce0a1e494cdd"
         },
         {
           "source": "skills/aisoft-matt-workflow/SKILL.md",
@@ -18781,7 +18781,7 @@
         {
           "source": "skills/aisoft-platform/references/execution-adapter.md",
           "mode": "skill",
-          "sha256": "76841ca567c4387abf1485044313d37214042f59468d95b058ae3e4b8bb78a35"
+          "sha256": "686c3478ab83efee1e0da15b16ad6b42baf0deb3711f76d19ba9aa6ad82cd7c5"
         },
         {
           "source": "codex/runtime/aisoft_loop/route_policy.py",
