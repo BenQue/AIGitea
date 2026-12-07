@@ -313,7 +313,7 @@ class SessionContractTests(unittest.TestCase):
             ("切换 Issue 合并之前，必须已有一次覆盖到它 change_base 的阶段审查", "切换 Issue 合并之后再补阶段审查"),
         ))
         self._check_role_contract(self.ISSUE_FLOW, "### 阶段审查（开发阶段）", (
-            ("生产阶段（包括平台仓）的 complex 照旧按上一节逐票审查", "生产阶段的 complex 也改为阶段审查"),
+            ("平台仓按上一节逐票交叉审查", "平台仓也改为阶段审查"),
         ))
         planning = "skills/aisoft-platform/references/greenfield-planning.md"
         self._check_role_contract(planning, "## 5. 核对结果并滚动调整", (
@@ -362,7 +362,7 @@ class SessionContractTests(unittest.TestCase):
         for path in ("docs/agents/issue-tracker.md", "templates/docs/agents/issue-tracker.md"):
             with self.subTest(path=path):
                 self._check_file_phrases(path, (
-                    ("skip per-ticket and per-Issue code review, including Matt `implement`'s `/code-review` step",
+                    ("skip per-ticket code review and the implementing skill's own reviews, including Matt `implement`'s `/code-review` step",
                      "keep per-ticket code review"),
                 ))
         self._check_file_phrases(self.PLATFORM, (
@@ -383,8 +383,11 @@ class SessionContractTests(unittest.TestCase):
     def test_review_session_opener_and_one_issue_per_session(self):
         # #462 G1: the two wording findings from #460 code review round 1.
         self._check_role_contract(self.SESSION_FLOW, "## 派单", (
-            ("例外有两种，都按已批准合同进行", "唯一的例外"),
+            ("例外有两种", "唯一的例外"),
             ("只读审查会话由当前写者或负责该 Issue 的会话开", "只读审查会话只能由当前写者开"),
+            # #462 G2 (code-1 finding 1): plan review opens before approval (#460).
+            ("方案审查在确认点 1 之前开", "方案审查在批准之后开"),
+            ("代码审查与阶段审查按已批准合同开", "代码审查与阶段审查随时可开"),
         ))
         self._check_file_phrases(self.PLATFORM, (
             ("一个 Issue 会话只处理一个 Issue，写者可按合同交接", "一 Issue 一会话"),
@@ -399,6 +402,57 @@ class SessionContractTests(unittest.TestCase):
         self._check_file_phrases("GLOSSARY.md", (
             ("平台仓 complex 必做的独立代码审查，生产阶段逐票进行", "平台仓 complex 必做的独立代码审查"),
         ))
+
+    # #462 G2: the six findings of cross-provider code review round 1 (代码-1).
+    def test_production_project_r4_stays_human_merge(self):
+        # Finding 3: production complex keeps the route's review per repository.
+        self._check_role_contract(self.ISSUE_FLOW, "### 阶段审查（开发阶段）", (
+            ("项目仓按路由，R3 按 P1 跑 `code-review`，R4 是 `human-merge`，不新增逐票审查",
+             "项目仓 R3、R4 都逐票审查"),
+        ))
+        self._check_file_phrases("GLOSSARY.md", (
+            ("项目仓按路由（R3 跑 `code-review`，R4 是 `human-merge`）", "项目仓 R3、R4 都逐票审"),
+        ))
+
+    def test_bound_code_reviewer_survives_development_skip(self):
+        # Finding 4: skipping skill reviews never drops a bound Issue-level review.
+        bound = "an Issue that binds `roles.code_reviewer` still completes that review before `aisoft open-pr`"
+        for path in ("docs/agents/issue-tracker.md", "templates/docs/agents/issue-tracker.md"):
+            with self.subTest(path=path):
+                self._check_file_phrases(path, (
+                    (bound, "an Issue that binds `roles.code_reviewer` skips that review too"),
+                ))
+        self._check_role_contract("skills/aisoft-platform/references/execution-adapter.md", "## 逐票与整批审查", (
+            ("绑定了 `roles.code_reviewer` 的 Issue 仍在 `aisoft open-pr` 之前完成那次审查",
+             "绑定了 `roles.code_reviewer` 的 Issue 同样不审"),
+        ))
+        self._check_file_phrases(self.PLATFORM, (
+            ("绑定了 `roles.code_reviewer` 的 Issue 除外", "绑定了 `roles.code_reviewer` 的 Issue 同样不审"),
+        ))
+
+    def test_single_issue_stage_and_first_stage_review_scope(self):
+        # Finding 2: a single-Issue stage cannot carry a review of its own PR.
+        planning = "skills/aisoft-platform/references/greenfield-planning.md"
+        self._check_role_contract(planning, "## 5. 核对结果并滚动调整", (
+            ("阶段审查不进它自己的 PR", "阶段审查随它自己的 PR 交付"),
+            ("「阶段审查」一行写「待合并后审查」", "「阶段审查」一行留空"),
+        ))
+        # Finding 5: the first review from the root commit covers that commit's tree.
+        self._check_role_contract(self.ISSUE_FLOW, "### 阶段审查（开发阶段）", (
+            ("范围包含该提交本身的初始树", "范围从该提交之后开始"),
+        ))
+        self._check_role_contract("templates/docs/changes/_template/verification.md", "## 交叉审查", (
+            ("范围包含该提交本身的初始树", "范围从该提交之后开始"),
+        ))
+
+    def test_blocking_findings_and_record_integrity(self):
+        # Finding 6: AC-3 blocking disposition and AC-10 record integrity.
+        resolved = ("阻断发现已修复或由负责人裁决接受", "阻断发现可在发布后处理")
+        self._check_role_contract(self.ROUTE_POLICY, self.REVIEW_CADENCE, (
+            resolved,
+            ("记录与审查原输出一致，没有改写更早的结论", "记录可以按新结论改写"),
+        ))
+        self._check_role_contract(self.ISSUE_FLOW, "### 开发阶段（首次生产发布前）", (resolved,))
 
     def test_session_flow_requires_exact_classification_readback_before_pr(self):
         content = self._source(self.SESSION_FLOW)

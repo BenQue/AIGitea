@@ -46,6 +46,7 @@ updated: 2026-12-06
 | 实现 T02 | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | `ticket_base` `55366dec3b2632addb962d600036fffdc829a77e`；发布提交 `bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3`；候选 head 为本行所在提交 | 进行中：发布与全量验证完成，Ticket graph 保持 `in-progress`；交叉审查由交出方另开 Codex 只读会话，原样输出交回写者记录 |
 | 交叉审查 代码-1 | Codex 只读会话（Herdr 空间「#462 交叉审查 · Codex 6.2 xhigh」终端 `t16f`，codex-cli 0.166.0，启动参数 `-s read-only -a never`；由交出方 `6505f88a` 开启，原样输出交写者记录） | codex | `gpt-6.2-astra` / `xhigh`（rollout `turn_context` 读回） | `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`..`e5c5c9b717de3e0c22a85fbd1e9e18a536d128fd` | FAIL，6 条 P2，见「交叉审查」表；待负责人裁决 |
 | 交回（治理步骤 G2） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-07 在项目线程回复「A」：代码-1 的 6 条由本票新增的独立受控治理步骤 G2 修复，路由表不动；G2 之后重发 1.27.0、重跑全量单测、smoke 与判级读回，再交 Codex 第 2 轮。写者记录裁决后停写交回，T02 在 Ticket graph 保持 `in-progress`，未写完成记录，未运行 `prepare-ticket` |
+| 治理步骤 G2 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh` | 基于交回 head `b54e0d2abb0926bb8ce30f6189b9a80a3e6dd68d` | 完成，独立提交后 STOP，见「执行结果」G2 行；之后交还 `0d8ca000` 续做 T02（沿用原开始回执）、重发 1.27.0 与全量验证 |
 
 ## 执行结果
 
@@ -110,6 +111,15 @@ updated: 2026-12-06
 | `git diff --check 3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`（T02） | PASS，退出 0 | 无输出 |
 | #460 断言未改：`git diff 3a4e95d6..HEAD` 对 `test_route_policy.py`、`test_contract.py`、`route_policy.py`、`contract.py` | PASS | diff 为空；`test_session_contract.py` 与 `test_review_candidate.py` 的 diff 删除行均为 0 |
 | change_base..HEAD 提交路径对照 spec `git_scope` | PASS | 21 个文件全部在 `git_scope` 内；`docs/governance/review-evidence-index.md` 尚未改，按计划在交叉审查 PASS 后的记录提交里追加本票一行 |
+| G2 交回读回：`claim-worktree --takeover`（会话 `6505f88a`） | PASS，退出 0 | 先核对 branch `change/462-review-cadence`、HEAD `b54e0d2abb0926bb8ce30f6189b9a80a3e6dd68d` 与干净的工作树，与交回说明一致；读回 `"result": "taken-over"`，`"session": "6505f88a-5c7c-4edf-88bc-d420bbb51172"`，`"last_push_head": null` |
+| G2 改文字前：`test_session_contract.py`（先改钉子测试） | 预期失败，退出 1 | `Ran 29 tests`，`FAILED (failures=9)`：新增的 `test_production_project_r4_stays_human_merge`、`test_bound_code_reviewer_survives_development_skip`（含两份 tracker 子用例）、`test_single_issue_stage_and_first_stage_review_scope`，以及改了钉子的 `test_review_session_opener_and_one_issue_per_session`、`test_stage_review_trigger_scope_fixer_and_record`、`test_development_stage_skips_skill_reviews`（两份 tracker）；新增的 `test_blocking_findings_and_record_integrity` 改前即通过，因为它钉的两句原文已在路由表与 `03` 里，第 6 条缺的是钉子，靠下一行的变异反证证明它咬得住 |
+| G2 改文字后：同一命令 | PASS，退出 0 | `Ran 29 tests`，`OK` |
+| G2 变异反证（G2 新增或改动的 7 个用例，`unittest.TestResult` 统计 `_assert_rejects_mutations` 的变异数） | PASS，退出 0 | 读回 `G2-touched tests=7 rejected_mutations=46 failures=0 errors=0`；其中包括代码-1 第 6 条的两种改法：「阻断发现已修复或由负责人裁决接受」改为允许发布后处理、「记录与审查原输出一致，没有改写更早的结论」改为允许改写，都使断言失败 |
+| G2 后 `bash codex/tools/change-template-sync.sh --refresh-digest` 后 `--verify-digest` | PASS，退出 0 | refresh 退出 3 是下游广播（4 个仓库 stale、2 个 unverified），与 G0 相同；verify 读回 `digest: pinned sha256:2bd50c5da9270136ab07928d8534a2ff234b5689f2694eb4ed0c367a487b110b` |
+| G2 后路由表字节摘要与回执核对：runtime `context()`、`completed(repo, ctx, "T01")`，T02 回执的 `policy_sha256`、`route`、`scope` | PASS | `route-policy.md` SHA256 仍是 `e589e3f45d68c9ae…`；`T01 completed: True`；T02 回执三项与当前一致、`git_scope` 22 项、`ticket_base` 是 HEAD 的祖先；plan 语义摘要仍以 `34e17cb04a53637a` 开头；plan、summary 未改 |
+| G2 后 `cmp` 两份 issue-tracker、`git diff --check`、`check-project-leak.py`、`resolve-route 462 --provider claude`、`check-change-documents --repo .` | PASS，退出 0 | 无输出；无输出；退出 0；`["R3"]`、`differences` `{}`、D4；`changes=213 pass=2 gap=0` |
+| G2 后定向回归：`test_route_policy`、`test_contract`、`test_required_documents`、`test_review_candidate`、`test_ticket_execution`、`test_matt_install`、`test_host_access`、`test_session_contract` | PASS | 各模块 `OK` |
+| G2 后 `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | 预期失败 | 6 个成员与已发的 1.27.0 不一致（两份技能、`execution-adapter`、`greenfield-planning`、tracker 模板、verification 模板）；1.27.0 未进 `origin/main`，由写者在 T02 里按同号重发；全量单测与 smoke 也在重发之后重跑 |
 
 ## Acceptance criteria 结果
 

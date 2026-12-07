@@ -452,8 +452,9 @@ PR 里写，不等合并。确认点 2 的候选带一行交叉审查结论。
 开发阶段（`change_control: development`）的单个 Issue 不做逐票代码审查，代码审查集中在阶段节点：规划阶段收口、负责人指定的里程碑与首次生产发布前。
 把 `change_control` 切到 `production` 的 Issue 合并之前，必须已有一次覆盖到它 change_base 的阶段审查。审查范围是上次阶段审查以来 `main` 的累计 diff；
 承载阶段审查的 Issue 的会话负责修复，审查方只读；记录写进承载 Issue 的 `## 交叉审查` 表，轮次写 `阶段-N`。
-触发点、范围、修复、承载与审查方的完整规则见[路由表「审查节奏」](skills/aisoft-platform/references/route-policy.md#审查节奏)，本册不复述。
-生产阶段（包括平台仓）的 complex 照旧按上一节逐票审查。
+触发点、范围、修复、承载与审查方的完整规则见[路由表「审查节奏」](skills/aisoft-platform/references/route-policy.md#审查节奏)，本册不复述，
+只补一条范围的执行细节：首次阶段审查从仓库首个提交开始时，范围包含该提交本身的初始树（按对空树的 diff 审），两个锚点仍写 40 位 SHA。
+生产阶段的 complex 照旧：平台仓按上一节逐票交叉审查；项目仓按路由，R3 按 P1 跑 `code-review`，R4 是 `human-merge`，不新增逐票审查。
 
 ### 治理表回写（平台仓）
 

@@ -95,7 +95,7 @@ updated: 2026-12-06
 10. **与 #460 对齐。** 开发阶段的 `roles.code_reviewer` 缺省为 `none`，由阶段审查覆盖；负责人明确要求逐票审时才绑定。#460 的九条校验不变：开发阶段 R2 的 review 是 `human-merge`，第 7 条本来就允许 `none`，所以不需要改 runtime 校验。`plan_reviewer`（方案审查）不在本票范围，照 #460 执行。
 11. **runtime 只改一处。** `review-candidate` 的候选包对 `implement` 入口或含 `code-review` 的路由固定列出 Standards、Spec 两轴。路由 `process` 为 `complex-development` 时改为空列表，其余不变，机械检查（祖先、净 diff、遗漏、身份）照旧。这样工具输出与「开发阶段每票不审」一致，不让会话照着候选包去跑审查。
 13. **保留的逐票审查加两条（负责人在确认点 1 选 B）。** 只管记入 verification `## 交叉审查` 表的代码审查轮次，即 `03` §7「交叉审核」与绑定了 `code_reviewer` 的逐票审查；方案审查（#460）与阶段审查（决策 7）各按自己的规则。第一条，第 3 轮仍 FAIL 时写者停下，把剩余发现、各轮结论与建议交负责人裁决：继续修复并复审、接受为非阻断并记为 residual，或改合同；裁决原话写进 verification，之后的轮次照常记录。第二条，PASS 之后只改本 Issue 映射 verification 与审查证据索引本票一行的提交，不再算一轮审查，由同一只读审查会话做记录核对：diff 只动这两份文件、记录与审查原输出一致、没有改写更早的结论。记录核对结论与它核对的最终 head 写进确认点 2 候选与 Issue 评论，不回写仓库。集成 `main` 之后的复审不在这一条里，照旧审。
-12. **治理文字在首张开始回执之前应用。** 路由表的字节摘要进开始回执，所以全部治理文字放在确认点 1 之后、首张票之前的治理步骤 G0 里独立应用，commit 后 STOP；全新会话接手后再做 runtime 与发布（plan「治理步骤 G0」）。负责人后来批准并入 #460 代码-1 的两条技能措辞 nit，由 T01 与 T02 之间的独立受控步骤 G1 应用（见「已确认的决定」第 5 条）；G1 不改路由表、plan 的语义内容与 `git_scope`，已有回执不受影响。
+12. **治理文字在首张开始回执之前应用。** 路由表的字节摘要进开始回执，所以全部治理文字放在确认点 1 之后、首张票之前的治理步骤 G0 里独立应用，commit 后 STOP；全新会话接手后再做 runtime 与发布（plan「治理步骤 G0」）。负责人后来批准并入 #460 代码-1 的两条技能措辞 nit，由 T01 与 T02 之间的独立受控步骤 G1 应用（见「已确认的决定」第 5 条）；G1 不改路由表、plan 的语义内容与 `git_scope`，已有回执不受影响。交叉审查代码-1 的 6 条发现由负责人裁决在 T02 进行中的独立受控步骤 G2 修复（见「已确认的决定」第 6 条），约束与 G1 相同，并且 T02 沿用原开始回执。
 
 ## 范围与非范围
 
@@ -104,20 +104,20 @@ updated: 2026-12-06
 | 文件 | 改动 |
 |---|---|
 | `skills/aisoft-platform/references/route-policy.md` | 新增「审查节奏」一节：两种审查的定义、三档表、阶段审查三件事、承载与记录、审查方、与角色绑定；「必用与禁用」的全局义务加一条开发阶段阶段审查，「禁用与限制」加一条开发阶段不执行实现技能自带的审查步骤；「默认入口」代码审查一行注明开发阶段改为阶段审查；#460 的「角色（可选）」注明开发阶段 `code_reviewer` 缺省 `none`；「审查节奏」写决策 13 的轮次上限与记录核对 |
-| `03-Issue-Spec-Plan与单闸门开发流程.md` | §1「开发阶段」的必行流程差异由三处改为四处，加「代码审查改为阶段审查」，「单向切换到生产」加阶段审查前置；§7「交叉审核」加决策 13 的轮次上限与记录核对；§7 在「交叉审核」之后新增「阶段审查（开发阶段）」小节，写触发点、范围、修复、记录，审查规则引用路由表；来历表加一行 |
-| `skills/aisoft-platform/references/execution-adapter.md` | 「Matt 候选与双轴审查」与「逐票与整批审查」写明开发阶段只保留 BASE、候选与遗漏检查，不做两轴审查与整批终审，审查由阶段审查覆盖 |
-| `skills/aisoft-platform/references/greenfield-planning.md` | §5 阶段结果核对加阶段审查；§7「当前阶段记录」模板加「阶段审查」一行 |
-| `skills/aisoft-platform/SKILL.md` | 「执行与审查适配」一句与「外部技能包边界」表的 task-done 一行注明开发阶段改为阶段审查；G1 把「会话本身的编排」里的「一 Issue 一会话」改为一个 Issue 会话只处理一个 Issue、写者可按合同交接 |
+| `03-Issue-Spec-Plan与单闸门开发流程.md` | §1「开发阶段」的必行流程差异由三处改为四处，加「代码审查改为阶段审查」，「单向切换到生产」加阶段审查前置；§7「交叉审核」加决策 13 的轮次上限与记录核对；§7 在「交叉审核」之后新增「阶段审查（开发阶段）」小节，写触发点、范围、修复、记录，审查规则引用路由表；来历表加一行；G2 在该小节补首次阶段审查包含首个提交的初始树，并把生产 complex 按仓库分写：平台仓逐票交叉审查，项目仓 R3 跑 `code-review`、R4 是 `human-merge` |
+| `skills/aisoft-platform/references/execution-adapter.md` | 「Matt 候选与双轴审查」与「逐票与整批审查」写明开发阶段只保留 BASE、候选与遗漏检查，不做两轴审查与整批终审，审查由阶段审查覆盖；G2 加例外：绑定了 `roles.code_reviewer` 的 Issue 仍在 `aisoft open-pr` 之前完成那次审查 |
+| `skills/aisoft-platform/references/greenfield-planning.md` | §5 阶段结果核对加阶段审查；§7「当前阶段记录」模板加「阶段审查」一行；G2 写明单 Issue 阶段的阶段审查不进它自己的 PR，合并后另行承载 |
+| `skills/aisoft-platform/SKILL.md` | 「执行与审查适配」一句与「外部技能包边界」表的 task-done 一行注明开发阶段改为阶段审查；G1 把「会话本身的编排」里的「一 Issue 一会话」改为一个 Issue 会话只处理一个 Issue、写者可按合同交接；G2 在「执行与审查适配」一句加绑定了 `roles.code_reviewer` 的 Issue 除外 |
 | `skills/aisoft-matt-workflow/SKILL.md` | Codex 执行 Txx 的步骤注明开发阶段跳过 Matt `implement` 的 `/code-review` 一步 |
-| `skills/issue-session-flow/SKILL.md` | 调度会话的阶段收口安排阶段审查；`confirm: 1` 一节注明开发阶段开 PR 前不做逐票代码审查；确认点 2 的「交叉审查」行带记录核对结论，「只在这些情况暂停」加交叉审查第 3 轮仍 FAIL；G1 把「派单」的「唯一的例外」改为两种例外，写明只读审查会话由当前写者或负责该 Issue 的会话开 |
+| `skills/issue-session-flow/SKILL.md` | 调度会话的阶段收口安排阶段审查；`confirm: 1` 一节注明开发阶段开 PR 前不做逐票代码审查；确认点 2 的「交叉审查」行带记录核对结论，「只在这些情况暂停」加交叉审查第 3 轮仍 FAIL；G1 把「派单」的「唯一的例外」改为两种例外，写明只读审查会话由当前写者或负责该 Issue 的会话开；G2 分开写启动时机：方案审查在确认点 1 之前开，代码审查与阶段审查按已批准合同开 |
 | `08-双工具共存与实施.md` | §5 技能映射表 `implement` 一行注明开发阶段不做两轴审查；来历表加一行 |
-| `GLOSSARY.md` | 新增「阶段审查」「审查节奏」「记录核对」三条，「交叉审核」一条补「生产阶段逐票」与第 3 轮交负责人 |
-| `docs/agents/issue-tracker.md`、`templates/docs/agents/issue-tracker.md` | Matt 候选两轴审查一句补开发阶段例外，两份保持同字节 |
+| `GLOSSARY.md` | 新增「阶段审查」「审查节奏」「记录核对」三条，「交叉审核」一条补「生产阶段逐票」与第 3 轮交负责人；G2 把「审查节奏」的生产 complex 按仓库分写 |
+| `docs/agents/issue-tracker.md`、`templates/docs/agents/issue-tracker.md` | Matt 候选两轴审查一句补开发阶段例外，两份保持同字节；G2 改为只跳过逐票审查与实现技能自带的审查，绑定了 `roles.code_reviewer` 的 Issue 仍在开 PR 前完成那次审查 |
 | `codex/runtime/aisoft_loop/review_candidate.py` | `review_axes` 在路由 `process` 为 `complex-development` 时为空列表 |
 | `codex/runtime/tests/test_review_candidate.py` | 开发阶段 complex 的候选包不列审查轴；生产 `implement` 入口仍列两轴；变异反证 |
-| `codex/runtime/tests/test_session_contract.py` | 钉住三档、阶段审查三件事、首次生产发布前的硬性前置、开发阶段不执行实现技能自带审查、生产 complex 与平台仓逐票审查不变（正向断言）、第 3 轮交负责人与记录核对，带变异反证 |
+| `codex/runtime/tests/test_session_contract.py` | 钉住三档、阶段审查三件事、首次生产发布前的硬性前置、开发阶段不执行实现技能自带审查、生产 complex 与平台仓逐票审查不变（正向断言）、第 3 轮交负责人与记录核对，带变异反证；G2 加钉代码-1 的 6 条：审查会话的启动时机、单 Issue 阶段、项目仓 R4 仍是 `human-merge`、绑定的审代码不被跳过、首次范围含首个提交、阻断发现的处置与记录不改写 |
 | `usage/bundle.json` | 按规则追加一个发布版本（#460 之后的下一个未占用版本，预计 1.27.0） |
-| `templates/docs/changes/_template/verification.md`、`codex/config/change-template-sync.json` | 模板开头的条件注释与「交叉审查」节说明加：承载阶段审查的 Issue 保留本节，轮次写 `阶段-N`，表下写范围两个锚点与覆盖的 Issue；改完刷新模板 digest |
+| `templates/docs/changes/_template/verification.md`、`codex/config/change-template-sync.json` | 模板开头的条件注释与「交叉审查」节说明加：承载阶段审查的 Issue 保留本节，轮次写 `阶段-N`，表下写范围两个锚点与覆盖的 Issue；G2 加首次以首个提交为起点锚时包含其初始树；改完刷新模板 digest |
 | `docs/governance/review-evidence-index.md` | 本票交叉审查一行（平台仓没有必做的阶段审查，说明不改） |
 | 本目录四份映射文档 | 合同与证据 |
 
@@ -234,6 +234,7 @@ updated: 2026-12-06
 3. 2026-12-06 负责人在本票线程回复「按你的推荐 B，本会话的复杂程度，我认为推理强度 xhigh 是可以接受的。」：批准合同，选 B，保留的逐票审查加第 3 轮交负责人与记录核对两条，写为决策 13 与 AC-10。
 4. 同一回复裁决推理强度：路由 effort 仍为 max，本票各会话按 xhigh 执行可以接受，写进 summary `override_reason`，路由卡不改。
 5. 2026-12-06 负责人在 #460 线程回复「两件需要我定的按你的建议。」，回应 #460 写者的建议：代码-1 的前两条技能措辞 nit 交 #462 顺带改，第 3 条 docstring 留给下一个动 `route_policy.py` 的批次。前两条是 `skills/issue-session-flow/SKILL.md` 的「唯一的例外」容易读成只有当前写者能开审查会话，以及 `skills/aisoft-platform/SKILL.md` 的「一 Issue 一会话」与换写者的表述不一致。治理文字已在 G0 冻结，二者由 T01 与 T02 之间的独立受控步骤 G1 应用；G1 同时补齐 G0 漏改、本 spec「要改的」已写明的两处：`aisoft-platform` 的 task-done 一行与 GLOSSARY「交叉审核」的「生产阶段逐票」。
+6. 2026-12-07 负责人在本票线程回复「A」，回应交叉审查代码-1 FAIL（6 条 P2）后给出的两个选项：在本票加独立受控步骤 G2 修完 6 条、路由表不动，之后重发 1.27.0、重跑全量单测、smoke 与判级读回，再交 Codex 第 2 轮。G2 不改路由表、plan 的语义内容、summary 与 `git_scope`，T01 完成记录与 T02 开始回执照旧有效；代码-1 第 3、5 条要求的澄清写在 `03` 与模板，不进路由表。
 
 ## 未决问题
 
