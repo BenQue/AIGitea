@@ -18162,7 +18162,7 @@
     {
       "version": "1.27.0",
       "released": "2026-12-07",
-      "bundle_digest": "sha256:e9052fe930179102725ef8bc4d8fd32045f32bb7640a5b014f6380600902e889",
+      "bundle_digest": "sha256:cbee667b90bad02440270a6d67ae159a70b71043aa4e3c8468ef59e5d2af7caf",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -18285,7 +18285,7 @@
         {
           "source": "skills/aisoft-platform/references/greenfield-planning.md",
           "mode": "skill",
-          "sha256": "0ced470207d224553e5787c3d0450a03478a1e339bdc624e27adc91a4a17a8bf"
+          "sha256": "3dc6fb5f2ef9efd3524c579f21aaf39844b2d1c7d1bef0368b0f1e0a4a18575f"
         },
         {
           "source": "skills/aisoft-platform/references/getting-started.md",
@@ -18805,7 +18805,7 @@
           "sha256": "6001c042af2ac739b830cba797733620dca88d03f8c5defcf8800ade8a158e16"
         }
       ],
-      "notes": "代码审查按风险分档：开发阶段改为阶段审查，生产 complex 与平台仓保持逐票交叉审查，保留的逐票审查第 3 轮仍 FAIL 交负责人并新增记录核对。",
+      "notes": "代码审查按风险分档：开发阶段改为阶段审查；生产阶段沿用既有路由，平台仓 complex 逐票交叉审查，项目仓 R3 按 P1 审查、R4 为 human-merge；保留的逐票审查第 3 轮仍 FAIL 交负责人并新增记录核对。",
       "compatibility": "minor"
     }
   ]
