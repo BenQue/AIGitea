@@ -48,6 +48,7 @@ updated: 2026-12-06
 | 交回（治理步骤 G2） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-07 在项目线程回复「A」：代码-1 的 6 条由本票新增的独立受控治理步骤 G2 修复，路由表不动；G2 之后重发 1.27.0、重跑全量单测、smoke 与判级读回，再交 Codex 第 2 轮。写者记录裁决后停写交回，T02 在 Ticket graph 保持 `in-progress`，未写完成记录，未运行 `prepare-ticket` |
 | 治理步骤 G2 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh` | 基于交回 head `b54e0d2abb0926bb8ce30f6189b9a80a3e6dd68d` | 完成，独立提交后 STOP，见「执行结果」G2 行；之后交还 `0d8ca000` 续做 T02（沿用原开始回执）、重发 1.27.0 与全量验证 |
 | 交还（G2 之后） | 交出方 `6505f88a-5c7c-4edf-88bc-d420bbb51172`（已停写）→ 接手方 Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 交出 head `9454886be791e414308245b4be535a8036b176d4`；`git show 9454886b` 重读 G2 diff，路由表、plan、summary 未动，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方；T02 沿用原开始回执，`prepare-ticket 462 T02 --resume` 读回一致，见「执行结果」 |
+| 实现 T02（G2 之后） | Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `55366dec3b2632addb962d600036fffdc829a77e`；同号重发提交 `41e6551934795c1b3a7bc29ab21282c837a391e5`；候选 head 为本行所在提交 | 进行中：1.27.0 同号重发与全量验证完成，Ticket graph 保持 `in-progress`，未写完成记录；交 Codex 第 2 轮 |
 
 ## 执行结果
 
@@ -122,6 +123,18 @@ updated: 2026-12-06
 | G2 后定向回归：`test_route_policy`、`test_contract`、`test_required_documents`、`test_review_candidate`、`test_ticket_execution`、`test_matt_install`、`test_host_access`、`test_session_contract` | PASS | 各模块 `OK` |
 | G2 后 `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | 预期失败 | 6 个成员与已发的 1.27.0 不一致（两份技能、`execution-adapter`、`greenfield-planning`、tracker 模板、verification 模板）；1.27.0 未进 `origin/main`，由写者在 T02 里按同号重发；全量单测与 smoke 也在重发之后重跑 |
 | G2 交还读回：核对 branch、HEAD、工作树后 `AISOFT_SESSION_ID=0d8ca000-ca73-494f-9a93-64fc1b0a4406 codex/tools/aisoft claim-worktree --takeover --branch change/462-review-cadence --worktree /private/tmp/issue-462-review-cadence`，再 `prepare-ticket 462 T02 --provider claude --repo . --resume` | PASS，退出 0 | `change/462-review-cadence`、`9454886be791e414308245b4be535a8036b176d4`、`git status --short` 无输出，0 个 merge；`route-policy.md` SHA256 `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`，`b54e0d2a..9454886b` 对路由表、plan、summary 的 diff 为空，spec `git_scope` 逐行相同；读回 `"result": "taken-over"`，`"session": "0d8ca000-ca73-494f-9a93-64fc1b0a4406"`，`"last_push_head": null`；`--resume` 退出 0，`ticket_base` 仍为 `55366dec3b2632addb962d600036fffdc829a77e`，T01、T02 回执与围栏 `start` 逐项相同 |
+| broker `git.fetch.main`（G2 后重发前） | PASS | `"status": "PASS"`；`origin/main` = `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`，仍是 change_base；`origin/main` 上最新发布仍为 `1.26.0`（35 条），1.27.0 从未进 `origin/main` |
+| 同号重发：`git show 3a4e95d6e261b9ba84436e737adb1672fbe1ad2a:usage/bundle.json > usage/bundle.json` 后 `bash codex/tools/usage-bundle.sh --release 1.27.0 --today 2026-12-07 --compatibility minor --notes <同一句>` | PASS，退出 0 | `RELEASED 1.27.0 sha256:e9052fe930179102725ef8bc4d8fd32045f32bb7640a5b014f6380600902e889`；提交 `41e6551934795c1b3a7bc29ab21282c837a391e5`。与首发 1.27.0 相比只变 `bundle_digest`、`released` 与 G2 改过的 6 个成员（两份技能、`execution-adapter`、`greenfield-planning`、tracker 模板、verification 模板）；summary 记重发日期 |
+| `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main`（重发后） | PASS，退出 0 | `VERIFIED 1.27.0 sha256:e9052fe9…e889`；与 `origin/main` 比对，原 35 条发布逐字节相同，只多 1.27.0；97 个成员集合不变，相对 1.26.0 摘要变化的 9 个成员全在 `git_scope` 内 |
+| `cmp docs/agents/issue-tracker.md templates/docs/agents/issue-tracker.md`（重发后） | PASS，退出 0 | 无输出 |
+| `bash codex/tools/change-template-sync.sh --verify-digest`（重发后） | PASS，退出 0 | `digest: pinned sha256:2bd50c5da9270136ab07928d8534a2ff234b5689f2694eb4ed0c367a487b110b` |
+| `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -v`（head `41e65519`） | PASS，退出 0 | `Ran 877 tests in 223.311s`，`OK`，无 skip（比首次多 G2 新增的 4 项）；工作树前后干净 |
+| `bash codex/tests/smoke.sh`（head `41e6551934795c1b3a7bc29ab21282c837a391e5`，后台运行，期间未改 worktree） | PASS，退出 0 | 耗时 3282 秒（本机 load average 约 17，另有会话并行，比首次 1142 秒慢）；内含 `Ran 877 tests`，`OK`，`PASS: project-leak`，末行 `Codex platform static smoke checks passed.`；日志无 FAIL、GAP、ERROR 行；结束时 HEAD 未变、`git status --short` 为空 |
+| `codex/tools/aisoft classify --verify 462`（G2 后） | PASS，退出 0 | `"result": "projected"`，`platform` / `complex`；标签已在首次 `--apply` 投影，未再写 |
+| `codex/tools/aisoft resolve-route 462 --provider claude`（G2 后） | PASS，退出 0 | `["R3"]`、D4，`differences` `{}`，`change_control` `production`，`policy_sha256` `e589e3f4…b9ae` |
+| `git diff --check 3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`（G2 后） | PASS，退出 0 | 无输出 |
+| change_base..HEAD 提交路径对照 spec `git_scope`（G2 后，`core.quotePath=false`） | PASS | 17 个提交、0 个 merge；21 个文件全部在 `git_scope` 内；`docs/governance/review-evidence-index.md` 尚未改，按计划在交叉审查 PASS 后的记录提交里追加 |
+| #460 断言未改（G2 后）：`git diff 3a4e95d6..HEAD` 对 `test_route_policy.py`、`test_contract.py`、`route_policy.py`、`contract.py` | PASS | diff 为空；`test_session_contract.py` 与 `test_review_candidate.py` 相对 change_base 的删除行均为 0 |
 
 ## Acceptance criteria 结果
 
@@ -133,8 +146,8 @@ updated: 2026-12-06
 | AC-4 | 部分 | G0 正向钉子（生产 complex 与平台仓逐票审查不变）；T02 全量单测与 smoke 通过；交叉审查核对 `03` §7、review 列、P1、S1 未改待做 |
 | AC-5 | 部分 | G0 钉子测试（`阶段-N`、锚点、阶段记录模板与 verification 模板）与 digest 校验；交叉审查待做 |
 | AC-6 | PASS | T01 定向单测 19 项通过，覆盖开发阶段 `implement` 入口、生产 `implement` 入口与开发阶段含 `code-review` 的路由三种情况，开发阶段 `validate_reviews` 只接受空审查列表；反向证明只红在两条开发阶段用例；机械检查（遗漏拒绝）在开发阶段照常 |
-| AC-7 | 部分 | G0 钉子测试（开发阶段 `code_reviewer` 缺省 `none`）；T02 全量单测 873 项通过，#460 的 `test_route_policy.py`、`test_contract.py` 与 `route_policy.py`、`contract.py` 自 change_base 无 diff；交叉审查待做 |
-| AC-8 | PASS | 追加 `1.27.0`，`usage-bundle.sh --verify --baseline-ref origin/main` 通过，原 35 条发布不变；全量单测 873 项与 `bash codex/tests/smoke.sh` 在 `bbda3bf8` 上退出 0；两份 issue-tracker `cmp` 无输出 |
+| AC-7 | 部分 | G0 钉子测试（开发阶段 `code_reviewer` 缺省 `none`）；T02 全量单测 873 项通过，#460 的 `test_route_policy.py`、`test_contract.py` 与 `route_policy.py`、`contract.py` 自 change_base 无 diff；交叉审查待做；G2 后全量单测 877 项通过，#460 文件仍无 diff |
+| AC-8 | PASS | 追加 `1.27.0`，`usage-bundle.sh --verify --baseline-ref origin/main` 通过，原 35 条发布不变；全量单测 873 项与 `bash codex/tests/smoke.sh` 在 `bbda3bf8` 上退出 0；两份 issue-tracker `cmp` 无输出。G2 后同号重发 1.27.0（`e9052fe9…`），`--verify` 通过、原 35 条不变；全量单测 877 项与 smoke 在 `41e65519` 上退出 0；`cmp` 无输出 |
 | AC-9 | 部分 | G0 独立提交后 STOP，交接读回 `taken-over`；首张开始回执（T01，`a4a962f4`）在 G0 之后；G1 前后各一次交接均读回；`classify --verify 462` 读回 `projected`；推送与 PR 为 NOT RUN；交叉审查表与审查证据索引一行待做 |
 | AC-10 | 部分 | G0 钉子测试与变异反证（第 3 轮交负责人、记录核对、集成后照旧复审），G1 补 GLOSSARY「交叉审核」并加钉子；T02 全量单测与 smoke 通过；交叉审查核对措辞一致待做 |
 
@@ -337,32 +350,32 @@ updated: 2026-12-06
         {
           "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main",
           "result": "PASS",
-          "evidence": "VERIFIED 1.27.0 sha256:314afe3b2a58224476c3f0355621643b486f3a79a7c0f9647c82fbe83f0191f7，退出 0。与 origin/main（3a4e95d6）比对，原 35 条发布逐字节相同，只多 1.27.0；97 个成员集合不变，9 个成员摘要变化且都在 git_scope 内。"
+          "evidence": "G2 后同号重发（41e65519）：VERIFIED 1.27.0 sha256:e9052fe930179102725ef8bc4d8fd32045f32bb7640a5b014f6380600902e889，退出 0；与 origin/main（3a4e95d6）比对原 35 条发布逐字节相同，只多 1.27.0，97 个成员集合不变。首发（bbda3bf8）时同命令为 VERIFIED 1.27.0 sha256:314afe3b…91f7。"
         },
         {
           "command": "cmp docs/agents/issue-tracker.md templates/docs/agents/issue-tracker.md",
           "result": "PASS",
-          "evidence": "无输出，退出 0。"
+          "evidence": "G2 后无输出，退出 0（首发时同样无输出）。"
         },
         {
           "command": "bash codex/tools/change-template-sync.sh --verify-digest",
           "result": "PASS",
-          "evidence": "digest: pinned sha256:9ae7731956ced36f1b59253f3c875bc11d5896dc821b935dbf6f416b444ced4b，退出 0。"
+          "evidence": "G2 后 digest: pinned sha256:2bd50c5da9270136ab07928d8534a2ff234b5689f2694eb4ed0c367a487b110b，退出 0。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -v",
           "result": "PASS",
-          "evidence": "发布后在 bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3 上 Ran 873 tests in 557.447s，OK，无 skip，退出 0。"
+          "evidence": "G2 后在 41e6551934795c1b3a7bc29ab21282c837a391e5 上 Ran 877 tests in 223.311s，OK，无 skip，退出 0（首发时在 bbda3bf8 上 873 项 OK）。"
         },
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "在 bbda3bf8e46aafc17dd9098b6fc6ae6f3bfb83e3 上退出 0，耗时 1142 秒；内含 Ran 873 tests OK、PASS: project-leak，末行 Codex platform static smoke checks passed.；运行期间未改 worktree。"
+          "evidence": "G2 后在 41e6551934795c1b3a7bc29ab21282c837a391e5 上退出 0，耗时 3282 秒；内含 Ran 877 tests OK、PASS: project-leak，末行 Codex platform static smoke checks passed.；运行期间未改 worktree（首发时在 bbda3bf8 上退出 0）。"
         },
         {
           "command": "codex/tools/aisoft classify --verify 462",
           "result": "PASS",
-          "evidence": "classify 462 计划 platform/complex 后 --apply 返回 applied true、result updated；--verify 读回 result projected，change_type platform，complexity complex，退出 0。"
+          "evidence": "首次 --apply 返回 applied true、result updated；G2 后 --verify 读回 result projected，change_type platform，complexity complex，退出 0。"
         }
       ]
     }
