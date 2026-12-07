@@ -47,6 +47,7 @@ updated: 2026-12-06
 | 交叉审查 代码-1 | Codex 只读会话（Herdr 空间「#462 交叉审查 · Codex 6.2 xhigh」终端 `t16f`，codex-cli 0.166.0，启动参数 `-s read-only -a never`；由交出方 `6505f88a` 开启，原样输出交写者记录） | codex | `gpt-6.2-astra` / `xhigh`（rollout `turn_context` 读回） | `3a4e95d6e261b9ba84436e737adb1672fbe1ad2a`..`e5c5c9b717de3e0c22a85fbd1e9e18a536d128fd` | FAIL，6 条 P2，见「交叉审查」表；待负责人裁决 |
 | 交回（治理步骤 G2） | 交出方 `0d8ca000-ca73-494f-9a93-64fc1b0a4406` → 接手方 `6505f88a-5c7c-4edf-88bc-d420bbb51172` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-07 在项目线程回复「A」：代码-1 的 6 条由本票新增的独立受控治理步骤 G2 修复，路由表不动；G2 之后重发 1.27.0、重跑全量单测、smoke 与判级读回，再交 Codex 第 2 轮。写者记录裁决后停写交回，T02 在 Ticket graph 保持 `in-progress`，未写完成记录，未运行 `prepare-ticket` |
 | 治理步骤 G2 | Claude Code `6505f88a-5c7c-4edf-88bc-d420bbb51172`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh` | 基于交回 head `b54e0d2abb0926bb8ce30f6189b9a80a3e6dd68d` | 完成，独立提交后 STOP，见「执行结果」G2 行；之后交还 `0d8ca000` 续做 T02（沿用原开始回执）、重发 1.27.0 与全量验证 |
+| 交还（G2 之后） | 交出方 `6505f88a-5c7c-4edf-88bc-d420bbb51172`（已停写）→ 接手方 Claude Code `0d8ca000-ca73-494f-9a93-64fc1b0a4406` | claude | `claude-opus-5-5` / `xhigh`（同上） | 交出 head `9454886be791e414308245b4be535a8036b176d4`；`git show 9454886b` 重读 G2 diff，路由表、plan、summary 未动，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方；T02 沿用原开始回执，`prepare-ticket 462 T02 --resume` 读回一致，见「执行结果」 |
 
 ## 执行结果
 
@@ -120,6 +121,7 @@ updated: 2026-12-06
 | G2 后 `cmp` 两份 issue-tracker、`git diff --check`、`check-project-leak.py`、`resolve-route 462 --provider claude`、`check-change-documents --repo .` | PASS，退出 0 | 无输出；无输出；退出 0；`["R3"]`、`differences` `{}`、D4；`changes=213 pass=2 gap=0` |
 | G2 后定向回归：`test_route_policy`、`test_contract`、`test_required_documents`、`test_review_candidate`、`test_ticket_execution`、`test_matt_install`、`test_host_access`、`test_session_contract` | PASS | 各模块 `OK` |
 | G2 后 `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | 预期失败 | 6 个成员与已发的 1.27.0 不一致（两份技能、`execution-adapter`、`greenfield-planning`、tracker 模板、verification 模板）；1.27.0 未进 `origin/main`，由写者在 T02 里按同号重发；全量单测与 smoke 也在重发之后重跑 |
+| G2 交还读回：核对 branch、HEAD、工作树后 `AISOFT_SESSION_ID=0d8ca000-ca73-494f-9a93-64fc1b0a4406 codex/tools/aisoft claim-worktree --takeover --branch change/462-review-cadence --worktree /private/tmp/issue-462-review-cadence`，再 `prepare-ticket 462 T02 --provider claude --repo . --resume` | PASS，退出 0 | `change/462-review-cadence`、`9454886be791e414308245b4be535a8036b176d4`、`git status --short` 无输出，0 个 merge；`route-policy.md` SHA256 `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`，`b54e0d2a..9454886b` 对路由表、plan、summary 的 diff 为空，spec `git_scope` 逐行相同；读回 `"result": "taken-over"`，`"session": "0d8ca000-ca73-494f-9a93-64fc1b0a4406"`，`"last_push_head": null`；`--resume` 退出 0，`ticket_base` 仍为 `55366dec3b2632addb962d600036fffdc829a77e`，T01、T02 回执与围栏 `start` 逐项相同 |
 
 ## Acceptance criteria 结果
 
