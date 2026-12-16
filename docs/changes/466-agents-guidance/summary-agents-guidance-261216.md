@@ -39,7 +39,7 @@ route:
   review: cross-provider
   confirm: 2
 depends_on: []
-status: spec-review
+status: approved
 pr_url:
 branch: change/466-agents-guidance
 created: 2026-12-16
