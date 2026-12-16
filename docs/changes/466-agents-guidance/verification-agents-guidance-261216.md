@@ -115,6 +115,19 @@ updated: 2026-12-16
 
 **未执行与回滚**。此处止于源码和本地夹具。实际项目采用、全局安装、凭据和保护规则变更、部署均未执行。未推送或开 PR，required CI 和人工合并尚未发生。无数据迁移。合并前可停止交付，合并后若需回滚须另行受控恢复原文并追加恢复版本，保留已发布历史，由各项目自行采用。
 
+### PR 阶段的 CI 证据（2026-12-16）
+
+上段保留提交 PR 前的验证边界。确认点 2 后已创建唯一 PR #467，并在映射摘要回填 `status` 和 `pr_url`。两次推送的 `pushed_head` 均与各自预检的本地提交一致。两轮合并预览的 main 均为本票 `change_base`。
+
+| 检查 | 实测结果 |
+|---|---|
+| [首推 3135 / 3577](http://gitea-ci.orb.local:3000/admin/aisoft-platform/actions/runs/3135/jobs/3577) | PASS，6 步通过，含完整 smoke 与 Linux helper。耗时 1836 秒。 |
+| [回填 3136 / 3578](http://gitea-ci.orb.local:3000/admin/aisoft-platform/actions/runs/3136/jobs/3578) | FAIL，`8f0a636d6090742a0c07d3fa7f546667d4bee497`。smoke 在 mark-completed 通过后，apply-classification 报临时 `repo` 的 Git remote 无法匹配临时清单，步骤退出 4。Linux helper 跳过。 |
+
+**本地对照**。在回填提交单跑 `LC_ALL=C bash codex/tests/test-apply-classification-labels.sh` 通过。对首推和回填两份 `git archive` 各运行同一脚本。每份先正常运行，随后分别模拟两种异常，撤销模拟后再按原样运行。四次正常运行均通过。负例只在临时夹具的 `Merge pull request 601` 阶段改变 Git 查询结果，分别让 `git remote` 读取失败、让 `remote get-url` 返回未登记的测试地址。两份归档的两种负例均复现同一错误和退出码 4。测试文件、判级工具及项目解析脚本与整批基线相同。
+
+**结论与边界**。日志不能区分上述两种成因，正常运行未复现。该用例使用临时仓库、清单和模拟 broker，不读取本票摘要。保留失败记录，不改测试、CI、治理正文或发布包。合并仍须以最新提交的受保护检查为准。
+
 ## 固定候选与双轴审查
 
 - 本地 `4021b6f85b246b8b18d8c15a92a9cbd889a2c4d8` 仅提交发布包。补录 plan 进度和验证后固定受审 HEAD `f0db41cf846ae772dc0a9a389ab42661a2063405`。执行围栏内 T01.checks 首项在提交前先检查当时的 HEAD（到发布记录）和工作区，以下是提交后对固定候选的再次核查。
