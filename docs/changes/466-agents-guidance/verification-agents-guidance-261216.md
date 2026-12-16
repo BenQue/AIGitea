@@ -23,9 +23,9 @@ updated: 2026-12-16
 ## 基线与范围
 
 - broker `git.fetch.main` 后 `origin/main` 为 `e8db3f706bddff3abbacf7d7d648795b52c534e9`。分支 `change/466-agents-guidance`，唯一写者 Codex。
-- 基线两份指令分别为 5103 和 5090 字节。候选全文只存于 spec。方案审核不替代实施、CI 或最终交叉审查。
+- 基线两份指令分别为 5103 和 5090 字节。批准稿以映射 spec 的两段原文为准。方案审核不替代实施、CI 或最终交叉审查。
 
-## 执行结果
+## 方案阶段预检（确认点 1 前）
 
 | 检查 | 结论 | 证据 |
 |---|---|---|
@@ -38,9 +38,80 @@ updated: 2026-12-16
 | 治理步骤、新版本构建与隔离采用、全量测试、代码审查 | NOT RUN | 等待确认 |
 | 已安装、项目采用、线上环境 | NOT RUN | 不在本票范围 |
 
+## 批准与 G0 交接
+
+- 2026-12-16 负责人在来源会话 `01a27eec-21d5-7772-9162-470a9bc49400` 确认「同意，按第二轮审核通过的方案开始实施 #466。」此前 Issue 评论 25020 和本文方案预检描述的是批准前状态。未授权推送、开 PR、合并、安装、真实项目采用或部署。
+- **原写者交接记录**。经 broker 取回 main 为上述基线，Issue open。核实 owner、HEAD、工作树和批准稿，`resolve-route 466 --provider codex` 命中 R3/D4、无差异，`classify 466` 文档预检 OK，`check-change-documents` 检查 214 项、gap=0。在方案证据提交 `a5d091b176932e6dd4feb7e681f6dd5fb6964a02` 后，`6cb95afa518baf693020ab1b7320685e79a0f7c8` 仅将 summary.status 改为 approved。broker `gitea.issue.labels.set --number 466 --lifecycle approved` 后 `gitea.issue.read` 读回 approved、complexity/complex、type/platform。未绕过接口补写 Matt 标签。
+- **原写者 G0**。从 `git show 4a55caf237b22ac37dbc002ea9cd355e84d93133:docs/changes/466-agents-guidance/spec-agents-guidance-261216.md` 提取两个 markdown 围栏，保留末尾 LF。仅写两份指令，`git diff --check`（含从整批基线检查）、`wc -c`、`shasum -a 256`、Python 字节比较、26 项文字、8 个标题、引用、指针双向还原、六情景静态核对、T01 与 AC 解析和三端 18 组路由检查均通过。起初临时断言只比较 sha256，查 `released_member` 后改为同时核对 pointer_sha256，复验一致。未改测试。
+- **原写者反例与 STOP**。`bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` 改前 VERIFIED 1.27.0，写入后退出 1，只报项目模板不匹配。提交 `861244af0e9693b3bce5d9ed5f3e3bbeb40638e6` 后核对仅两文件、工作树干净并停写，未开始 T01。
+- **接手方实核**。新 Codex 会话 `01a27f16-93a2-70f0-9b59-4c281238b3f4`，本轮 `turn_context` 读回 `gpt-6.3-astra` / `max`。重读生效指令、README、03/04/06/08 相关章节、三项平台技能、执行适配、映射文档和 G0 diff。核实原 owner、exact 工作树和分支、G0 HEAD、干净状态及原审批提交，确认 R2 至交接 spec、plan 均未变。执行 `AISOFT_SESSION_ID="$CODEX_THREAD_ID" codex/tools/aisoft claim-worktree --branch change/466-agents-guidance --worktree "$PWD" --takeover` 返回 taken-over，owner 文件读回本会话。broker 再取 main 未变，Issue open、approved，无前置。
+- **T01 启动**。本机三个平台技能与对应源码一致。Matt `~/.agents/vendor/mattpocock/current` 的 manifest 与源码相同，`aisoft_loop.matt_snapshot verify` 通过（37 个技能，v1.3.1，`24fe0ef7737efae15c87225755e9f6f5965e4888`）。按 manifest 读取 `skills/engineering/implement/SKILL.md` 执行 `$implement #466 T01`。用 `resolve-documents 466`、`resolve-route 466 --provider codex` 读回四份映射及 R3/D4，无 differences。`prepare-ticket 466 T01 --provider codex` 返回 prepared。下方唯一围栏保留整批基线和回执原值，回执文件 SHA256 为 `87112665a8ab9dd0b4c91225cb17e41a16fad5c10c4411e6ad8256abb59bcbe0`。只改 plan 图中 Status 和执行证据区，`prepare-ticket 466 T01 --provider codex --resume` 再验通过，语义摘要不变。
+
+## T01 复验（接手方，source / local）
+
+### 指令原文与流程
+
+再次用 `git show` 提取方案-2 的 spec，比较工作树、G0 Git 对象和围栏字节。两端 `CLAUDE.md` 均保留 `@AGENTS.md`。按原 smoke 片段核对 26 项文字与 8 个二级标题，分册、路由表、ADR、README §5 和三个初始化模板可达。
+
+| 对象 | 基线 → 现值（字节） | 现值 SHA256 |
+|---|---|---|
+| AGENTS.md | 5103 → 3731，低于 5120 | `440bedc732660cea22c385d7abc28cf9f4c111bdfbb4aa65995e74f299ad4cf9` |
+| templates/project/AGENTS.md | 5090 → 4334 | `62d1598f95bbc5acbc83523792b8c4e690ab5a26504a6158e676308d5504bca5` |
+| extract_pointer 两节 | 2756 → 2000，replace_pointer 双向还原全文 | `1ec6ccc871015b19645c5f58943f473711bb65bc9edef2c943734752e3a2052c` |
+
+按 spec 六行逐项对照 03 §1/2/7/8、使用合同 §2、路由表、执行适配。用现有 `resolve_route` 在 Codex、Claude、Cursor 下各试两个阶段的 small、普通 complex、高风险 complex、证据不足，共 24 组。以下为合同静态对照和路由函数检查，未测模型成功率或 token 用量。
+
+| 输入 | 复核结果 |
+|---|---|
+| 只读、证据不足 | 只读不启动。证据不足各端停在 R1 awaiting-triage。 |
+| 局部恢复 | R5/D5，简版 spec、无 plan，批准后直接实现，保留 targeted 验证。 |
+| 平台治理 | 本票 R3/D4，完整版、plan、两次确认、G0 后换写者与跨提供者审查。另以 small 请求分别加本票三个风险标记，逐个强制回到 R3/D4。 |
+| 开发阶段 complex | 普通为 R2/D3 简版，高风险为 R2/D2 完整版，均有 plan、一次确认、full 验证。保留 projected、已绑定的审查与阶段审查要求。 |
+| 失败与升级 | 两个不同普通原因自行排查。同根因连续三次交人，冲突、扩围、安全决策和验证不可靠等条件独立触发。 |
+| 已批准、绿 CI、已合并 | 保留人合并、部署另授权、凭据和分支保护、回滚要求。 |
+
+### 版本与隔离采用
+
+- 在交接 HEAD 上重跑 `--verify --baseline-ref origin/main`，退出 1，仅 `templates/project/AGENTS.md` 与 1.27.0 不符。用 `bash codex/tools/usage-bundle.sh --release 1.27.1 --today 2026-12-16 --compatibility patch --notes '精简项目常驻指针，保留原有路由和确认点'` 追加后同命令通过。旧摘要 `sha256:cbee667b90bad02440270a6d67ae159a70b71043aa4e3c8468ef59e5d2af7caf`，新摘要 `sha256:267ed712b3d0767721b2690023e87cc367065a2f4db2097032a4c1d29c142a2e`。
+- `usage/bundle.json` 增 649 行、删 0 行。前 36 条发布记录和 97 项成员定义逐项相同，顶层其余值不变。逐个对比相邻两版，唯一变化成员是上述模板，仅 sha256 与 pointer_sha256 两字段变化，均从文件和实际导出重算。两包各导出 393 个文件，只有 AGENTS.md、lock、内嵌发布历史和 provenance.json 改变。提交前导出的新包来源为 G0。提交 1.27.1 后在空目录重做整个导出、采用与负例，结果一致，新包 source_sha 为发布记录提交。旧包从归档导出，不含 Git 元数据，source_sha 为 unknown。
+- 所有采用仅限临时目录。将整批基线归档解开，以旧包 `project/` 作本地 Git 仓库，加自定义标题、前缀和项目事实并提交，保留旧锁，无 remote。按状态行核对结果。采用时只替换两节，338 字节前缀与 2049 字节尾部逐字节保留，另更新三份版本元数据。
+
+| 夹具 | platform-pin | tool-provenance | pointer-sections | change-templates |
+|---|---|---|---|---|
+| 新平台核旧 pin | PASS 1.27.0，另有 patch NOTE | PASS | PASS 1.27.0 | PASS |
+| 1.27.1 采用后 | PASS | PASS | PASS 1.27.1 | PASS |
+| 采用后篡改指针 | PASS | PASS | GAP | PASS |
+| 完整旧包去锁 | GAP | GAP | GAP | PASS |
+| 新版工具、旧指针去锁 | GAP | PASS | GAP | PASS |
+
+首次临时断言把无锁预期的两项 GAP 当作全部。检查 `project_status` 和 `tool_provenance` 后确认，无锁会按最新版检查，完整旧包的内嵌发布历史与来源版本也落后。另用新版工具只换回旧指针并去锁，得到相应两项 GAP。两次均逐行核对，未改检查器或测试。
+
+## 执行结果
+
+单测与 smoke 在提交前的 1.27.1 内容上运行，随后按提交核对包、文档和范围。本地环境为 macOS，Python 3.14.4，测试采用 `LC_ALL=C`。发布记录提交 `4021b6f85b246b8b18d8c15a92a9cbd889a2c4d8`，验证与审查提交不改发布成员。包命令均从 `bash codex/tools/usage-bundle.sh` 调用，T01.checks 保存计划命令与证据对应关系。
+
+| 检查 | 结论 | 证据 |
+|---|---|---|
+| 专项 | PASS | `bash codex/tests/test-usage-bundle.sh` 覆盖历史不可变、指针漂移和三端导出等。`bash codex/tests/test-project-check.sh` 70 例通过。 |
+| 全量 runtime | PASS | 首次沙箱中 877 项有 18 个错误，全部为 127.0.0.1 测试夹具 bind 被拒。获执行许可后按原命令完整重跑，877 项全部 OK（240.356 s），退出 0。 |
+| 完整 smoke | PASS | 首次外层沙箱禁止 test-aisoft-entry 的 sandbox-exec，预期 64 实得 71，套件退出 1。获执行许可后保留测试自身隔离完整重跑，退出 0，内含 877 项 OK（226.443 s），末行 Codex platform static smoke checks passed。 |
+| 判级与文档 | PASS | `codex/tools/aisoft classify 466` 文档预检 OK。`classify --apply 466` 经登记 broker 投影，返回 no-op。`classify --verify 466` 读回 projected，type/platform、complexity/complex。`check-change-documents` 检查 214 项、gap=0。 |
+| 范围 | PASS | 从整批基线核对每笔提交和工作树。spec、两份 G0 指令在 T01 未修改，未改技能、runtime、测试或 CI。本票无路线图和现场 E2E 行，按 03 §7 仅在审查通过后新增本票审查索引。 |
+
+临时校验脚本曾把 Matt 目录摘要误作单文件摘要，改用平台自带快照校验器通过。另一次读取 shell 跟踪文本时遇到编码错误，以原始字节重读相同检查通过。Python 3.14 对既有 `test_host_access_complete_reads.py:215` 报转义 SyntaxWarning，未修改测试。
+
 ## Acceptance criteria 结果
 
-AC-1 至 AC-6 的交付验收尚未执行。
+| AC | 结论 | 证据 |
+|---|---|---|
+| AC-1 | PASS | 与批准稿逐字节一致，字节预算、标题、文字与入口检查见上表 |
+| AC-2 | PASS | 六情景、24 组路由、3 组强制判级反例和原判级、路由、会话测试通过 |
+| AC-3 | PASS | 模板双向还原、采用前后前缀与尾部、旧 pin、篡改和无锁逐行核验 |
+| AC-4 | PASS | G0 反例、追加一个 patch、历史和成员对照、新旧包导出与验证 |
+| AC-5 | 本地验证通过 | 独立 G0 与交接，定向、全量、反例、文档及判级结果见上。固定提交后的遗漏与范围检查随审查归档 |
+| AC-6 | 待审查实际候选 | 两轮方案审查已完成，实际候选另审。记录核对结论及最终 head 按 03 §7 只写 Issue 和确认点 2 候选 |
+
+**未执行与回滚**。此处止于源码和本地夹具。实际项目采用、全局安装、凭据和保护规则变更、部署均未执行。未推送或开 PR，required CI 和人工合并尚未发生。无数据迁移。合并前可停止交付，合并后若需回滚须另行受控恢复原文并追加恢复版本，保留已发布历史，由各项目自行采用。
 
 ## 交叉审查
 
@@ -62,11 +133,157 @@ AC-1 至 AC-6 的交付验收尚未执行。
 
 ## 执行证据
 
-确认点 1 之前仅固定整批起点。尚无开始回执，不代表已经执行。后续票据记在同一围栏。
+确认点 1 之前固定整批起点。T01 的 start 为接手后 `prepare-ticket` 生成的原始回执，起始三类工作树状态均为空。
 
 ```aisoft-execution
 {
   "change_base": "e8db3f706bddff3abbacf7d7d648795b52c534e9",
-  "tickets": {}
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 466,
+          "branch": "change/466-agents-guidance",
+          "owner": "01a27f16-93a2-70f0-9b59-4c281238b3f4",
+          "worktree": "/Users/benque/.codex/worktrees/aisoft-466/issue-466-agents-guidance",
+          "provider": "codex",
+          "plan_path": "docs/changes/466-agents-guidance/plan-agents-guidance-261216.md",
+          "semantic_hash": "eaaf8b5187c383c938a5d6f4233db28cacd5116a174c9c93c8e6ea7c13d8d8f7"
+        },
+        "ticket": "T01",
+        "ticket_base": "861244af0e9693b3bce5d9ed5f3e3bbeb40638e6",
+        "raw_plan_sha256": "b39b8a01abfda2c97ded41c16f0c06683e88730133047308a89474a78c1ba18e",
+        "scope": [
+          "docs/changes/466-agents-guidance/summary-agents-guidance-261216.md",
+          "docs/changes/466-agents-guidance/spec-agents-guidance-261216.md",
+          "docs/changes/466-agents-guidance/plan-agents-guidance-261216.md",
+          "docs/changes/466-agents-guidance/verification-agents-guidance-261216.md",
+          "AGENTS.md",
+          "templates/project/AGENTS.md",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/466/issue-466-a1b1cf55c97169f3-eaaf8b5187c383c9.md",
+        "scratch": ".superpowers/sdd/issue-466-a1b1cf55c97169f3-eaaf8b5187c383c9",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "checks": [
+        {
+          "command": "git diff --name-only e8db3f706bddff3abbacf7d7d648795b52c534e9 HEAD",
+          "result": "PASS",
+          "evidence": "整批从 e8db3f70 核对到受审提交，另查未暂存、暂存、未跟踪与忽略项"
+        },
+        {
+          "command": "git diff --check e8db3f706bddff3abbacf7d7d648795b52c534e9",
+          "result": "PASS",
+          "evidence": "整批无空白错误"
+        },
+        {
+          "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main",
+          "result": "PASS",
+          "evidence": "VERIFIED 1.27.1，摘要见版本与隔离采用"
+        },
+        {
+          "command": "bash codex/tools/usage-bundle.sh --build <空目录>",
+          "result": "PASS",
+          "evidence": "新包 393 文件，AGENTS.md 全文与模板一致"
+        },
+        {
+          "command": "bash codex/tests/test-usage-bundle.sh",
+          "result": "PASS",
+          "evidence": "发布包和三端导出用例通过"
+        },
+        {
+          "command": "bash codex/tests/test-project-check.sh",
+          "result": "PASS",
+          "evidence": "70 cases"
+        },
+        {
+          "command": "git archive <change_base>",
+          "result": "PASS",
+          "evidence": "将固定的 e8db3f706bddff3abbacf7d7d648795b52c534e9 解到独立空目录"
+        },
+        {
+          "command": "bash codex/tools/usage-bundle.sh --platform-root <基线目录> --build <旧包空目录>",
+          "result": "PASS",
+          "evidence": "BUILT 1.27.0，旧包模板 cmp 一致"
+        },
+        {
+          "command": "--project-status",
+          "result": "PASS",
+          "evidence": "1.27.0 旧锁和旧指针均通过，另有 patch NOTE"
+        },
+        {
+          "command": "bash codex/tools/usage-bundle.sh --adopt <干净临时项目>",
+          "result": "PASS",
+          "evidence": "ADOPTED 1.27.1，4 个路径有变化，前后自定义字节保留"
+        },
+        {
+          "command": "--project-status <临时项目>",
+          "result": "PASS",
+          "evidence": "采用后四项通过，篡改和两种无锁结果见夹具表"
+        },
+        {
+          "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime",
+          "result": "PASS",
+          "evidence": "877 项全部 OK（240.356 s），退出 0"
+        },
+        {
+          "command": "bash codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "退出 0，内含 877 项 OK（226.443 s），末行 Codex platform static smoke checks passed"
+        },
+        {
+          "command": "codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "214 项，gap=0"
+        },
+        {
+          "command": "codex/tools/aisoft classify 466",
+          "result": "PASS",
+          "evidence": "文档预检 OK，R3/D4"
+        },
+        {
+          "command": "codex/tools/aisoft classify --verify 466",
+          "result": "PASS",
+          "evidence": "projected，platform / complex"
+        }
+      ],
+      "validation_sha256": "3ac3a4ab8bdcde7a147a1eef840e398c427767c3415525da636f0b0e5783903f"
+    }
+  }
 }
 ```

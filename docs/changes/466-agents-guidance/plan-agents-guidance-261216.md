@@ -36,7 +36,7 @@ updated: 2026-12-16
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 两份指令的验收、使用发布包、独立审查和交付证据 | - | pending |
+| T01 | 两份指令的验收、使用发布包、独立审查和交付证据 | - | in-progress |
 
 ## T01：验证已交接的指令并形成可审查的发布包
 
@@ -72,7 +72,8 @@ updated: 2026-12-16
 ## 执行证据
 
 <!-- execution-evidence:start -->
-未启动。实际记录见映射 verification。
+2026-12-16 已获确认点 1。G0 独立提交 `861244af0e9693b3bce5d9ed5f3e3bbeb40638e6` 后停写，新会话完成交接并取得 T01 开始回执。整批仍从 `e8db3f706bddff3abbacf7d7d648795b52c534e9` 起算。
+图中状态记录发起候选审查时的进度。T01 包含 AC-6，送审前不预记完成。按 03 §7，审查通过后只在映射 verification 和索引登记，最终记录核对见 Issue 与确认点 2 候选。
 <!-- execution-evidence:end -->
 
 ## 数据库迁移
