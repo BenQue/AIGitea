@@ -6,35 +6,21 @@
 
 ## 平台声明（常驻指针）
 
-本仓库由 AISoft 平台治理。合同源是本仓 `.aisoft/platform-usage.md`（平台使用合同），所用版本以
-`.aisoft/platform-usage.lock.json` 的 `bundle_version` 为准；平台仓只是工具与发布包的来源，平台前进
-不改变本仓已 pin 的合同。会话内可调用 `aisoft-platform` 技能。
+本仓库由 AISoft 平台治理。以本仓 `.aisoft/platform-usage.md` 和 `.aisoft/platform-usage.lock.json` 的 `bundle_version` 为准。平台更新不自动改变本仓合同。按需查 `aisoft-platform` 技能。
 
-- 任何需求、缺陷、变更先建 Gitea Issue；Issue `N` 是唯一主键。
-- 新变更使用可读元组：分支 `change/N-短描述`、目录 `docs/changes/N-短描述/`、
-  文档 `<role>-<短描述>-<YYMMDD>.md`（summary front matter `documents` 映射）、唯一 PR
-  `Closes #N`。纯数字名称只对已存在的历史对象作读取或维护兼容；新 writer、first push 和
-  first PR 不得创建。
-- 最终 PR merge 是唯一交付硬闸门，只由人合并。会话与 project agent 自身不 merge、
-  不直推受保护 `main`、不擅自部署。
-- Gitea/Git 写操作走 typed 操作引擎（项目来源 `.aisoft/bin/aisoft-access`，或已登记的站点 broker），不拼 raw token、不绕过治理通道。
+- 需求、缺陷与变更先建 Gitea Issue。以编号 N 绑定 `change/N-短描述`、`docs/changes/N-短描述/` 和唯一 PR（`Closes #N`）。summary 的 `documents` 映射 `<role>-<短描述>-<YYMMDD>.md`。纯数字旧名只维护已有对象。
+- Gitea 与远端 Git 经本仓 `.aisoft/bin/aisoft-access` 或已登记的站点 broker，禁止绕过治理通道、拼接凭据、直推受保护 main 和强推。最终 PR 只由人合并，部署独立授权。
 
 ## 每 Issue 开发路径
 
-`$triage #N` → 映射的 summary → AI 判级。只有范围局部、可简单 revert、有可测验收且不触发
-任何强制风险的 small，写简版 spec、`approved` 复核后不写 plan 直进实现。每个 Issue 都交付 spec（#436）。complex 按本仓的 `change_control`（项目来源取自 `.aisoft/project.json`，站点来源取自 governance
-manifest）：`production`（未声明时的默认）必须先 `$to-spec #N` →
-`$to-tickets #N`（plan 的 Txx 依赖图），再经 `approved` 复核后按计划执行（开发方式以路由表为准：Claude 与 Cursor 用
-superpowers `executing-plans`，Codex 用 `$implement #N Txx`）；
-`development` 的 complex 同样先写 spec 再写 plan（含高风险 flag 时用完整版 spec），`approved` 复核后按计划执行。
-普通编译/测试/CI 失败自主修复；合同冲突、范围扩张、破坏性迁移、安全决策、三次同因失败
-必须停下升级给人。
+`$triage #N` 后写 summary 并按证据判级。每个 Issue 交付 spec。small 限局部、可简单回退、可测且无强制风险的合同恢复或保持，写简版、不写 plan，批准后直接实现。complex 用 `$to-spec #N` 写 spec、`$to-tickets #N` 出 plan，批准后按路由执行 Txx（Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`）。
 
-日常会话默认只有两个确认点：确认 Issue 合同并开始实现；本地实现与验证完成后确认
-提交唯一最终 PR，并固定 exact Issue/branch。`development`（首次生产发布前）只有第一个确认点：
-一张批次 Issue 承载一个功能或一组相关改动，同目标的改动追加为 spec 条目；不同功能与含高风险 flag 的重大变更
-单独开 Issue；本地验证完成后直接开唯一最终 PR（平台 `03` §1「开发阶段」）。merge 后的终态核对、文档检查、
-worktree/本地分支清理与归档按确定性流程完成，不再询问。PR merge 不传递任何部署授权。
+按 `.aisoft/project.json` 或站点治理清单的 `change_control` 执行。
+
+- `production`（默认）采用两次确认。complex 写完整版 spec。`approved` 启动实施，提交唯一最终 PR 前再确认 Issue 和分支。
+- `development`（首次生产发布前）同目标按批次立项，按合同追加条目，不同功能和高风险重大变更单独立项。complex 无高风险用简版 spec，有则用完整版。只确认启动，本地验证通过、判级读回 `projected` 并完成所绑定的审查后直接推送本分支并开唯一 PR。
+
+批准范围内自主实现、测试和修复 CI，不重复询问已定事项。合同冲突、扩围、破坏性迁移、安全决策、外部阻塞或同一根因连续失败三次等按合同暂停并交人决定。合并后按流程核对终态、检查文档、清理和归档。
 
 ## 工具分工
 
