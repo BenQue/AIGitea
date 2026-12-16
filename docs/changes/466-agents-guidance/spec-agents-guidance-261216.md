@@ -49,7 +49,7 @@ updated: 2026-12-16
 | 只读与实际变更 | 只读评估不启动实施。变更走 Issue 与现有路由 | 03 §1、§2，ADR 0002 D1 |
 | small 与 complex | small 不拆票。平台生产阶段 complex 完整版加计划。项目阶段差异单列 | route-policy 的 R1–R5、D1–D5、C1 和执行适配 |
 | 自主排错 | 明确批准内自主修复，三次限同根因连续失败，独立的停止条件仍可立即触发 | 03 §8，工程原则，usage/CONTRACT.md §2 |
-| 历史与目录 | 删除退出机制来历，详见 ADR 0002。完整目录转 README §5。保留旧命名、适配器和初始化定位，避免为缩短文字而放松 smoke | ADR 0001 D9，04 §1，smoke.sh |
+| 历史与目录 | 删除退出机制来历，详见 ADR 0002。删除根文件的目录枚举，文档导航入口见 README §5。保留技能源与只读归档说明。保留旧命名、适配器和初始化定位，避免为缩短文字而放松 smoke | ADR 0001 D9，04 §1，smoke.sh |
 | Git、审查与部署 | 日常线性提交，整合 main 查 06 §1.0。另一方审平台 complex，人合并，部署另授权 | 03 §7，06 §1.0，08 §7 |
 | 项目采用 | 前两节按 pin 替换。工具分工和项目事实整段不变 | usage/bundle.json，usage-bundle.py 的 extract_pointer 和 replace_pointer |
 
@@ -77,7 +77,7 @@ updated: 2026-12-16
 
 ## 接口、数据与兼容性影响
 
-新指针只随项目主动采用生效，未采用的项目仍按自身 pin。无锁项目按平台最新版本核对，可能提示指针漂移。包成员和接口、数据、schema、外部操作权限不变。平台仓不新增路线图或现场 E2E 事项。
+新指针只随项目主动采用生效，未采用的项目仍按自身 pin。无锁项目用新版平台核对时 platform-pin 为 GAP，若仍用旧指针则 pointer-sections 也为 GAP。包成员和接口、数据、schema、外部操作权限不变。平台仓不新增路线图或现场 E2E 事项。
 
 ## 风险与回滚约束
 
@@ -96,7 +96,7 @@ updated: 2026-12-16
 
 ## 边界
 
-- 按 ADR 0001 交付标准流程、自定义技能、外部技能 pin 与五类内核代码。项目名和专属值限 D3。非通用需求退回项目仓或抽象为扩展点。
+- 按 ADR 0001 交付标准流程、自定义技能、外部技能 pin 与五类内核代码。项目名及专属值限 D3。换成任一注册项目仍成立吗？否则退回项目仓或抽象出扩展点。应用变更走项目自己的分支和 PR。
 - 本地 Gitea 与本机仓库为准，GitHub 只作镜像。Claude 与 Codex 对等、配置独立，新增提供者须兼容两端。
 
 ## Issue 与命名
@@ -107,19 +107,19 @@ updated: 2026-12-16
 ## 判级与确认
 
 - AI 按 `03` §2 判级。small 须恢复或保持合同、局部易回退且可验证。新增功能、功能性更改、schema/数据迁移、外部契约、认证/权限/安全、共享核心、跨模块、CI/制品/部署/回滚、Agent 或平台治理均为 complex。证据不足或冲突留在 `awaiting-triage`。
-- 两次确认分别在启动（`approved`）与提交唯一最终 PR 前。`triage/ready-for-agent` 不授权实施。
-- 获批范围内自主实现并补充验证，普通测试和 CI 失败自主排查修复。合同冲突、扩围、破坏性迁移、安全决策、外部阻塞或同一根因连续失败三次等按 `03` §8 暂停并交人决定。
+- 只确认两次，合同启动（`approved`）和提交唯一最终 PR 前。`triage/ready-for-agent` 不授权实施。
+- 获批范围内自主实现并补充验证，普通失败（含 CI）自行排查修复。合同冲突、扩围、破坏性迁移、安全决策、外部阻塞或同一根因连续失败三次等按 `03` §8 暂停并交人决定。
 
 ## 开发编排
 
-- 依 ADR 0002 查[路由表](skills/aisoft-platform/references/route-policy.md)。大需求先 `grill-me`。每票经 `$triage #N`、`$to-spec #N`。small 写简版 spec，批准后直接实现。complex 写完整版 spec，用 `$to-tickets #N` 出 plan，批准后 Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`。
+- 依 ADR 0002 查[路由表](skills/aisoft-platform/references/route-policy.md)。大需求先 `grill-me`。`$triage #N` 后用 `$to-spec #N`。small 写简版 spec，批准后直接实现。complex 写完整版 spec，用 `$to-tickets #N` 出 plan，批准后 Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`。
 - Matt 适配用 `$aisoft-matt-workflow`。初始化见 `04` 和 `$setup-matt-pocock-skills`，tracker 选 `Other`，沿用 `templates/docs/agents/issue-tracker.md`、`templates/docs/agents/triage-labels.md`、`templates/docs/agents/domain.md`。
-- `gitea-analyze-change`、`gitea-spec-plan`、`gitea-development-loop`、`gitea-implement-change` 仅兼容。运维用 `gitea-platform-ops`。
+- `gitea-analyze-change`、`gitea-spec-plan`、`gitea-development-loop`、`gitea-implement-change` 仅作兼容。诊断、非生产部署和回滚规划用 `gitea-platform-ops`。
 
 ## Git、合并与部署
 
-- 仅在认领的对应分支线性追加相关提交，整合 main 按 `06` §1.0。complex 候选须由未参与实现的另一方独立审查。确认点 2 后复核范围与验证，经 broker 普通快进推送并开 PR。按 `03` §7 同 PR 回写路线图与 E2E 本批行。
-- 禁止直推受保护 main、强推、静默安装或更新全局技能、未授权改 live 标签。保留 CI context、测试硬门和不可变制品。只由人合并，合并后按流程收尾，部署另行授权。
+- 仅在认领的对应分支线性追加相关提交，整合 main 按 `06` §1.0。complex 候选须由未参与实现的另一方独立审查。确认点 2 后复核范围与验证，经 broker 普通快进推送并开 PR。按 `03` §7 在同一 PR 按合并后状态更新本批路线图与 E2E 行。
+- 禁止直推受保护 main、强推、静默安装或更新全局技能、未授权改 live 标签。保留 CI context、测试硬门、不可变制品和回滚能力。自动化止于 PR 候选，由人合并，按流程收尾。部署独立授权。
 - AI 可参与开发和测试环境首次部署与回滚验收。生产只运行已验证、版本化、可回滚的确定性脚本。
 
 ## 治理文件
@@ -132,7 +132,7 @@ updated: 2026-12-16
 
 ## 目录
 
-见 `README.md` §5、`03` 流程与 `08` 双工具。`skills/` 是唯一技能源，`archive/` 只读。
+文档见 `README.md` §5，流程见 `03`，双工具见 `08`。`skills/` 是唯一技能源，`archive/` 只读。
 ```
 
 ## 候选 B · 项目模板
@@ -149,11 +149,11 @@ updated: 2026-12-16
 本仓库由 AISoft 平台治理。以本仓 `.aisoft/platform-usage.md` 和 `.aisoft/platform-usage.lock.json` 的 `bundle_version` 为准。平台更新不自动改变本仓合同。按需查 `aisoft-platform` 技能。
 
 - 需求、缺陷与变更先建 Gitea Issue。以编号 N 绑定 `change/N-短描述`、`docs/changes/N-短描述/` 和唯一 PR（`Closes #N`）。summary 的 `documents` 映射 `<role>-<短描述>-<YYMMDD>.md`。纯数字旧名只维护已有对象。
-- Gitea 与远端 Git 经本仓 `.aisoft/bin/aisoft-access` 或站点 broker，禁止拼接凭据、直推受保护 main 和强推。最终 PR 只由人合并，部署独立授权。
+- Gitea 与远端 Git 经本仓 `.aisoft/bin/aisoft-access` 或已登记的站点 broker，禁止绕过治理通道、拼接凭据、直推受保护 main 和强推。最终 PR 只由人合并，部署独立授权。
 
 ## 每 Issue 开发路径
 
-`$triage #N` 后写 summary 并按证据判级。每票用 `$to-spec #N` 写 spec。small 限局部、可简单回退、可测且无强制风险的合同恢复或保持，写简版，批准后直接实现。complex 用 `$to-tickets #N` 出 plan，批准后按路由执行 Txx（Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`）。
+`$triage #N` 后写 summary 并按证据判级。每个 Issue 交付 spec。small 限局部、可简单回退、可测且无强制风险的合同恢复或保持，写简版、不写 plan，批准后直接实现。complex 用 `$to-spec #N` 写 spec、`$to-tickets #N` 出 plan，批准后按路由执行 Txx（Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`）。
 
 按 `.aisoft/project.json` 或站点治理清单的 `change_control` 执行。
 
