@@ -108,10 +108,43 @@ updated: 2026-12-16
 | AC-2 | PASS | 六情景、24 组路由、3 组强制判级反例和原判级、路由、会话测试通过 |
 | AC-3 | PASS | 模板双向还原、采用前后前缀与尾部、旧 pin、篡改和无锁逐行核验 |
 | AC-4 | PASS | G0 反例、追加一个 patch、历史和成员对照、新旧包导出与验证 |
-| AC-5 | 本地验证通过 | 独立 G0 与交接，定向、全量、反例、文档及判级结果见上。固定提交后的遗漏与范围检查随审查归档 |
-| AC-6 | 待审查实际候选 | 两轮方案审查已完成，实际候选另审。记录核对结论及最终 head 按 03 §7 只写 Issue 和确认点 2 候选 |
+| AC-5 | PASS | 独立 G0 与交接，定向、全量、反例、文档及判级结果见上。固定提交后的遗漏与范围检查见下文 |
+| AC-6 | 实际候选 PASS，待记录核对 | 两轮方案审查和独立代码审查均已完成，索引已登记。记录核对结论及最终 head 按 03 §7 只写 Issue 和确认点 2 候选 |
+
+## 遗留风险与未完成项
 
 **未执行与回滚**。此处止于源码和本地夹具。实际项目采用、全局安装、凭据和保护规则变更、部署均未执行。未推送或开 PR，required CI 和人工合并尚未发生。无数据迁移。合并前可停止交付，合并后若需回滚须另行受控恢复原文并追加恢复版本，保留已发布历史，由各项目自行采用。
+
+## 固定候选与双轴审查
+
+- 本地 `4021b6f85b246b8b18d8c15a92a9cbd889a2c4d8` 仅提交发布包。补录 plan 进度和验证后固定受审 HEAD `f0db41cf846ae772dc0a9a389ab42661a2063405`。执行围栏内 T01.checks 首项在提交前先检查当时的 HEAD（到发布记录）和工作区，以下是提交后对固定候选的再次核查。
+- `codex/tools/aisoft review-candidate 466 T01 --head f0db41cf846ae772dc0a9a389ab42661a2063405` 机械检查 PASS。T01 从 `861244af0e9693b3bce5d9ed5f3e3bbeb40638e6` 起，2 笔提交、3 个路径。整批从 `e8db3f706bddff3abbacf7d7d648795b52c534e9` 起，7 笔线性提交、7 个路径。逐提交无越界，余下第 8 个路径为待追加的审查索引。两端 staged、unstaged、untracked 均空。忽略项只有派生视图、回执、归属元数据和 Python 字节码，回执已归档，无遗漏的交付文件。此检查不能探测未保存的编辑器内容。
+- 按 Matt v1.3.1 `skills/engineering/code-review/SKILL.md` 分两个全新 Claude 会话并行阅读固定票据范围。相同候选包 `a87451fd5d04e1bf3538b4215d0b5ac7dd2de1b6d6c9dda48868e44a4efbe1d1`，两份任务收到的 Git diff 均为 49,930 字节，SHA256 `874496b114e62e5b6722155c363f6fc29c92b1a1c06d42944a777158fc36aef3`。核对 `hc get` 的实际任务参数和两份回复，`validate_reviews` 重新校验相同票据 BASE、HEAD、package_sha256 和两轴回执通过。再次比对整批 Git 差异与范围，未变。
+- 审查均于 2026-12-16 在 Herdr「AISoft #466 · 实施审核」进行。会话工具限 Read、Grep、Glob，静态审查，测试结果引自实现方。写者用 `herdr-app ls`、`hc get`、`hc read` 核对会话可见、任务送达、`claude-opus-5-5`、状态栏 Opus 5.5 / high，用 `hc wait` 核对 done。此前两个启动进程停在额外目录信任提示，未送达审查任务，已取消，未代答提示。实际审查只在原工作树进行，固定差异随任务提供。
+
+### Standards
+
+`AISoft-466-T01-Standards`，`t1cp`，会话 `8dff90c7-d37c-492d-bcd9-78be7d1dc44a`，done，PASS，2 项 nit。未发现硬性规范违例，生成的 97 项成员快照属于既定格式。建议为未执行和回滚单独分节，并补足计划命令的完整调用。本记录按模板分节并补记命令。
+
+### Spec
+
+`AISoft-466-T01-Spec`，`t1cq`，会话 `332d095f-be58-44f3-9b54-f28ab034b250`，done，PASS，2 项低。建议区分提交前的检查与提交后核对的实际 HEAD，补全 `--project-status` 调用。前者见本节首两项，后者见下文。两轴均无阻断或实现改动。
+
+### 隔离验证命令补录
+
+围栏中的 command 沿用 plan 解析出的键。下列命令以 `$D` 代指隔离目录，`$P` 代指其中旧包的 project 子目录。第二次验证将基线目录复用于两个新空导出目录，基线引用不变。首个 status 在加入自定义事实并本地提交、仍保留旧锁时执行。采用后及仅改坏指针后各执行一次相同命令。两份去锁副本分别来自旧包以及带旧指针的新包。
+
+```bash
+git archive e8db3f706bddff3abbacf7d7d648795b52c534e9 | tar -x -C "$D/base"
+bash codex/tools/usage-bundle.sh --platform-root "$D/base" --build "$D/before"
+bash codex/tools/usage-bundle.sh --build "$D/after"
+P="$D/before/project"
+bash codex/tools/usage-bundle.sh --project-status "$P"
+bash codex/tools/usage-bundle.sh --project-status "$D/old-unlocked"
+bash codex/tools/usage-bundle.sh --project-status "$D/latest-unlocked-old-pointer"
+bash codex/tools/usage-bundle.sh --adopt "$P"
+bash codex/tools/usage-bundle.sh --project-status "$P"
+```
 
 ## 交叉审查
 
@@ -119,6 +152,7 @@ updated: 2026-12-16
 |---|---|---|---|---|---|
 | 方案-1 | Codex | Claude Opus 5.5 / xhigh | e2a929af577e9995ea45cf83b16064d3f2b8db49 | FAIL | B1 补整批基线，B2 纠正目录去向。下方记录处置 |
 | 方案-2 | Codex | Claude Opus 5.5 / xhigh | 4a55caf237b22ac37dbc002ea9cd355e84d93133 | PASS | 复审确认 B1、B2 均解决，N1–N5 均落实，未发现新阻断。补记复审稿检查见上表 |
+| 代码-1 | Codex（T01 为 gpt-6.3-astra / max） | Claude Opus 5.5 / high | f0db41cf846ae772dc0a9a389ab42661a2063405 | PASS | 无阻断，3 条 nit、1 条 low。历史措辞和两份批准稿的提示保留，依据及处置见下文 |
 
 ### 方案-1 的证据与处置
 
@@ -130,6 +164,20 @@ updated: 2026-12-16
 ### 方案-2 的证据与处置
 
 同一独立会话，任务 `AISoft-466-PLAN-R2`。整批 BASE 未变，受审 HEAD 见表。Herdr 的 `herdr-app ls` 和 `hc read` 核对到真实可见的 t1ck、任务及 Claude Code 的 “Opus 5.5 with xhigh effort” 运行标识，`hc wait` 返回 done。模型和推理强度由出方案方读终端确认。审查方只读复审文档，没有自行复核 Git 或运行命令。其提出的复审稿字节、预检、票据解析、旧包导出等由出方案方独立核对。此后仅追加本验证记录，未修改受审 spec、plan 或候选。
+
+### 代码-1 的证据与处置
+
+- 2026-12-16，另开 Herdr 可见只读会话 `53e1744f-1d30-4969-a618-7fe745cbbf61`，终端 `t1cr`，任务 `AISoft-466-CODE-R1`，done，PASS。整批 BASE `e8db3f706bddff3abbacf7d7d648795b52c534e9`，HEAD `f0db41cf846ae772dc0a9a389ab42661a2063405`。核对终端收到的整批差异为 93,053 字节，SHA256 `7e52fce2e066c5bbfacbc7e60089b7e8b5ee00cfb491bafac1211cb68d7dc01f`，与范围包一致。派单方核实实际 Opus 5.5 / high，审查方未自行读回推理强度。
+- 审查方直接阅读整批差异、四份映射文档、两份指令、分册、ADR、使用合同、路由表及测试源码。逐行核对候选，六情景未见判级、升级、授权或审查要求放宽。模板后两节保留，追加版本及模板摘要字段相符，其余包成员只抽查首尾。G0、交接、基线及方案审查记录自洽。审查方未读 Git 对象或运行命令，字节与摘要、全量成员、实际提交范围、测试、采用、反例和判级读回以实现方证据为准。
+
+| 级别 | 位置与发现 | 处置 |
+|---|---|---|
+| nit | plan 第 24 行仍写「当前尚未批准」，与执行证据区有时间差 | 保留方案时点的原文，避免改变 T01 语义摘要。启动依据为确认点 1、approved 和交接记录。 |
+| nit | summary 第 83 行仍在等启动决定 | 属于批准前的判级说明。确认点 1 仅改 status，已读回 approved。遵守 PASS 后记录范围，本次不改 summary。 |
+| low | 根文件删除 ADR 相对链接和 5 KB 自述，smoke 未自动检查 5120 字节 | README §5 保留 ADR 入口。D9 仍有效，本次实测 3731 字节，后续仍需审查预算。本票不改批准稿或测试。 |
+| nit | 项目模板第 18 行未写明 project.json 与站点治理清单的优先级 | 沿用使用合同 §2，有项目声明时取其 change_control，否则取站点清单。未改变解析方式，不再改模板。 |
+
+以上四项均不阻断，原样保留受审实现。按 03 §7，本提交只补 verification 和审查索引。票图为送审时的进度快照，记录核对完成前不预记完成。记录核对结论与最终 HEAD 只入 Issue 和确认点 2 候选。
 
 ## 执行证据
 
