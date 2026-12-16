@@ -39,8 +39,8 @@ route:
   review: cross-provider
   confirm: 2
 depends_on: []
-status: approved
-pr_url:
+status: pr-open
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/467
 branch: change/466-agents-guidance
 created: 2026-12-16
 updated: 2026-12-16
