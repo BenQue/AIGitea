@@ -33,7 +33,7 @@ route:
 confidence: high
 override_reason: '负责人 2026-12-17 在本票线程回复「1.路由的模型强度修改为 xhigh。」。路由卡 effort 的取值闭集只有 medium、high、max（contract.py），路由卡各格不变、effort 仍为 max；本票各会话按 xhigh 执行，写合同会话元数据读回 model claude-opus-5-5、effort xhigh。'
 depends_on: []
-status: analyzed
+status: approved
 branch: change/468-ff-local-main
 pr_url:
 created: 2026-12-17
@@ -74,4 +74,4 @@ override_reason: '负责人 2026-12-17 在本票线程回复「1.路由的模型
 
 ### 缺失的 acceptance criteria 或决策
 
-无。等负责人审阅候选文字并在确认点 1 决定是否启动。
+无。负责人 2026-12-17 在确认点 1 批准，见 verification「执行结果」。
