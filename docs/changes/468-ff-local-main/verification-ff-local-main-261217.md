@@ -42,6 +42,7 @@ updated: 2026-12-17
 | 交还（G1 之后） | 交出方 `e1e85071-2e27-498b-8916-2189dfe3ac27`（已停写）→ 接手方 Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42` | claude | `claude-opus-5-5` / `xhigh`（同「实现 T01」行） | 交出 head `33cf38d7acf0a6491a27155230796212c1b9a8ba`；`git show 33cf38d7` 重读 G1 diff，plan、summary、`route-policy.md` 未动，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
 | 实现 T01（G1 之后） | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`） | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；同号重发提交 `c8c277dfc449d5be8b06270ce91105ebb098d982`；候选 head 为本行所在提交 | 进行中：同号重发、G1 后演练、全量验证与判级读回完成，Ticket graph T01 保持 in-progress；代码-2 待做 |
 | 交叉审查 代码-2 | Codex，同一终端 `t1cz`（只读，第 2 轮） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值） | `e91d62e8487779bda7227268684541a821440f2d`..`092f67ed2be634a20867e3ee83ff3e5c3073d9ba` | FAIL，见「交叉审查」；两条新 P2 要改已批准的候选 A，停下待负责人裁决 |
+| 交回（治理步骤 G2） | 交出方 `ba6b0408-a49a-4eae-bfd2-593216663b42` → 接手方 `e1e85071-2e27-498b-8916-2189dfe3ac27` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-17 12:47（UTC+8）在项目聊天回复「A」，原话只有这一个字母；回复的是协调会话转述的三选一：「A（推荐）：两条一起修，做第 3 轮审查。这是最后一轮，再不通过就由你裁决」「A2：先修第一条，第二条另开 Issue」「B：接受风险，不推荐」。含义：授权治理步骤 G2 修订候选 A：取回后用 `git rev-parse --verify 'refs/remotes/<remote>/main^{commit}'` 固定目标 SHA，第 1 步验证 merge、第 2 步祖先检查与快进都用它，成功条件改为 `HEAD` 等于它，`git status -sb` 只用于报告；G2 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；G2 之后交还本会话，沿用原开始回执续做 T01，再做代码-3（最后一轮） |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -1143,6 +1144,8 @@ s1b 的 HEAD 等于 `gitea/main`）；第 4 条 residual P3：演练脚本里 fe
 
 代码-2 之后的状态：`NEEDS_HUMAN_DECISION`。未做任何修复提交；审查会话 `t1cz` 保留。代码-3 是逐票审查的最后一轮，第 3 轮仍 FAIL
 时剩余发现交负责人裁决。
+
+代码-2 负责人裁决：2026-12-17 12:47（UTC+8）负责人在项目聊天回复「A」（原话只有这一个字母），对应协调会话转述的三选一中的「A（推荐）：两条一起修，做第 3 轮审查。这是最后一轮，再不通过就由你裁决」，即上文选项 A：代码-2 的两条新 P2 由本票新增的治理步骤 G2 修订候选 A——取回后用 `git rev-parse --verify 'refs/remotes/<remote>/main^{commit}'` 固定目标 SHA，第 1 步验证 merge、第 2 步祖先检查与快进都用它，成功条件改为 `HEAD` 等于它，`git status -sb` 只用于报告。G2 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；之后交还本会话续做 T01，再交 Codex 第 3 轮（同一终端 `t1cz`），第 3 轮仍 FAIL 时剩余发现交负责人裁决。上表代码-2 行的结论与处置保持原样，不改写。
 
 ## 遗留风险与未完成项
 
