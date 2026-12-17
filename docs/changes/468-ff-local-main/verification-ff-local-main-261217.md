@@ -41,6 +41,7 @@ updated: 2026-12-17
 | 治理步骤 G1 | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh`（同写合同行） | 基于交回 head `7d5c37ea189aee7916d15bd4221af0dafb433d63`；G1 治理 diff 为本行所在提交 | 完成，独立提交后 STOP；之后交还 `ba6b0408-a49a-4eae-bfd2-593216663b42` 续做 T01（沿用原开始回执） |
 | 交还（G1 之后） | 交出方 `e1e85071-2e27-498b-8916-2189dfe3ac27`（已停写）→ 接手方 Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42` | claude | `claude-opus-5-5` / `xhigh`（同「实现 T01」行） | 交出 head `33cf38d7acf0a6491a27155230796212c1b9a8ba`；`git show 33cf38d7` 重读 G1 diff，plan、summary、`route-policy.md` 未动，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
 | 实现 T01（G1 之后） | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`） | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；同号重发提交 `c8c277dfc449d5be8b06270ce91105ebb098d982`；候选 head 为本行所在提交 | 进行中：同号重发、G1 后演练、全量验证与判级读回完成，Ticket graph T01 保持 in-progress；代码-2 待做 |
+| 交叉审查 代码-2 | Codex，同一终端 `t1cz`（只读，第 2 轮） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值） | `e91d62e8487779bda7227268684541a821440f2d`..`092f67ed2be634a20867e3ee83ff3e5c3073d9ba` | FAIL，见「交叉审查」；两条新 P2 要改已批准的候选 A，停下待负责人裁决 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -1048,7 +1049,7 @@ ALL PASS
 | AC-4 | PASS | G0 与 G1 各一次：改文字前钉子失败、改后通过，内置短语变异与顺序反证 |
 | AC-5 | PASS | G1 后：按修订的「情景与预期」演练十一个情景，实际结论与不变量全部符合预期，脚本对意外结果退出非零并经两次反证，见「T01 情景演练 v2」。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
 | AC-6 | PASS | G1 后：同号重发 1.28.0（`c8c277df`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `c8c277df` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
-| AC-7 | 部分 | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 与审查证据索引待做；push 与 PR 为 NOT RUN |
+| AC-7 | FAIL（待裁决） | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 FAIL，两条新 P2 待负责人裁决；审查证据索引未写；push 与 PR 为 NOT RUN |
 
 ## 交叉审查
 
@@ -1057,6 +1058,7 @@ ALL PASS
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
 | 代码-1 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读） | `798fe449bb41566faad4d9d4053400f0ca4dd831` | FAIL | 1 P1、2 P2、1 P3，见下；前三条阻断，修复要改已批准的候选 A 实质内容，按 plan 停止条件交负责人裁决，未修 |
+| 代码-2 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 2 轮） | `092f67ed2be634a20867e3ee83ff3e5c3073d9ba` | FAIL | 代码-1 第 1–3 条 fixed，第 4 条（P3）residual；新增 2 条 P2，修复要改已批准的候选 A 实质内容，按停止条件交负责人裁决，未修 |
 
 代码-1 审查范围：`e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831`（6 笔线性提交、10 个文件）。任务书只给四份映射文档路径、BASE 与候选 HEAD。
 审查方已运行：`git rev-parse HEAD`、`git status --porcelain`（开始与结束各一次，结束时加 `--untracked-files=all`）；
@@ -1098,6 +1100,49 @@ ALL PASS
 代码-1 之后的状态：`NEEDS_HUMAN_DECISION`。未做任何修复提交；审查会话 `t1cz` 保留，修订后用同一会话复审。
 
 代码-1 负责人裁决：2026-12-17 11:45（UTC+8）负责人在项目聊天回复「A」（原话只有这一个字母），对应协调会话转述的三选一中的「A（推荐）：三条一起修，然后重新验证、再审一轮」，即上文选项 A：代码-1 的三条阻断发现由本票新增的独立受控治理步骤 G1 修订候选 A——快进加 `--no-overwrite-ignore`；检查与报告用 `git status --porcelain --untracked-files=all`；第 1 步改为按 `git.fetch.main` 回执的远端确认合并。G1 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；G1 之后同号重发 1.28.0、按修订后的 spec「情景与预期」补演练、重跑全量单测、smoke、文档检查与判级读回，再交 Codex 第 2 轮（同一终端 `t1cz`）。上表代码-1 行的结论与处置保持原样，不改写。
+
+代码-2 审查范围：`e91d62e8487779bda7227268684541a821440f2d`..`092f67ed2be634a20867e3ee83ff3e5c3073d9ba`（11 笔线性提交、10 个文件），重点为 `798fe449bb41566faad4d9d4053400f0ca4dd831`..`092f67ed2be634a20867e3ee83ff3e5c3073d9ba` 的 diff（5 笔提交、7 个文件）与代码-1 四条的处置，
+另对全量 diff 回归抽查。任务书只给四份映射文档路径、BASE 与候选 HEAD。审查方已运行：`git rev-parse HEAD`、`git status --porcelain`
+（开始与结束各一次）；`git log --reverse --stat`、`git diff`、`git diff --check`（无空白错误，均在授权范围内）；`git show` 加
+`python3 -B` 核对七段候选围栏（各出现一次）、plan 摘要与发布包（只追加 1.28.0，37 条旧发布不变，97 个成员中只有三份技能或引用文档
+的摘要变化）；`test_session_contract.py` 定向 31 项通过，内存中换回代码-1 文档时恰好两个 G1 相关用例失败；`usage-bundle.sh --verify
+--baseline-ref origin/main`（`sha256:45c41c7e…`）、`check-change-documents`（gap 0）、`resolve-route 468 --provider claude`（R3、D4，
+无差异）；只读核对保留的演练仓、11 条结果与文件内容；用单次 `git -c` 改变比较上游，观察同一 HEAD 的 `status -sb` 由 `ahead 11`
+变为 `ahead 740, behind 6`；对 s2 做模拟 fetch 失败的只读故障注入；按 `gitrevisions(7)` 静态核对同名引用解析顺序。未运行：全量单测、
+smoke、重新建仓的演练与 `aisoft classify --verify 468`（只读沙箱不能写临时文件），这几项由实现方运行，结果见「执行结果」。
+
+代码-2 对代码-1 的处置（审查方原文要点）：第 1 条 fixed（`--no-overwrite-ignore`，s4d、s4e 两次 merge 退出 1，`notes.local` 保留
+原内容）；第 2 条 fixed（检查与报告都用 `--untracked-files=all`，s4c 停在第二条）；第 3 条 fixed（第 1 步取回执的 `remote_name`，
+s1b 的 HEAD 等于 `gitea/main`）；第 4 条 residual P3：演练脚本里 fetch 的退出码被下一条祖先检查覆盖，s2 注入 fetch 返回 128 时
+仍输出 `actual=DONE … => PASS` 并退出 0；建议 fetch 失败立即结束该情景，并保留该反证。
+
+代码-2 新发现（审查方原文要点）：
+
+1. P2 · `skills/issue-session-flow/SKILL.md` 第 288 行：broker 更新的是 `refs/remotes/<remote>/main`，技能交给 `merge-base` 与 `merge`
+   的却是短名 `<remote>/main`；按 git 的引用解析顺序，同名标签、本地分支优先于远端跟踪分支。本地分支 `gitea/main` 比真正的
+   `refs/remotes/gitea/main` 多一个本地提交时，当前命令会把 `main` 快进到该本地提交，而本票 merge 仍是 `HEAD` 的祖先、状态只显示
+   ahead，两项读回都放行。建议 fetch 成功后从完整引用解析一次目标 SHA，第 1 步验合并、第 2 步验祖先与快进都用这个 SHA。
+2. P2 · 同文件第 290 行：`git status -sb` 比较 `main` 配置的上游。s1b 快进的是 `gitea/main`，读回却是 `main...origin/main [ahead 2]`；
+   另一个会话随后刷新镜像引用、使其含有更新的提交时，已到达本次目标的 `HEAD` 也可能显示 `behind`，收尾在终态 dry-run 前误停。
+   建议以 `HEAD` 等于本次 fetch 后固定的目标 SHA 作为成功条件，`status -sb` 只用于报告。
+
+审查方结论：两项 P2 影响快进目标或收尾判定，候选暂不能进入最终 PR 确认。
+
+实现方核实（2026-12-17，scratchpad 新目录、独立 git 配置，不涉及任何真实仓库）：
+
+- 新发现 1 成立：主 checkout 里误建一个本地分支 `origin/main` 并多一个本地提交。短名 `origin/main` 解析为该本地分支（git 只警告
+  `refname 'origin/main' is ambiguous`），而 `refs/remotes/origin/main` 是另一个提交；按现行文字第三条退出 0，
+  `git merge --ff-only --no-overwrite-ignore origin/main` 把 `main` 快进到本地提交（工作树出现该提交的 `junk.txt`），merge 祖先读回
+  退出 0，`status -sb` 为 `## main...remotes/origin/main [ahead 1]`，两项读回都放行。改用
+  `git rev-parse --verify 'refs/remotes/origin/main^{commit}'` 固定的目标 SHA 时，祖先检查与快进都落在真实远端提交上，`HEAD`
+  等于目标，没有 `junk.txt`。（演示固定 SHA 时为把该临时仓库退回落后状态用过一次 `git reset --hard`，只作用于该临时仓库。）
+- 新发现 2 成立：主 checkout 从镜像克隆（上游 `origin/main`），按回执 `gitea` 快进到固定目标后 `HEAD` 等于目标、merge 是祖先，
+  `status -sb` 为 `## main...origin/main [ahead 1]`；随后平台再合并一个 PR 并同步到镜像，`origin` 跟踪分支被刷新，同一 `HEAD` 的
+  `status -sb` 变为 `## main...origin/main [behind 1]`，按现行文字会误停；`HEAD` 等于目标与 merge 祖先检查仍成立。
+- 第 4 条 residual 成立，只影响演练证据强度；候选 A 再修订后演练要重跑，届时让 fetch 失败立即结束该情景并补这条反证。
+
+代码-2 之后的状态：`NEEDS_HUMAN_DECISION`。未做任何修复提交；审查会话 `t1cz` 保留。代码-3 是逐票审查的最后一轮，第 3 轮仍 FAIL
+时剩余发现交负责人裁决。
 
 ## 遗留风险与未完成项
 
