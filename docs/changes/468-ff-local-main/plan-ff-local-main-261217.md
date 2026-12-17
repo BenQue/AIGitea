@@ -104,7 +104,7 @@ T01（进行中，证据权威是映射 verification 的「执行结果」「T01
 - ticket_base `7eecec8aeb5ce5981913b1550adcec73c39fc133`（G0 提交）；change_base `e91d62e8487779bda7227268684541a821440f2d`；起始 staged、unstaged、untracked 均为空；`policy_sha256` `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`；语义摘要 `cf84d59e87d94853fa04ab460bd7495aef95f516457ea659a41beb95c30771b6`。
 - 提交：发布 1.28.0 `6b87971b0751a9452d301b009af32449bf38780d`；本段所在的记录提交为候选 head。
 - 验证：情景演练五个情景（七个子情景）与 spec 一致；`usage-bundle.sh --verify --baseline-ref origin/main`、全量单测、完整 smoke、`check-change-documents` 通过；`classify --verify 468` 读回 `projected`。
-- 审查：Codex 只读交叉审查待做，范围 `e91d62e8487779bda7227268684541a821440f2d`..候选 head；结论与 findings 记在 verification「交叉审查」。
+- 审查：代码-1 由 Codex gpt-6.2-astra / xhigh 只读审 `e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831`，FAIL（1 P1、2 P2、1 P3）；前三条要改已批准的候选 A，按停止条件交负责人裁决，未修。详情见 verification「交叉审查」。
 <!-- execution-evidence:end -->
 
 语义摘要仅排除图中的 Status 单元、updated 与这段成对标识的执行证据；原始全文摘要另存审计。

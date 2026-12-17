@@ -36,6 +36,7 @@ updated: 2026-12-17
 | 治理步骤 G0 | 同上 | claude | 同上 | change_base 起的 G0 治理 diff（本行所在提交） | 独立提交后 STOP，交全新会话接手 T01 |
 | 交接 | 交出方 `e1e85071-2e27-498b-8916-2189dfe3ac27` → 接手方 `ba6b0408-a49a-4eae-bfd2-593216663b42` | claude | 不适用 | 交出 head `7eecec8aeb5ce5981913b1550adcec73c39fc133` | 接手方核对 branch、HEAD 与工作树干净均与交接说明一致后 `claim-worktree --takeover`，读回 `taken-over`、owner session 为接手方；交出方停写 |
 | 实现 T01 | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`，空间「#468 T01 实施」） | claude | `claude-opus-5-5` / `xhigh`（本会话 transcript 读回 `"model":"claude-opus-5-5"`、`"effort":"xhigh"`；`hc get t1cx` 读回启动 argv 为 `claude --model claude-opus-5-5 --effort xhigh`） | `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；发布提交 `6b87971b0751a9452d301b009af32449bf38780d`；候选 head 为本行所在提交 | 进行中：情景演练、发布、全量验证与判级投影完成，Ticket graph T01 保持 in-progress；交叉审查待做 |
+| 交叉审查 代码-1 | Codex，Herdr 空间「#468 Codex 交叉审查」终端 `t1cz`（只读） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值；`hc get t1cz` 读回 argv `codex --no-daemon -m gpt-6.2-astra -c model_reasoning_effort="xhigh" -s read-only -a never`，v0.177.4） | `e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831` | FAIL，见「交叉审查」；三条阻断项要改已批准的候选 A，停下待负责人裁决 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -463,7 +464,7 @@ INVARIANT: 停下后主 checkout 与 change worktree 状态未变
 | AC-4 | PASS | G0：两个新用例改文字前失败、改后通过，内置短语变异与顺序反证 |
 | AC-5 | PASS | T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
 | AC-6 | PASS | 只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
-| AC-7 | 部分 | G0 已独立提交并 STOP；全新会话按三步交接接手（见「会话记录」与「执行结果」）；Codex 交叉审查与审查证据索引待做；push 与 PR 为 NOT RUN |
+| AC-7 | FAIL（待裁决） | G0 已独立提交并 STOP；全新会话按三步交接接手（见「会话记录」与「执行结果」）；Codex 交叉审查代码-1 FAIL，三条阻断项待负责人裁决；审查证据索引未写；push 与 PR 为 NOT RUN |
 
 ## 交叉审查
 
@@ -471,7 +472,46 @@ INVARIANT: 停下后主 checkout 与 change worktree 状态未变
 
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
-| 代码-1 | Claude | 待填写 | 待填写 | NOT RUN | 待填写 |
+| 代码-1 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读） | `798fe449bb41566faad4d9d4053400f0ca4dd831` | FAIL | 1 P1、2 P2、1 P3，见下；前三条阻断，修复要改已批准的候选 A 实质内容，按 plan 停止条件交负责人裁决，未修 |
+
+代码-1 审查范围：`e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831`（6 笔线性提交、10 个文件）。任务书只给四份映射文档路径、BASE 与候选 HEAD。
+审查方已运行：`git rev-parse HEAD`、`git status --porcelain`（开始与结束各一次，结束时加 `--untracked-files=all`）；
+`git log --reverse --stat`、`git diff`、`git diff --check`（BASE..HEAD，无空白错误，文件均在授权范围内）；`git show` 加
+`python3 -B` 逐字比对七段候选围栏（各出现一次）；`test_session_contract.py` 定向 31 项通过，并在内存中用 BASE 版文档使两个新用例
+按预期失败；`usage-bundle.sh --verify --baseline-ref origin/main` 通过（只追加 1.28.0，97 个成员一致）；`check-change-documents`
+（`changes=215 pass=2 gap=0`）；`resolve-route 468 --provider claude`（R3、D4，`differences` 为空）；`status.showUntrackedFiles=no`
+下的 porcelain 对照；查阅 `git merge -h` 与 `git-merge(1)`。未运行：全量单测、smoke、情景演练与 `aisoft classify --verify 468`
+（只读沙箱不能写临时文件）；这几项由实现方运行，结果见「执行结果」。
+
+代码-1 发现（审查方原文要点）：
+
+1. P1 · `skills/issue-session-flow/SKILL.md` 第 287 行：本地文件被 `.gitignore` 或 `.git/info/exclude` 忽略、而合并后的 `main` 开始跟踪同一路径时，
+   `git status --porcelain` 为空，`git merge` 默认静默覆盖被忽略的文件，`--ff-only` 仍成功，后续读回也通过，与 spec「风险与回滚约束」
+   保护主目录已有工作的要求冲突。建议快进加 `--no-overwrite-ignore`，冲突即停，并补同路径文件内容保持原样的演练。
+2. P2 · 同文件第 286 行：设置 `status.showUntrackedFiles=no` 后 `git status --porcelain` 不列未跟踪文件，与 spec「有未跟踪文件即停」
+   不一致。建议检查与报告命令显式带上未跟踪文件，并在该配置下重跑 s4b。
+3. P2 · 同文件第 281 行与 broker manifest：第 1 步按 `origin/main` 证明合并，第 2 步才取回执的 `remote_name`；manifest 已有项目声明
+   `gitea`。平台 remote 已合并而 `origin/main`（镜像）未同步时，第 1 步就停住、主目录无法快进；演练都用 `origin`，未覆盖。建议从
+   第 1 步起用回执对应的 `refs/remotes/<remote>/main`，记录其 SHA，快进后直接比对 `HEAD`，并补镜像落后的演练。
+4. P3 · 本文件「T01 情景演练」驱动脚本：`cap git merge --ff-only` 失败后脚本继续，状态指纹不符只打印 `INVARIANT VIOLATION`，
+   脚本退出码不能单独证明演练成功；本次日志未见该错误，分支结果与预期一致。建议非预期结果返回非零并汇总各情景退出码。
+
+审查方结论：前三项阻断最终 PR 确认；候选 A–D 已逐字落地，修复涉及已批准的候选文字，按 plan「全局约束与接口」的停止条件先由负责人裁决，
+再对修订后的 HEAD 复审。
+
+实现方核实（2026-12-17，scratchpad 新目录、独立 git 配置，不涉及任何真实仓库）：
+
+- P1 成立：主 checkout 有被 `*.local` 忽略的 `notes.local`（内容 `MY-PRIVATE-NOTES`），远端随后 `git add -f` 跟踪同名文件。三条前置条件
+  均通过（porcelain 为空、`merge-base --is-ancestor` 退出 0）；`git merge --ff-only origin/main` 退出 0，文件被改写为 `from-remote`。
+  同一状态下 `git merge --ff-only --no-overwrite-ignore origin/main` 报 `untracked working tree files would be overwritten by merge`
+  并以 1 退出，HEAD 不动，文件原样保留。
+- P2 成立：仓库内有未跟踪的 `scratch.txt`；默认配置下 porcelain 为 `?? scratch.txt`；`git config status.showUntrackedFiles no` 之后为空；
+  `git status --porcelain --untracked-files=all` 仍为 `?? scratch.txt`。
+- P3 前提成立：`codex/config/host-access-broker.json` 的 7 个项目中 2 个 `git_remote_name` 为 `gitea`、5 个缺省；收尾第 1 步现行文字写
+  `origin/main`。第 1 步属 spec「不纳入」的既有文字，修这一条要么改候选 A 的实质、要么扩到第 1 步，都需负责人决定。
+- P4 成立，只影响证据强度；候选 A 修订后演练必须按新命令重跑，届时一并让脚本对非预期结果返回非零。
+
+代码-1 之后的状态：`NEEDS_HUMAN_DECISION`。未做任何修复提交；审查会话 `t1cz` 保留，修订后用同一会话复审。
 
 ## 遗留风险与未完成项
 
