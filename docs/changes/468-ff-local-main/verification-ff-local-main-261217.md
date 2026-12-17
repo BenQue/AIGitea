@@ -37,6 +37,7 @@ updated: 2026-12-17
 | 交接 | 交出方 `e1e85071-2e27-498b-8916-2189dfe3ac27` → 接手方 `ba6b0408-a49a-4eae-bfd2-593216663b42` | claude | 不适用 | 交出 head `7eecec8aeb5ce5981913b1550adcec73c39fc133` | 接手方核对 branch、HEAD 与工作树干净均与交接说明一致后 `claim-worktree --takeover`，读回 `taken-over`、owner session 为接手方；交出方停写 |
 | 实现 T01 | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`，空间「#468 T01 实施」） | claude | `claude-opus-5-5` / `xhigh`（本会话 transcript 读回 `"model":"claude-opus-5-5"`、`"effort":"xhigh"`；`hc get t1cx` 读回启动 argv 为 `claude --model claude-opus-5-5 --effort xhigh`） | `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；发布提交 `6b87971b0751a9452d301b009af32449bf38780d`；候选 head 为本行所在提交 | 进行中：情景演练、发布、全量验证与判级投影完成，Ticket graph T01 保持 in-progress；交叉审查待做 |
 | 交叉审查 代码-1 | Codex，Herdr 空间「#468 Codex 交叉审查」终端 `t1cz`（只读） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值；`hc get t1cz` 读回 argv `codex --no-daemon -m gpt-6.2-astra -c model_reasoning_effort="xhigh" -s read-only -a never`，v0.177.4） | `e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831` | FAIL，见「交叉审查」；三条阻断项要改已批准的候选 A，停下待负责人裁决 |
+| 交回（治理步骤 G1） | 交出方 `ba6b0408-a49a-4eae-bfd2-593216663b42` → 接手方 `e1e85071-2e27-498b-8916-2189dfe3ac27` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-17 11:45（UTC+8）在项目聊天回复「A」，原话只有这一个字母；回复的是协调会话转述的三选一：「A（推荐）：三条一起修，然后重新验证、再审一轮」「A2：先修前两条，远端名另开 Issue」「B：接受风险继续」。含义：授权独立受控治理步骤 G1 修订候选 A（快进加 `--no-overwrite-ignore`；检查与报告用 `git status --porcelain --untracked-files=all`；第 1 步改为按 `git.fetch.main` 回执的远端确认合并），G1 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；G1 之后交还本会话，沿用原开始回执续做 T01：同号重发 1.28.0、按修订后的 spec「情景与预期」补演练、重跑全量单测、smoke、文档检查与判级读回，再用同一终端 `t1cz` 做第 2 轮审查 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -512,6 +513,8 @@ INVARIANT: 停下后主 checkout 与 change worktree 状态未变
 - P4 成立，只影响证据强度；候选 A 修订后演练必须按新命令重跑，届时一并让脚本对非预期结果返回非零。
 
 代码-1 之后的状态：`NEEDS_HUMAN_DECISION`。未做任何修复提交；审查会话 `t1cz` 保留，修订后用同一会话复审。
+
+代码-1 负责人裁决：2026-12-17 11:45（UTC+8）负责人在项目聊天回复「A」（原话只有这一个字母），对应协调会话转述的三选一中的「A（推荐）：三条一起修，然后重新验证、再审一轮」，即上文选项 A：代码-1 的三条阻断发现由本票新增的独立受控治理步骤 G1 修订候选 A——快进加 `--no-overwrite-ignore`；检查与报告用 `git status --porcelain --untracked-files=all`；第 1 步改为按 `git.fetch.main` 回执的远端确认合并。G1 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；G1 之后同号重发 1.28.0、按修订后的 spec「情景与预期」补演练、重跑全量单测、smoke、文档检查与判级读回，再交 Codex 第 2 轮（同一终端 `t1cz`）。上表代码-1 行的结论与处置保持原样，不改写。
 
 ## 遗留风险与未完成项
 
