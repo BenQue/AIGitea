@@ -43,6 +43,7 @@ updated: 2026-12-17
 | 实现 T01（G1 之后） | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`） | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；同号重发提交 `c8c277dfc449d5be8b06270ce91105ebb098d982`；候选 head 为本行所在提交 | 进行中：同号重发、G1 后演练、全量验证与判级读回完成，Ticket graph T01 保持 in-progress；代码-2 待做 |
 | 交叉审查 代码-2 | Codex，同一终端 `t1cz`（只读，第 2 轮） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值） | `e91d62e8487779bda7227268684541a821440f2d`..`092f67ed2be634a20867e3ee83ff3e5c3073d9ba` | FAIL，见「交叉审查」；两条新 P2 要改已批准的候选 A，停下待负责人裁决 |
 | 交回（治理步骤 G2） | 交出方 `ba6b0408-a49a-4eae-bfd2-593216663b42` → 接手方 `e1e85071-2e27-498b-8916-2189dfe3ac27` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-17 12:47（UTC+8）在项目聊天回复「A」，原话只有这一个字母；回复的是协调会话转述的三选一：「A（推荐）：两条一起修，做第 3 轮审查。这是最后一轮，再不通过就由你裁决」「A2：先修第一条，第二条另开 Issue」「B：接受风险，不推荐」。含义：授权治理步骤 G2 修订候选 A：取回后用 `git rev-parse --verify 'refs/remotes/<remote>/main^{commit}'` 固定目标 SHA，第 1 步验证 merge、第 2 步祖先检查与快进都用它，成功条件改为 `HEAD` 等于它，`git status -sb` 只用于报告；G2 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；G2 之后交还本会话，沿用原开始回执续做 T01，再做代码-3（最后一轮） |
+| 治理步骤 G2 | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh`（同写合同行） | 基于交回 head `0dbaf9ee167a17e9ebfa7798b94ab2f77425f030`；G2 治理 diff 为本行所在提交 | 完成，独立提交后 STOP；之后交还 `ba6b0408-a49a-4eae-bfd2-593216663b42` 续做 T01（沿用原开始回执）并做代码-3 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -118,6 +119,15 @@ updated: 2026-12-17
 | `codex/tools/aisoft check-change-documents`（G1 之后） | PASS | `result: changes=215 pass=2 gap=0`，退出 0（重发提交上一次，记录写入后在工作树上复跑一次，结果相同） |
 | `codex/tools/aisoft classify --verify 468`（G1 之后） | PASS | `result: projected`，`change_type: platform`，`complexity: complex`，退出 0 |
 | `git diff --check e91d62e8487779bda7227268684541a821440f2d`（G1 之后的候选 head） | PASS | 无输出，退出 0（记录写入后、提交前在工作树上运行） |
+| G2 接手：核对 branch `change/468-ff-local-main`、HEAD `0dbaf9ee167a17e9ebfa7798b94ab2f77425f030` 与干净的工作树，再 `AISOFT_SESSION_ID=e1e85071-2e27-498b-8916-2189dfe3ac27 codex/tools/aisoft claim-worktree --takeover --branch change/468-ff-local-main --worktree /private/tmp/issue-468-ff-local-main` | PASS | 三项与交回说明一致；读回 `taken-over`，`session` 为 `e1e85071-2e27-498b-8916-2189dfe3ac27` |
+| G2 写文字前在临时仓库复现代码-2 第 1 条 | PASS | 本地误建分支 `origin/main` 并多一个提交：`git merge-base --is-ancestor main origin/main` 退出 0，`git merge --ff-only --no-overwrite-ignore origin/main` 把 `main` 快进到本地分支的 `stray` 提交，git 只警告 `refname 'origin/main' is ambiguous`；`git rev-parse --verify 'refs/remotes/origin/main^{commit}'` 解析到真实远端提交 |
+| G2：先改钉子再跑 `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py -v` | PASS（预期红） | `FAILED (failures=2)`：两个用例都找不到「确认 merge commit **真实存在**于 `<target>`，」 |
+| G2：改收尾第 1、2 步后重跑同一命令 | PASS | `Ran 31 tests`，`OK`；钉子新增完整引用解析目标 SHA、「不用短名 `<remote>/main`」、成功条件 `HEAD` 等于 `<target>`、`status -sb` 只写进报告，祖先检查与快进改用 `<target>`，各带变异反证；顺序断言改用 `git merge --ff-only --no-overwrite-ignore <target>`；`_assert_terminal_apply` 只把第 1 步那一句改为 `<target>` |
+| G2：按新文字的命令在临时仓库跑同名本地分支情况 | PASS | 固定 `<target>` 后第 1 步祖先检查通过，第 2 步三条成立，快进后 `HEAD` 等于 `<target>`（提交 `merged`），没有落到本地分支的 `stray` 提交。只作写文字时的核对，完整演练由 T01 按新情景表重跑 |
+| G2：spec「候选文字」七段围栏逐字比对；`rg -n "第 [0-9] 步" skills/issue-session-flow/SKILL.md` | PASS | 七段各恰好出现一次；步骤编号引用为第 3–6 步、第 1 步两处、第 7 步不能省、跳过第 1 步、第 6 步重装读回，都指向现编号 |
+| G2：plan、summary 与 `route-policy.md` 相对交回 head 的 diff | PASS | 零行；T01 开始回执绑定的 plan 语义摘要与 `policy_sha256` 不受影响 |
+| G2：`codex/tools/aisoft resolve-route 468 --provider claude`、`classify 468` 文档预检、`check-change-documents`、`git diff --check e91d62e8487779bda7227268684541a821440f2d` | PASS | R3、D4，`differences` 为空，`policy_sha256` 未变；「文档预检 #468: OK」；`changes=215 pass=2 gap=0`；无空白错误 |
+| G2 之后的全量单测、smoke 与发布包校验 | NOT RUN | G2 又改了发布包成员 `skills/issue-session-flow/SKILL.md`，1.28.0 须在 T01 同号重发后再跑 |
 
 ## T01 情景演练（AC-5）
 
@@ -1044,12 +1054,12 @@ ALL PASS
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | PASS | G1 后：候选 A（收尾第 1、2 步）围栏逐字出现一次，第 2 步位于第 1 步之后、终态 dry-run 之前；原第 2–8 步顺延为 3–9 步，只改编号（第 9 步按候选改写） |
-| AC-2 | PASS | G0：「第 7 步不能省」「第 6 步重装读回」、第 9 步报告、Red Flags 两条与 Common Mistakes 一行已同步；G1 后终态 dry-run、`--apply` 的既有钉子不变且通过，第 1 步那句钉子按修订后的 AC-2 改为 `<remote>/main` |
+| AC-1 | PASS | G2 后：候选 A（收尾第 1、2 步）围栏逐字出现一次，第 2 步位于第 1 步之后、终态 dry-run 之前；原第 2–8 步顺延为 3–9 步，只改编号（第 9 步按候选改写） |
+| AC-2 | PASS | G0：「第 7 步不能省」「第 6 步重装读回」、第 9 步报告、Red Flags 两条与 Common Mistakes 一行已同步；G1 后终态 dry-run、`--apply` 的既有钉子不变且通过，第 1 步那句钉子按修订后的 AC-2 改为 `<remote>/main`；G2 后第 1 步那句钉子改为 `<target>`，其余既有钉子仍不变且通过 |
 | AC-3 | PASS | G0：候选 B、C、D 围栏逐字各出现一次，`03` 来历表末尾加 #468 一行；小节标题未改 |
-| AC-4 | PASS | G0 与 G1 各一次：改文字前钉子失败、改后通过，内置短语变异与顺序反证 |
-| AC-5 | PASS | G1 后：按修订的「情景与预期」演练十一个情景，实际结论与不变量全部符合预期，脚本对意外结果退出非零并经两次反证，见「T01 情景演练 v2」。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
-| AC-6 | PASS | G1 后：同号重发 1.28.0（`c8c277df`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `c8c277df` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
+| AC-4 | PASS | G0、G1、G2 各一次：改文字前钉子失败、改后通过，内置短语变异与顺序反证 |
+| AC-5 | NOT RUN（G2 后待重跑） | G2 修订了候选 A 与「情景与预期」，待 T01 按新表补演练。G2 前的结果：G1 后：按修订的「情景与预期」演练十一个情景，实际结论与不变量全部符合预期，脚本对意外结果退出非零并经两次反证，见「T01 情景演练 v2」。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
+| AC-6 | NOT RUN（G2 后待重跑） | G2 改了发布包成员，待 T01 同号重发 1.28.0 后重跑。G2 前的结果：G1 后：同号重发 1.28.0（`c8c277df`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `c8c277df` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
 | AC-7 | FAIL（待裁决） | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 FAIL，两条新 P2 待负责人裁决；审查证据索引未写；push 与 PR 为 NOT RUN |
 
 ## 交叉审查

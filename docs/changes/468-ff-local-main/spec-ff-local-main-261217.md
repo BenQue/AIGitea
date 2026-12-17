@@ -84,8 +84,11 @@ updated: 2026-12-17
 | 8 | 使用发布包追加 minor 版本 | 技能与两份 references 是发布包成员；本票给收尾增加一个必做步骤，属新增行为 |
 | 9 | 实现 provider 为 claude，Codex 只读交叉审查 | 平台仓 complex 未绑定角色时 Claude 实现由 Codex 审（`03` §7「交叉审核」）；本票不在角色绑定的适用范围内 |
 | 10 | 快进用 `git merge --ff-only --no-overwrite-ignore`，merge 报错也算条件不成立 | git merge 默认静默覆盖被忽略的本地文件：合并后的 `main` 开始跟踪同名路径时 `--ff-only` 仍退出 0。加这个参数后 merge 报错退出 1，本地文件内容与 `HEAD` 都不变（代码-1 第 1 条，G1 前后都已在临时仓库复现） |
+| 11 | 取回后用 `git rev-parse --verify 'refs/remotes/<remote>/main^{commit}'` 固定目标 SHA，确认 merge、祖先检查与快进都用它；成功条件是 `HEAD` 等于它，`git status -sb` 只进报告（G2） | 短名 `<remote>/main` 会被同名标签或本地分支抢先解析，git 只给 ambiguous 警告，`main` 被快进到本地分支多出的提交而祖先与 `status -sb` 读回都放行；`status -sb` 比较 `main` 配置的上游，上游不是 `<remote>` 或随后被刷新时，已到达目标的 `HEAD` 也会显示 `behind` 而误停（代码-2 两条 P2，G2 前后都已在临时仓库复现） |
 
 G1：负责人 2026-12-17 在项目聊天对交叉审查代码-1 的三选一回复「A」，即三条阻断项一起修。据此修订决定 4、5，新增决定 10，并把收尾第 1 步纳入本票范围。
+
+G2：负责人 2026-12-17 在项目聊天对交叉审查代码-2 的三选一回复「A」，即两条 P2 一起修。据此新增决定 11。
 
 思路参考个人知识库词条《规则文件与技能》：把原则写成可观察的流程，写明什么条件触发、做哪件事、什么时候不能继续、用什么结果验收。平台合同优先。
 
@@ -95,21 +98,24 @@ G1：负责人 2026-12-17 在项目聊天对交叉审查代码-1 的三选一回
 
 ### 候选 A · `issue-session-flow` 收尾第 1、2 步
 
-第 1 步整步替换为下面的第 1 步（G1）；第 2 步插在它之后，原第 2–8 步编号各加 1：
+第 1 步整步替换为下面的第 1 步（G1、G2）；第 2 步插在它之后，原第 2–8 步编号各加 1：
 
 ```markdown
 1. 取回主干：经 typed 操作入口运行 `git.fetch.main`，远端名取它回执的 `remote_name`（未接入平台的项目用它自己的远端），
-   下文记作 `<remote>`；`<remote>` 不一定是 `origin`。确认 merge commit **真实存在**于 `<remote>/main`。
+   下文记作 `<remote>`；`<remote>` 不一定是 `origin`。取回成功后在主 checkout 里运行
+   `git rev-parse --verify 'refs/remotes/<remote>/main^{commit}'` 固定目标 SHA，下文记作 `<target>`，解析失败就停下。
+   不用短名 `<remote>/main`：同名的标签或本地分支会被 git 优先解析。
+   确认 merge commit **真实存在**于 `<target>`，即 `git merge-base --is-ancestor <merge> <target>` 退出 0。
    人说「合并了」不是证据，`git log` 才是。
 2. 快进本机主 checkout。主 checkout 是项目在本机的主目录，即 `git worktree list` 的第一行（站点来源的项目与
    manifest 的 `mac_checkout` 是同一个目录）。PR 合并与 `git.fetch.main` 只移动远端跟踪分支，不移动它的本地
    `main` 与工作树，而第 3–6 步的工具、installer 和之后新开的会话读的都是这份工作树。在主 checkout 里逐条确认：
    当前分支是 `main`；`git status --porcelain --untracked-files=all` 没有输出；
-   `git merge-base --is-ancestor main <remote>/main` 退出 0。
-   三条都成立才运行 `git merge --ff-only --no-overwrite-ignore <remote>/main`，被忽略的本地文件与合并进来的路径重名时它报错而不覆盖。
-   成功后读回 `git status -sb` 不含 `behind`，且第 1 步的 merge 是 `HEAD` 的祖先。
+   `git merge-base --is-ancestor main <target>` 退出 0。
+   三条都成立才运行 `git merge --ff-only --no-overwrite-ignore <target>`，被忽略的本地文件与合并进来的路径重名时它报错而不覆盖。
+   成功后读回 `git rev-parse HEAD` 等于 `<target>`。`git status -sb` 比较的是 `main` 配置的上游，不一定是 `<remote>`，只写进报告，不作判据。
    任一条不成立或 merge 报错就停下，把当前分支、`git status --porcelain --untracked-files=all` 的输出、merge 的报错或
-   本地 `main` 与 `<remote>/main` 的分叉情况报告给人，等人处理后从本步继续。
+   本地 `main` 与 `<target>` 的分叉情况报告给人，等人处理后从本步继续。
    **不 stash、不 reset、不切分支、不提交**；这一步是本地操作，不经 broker，也不碰任何 change worktree。
 ```
 
@@ -166,9 +172,9 @@ checkout 的工作树，前置条件与停法见 `issue-session-flow` 收尾第 
 ## Acceptance criteria
 
 - [ ] AC-1 `issue-session-flow` 收尾第 1、2 步逐字等于候选 A，第 2 步位于第 1 步之后、终态 dry-run 之前；原第 2–8 步顺延为第 3–9 步，内容除编号外不变。
-- [ ] AC-2 技能内两处步骤编号引用、第 9 步报告、Red Flags 与 Common Mistakes 按候选 A 同步；终态 dry-run、`--apply` 的既有钉子测试不改且通过；第 1 步的既有钉子随 G1 改为 `<remote>/main`。
+- [ ] AC-2 技能内两处步骤编号引用、第 9 步报告、Red Flags 与 Common Mistakes 按候选 A 同步；终态 dry-run、`--apply` 的既有钉子测试不改且通过；第 1 步的既有钉子随 G1、G2 改为 `<target>`。
 - [ ] AC-3 onboarding-runbook、getting-started 与 `03` §11 分别逐字等于候选 B、C、D，`03` 来历表多一行；被引用的小节标题不变。
-- [ ] AC-4 `test_session_contract.py` 新用例钉住候选 A 的关键短语、第 9 步报告与 `03`、onboarding-runbook 的对应短语，并断言快进出现在 `aisoft complete --project <id> --range <range>` 之前；改文字前新用例失败，改后通过，改坏任一被钉短语或把顺序对调时断言失败；G1 改钉子与文字时同样先红后绿。
+- [ ] AC-4 `test_session_contract.py` 新用例钉住候选 A 的关键短语、第 9 步报告与 `03`、onboarding-runbook 的对应短语，并断言快进出现在 `aisoft complete --project <id> --range <range>` 之前；改文字前新用例失败，改后通过，改坏任一被钉短语或把顺序对调时断言失败；G1、G2 改钉子与文字时同样先红后绿。
 - [ ] AC-5 候选 A 的命令序列在隔离的临时仓库里逐个情景演练，结果与下文「情景与预期」一致，记进 verification。
 - [ ] AC-6 使用发布包只追加一个 minor 版本，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测、完整 smoke、`aisoft check-change-documents` 通过；`aisoft classify --verify 468` 两个维度读回 `projected`。
 - [ ] AC-7 治理提交 G0 独立并 STOP，由全新会话接手；Codex 只读交叉审查 PASS，记录型号、推理强度、BASE 与 HEAD，审查证据索引加本票一行；确认点 2 之前不 push、不建 PR。
@@ -177,17 +183,18 @@ checkout 的工作树，前置条件与停法见 `issue-session-flow` 收尾第 
 
 | 主 checkout 状态 | 预期 |
 |---|---|
-| 在 `main`、干净、落后 `<remote>/main`（含 `<remote>` 不是 `origin`、`origin` 没同步的情况） | 第 1 步在 `<remote>/main` 找到 merge，不看 `origin/main`；快进成功；`git status -sb` 不含 `behind`；第 1 步的 merge 是 `HEAD` 的祖先 |
-| 在 `main`、干净、已与 `<remote>/main` 一致 | `--ff-only` 输出 Already up to date，读回同上 |
+| 在 `main`、干净、落后 `<target>`（含 `<remote>` 不是 `origin`、`origin` 没同步、有与 `<remote>/main` 同名的本地分支、`main` 的上游不是 `<remote>` 且随后被刷新的情况） | 第 1 步从 `refs/remotes/<remote>/main` 固定 `<target>` 并找到 merge，不看 `origin/main`，不落到同名本地分支；快进成功；`git rev-parse HEAD` 等于 `<target>`；`git status -sb` 显示什么都只进报告 |
+| 在 `main`、干净、已在 `<target>` | `--ff-only` 输出 Already up to date，读回同上 |
 | 当前分支不是 `main` | 停在第一条，报告分支名，不切换 |
 | 有已修改或未跟踪的文件（含本地设了 `status.showUntrackedFiles=no`），或被忽略的本地文件与合并进来的路径重名 | 前一种停在第二条，报告 `git status --porcelain --untracked-files=all` 的输出，不 stash；后一种 merge 报错，本地文件内容与 `HEAD` 不变，停下报告 |
-| 本地 `main` 领先或与 `<remote>/main` 分叉 | 第三条退出 1，停下报告，不 reset |
+| 本地 `main` 领先 `<target>` 或与它分叉 | 第三条退出 1，停下报告，不 reset |
 
 ## 风险与回滚约束
 
 - 快进会改变主 checkout 的工作树。按单写者规则，会话只在自己的 change worktree 里写入，主目录里读文件的会话读到的是已合并的新内容，这正是目标；主目录有任何改动时第二条会拦下。
 - 远端名取错会快进到错误的分支。取 broker 回执的 `remote_name` 可以避免把 GitHub 镜像当成平台 remote；G1 起第 1 步确认 merge 也用它。
 - 快进可能覆盖被忽略的本地文件。`--no-overwrite-ignore` 让 merge 在路径重名时报错而不覆盖（G1）。
+- 快进可能落到同名本地分支上，或在已到达目标后误判落后。G2 起目标从完整的远端跟踪引用固定为 SHA，成功只看 `HEAD` 是否等于它。
 - 严格的干净判定可能让收尾更常停下。停下只是报告，不造成破坏；由人决定怎么处理主目录里的改动。
 - 文字流程仍可能被漏做。钉子测试保证文字不被删改，执行仍靠会话按技能走；是否加工具级检查见决策 2。
 - 回滚：合并前追加 revert 提交即可；合并后开新 Issue 追加修正版发布包，不改已发布版本。不涉及数据与部署。
