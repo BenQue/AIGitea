@@ -54,7 +54,7 @@ updated: 2026-12-17
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 情景演练、发布新版本、全量验证、判级投影、Codex 交叉审查与证据 | - | pending |
+| T01 | 情景演练、发布新版本、全量验证、判级投影、Codex 交叉审查与证据 | - | in-progress |
 
 ## T01：演练、发布、全量验证与交叉审查
 
@@ -97,8 +97,14 @@ updated: 2026-12-17
 ## 执行证据
 
 <!-- execution-evidence:start -->
-尚未执行。实际记录 ticket_base、起始状态、provider/入口来源、验证结果、candidate_head、
-审查范围与 findings；引用本 Issue 映射 verification，不另建证据权威。
+T01（进行中，证据权威是映射 verification 的「执行结果」「T01 情景演练」与 `aisoft-execution` 围栏）：
+
+- 写者：Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`，2026-12-17 按 `issue-session-flow` 交接三步从 `e1e85071-2e27-498b-8916-2189dfe3ac27` 接手，`claim-worktree --takeover` 读回 `taken-over`。型号与强度读回见 verification「会话记录」。
+- 入口与来源：superpowers `executing-plans`（Claude 插件缓存 7.0.2；平台 pin 7.0.0 只作核对基准），完成核验 `verification-before-completion`；派生视图与开始回执由 `aisoft prepare-ticket 468 T01 --provider claude` 生成。
+- ticket_base `7eecec8aeb5ce5981913b1550adcec73c39fc133`（G0 提交）；change_base `e91d62e8487779bda7227268684541a821440f2d`；起始 staged、unstaged、untracked 均为空；`policy_sha256` `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`；语义摘要 `cf84d59e87d94853fa04ab460bd7495aef95f516457ea659a41beb95c30771b6`。
+- 提交：发布 1.28.0 `6b87971b0751a9452d301b009af32449bf38780d`；本段所在的记录提交为候选 head。
+- 验证：情景演练五个情景（七个子情景）与 spec 一致；`usage-bundle.sh --verify --baseline-ref origin/main`、全量单测、完整 smoke、`check-change-documents` 通过；`classify --verify 468` 读回 `projected`。
+- 审查：Codex 只读交叉审查待做，范围 `e91d62e8487779bda7227268684541a821440f2d`..候选 head；结论与 findings 记在 verification「交叉审查」。
 <!-- execution-evidence:end -->
 
 语义摘要仅排除图中的 Status 单元、updated 与这段成对标识的执行证据；原始全文摘要另存审计。
