@@ -98,7 +98,7 @@ class SessionContractTests(unittest.TestCase):
     def _assert_terminal_apply(self, content):
         self._require(
             self._section(content, self.COMPLETION),
-            "确认 merge commit **真实存在**于 `origin/main`。",
+            "确认 merge commit **真实存在**于 `<remote>/main`。",
             "`aisoft complete --project <id> --range <range>`",
             "`commits` 是这个 range 实际覆盖的 merge",
             "逐 Issue 行的 `commit` 是产出它的那条",
@@ -583,25 +583,31 @@ class SessionContractTests(unittest.TestCase):
     # #468: the merge only moves the remote-tracking ref, while the closing tools,
     # the installers and new sessions read the main checkout's working tree. The
     # session fast-forwards that checkout first, and stops instead of repairing it.
+    # G1 (code-1): the remote comes from the fetch receipt from step 1 on, the
+    # clean check lists untracked files whatever the local config says, and the
+    # merge refuses to overwrite ignored local files.
     FAST_FORWARD = (
         ("快进本机主 checkout", "整理本机主 checkout"),
         ("`git worktree list` 的第一行", "任意一个 worktree"),
-        ("远端名取 `git.fetch.main` 回执的 `remote_name`", "远端名一律用 `origin`"),
+        ("远端名取它回执的 `remote_name`", "远端名一律用 `origin`"),
+        ("`<remote>` 不一定是 `origin`", "`<remote>` 就是 `origin`"),
+        ("确认 merge commit **真实存在**于 `<remote>/main`", "确认 merge commit **真实存在**于 `origin/main`"),
         ("当前分支是 `main`", "当前分支不限"),
-        ("`git status --porcelain` 没有输出", "`git status --porcelain` 可以有输出"),
+        ("`git status --porcelain --untracked-files=all` 没有输出", "`git status --porcelain` 没有输出"),
         ("`git merge-base --is-ancestor main <remote>/main` 退出 0",
          "`git merge-base --is-ancestor main <remote>/main` 可以失败"),
-        ("`git merge --ff-only <remote>/main`", "`git merge <remote>/main`"),
+        ("`git merge --ff-only --no-overwrite-ignore <remote>/main`", "`git merge --ff-only <remote>/main`"),
+        ("被忽略的本地文件与合并进来的路径重名时它报错而不覆盖", "被忽略的本地文件会被覆盖"),
         ("读回 `git status -sb` 不含 `behind`", "不再读回"),
         ("第 1 步的 merge 是 `HEAD` 的祖先", "主 checkout 已更新"),
-        ("任一条不成立就停下", "任一条不成立也继续"),
+        ("任一条不成立或 merge 报错就停下", "任一条不成立也继续"),
         ("等人处理后从本步继续", "跳过本步继续"),
         ("**不 stash、不 reset、不切分支、不提交**", "必要时 stash 或 reset"),
         ("不碰任何 change worktree", "顺带快进 change worktree"),
         ("报告 exact merge、主 checkout 快进读回", "报告 exact merge"),
         ("第 7 步不能省", "第 6 步不能省"),
     )
-    FAST_FORWARD_STEP = "`git merge --ff-only <remote>/main`"
+    FAST_FORWARD_STEP = "`git merge --ff-only --no-overwrite-ignore <remote>/main`"
     TERMINAL_DRY_RUN = "`aisoft complete --project <id> --range <range>`"
 
     def _assert_fast_forward_precedes_terminal(self, completion):

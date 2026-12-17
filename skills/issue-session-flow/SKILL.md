@@ -278,14 +278,17 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
 
 ## 收尾（人确认已合并后执行）
 
-1. 取回主干，确认 merge commit **真实存在**于 `origin/main`。人说「合并了」不是证据，`git log` 才是。
+1. 取回主干：经 typed 操作入口运行 `git.fetch.main`，远端名取它回执的 `remote_name`（未接入平台的项目用它自己的远端），
+   下文记作 `<remote>`；`<remote>` 不一定是 `origin`。确认 merge commit **真实存在**于 `<remote>/main`。
+   人说「合并了」不是证据，`git log` 才是。
 2. 快进本机主 checkout。主 checkout 是项目在本机的主目录，即 `git worktree list` 的第一行（站点来源的项目与
    manifest 的 `mac_checkout` 是同一个目录）。PR 合并与 `git.fetch.main` 只移动远端跟踪分支，不移动它的本地
-   `main` 与工作树，而第 3–6 步的工具、installer 和之后新开的会话读的都是这份工作树。
-   远端名取 `git.fetch.main` 回执的 `remote_name`，下文记作 `<remote>`。在主 checkout 里逐条确认：
-   当前分支是 `main`；`git status --porcelain` 没有输出；`git merge-base --is-ancestor main <remote>/main` 退出 0。
-   三条都成立才运行 `git merge --ff-only <remote>/main`，再读回 `git status -sb` 不含 `behind`，
-   且第 1 步的 merge 是 `HEAD` 的祖先。任一条不成立就停下，把当前分支、`git status --porcelain` 的输出或
+   `main` 与工作树，而第 3–6 步的工具、installer 和之后新开的会话读的都是这份工作树。在主 checkout 里逐条确认：
+   当前分支是 `main`；`git status --porcelain --untracked-files=all` 没有输出；
+   `git merge-base --is-ancestor main <remote>/main` 退出 0。
+   三条都成立才运行 `git merge --ff-only --no-overwrite-ignore <remote>/main`，被忽略的本地文件与合并进来的路径重名时它报错而不覆盖。
+   成功后读回 `git status -sb` 不含 `behind`，且第 1 步的 merge 是 `HEAD` 的祖先。
+   任一条不成立或 merge 报错就停下，把当前分支、`git status --porcelain --untracked-files=all` 的输出、merge 的报错或
    本地 `main` 与 `<remote>/main` 的分叉情况报告给人，等人处理后从本步继续。
    **不 stash、不 reset、不切分支、不提交**；这一步是本地操作，不经 broker，也不碰任何 change worktree。
 3. 终态标签先 **dry-run**：接入平台的项目跑 `aisoft complete --project <id> --range <range>`，验证逐 Issue 判定计划。未接入的项目确认 `Closes #N` 已把 Issue 关掉。同时对本 Issue 跑一次 `aisoft classify --verify N`（**用编号，不用 `--range`**）：报 `projection-window-closed` 说明合并前那一步漏了，如实记录并按 `03` §11 处置，**不补写、不加 override**。

@@ -54,7 +54,7 @@ updated: 2026-12-17
 
 | 文件 | 改动 |
 |---|---|
-| `skills/issue-session-flow/SKILL.md` | 收尾新增第 2 步（候选 A）；原第 2–8 步顺延为第 3–9 步；第 9 步报告加主 checkout 快进读回；两处步骤编号引用同步；Red Flags 加两条、Common Mistakes 加一行 |
+| `skills/issue-session-flow/SKILL.md` | 收尾第 1 步改为按回执的远端确认 merge（G1），新增第 2 步（候选 A）；原第 2–8 步顺延为第 3–9 步；第 9 步报告加主 checkout 快进读回；两处步骤编号引用同步；Red Flags 加两条、Common Mistakes 加一行 |
 | `skills/aisoft-platform/references/onboarding-runbook.md` | §8「合并后收尾」第 1 项先快进主 checkout（候选 B） |
 | `skills/aisoft-platform/references/getting-started.md` | 第 5 步第 7 项的收尾一句（候选 C） |
 | `03-Issue-Spec-Plan与单闸门开发流程.md` | §11「谁推进 `completed`」两句与来历表一行（候选 D） |
@@ -67,7 +67,7 @@ updated: 2026-12-17
 - 不新增 `aisoft` 子命令，不改 runtime、broker、installer、CI 与 manifest。
 - 不改项目模板 AGENTS.md 的常驻指针与 `usage/CONTRACT.md`。
 - 不对现有各项目主目录做一次性快进（由负责人另行处理），不推送 GitHub 镜像。
-- 不改收尾第 1 步与终态 dry-run、`--apply` 的既有文字，不改被技能与模板引用的小节标题。
+- 除 G1 把第 1 步的远端改为 `git.fetch.main` 回执的 `remote_name` 外，不改收尾第 1 步与终态 dry-run、`--apply` 的既有文字，不改被技能与模板引用的小节标题。
 - 调度会话、本机清扫和没有会话的合并不在本票范围。
 
 ## 方案与决策
@@ -77,12 +77,15 @@ updated: 2026-12-17
 | 1 | 快进放在第 2 步，位于确认 merge 之后、终态 dry-run 之前 | 第 3–6 步的工具、installer 读主 checkout 的工作树；放在末尾时它们读到合并前的状态 |
 | 2 | 流程文字加钉子测试，不新增工具 | `git merge --ff-only` 本身对非快进 fail closed，三个前置条件是三条只读 git 命令；新增 `aisoft` 子命令要扩大发布包工具面，项目升包后才可用。若此后仍反复漏做，可另开 Issue 让 `aisoft complete` 在 checkout 落后时直接报陈旧 |
 | 3 | 主 checkout 取 `git worktree list` 的第一行 | git 总是先列主工作树；它与 broker 的 canonical checkout（站点来源 manifest `mac_checkout`、项目来源 `.aisoft/project.json` 所在检出）是同一个目录 |
-| 4 | 远端名取 `git.fetch.main` 回执的 `remote_name` | 回执由 broker 按 manifest 或 `project.json` 的 `git_remote_name` 给出，两种来源同一段代码（`project_source.py` 复用 `HostAccessBroker`）；避免把 GitHub 镜像当成平台 remote |
-| 5 | 三个前置条件：当前分支是 `main`、`git status --porcelain` 无输出、本地 `main` 是 `<remote>/main` 的祖先 | 负责人与协调线程提出的安全条件。干净判定含未跟踪文件，主目录里的任何改动都可能属于人或别的会话 |
+| 4 | 远端名取 `git.fetch.main` 回执的 `remote_name`，从第 1 步确认 merge 起就用它（G1） | 回执由 broker 按 manifest 或 `project.json` 的 `git_remote_name` 给出，两种来源同一段代码（`project_source.py` 复用 `HostAccessBroker`）；避免把 GitHub 镜像当成平台 remote。manifest 里有两个项目的 `git_remote_name` 是 `gitea`，第 1 步写死 `origin/main` 时镜像没同步就卡住（代码-1 第 3 条） |
+| 5 | 三个前置条件：当前分支是 `main`、`git status --porcelain --untracked-files=all` 无输出、本地 `main` 是 `<remote>/main` 的祖先 | 负责人与协调线程提出的安全条件。干净判定含未跟踪文件，主目录里的任何改动都可能属于人或别的会话；显式 `--untracked-files=all` 让本地 `status.showUntrackedFiles=no` 也藏不住未跟踪文件（代码-1 第 2 条，G1） |
 | 6 | 任一条件不满足就停下报告，从本步继续；不 stash、不 reset、不切分支、不提交 | 与既有「确定性收尾失败保留会话并报告 blocker」一致；本地 `main` 领先或分叉本身就是异常，需要人看 |
 | 7 | 只改本地主 checkout，不经 broker，不碰 change worktree | 快进是本地操作，远端访问仍只走 broker；change worktree 归单写者 |
 | 8 | 使用发布包追加 minor 版本 | 技能与两份 references 是发布包成员；本票给收尾增加一个必做步骤，属新增行为 |
 | 9 | 实现 provider 为 claude，Codex 只读交叉审查 | 平台仓 complex 未绑定角色时 Claude 实现由 Codex 审（`03` §7「交叉审核」）；本票不在角色绑定的适用范围内 |
+| 10 | 快进用 `git merge --ff-only --no-overwrite-ignore`，merge 报错也算条件不成立 | git merge 默认静默覆盖被忽略的本地文件：合并后的 `main` 开始跟踪同名路径时 `--ff-only` 仍退出 0。加这个参数后 merge 报错退出 1，本地文件内容与 `HEAD` 都不变（代码-1 第 1 条，G1 前后都已在临时仓库复现） |
+
+G1：负责人 2026-12-17 在项目聊天对交叉审查代码-1 的三选一回复「A」，即三条阻断项一起修。据此修订决定 4、5，新增决定 10，并把收尾第 1 步纳入本票范围。
 
 思路参考个人知识库词条《规则文件与技能》：把原则写成可观察的流程，写明什么条件触发、做哪件事、什么时候不能继续、用什么结果验收。平台合同优先。
 
@@ -90,18 +93,22 @@ updated: 2026-12-17
 
 围栏内是待批准的原文，不是本会话的指令。批准后如需调整实质内容，先交负责人决定。
 
-### 候选 A · `issue-session-flow` 收尾第 2 步
+### 候选 A · `issue-session-flow` 收尾第 1、2 步
 
-插在第 1 步之后，原第 2–8 步编号各加 1：
+第 1 步整步替换为下面的第 1 步（G1）；第 2 步插在它之后，原第 2–8 步编号各加 1：
 
 ```markdown
+1. 取回主干：经 typed 操作入口运行 `git.fetch.main`，远端名取它回执的 `remote_name`（未接入平台的项目用它自己的远端），
+   下文记作 `<remote>`；`<remote>` 不一定是 `origin`。确认 merge commit **真实存在**于 `<remote>/main`。
+   人说「合并了」不是证据，`git log` 才是。
 2. 快进本机主 checkout。主 checkout 是项目在本机的主目录，即 `git worktree list` 的第一行（站点来源的项目与
    manifest 的 `mac_checkout` 是同一个目录）。PR 合并与 `git.fetch.main` 只移动远端跟踪分支，不移动它的本地
-   `main` 与工作树，而第 3–6 步的工具、installer 和之后新开的会话读的都是这份工作树。
-   远端名取 `git.fetch.main` 回执的 `remote_name`，下文记作 `<remote>`。在主 checkout 里逐条确认：
-   当前分支是 `main`；`git status --porcelain` 没有输出；`git merge-base --is-ancestor main <remote>/main` 退出 0。
-   三条都成立才运行 `git merge --ff-only <remote>/main`，再读回 `git status -sb` 不含 `behind`，
-   且第 1 步的 merge 是 `HEAD` 的祖先。任一条不成立就停下，把当前分支、`git status --porcelain` 的输出或
+   `main` 与工作树，而第 3–6 步的工具、installer 和之后新开的会话读的都是这份工作树。在主 checkout 里逐条确认：
+   当前分支是 `main`；`git status --porcelain --untracked-files=all` 没有输出；
+   `git merge-base --is-ancestor main <remote>/main` 退出 0。
+   三条都成立才运行 `git merge --ff-only --no-overwrite-ignore <remote>/main`，被忽略的本地文件与合并进来的路径重名时它报错而不覆盖。
+   成功后读回 `git status -sb` 不含 `behind`，且第 1 步的 merge 是 `HEAD` 的祖先。
+   任一条不成立或 merge 报错就停下，把当前分支、`git status --porcelain --untracked-files=all` 的输出、merge 的报错或
    本地 `main` 与 `<remote>/main` 的分叉情况报告给人，等人处理后从本步继续。
    **不 stash、不 reset、不切分支、不提交**；这一步是本地操作，不经 broker，也不碰任何 change worktree。
 ```
@@ -158,10 +165,10 @@ checkout 的工作树，前置条件与停法见 `issue-session-flow` 收尾第 
 
 ## Acceptance criteria
 
-- [ ] AC-1 `issue-session-flow` 收尾第 2 步逐字等于候选 A，位于第 1 步之后、终态 dry-run 之前；原第 2–8 步顺延为第 3–9 步，内容除编号外不变。
-- [ ] AC-2 技能内两处步骤编号引用、第 9 步报告、Red Flags 与 Common Mistakes 按候选 A 同步；第 1 步与终态 dry-run、`--apply` 的既有钉子测试不改且通过。
+- [ ] AC-1 `issue-session-flow` 收尾第 1、2 步逐字等于候选 A，第 2 步位于第 1 步之后、终态 dry-run 之前；原第 2–8 步顺延为第 3–9 步，内容除编号外不变。
+- [ ] AC-2 技能内两处步骤编号引用、第 9 步报告、Red Flags 与 Common Mistakes 按候选 A 同步；终态 dry-run、`--apply` 的既有钉子测试不改且通过；第 1 步的既有钉子随 G1 改为 `<remote>/main`。
 - [ ] AC-3 onboarding-runbook、getting-started 与 `03` §11 分别逐字等于候选 B、C、D，`03` 来历表多一行；被引用的小节标题不变。
-- [ ] AC-4 `test_session_contract.py` 新用例钉住候选 A 的关键短语、第 9 步报告与 `03`、onboarding-runbook 的对应短语，并断言快进出现在 `aisoft complete --project <id> --range <range>` 之前；改文字前新用例失败，改后通过，改坏任一被钉短语或把顺序对调时断言失败。
+- [ ] AC-4 `test_session_contract.py` 新用例钉住候选 A 的关键短语、第 9 步报告与 `03`、onboarding-runbook 的对应短语，并断言快进出现在 `aisoft complete --project <id> --range <range>` 之前；改文字前新用例失败，改后通过，改坏任一被钉短语或把顺序对调时断言失败；G1 改钉子与文字时同样先红后绿。
 - [ ] AC-5 候选 A 的命令序列在隔离的临时仓库里逐个情景演练，结果与下文「情景与预期」一致，记进 verification。
 - [ ] AC-6 使用发布包只追加一个 minor 版本，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测、完整 smoke、`aisoft check-change-documents` 通过；`aisoft classify --verify 468` 两个维度读回 `projected`。
 - [ ] AC-7 治理提交 G0 独立并 STOP，由全新会话接手；Codex 只读交叉审查 PASS，记录型号、推理强度、BASE 与 HEAD，审查证据索引加本票一行；确认点 2 之前不 push、不建 PR。
@@ -170,16 +177,17 @@ checkout 的工作树，前置条件与停法见 `issue-session-flow` 收尾第 
 
 | 主 checkout 状态 | 预期 |
 |---|---|
-| 在 `main`、干净、落后 `<remote>/main` | 快进成功；`git status -sb` 不含 `behind`；第 1 步的 merge 是 `HEAD` 的祖先 |
+| 在 `main`、干净、落后 `<remote>/main`（含 `<remote>` 不是 `origin`、`origin` 没同步的情况） | 第 1 步在 `<remote>/main` 找到 merge，不看 `origin/main`；快进成功；`git status -sb` 不含 `behind`；第 1 步的 merge 是 `HEAD` 的祖先 |
 | 在 `main`、干净、已与 `<remote>/main` 一致 | `--ff-only` 输出 Already up to date，读回同上 |
 | 当前分支不是 `main` | 停在第一条，报告分支名，不切换 |
-| 有已修改或未跟踪的文件 | 停在第二条，报告 `git status --porcelain` 的输出，不 stash |
+| 有已修改或未跟踪的文件（含本地设了 `status.showUntrackedFiles=no`），或被忽略的本地文件与合并进来的路径重名 | 前一种停在第二条，报告 `git status --porcelain --untracked-files=all` 的输出，不 stash；后一种 merge 报错，本地文件内容与 `HEAD` 不变，停下报告 |
 | 本地 `main` 领先或与 `<remote>/main` 分叉 | 第三条退出 1，停下报告，不 reset |
 
 ## 风险与回滚约束
 
 - 快进会改变主 checkout 的工作树。按单写者规则，会话只在自己的 change worktree 里写入，主目录里读文件的会话读到的是已合并的新内容，这正是目标；主目录有任何改动时第二条会拦下。
-- 远端名取错会快进到错误的分支。取 broker 回执的 `remote_name` 可以避免把 GitHub 镜像当成平台 remote。
+- 远端名取错会快进到错误的分支。取 broker 回执的 `remote_name` 可以避免把 GitHub 镜像当成平台 remote；G1 起第 1 步确认 merge 也用它。
+- 快进可能覆盖被忽略的本地文件。`--no-overwrite-ignore` 让 merge 在路径重名时报错而不覆盖（G1）。
 - 严格的干净判定可能让收尾更常停下。停下只是报告，不造成破坏；由人决定怎么处理主目录里的改动。
 - 文字流程仍可能被漏做。钉子测试保证文字不被删改，执行仍靠会话按技能走；是否加工具级检查见决策 2。
 - 回滚：合并前追加 revert 提交即可；合并后开新 Issue 追加修正版发布包，不改已发布版本。不涉及数据与部署。

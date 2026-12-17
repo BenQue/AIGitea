@@ -38,6 +38,7 @@ updated: 2026-12-17
 | 实现 T01 | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`，空间「#468 T01 实施」） | claude | `claude-opus-5-5` / `xhigh`（本会话 transcript 读回 `"model":"claude-opus-5-5"`、`"effort":"xhigh"`；`hc get t1cx` 读回启动 argv 为 `claude --model claude-opus-5-5 --effort xhigh`） | `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；发布提交 `6b87971b0751a9452d301b009af32449bf38780d`；候选 head 为本行所在提交 | 进行中：情景演练、发布、全量验证与判级投影完成，Ticket graph T01 保持 in-progress；交叉审查待做 |
 | 交叉审查 代码-1 | Codex，Herdr 空间「#468 Codex 交叉审查」终端 `t1cz`（只读） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值；`hc get t1cz` 读回 argv `codex --no-daemon -m gpt-6.2-astra -c model_reasoning_effort="xhigh" -s read-only -a never`，v0.177.4） | `e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831` | FAIL，见「交叉审查」；三条阻断项要改已批准的候选 A，停下待负责人裁决 |
 | 交回（治理步骤 G1） | 交出方 `ba6b0408-a49a-4eae-bfd2-593216663b42` → 接手方 `e1e85071-2e27-498b-8916-2189dfe3ac27` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-17 11:45（UTC+8）在项目聊天回复「A」，原话只有这一个字母；回复的是协调会话转述的三选一：「A（推荐）：三条一起修，然后重新验证、再审一轮」「A2：先修前两条，远端名另开 Issue」「B：接受风险继续」。含义：授权独立受控治理步骤 G1 修订候选 A（快进加 `--no-overwrite-ignore`；检查与报告用 `git status --porcelain --untracked-files=all`；第 1 步改为按 `git.fetch.main` 回执的远端确认合并），G1 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；G1 之后交还本会话，沿用原开始回执续做 T01：同号重发 1.28.0、按修订后的 spec「情景与预期」补演练、重跑全量单测、smoke、文档检查与判级读回，再用同一终端 `t1cz` 做第 2 轮审查 |
+| 治理步骤 G1 | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh`（同写合同行） | 基于交回 head `7d5c37ea189aee7916d15bd4221af0dafb433d63`；G1 治理 diff 为本行所在提交 | 完成，独立提交后 STOP；之后交还 `ba6b0408-a49a-4eae-bfd2-593216663b42` 续做 T01（沿用原开始回执） |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -90,6 +91,15 @@ updated: 2026-12-17
 | `codex/tools/aisoft classify --apply 468` | PASS | `applied: true`，`result: updated`，platform/complex |
 | `codex/tools/aisoft classify --verify 468` | PASS | `result: projected`，`change_type: platform`，`complexity: complex`，退出 0 |
 | `git diff --check e91d62e8487779bda7227268684541a821440f2d`（候选 head） | PASS | 无输出，退出 0（记录写入后、提交前在工作树上运行） |
+| G1 接手：核对 branch `change/468-ff-local-main`、HEAD `7d5c37ea189aee7916d15bd4221af0dafb433d63` 与干净的工作树，再 `AISOFT_SESSION_ID=e1e85071-2e27-498b-8916-2189dfe3ac27 codex/tools/aisoft claim-worktree --takeover --branch change/468-ff-local-main --worktree /private/tmp/issue-468-ff-local-main` | PASS | 三项与交回说明一致；读回 `taken-over`，owner `session` 为 `e1e85071-2e27-498b-8916-2189dfe3ac27` |
+| G1 写文字前在临时仓库复现代码-1 第 1、2 条 | PASS | 被忽略的本地文件（`.git/info/exclude`）与合并后新跟踪的路径重名：`git status --porcelain` 为空，`git merge --ff-only origin/main` 退出 0，文件内容被换成远端版本；加 `--no-overwrite-ignore` 后报「untracked working tree files would be overwritten」退出 1，文件内容与 `HEAD` 不变，正常落后场景仍退出 0。`status.showUntrackedFiles=no` 时 `git status --porcelain` 为空，加 `--untracked-files=all` 列出 `?? stray.txt`。`git version 2.54.0`。第 3 条读 manifest：两个项目 `git_remote_name` 为 `gitea` |
+| G1：先改钉子再跑 `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py -v` | PASS（预期红） | `FAILED (failures=2)`：`test_completion_fast_forwards_main_checkout_before_terminal_tools` 找不到「远端名取它回执的 `remote_name`」，`test_session_flow_pins_the_verified_merge_before_terminal_apply` 找不到「确认 merge commit **真实存在**于 `<remote>/main`。」 |
+| G1：改收尾第 1、2 步后重跑同一命令 | PASS | `Ran 31 tests`，`OK`；钉子新增 `<remote>` 不一定是 `origin`、第 1 步按 `<remote>/main` 确认、`--untracked-files=all`、`--no-overwrite-ignore` 与「报错而不覆盖」、「merge 报错就停下」，各带变异反证；顺序断言改用 `git merge --ff-only --no-overwrite-ignore <remote>/main`；既有 `_assert_terminal_apply` 只把第 1 步那一句由 `origin/main` 改为 `<remote>/main`，其余既有钉子不变 |
+| G1：spec「候选文字」七段围栏逐字比对 | PASS | 七段在目标文件里各恰好出现一次；候选 A 现为收尾第 1、2 步整段 |
+| G1：`rg -n "第 [0-9] 步" skills/issue-session-flow/SKILL.md` | PASS | 步骤编号引用不变：第 3–6 步、第 1 步、第 7 步不能省、第 6 步重装读回 |
+| G1：plan、summary 与 `route-policy.md` 相对交回 head 的 diff | PASS | 零行；T01 开始回执绑定的 plan 语义摘要与 `policy_sha256` 不受影响 |
+| G1：`codex/tools/aisoft resolve-route 468 --provider claude`、`classify 468` 文档预检、`check-change-documents`、`git diff --check e91d62e8487779bda7227268684541a821440f2d` | PASS | R3、D4，`differences` 为空，`policy_sha256` 未变；「文档预检 #468: OK」；`changes=215 pass=2 gap=0`；无空白错误 |
+| G1 之后的全量单测、smoke 与发布包校验 | NOT RUN | G1 改了发布包成员 `skills/issue-session-flow/SKILL.md`，1.28.0 须在 T01 同号重发后再跑 |
 
 ## T01 情景演练（AC-5）
 
@@ -459,12 +469,12 @@ INVARIANT: 停下后主 checkout 与 change worktree 状态未变
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | PASS | G0：候选 A 围栏逐字出现一次，位于第 1 步之后、终态 dry-run 之前；原第 2–8 步顺延为 3–9 步，只改编号（第 9 步按候选改写） |
-| AC-2 | PASS | G0：「第 7 步不能省」「第 6 步重装读回」、第 9 步报告、Red Flags 两条与 Common Mistakes 一行已同步；既有钉子用例零改动且通过 |
+| AC-1 | PASS | G1 后：候选 A（收尾第 1、2 步）围栏逐字出现一次，第 2 步位于第 1 步之后、终态 dry-run 之前；原第 2–8 步顺延为 3–9 步，只改编号（第 9 步按候选改写） |
+| AC-2 | PASS | G0：「第 7 步不能省」「第 6 步重装读回」、第 9 步报告、Red Flags 两条与 Common Mistakes 一行已同步；G1 后终态 dry-run、`--apply` 的既有钉子不变且通过，第 1 步那句钉子按修订后的 AC-2 改为 `<remote>/main` |
 | AC-3 | PASS | G0：候选 B、C、D 围栏逐字各出现一次，`03` 来历表末尾加 #468 一行；小节标题未改 |
-| AC-4 | PASS | G0：两个新用例改文字前失败、改后通过，内置短语变异与顺序反证 |
-| AC-5 | PASS | T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
-| AC-6 | PASS | 只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
+| AC-4 | PASS | G0 与 G1 各一次：改文字前钉子失败、改后通过，内置短语变异与顺序反证 |
+| AC-5 | NOT RUN（G1 后待重跑） | G1 修订了候选 A 与「情景与预期」第 1、4 行，待 T01 按新表补演练。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
+| AC-6 | NOT RUN（G1 后待重跑） | G1 改了发布包成员，待 T01 同号重发 1.28.0 后重跑。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
 | AC-7 | FAIL（待裁决） | G0 已独立提交并 STOP；全新会话按三步交接接手（见「会话记录」与「执行结果」）；Codex 交叉审查代码-1 FAIL，三条阻断项待负责人裁决；审查证据索引未写；push 与 PR 为 NOT RUN |
 
 ## 交叉审查
