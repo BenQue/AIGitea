@@ -589,6 +589,9 @@ class SessionContractTests(unittest.TestCase):
     # G2 (code-2): the target is pinned once from the full remote-tracking ref,
     # so a same-named tag or local branch cannot capture it, and success means
     # HEAD equals that target, whatever the configured upstream says.
+    # G3 (code-3): the ancestor check reads HEAD, not the short name main that
+    # a same-named tag would capture, and a stop restarts from step 1 so a
+    # stale target is never reused.
     FAST_FORWARD = (
         ("快进本机主 checkout", "整理本机主 checkout"),
         ("`git worktree list` 的第一行", "任意一个 worktree"),
@@ -599,14 +602,15 @@ class SessionContractTests(unittest.TestCase):
         ("确认 merge commit **真实存在**于 `<target>`", "确认 merge commit **真实存在**于 `origin/main`"),
         ("当前分支是 `main`", "当前分支不限"),
         ("`git status --porcelain --untracked-files=all` 没有输出", "`git status --porcelain` 没有输出"),
-        ("`git merge-base --is-ancestor main <target>` 退出 0",
-         "`git merge-base --is-ancestor main <remote>/main` 退出 0"),
+        ("`git merge-base --is-ancestor HEAD <target>` 退出 0",
+         "`git merge-base --is-ancestor main <target>` 退出 0"),
         ("`git merge --ff-only --no-overwrite-ignore <target>`", "`git merge --ff-only --no-overwrite-ignore <remote>/main`"),
         ("被忽略的本地文件与合并进来的路径重名时它报错而不覆盖", "被忽略的本地文件会被覆盖"),
         ("成功后读回 `git rev-parse HEAD` 等于 `<target>`", "成功后读回 `git status -sb` 不含 `behind`"),
         ("只写进报告，不作判据", "不含 `behind` 才算成功"),
         ("任一条不成立或 merge 报错就停下", "任一条不成立也继续"),
-        ("等人处理后从本步继续", "跳过本步继续"),
+        ("等人处理后从第 1 步重新开始", "等人处理后从本步继续"),
+        ("重新固定 `<target>`", "沿用原来的 `<target>`"),
         ("**不 stash、不 reset、不切分支、不提交**", "必要时 stash 或 reset"),
         ("不碰任何 change worktree", "顺带快进 change worktree"),
         ("报告 exact merge、主 checkout 快进读回", "报告 exact merge"),

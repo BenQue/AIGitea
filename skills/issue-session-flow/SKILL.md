@@ -288,11 +288,12 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
    manifest 的 `mac_checkout` 是同一个目录）。PR 合并与 `git.fetch.main` 只移动远端跟踪分支，不移动它的本地
    `main` 与工作树，而第 3–6 步的工具、installer 和之后新开的会话读的都是这份工作树。在主 checkout 里逐条确认：
    当前分支是 `main`；`git status --porcelain --untracked-files=all` 没有输出；
-   `git merge-base --is-ancestor main <target>` 退出 0。
+   `git merge-base --is-ancestor HEAD <target>` 退出 0（确认了当前分支，用 `HEAD` 而不用可能被同名标签抢先解析的短名 `main`）。
    三条都成立才运行 `git merge --ff-only --no-overwrite-ignore <target>`，被忽略的本地文件与合并进来的路径重名时它报错而不覆盖。
    成功后读回 `git rev-parse HEAD` 等于 `<target>`。`git status -sb` 比较的是 `main` 配置的上游，不一定是 `<remote>`，只写进报告，不作判据。
    任一条不成立或 merge 报错就停下，把当前分支、`git status --porcelain --untracked-files=all` 的输出、merge 的报错或
-   本地 `main` 与 `<target>` 的分叉情况报告给人，等人处理后从本步继续。
+   本地 `main` 与 `<target>` 的分叉情况报告给人，等人处理后从第 1 步重新开始：重新取回、重新固定 `<target>`，
+   再确认本票的 merge 在它里面，不沿用停下前的 `<target>`。
    **不 stash、不 reset、不切分支、不提交**；这一步是本地操作，不经 broker，也不碰任何 change worktree。
 3. 终态标签先 **dry-run**：接入平台的项目跑 `aisoft complete --project <id> --range <range>`，验证逐 Issue 判定计划。未接入的项目确认 `Closes #N` 已把 Issue 关掉。同时对本 Issue 跑一次 `aisoft classify --verify N`（**用编号，不用 `--range`**）：报 `projection-window-closed` 说明合并前那一步漏了，如实记录并按 `03` §11 处置，**不补写、不加 override**。
 
