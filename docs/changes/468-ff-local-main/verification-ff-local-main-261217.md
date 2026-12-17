@@ -51,6 +51,7 @@ updated: 2026-12-17
 | 治理步骤 G3 | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh`（同写合同行） | 基于交回 head `d6a35a1fb4ee4bfa0312f4f0aaa4a0c0a83c1118`；G3 治理 diff 为本行所在提交 | 完成，独立提交后 STOP；之后交还 `ba6b0408-a49a-4eae-bfd2-593216663b42` 续做 T01（沿用原开始回执）并做代码-4（只审 G3 改动） |
 | 交还（G3 之后） | 交出方 `e1e85071-2e27-498b-8916-2189dfe3ac27`（已停写）→ 接手方 Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42` | claude | `claude-opus-5-5` / `xhigh`（同「实现 T01」行） | 交出 head `d4f6e7af001ea5000064661ca965783b7d5a1038`；`git show d4f6e7af` 重读 G3 diff，plan、summary、`route-policy.md` 相对 `d6a35a1f` 零 diff，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
 | 实现 T01（G3 之后） | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`） | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；同号重发提交 `2b7a180394d63b050ad34a8e67f48ea96d4c3b56`；候选 head 为本行所在提交 | 进行中：同号重发、G3 后演练、全量验证与判级读回完成，Ticket graph T01 保持 in-progress；代码-4 待做 |
+| 交叉审查 代码-4 | Codex，同一终端 `t1cz`（只读，第 4 轮；负责人破例授权的聚焦审查） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值） | `e91d62e8487779bda7227268684541a821440f2d`..`551be906c5bea5a23350f8b0d6917381fa9de191`（重点 `11b8398a`..`551be906`） | PASS，见「交叉审查」；1 条误停类 P3 按负责人 A1 收敛规则记为遗留风险，不再开新一轮 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -2991,7 +2992,7 @@ ALL PASS
 | AC-4 | PASS | G0、G1、G2、G3 各一次：改文字前钉子失败、改后通过，内置短语变异与顺序反证 |
 | AC-5 | PASS | G3 后：按 G3 修订的「情景与预期」演练十九个情景（v3 的十五个加 s1f、s2b、s4f、s5c），实际结论与不变量全部符合预期；停下后从第 1 步重来的情景先停后完成；脚本对意外结果退出非零并经六次反证，见「T01 情景演练 v4」。G3 前的结果： G2 后：按再修订的「情景与预期」演练十五个情景，实际结论与不变量全部符合预期；取回失败即停；脚本对意外结果退出非零并经四次反证，见「T01 情景演练 v3」。G2 前的结果：G1 后：按修订的「情景与预期」演练十一个情景，实际结论与不变量全部符合预期，脚本对意外结果退出非零并经两次反证，见「T01 情景演练 v2」。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
 | AC-6 | PASS | G3 后：同号重发 1.28.0（`2b7a1803`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `2b7a1803` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G3 前的结果： G2 后：同号重发 1.28.0（`7e7ae89d`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `7e7ae89d` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G2 前的结果：G1 后：同号重发 1.28.0（`c8c277df`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `c8c277df` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
-| AC-7 | 部分 | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 FAIL，负责人裁决「A」，G2 独立提交并 STOP 后交还；代码-3（最后一轮）FAIL，负责人裁决「按你的推荐 A1。」，G3 独立提交并 STOP 后交还；代码-4（负责人破例授权的聚焦审查）与审查证据索引待做；push 与 PR 为 NOT RUN |
+| AC-7 | PASS | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 FAIL，负责人裁决「A」，G2 独立提交并 STOP 后交还；代码-3（最后一轮）FAIL，负责人裁决「按你的推荐 A1。」，G3 独立提交并 STOP 后交还；代码-4（负责人破例授权的聚焦审查）审 `551be906c5bea5a23350f8b0d6917381fa9de191`，PASS，1 条误停类 P3 按 A1 收敛规则记为遗留风险；审查证据索引已加本票一行；确认点 2 之前未 push、未建 PR |
 
 ## 交叉审查
 
@@ -3002,6 +3003,7 @@ ALL PASS
 | 代码-1 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读） | `798fe449bb41566faad4d9d4053400f0ca4dd831` | FAIL | 1 P1、2 P2、1 P3，见下；前三条阻断，修复要改已批准的候选 A 实质内容，按 plan 停止条件交负责人裁决，未修 |
 | 代码-2 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 2 轮） | `092f67ed2be634a20867e3ee83ff3e5c3073d9ba` | FAIL | 代码-1 第 1–3 条 fixed，第 4 条（P3）residual；新增 2 条 P2，修复要改已批准的候选 A 实质内容，按停止条件交负责人裁决，未修 |
 | 代码-3 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 3 轮，最后一轮） | `a40b39f95de5ae8af406338f7f1016ae38a129d6` | FAIL | 代码-2 两条 P2 与代码-1 第 4 条遗留均 fixed；新增 2 条 P2（误停类），第 3 轮仍 FAIL，按路由表「审查节奏」与 plan 停止条件原样交负责人裁决，未修 |
+| 代码-4 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 4 轮；负责人破例授权的聚焦审查） | `551be906c5bea5a23350f8b0d6917381fa9de191` | PASS | 代码-3 两条 P2 均 fixed；新增 1 条 P3（spec 决定 6 仍写「从本步继续」，后果只是在快进前误停），按负责人 A1 收敛规则记为遗留风险，spec 不改，不再开新一轮 |
 
 代码-1 审查范围：`e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831`（6 笔线性提交、10 个文件）。任务书只给四份映射文档路径、BASE 与候选 HEAD。
 审查方已运行：`git rev-parse HEAD`、`git status --porcelain`（开始与结束各一次，结束时加 `--untracked-files=all`）；
@@ -3172,9 +3174,69 @@ s1b 的 HEAD 等于 `gitea/main`）；第 4 条 residual P3：演练脚本里 fe
 
 代码-3 负责人裁决：2026-12-17 14:05（UTC+8）负责人在项目聊天回复「按你的推荐 A1。」（同一条消息后面另有一个关于为什么要快进本地目录的提问，由协调会话回答，不属于裁决），对应协调会话转述的三选一中的「A1（推荐）：两条一起修，再让 Codex 只审这次改动（第 4 轮，需要你破例同意）。之后如果只剩误停类的问题，就记为遗留风险，不再审」；未选的两项是「A2：两条一起修，不再审查，你直接接受」「B：不修，记为遗留风险，直接进确认点 2」。含义：代码-3 的两条新 P2 由本票新增的治理步骤 G3 修订候选 A——第 2 步祖先检查的左边用 `HEAD`；停下后从第 1 步重新取回、重新固定 `<target>`。G3 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；之后交还本会话，沿用原开始回执续做 T01，再交 Codex 做代码-4。代码-4 不是路由表「审查节奏」里的常规轮次（逐票审查三轮已在代码-3 用完），而是负责人破例授权的聚焦审查，范围只限 G3 的改动。收敛规则：代码-4 若只剩误停类发现（只会让收尾停下、不会快进到错误提交），记为遗留风险，不再开新一轮；误停类以外的发现不在本次裁决之内，出现时按停止条件停下交负责人裁决。上表代码-3 行的结论与处置保持原样，不改写。
 
+代码-4 审查范围：`e91d62e8487779bda7227268684541a821440f2d`..`551be906c5bea5a23350f8b0d6917381fa9de191`（21 笔线性提交、10 个文件），重点为代码-3 两条发现的处置与 `11b8398a3149b9a69de48ed2fd9d836353121e16`..`551be906c5bea5a23350f8b0d6917381fa9de191` 的 diff
+（4 笔提交、7 个文件）。任务书只给四份映射文档路径、BASE、候选 HEAD 与审查重点，另要求每条新发现写明后果：只会让收尾停下，还是可能
+快进到错误的提交、改写本地文件或绕过 `HEAD` 等于 `<target>` 的读回；任务书没有写收敛规则。审查方原样输出如下（终端 `hc read t1cz`
+读取，只去掉行尾空白与界面提示行）：
+
+```text
+• 结论：PASS
+  审查的 HEAD：551be906c5bea5a23350f8b0d6917381fa9de191
+  审查的 BASE：e91d62e8487779bda7227268684541a821440f2d
+  审查方：Codex gpt-6.2-astra / xhigh，同一会话第 4 轮。
+
+  代码-3 两项均已修复。本轮有一项非阻断的文档遗留。按负责人 A1 裁决，写入本轮结论和审查证据索引后，由同一会话核对记录提交，即可进入最终 PR 确认。
+
+  代码-3 发现的处置：
+
+  1. fixed · 同名标签 main 干扰祖先检查。 技能先确认当前分支为 main，再用 HEAD 检查祖先关系。只读复核 s1f、s2b，短名 main 作左端均返回 1，HEAD 作左端均返回 0，最终
+     HEAD 等于目标。反向情景 s5c 中，本地分支确实领先，HEAD 正确返回 1，流程在快进前停止。技能第 291 行
+
+  2. fixed · 暂停恢复时沿用过期目标。 技能现要求从第 1 步重新取回、固定新目标，并重新验证原本票 merge。s4f 记录为 STOP-C2 → DONE。我核对了保留仓中的 Git 对象：两次
+     验证的是同一个 merge 7974e9846a，恢复后的目标为 142f9f2373，原 merge 是其祖先，最终 HEAD 等于新目标。技能第 295 行 · s4f 演练结果
+
+  新发现：
+
+  1. P3 · spec 决定 6 仍写“从本步继续”。 同表决定 12、候选 A 和已打包技能均要求从第 1 步重新开始。若维护者单独照旧句处理 s4f，旧目标的祖先检查会返回 1，后果是在快进
+     前误停。这处文字残留不会改写本地文件、快进到错误提交或绕过 HEAD == <target> 读回。建议在决定 6 标明“恢复点已由决定 12 取代”。按 A1 记为遗留风险，不再开新一轮。
+     spec 决定 6 · spec 决定 12
+
+  已运行：
+
+  1. git rev-parse HEAD、git branch --show-current、git status --porcelain。起始 HEAD、分支均匹配，工作树干净。结束时加 --untracked-files=all 复核仍为空。
+
+  2. git log --reverse、git diff、git diff --check。全范围为 21 个提交、10 个文件；聚焦范围 11b8398a..551be906 为 4 个提交、7 个文件。两段均无空白错误，变更文件均在
+     授权范围内。
+
+  3. PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py -v。候选上 31 项全部通过。内存中换
+     回 G3 前的文字后，仅 G3 对应的用例按预期失败。
+
+  4. git show、python3 -B、bash -n 及保留仓上的 git rev-parse、git merge-base --is-ancestor。七段候选文字均逐字匹配；v4 脚本语法通过；19 条演练记录的实际判定均符合
+     预期。四个 G3 重点情景另做了上述 Git 对象复核。
+
+  5. bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main 通过，1.28.0 摘要为
+     sha256:75260fe61abe9d412ed86dadab772c887677ee4aa610d49e613617156ad55bb5。37 条旧发布和 97 个成员的集合均保持一致。codex/tools/aisoft check-change-documents 返
+     回 gap=0；codex/tools/aisoft resolve-route 468 --provider claude 返回 R3、D4，differences 为空。
+
+  未运行： 全量 unittest、完整 smoke、重新建仓的 19 个演练及六次变异反证需要写临时文件；aisoft classify --verify 468 另需 broker 读回。实现方记录了发布提交
+  2b7a180394d63b050ad34a8e67f48ea96d4c3b56 上 879 项测试通过、smoke 退出 0、判级 projected。从该提交到本轮 HEAD 仅改三份本票记录。验证记录
+```
+
+实现方核实：P3 成立。spec「已定决策」表决定 6 仍写「任一条件不满足就停下报告，从本步继续」；候选 A、决定 12 与技能
+（`skills/issue-session-flow/SKILL.md` 收尾第 2 步）都已是「从第 1 步重新开始」，技能里没有「从本步继续」。会话执行的是技能原文，
+决定 6 只是合同里的决策表；照旧句从第 2 步继续，就是演练 v4 反证 2 的情形（s4f 判 `STOP-C2>STOP-C3`），后果是在快进前误停，
+不会快进到错误的提交、改写本地文件或绕过 `HEAD` 等于 `<target>` 的读回。
+
+处置：按负责人 A1 的收敛规则（见上文「代码-3 负责人裁决」），代码-4 只剩误停类发现，记为遗留风险（见「遗留风险与未完成项」），
+spec 不改，本轮视为通过，不再开新一轮。
+
+代码-4 之后的状态：PASS。审查证据索引已加本票一行；之后只有本记录提交。记录核对由同一会话 `t1cz` 在本段所在的提交上做，
+结论写进交付回复，不回写本文件（回写会改变被核对的 head）。
+
 ## 遗留风险与未完成项
 
 - 合并后的真实快进在本票收尾时第一次执行，结果写进收尾报告，不在本记录内。
+- 代码-4 第 1 条（P3，误停类）：spec 决定 6 仍写「从本步继续」，与决定 12、候选 A 和技能的「从第 1 步重新开始」不一致。照旧句操作只会在快进前误停，不会快进到错误的提交、改写本地文件或绕过 `HEAD` 等于 `<target>` 的读回。按负责人 A1 收敛规则记为遗留风险，spec 不改；执行以技能原文为准，合并后 spec 只作本票记录。
 - 安装、required CI、push 与 PR 均未运行。
 
 ## 执行证据
