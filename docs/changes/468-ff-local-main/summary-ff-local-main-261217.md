@@ -44,7 +44,7 @@ updated: 2026-12-17
 
 - Issue：[#468](http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/468)。状态、PR 和文档映射以 front matter 为准。
 - 需求、候选文字、验收与风险见 [spec](spec-ff-local-main-261217.md)；治理步骤与 Txx 见 [plan](plan-ff-local-main-261217.md)；预检、交叉审查与验证的真实记录见 [verification](verification-ff-local-main-261217.md)。
-- 本票的源码使用发布包为 `1.28.0`（minor，2026-12-17 首发，同日 G1 之后同号重发）。发布说明：会话收尾在确认合并后、终态 dry-run 之前先把本机主 checkout 的 main 快进到远端，前置条件不满足就停下报告。发布校验与环境证据见 verification。
+- 本票的源码使用发布包为 `1.28.0`（minor，2026-12-17 首发，同日 G1、G2 之后各同号重发一次）。发布说明：会话收尾在确认合并后、终态 dry-run 之前先把本机主 checkout 的 main 快进到远端，前置条件不满足就停下报告。发布校验与环境证据见 verification。
 
 ## AI 判级
 
