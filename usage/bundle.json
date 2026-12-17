@@ -19460,7 +19460,7 @@
     {
       "version": "1.28.0",
       "released": "2026-12-17",
-      "bundle_digest": "sha256:98dad8887091f48bfd3ad01d14d864797346714fffa163738044fe51ad41926f",
+      "bundle_digest": "sha256:45c41c7ee45f0226b9f98d4cd9648ce77cd56b419d5a6ec3ece6f3e9232a73cf",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -19613,7 +19613,7 @@
         {
           "source": "skills/issue-session-flow/SKILL.md",
           "mode": "skill",
-          "sha256": "2571361e13b7ffdf05fdc602c298856535bbd13623f3463fcdd4bfdfb4f022ab"
+          "sha256": "7b75dc5488c0eeef5d3e1e0e7dc749ff06f9a0ada3fc1771de70615dea9e0ce5"
         },
         {
           "source": "skills/aisoft-matt-workflow/SKILL.md",
