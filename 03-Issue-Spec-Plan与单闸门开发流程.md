@@ -517,7 +517,9 @@ type、complexity 和非生命周期标签。最终 PR 已合并、且没有一�
 ### 谁推进 `completed`
 
 `deployed` 由应用部署链路在健康检查成功后回写（`02` §9）。会话在人确认 merge 后
-执行终态 plan/apply：先验证 exact merge，再用 pinned Issue 编号调用 `codex/tools/mark-completed-issues.sh`：
+执行终态 plan/apply：先验证 exact merge，再把本机主 checkout 的 `main` 快进到远端（收尾工具读的是
+checkout 的工作树，前置条件与停法见 `issue-session-flow` 收尾第 2 步），然后用 pinned Issue 编号调用
+`codex/tools/mark-completed-issues.sh`：
 
 ```bash
 codex/tools/mark-completed-issues.sh --range 'origin/main~5..origin/main'   # 读计划
@@ -528,7 +530,7 @@ codex/tools/mark-completed-issues.sh --repo <项目 checkout> --range '...'
 
 默认只输出逐 Issue 的判定计划、不做任何写入；确定性验证计划瞄准 exact merge 后加 `--apply` 才经
 broker `gitea.issue.labels.set` 写入。已经是 `deployed` 的 Issue 不会被降级为
-`completed`。终态、文档、cleanup 与会话归档在 merge 后按确定性流程完成，不再增加人工确认点。
+`completed`。主 checkout 快进、终态、文档、cleanup 与会话归档在 merge 后按确定性流程完成，不再增加人工确认点。
 
 ### 范围锚不能是会移动的 ref
 
@@ -696,3 +698,4 @@ broker 因操作表陈旧而拒绝时，工具报 `broker-operation-missing`，d
 | #440 | — | 开发阶段（首次生产发布前）：批次 Issue、路由 C1 `confirm: 1` 只留确认点 1、单向切换到生产 |
 | #460 | — | 按 Issue 绑定角色，确认点 1 前审方案，换写者按三步交接，按轮记录方案与代码审查 |
 | #462 | — | 代码审查按风险分档：开发阶段改为阶段审查、首次生产发布前硬性；逐票审查第 3 轮仍 FAIL 交负责人，PASS 后只做记录核对 |
+| #468 | — | 收尾先把本机主 checkout 的 `main` 快进到远端，前置条件不满足就停下报告 |

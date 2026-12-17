@@ -279,13 +279,22 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
 ## 收尾（人确认已合并后执行）
 
 1. 取回主干，确认 merge commit **真实存在**于 `origin/main`。人说「合并了」不是证据，`git log` 才是。
-2. 终态标签先 **dry-run**：接入平台的项目跑 `aisoft complete --project <id> --range <range>`，验证逐 Issue 判定计划。未接入的项目确认 `Closes #N` 已把 Issue 关掉。同时对本 Issue 跑一次 `aisoft classify --verify N`（**用编号，不用 `--range`**）：报 `projection-window-closed` 说明合并前那一步漏了，如实记录并按 `03` §11 处置，**不补写、不加 override**。
+2. 快进本机主 checkout。主 checkout 是项目在本机的主目录，即 `git worktree list` 的第一行（站点来源的项目与
+   manifest 的 `mac_checkout` 是同一个目录）。PR 合并与 `git.fetch.main` 只移动远端跟踪分支，不移动它的本地
+   `main` 与工作树，而第 3–6 步的工具、installer 和之后新开的会话读的都是这份工作树。
+   远端名取 `git.fetch.main` 回执的 `remote_name`，下文记作 `<remote>`。在主 checkout 里逐条确认：
+   当前分支是 `main`；`git status --porcelain` 没有输出；`git merge-base --is-ancestor main <remote>/main` 退出 0。
+   三条都成立才运行 `git merge --ff-only <remote>/main`，再读回 `git status -sb` 不含 `behind`，
+   且第 1 步的 merge 是 `HEAD` 的祖先。任一条不成立就停下，把当前分支、`git status --porcelain` 的输出或
+   本地 `main` 与 `<remote>/main` 的分叉情况报告给人，等人处理后从本步继续。
+   **不 stash、不 reset、不切分支、不提交**；这一步是本地操作，不经 broker，也不碰任何 change worktree。
+3. 终态标签先 **dry-run**：接入平台的项目跑 `aisoft complete --project <id> --range <range>`，验证逐 Issue 判定计划。未接入的项目确认 `Closes #N` 已把 Issue 关掉。同时对本 Issue 跑一次 `aisoft classify --verify N`（**用编号，不用 `--range`**）：报 `projection-window-closed` 说明合并前那一步漏了，如实记录并按 `03` §11 处置，**不补写、不加 override**。
 
    念计划前先读第一行 `{"selector":"range",…}`：`commits` 是这个 range 实际覆盖的 merge，
    逐 Issue 行的 `commit` 是产出它的那条。**核对它就是第 1 步认定的那个 merge**；
    不是就说明范围瞄错了，重跑之前不要往下走。`origin/main~N` 在工具启动那一刻求值，
    不是在你 fetch 那一刻——`#167` 收尾时它就静默指向了别人刚合并的 Issue（#175）。
-3. 合并已提供终态 mutation 权限；验证计划瞄准第 1 步的 exact merge 后直接加 `--apply`，
+4. 合并已提供终态 mutation 权限；验证计划瞄准第 1 步的 exact merge 后直接加 `--apply`，
    **并且用计划回给的 `pinned` 编号，不再传 `--range`**：
    `aisoft complete --project <id> --apply <pinned>`。
    人点头与你敲 `--apply` 之间 `origin/main` 还会移动，同一个 `--range` 第二次解析可以
@@ -295,14 +304,14 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
    requires-deployment` 去等一次必然到来的部署，`none` 与缺省的 `application-deploy-selective`
    都当场到 `completed`（#192）。两个条件都由工具读取，不要自己判断该写 `completed` 还是
    `deployed`；计划里出现你不认识的 `reason` 时读 `detail`，它写着依据，绝不推断已部署。
-4. 文档自查：接入平台的项目跑 `aisoft check-change-documents`。
-5. 重装并读回：平台仓的变更按下方「平台仓重装读回（维护层）」执行；项目仓在报告里写「重装：不适用」。
-6. 清理：**先离开 worktree**，再 `git worktree remove <path>` 与 `git branch -d change/N-slug`。站在 worktree 里删自己脚下的目录会失败。
-7. 盘点衍生 Issue：真正独立的验收标准开新 Issue，不扩展已关闭的那张；有调度会话就用会话间消息回报，没有就自己开 Issue 并派单。
-8. 报告 exact merge、终态、文档检查、重装读回、worktree/本地分支清理与未执行项，然后直接归档本会话。
+5. 文档自查：接入平台的项目跑 `aisoft check-change-documents`。
+6. 重装并读回：平台仓的变更按下方「平台仓重装读回（维护层）」执行；项目仓在报告里写「重装：不适用」。
+7. 清理：**先离开 worktree**，再 `git worktree remove <path>` 与 `git branch -d change/N-slug`。站在 worktree 里删自己脚下的目录会失败。
+8. 盘点衍生 Issue：真正独立的验收标准开新 Issue，不扩展已关闭的那张；有调度会话就用会话间消息回报，没有就自己开 Issue 并派单。
+9. 报告 exact merge、主 checkout 快进读回、终态、文档检查、重装读回、worktree/本地分支清理与未执行项，然后直接归档本会话。
    任何确定性收尾失败都必须保留会话并报告真实 blocker，不得伪报已归档。
 
-归档会话只清理工具自己管理的工作目录，**不是**你手建的 change worktree。第 6 步不能省。
+归档会话只清理工具自己管理的工作目录，**不是**你手建的 change worktree。第 7 步不能省。
 
 ### 平台仓重装读回（维护层）
 
@@ -346,6 +355,8 @@ blocker；未运行写 NOT RUN。
 - 「会话先留着，回头一起归档」
 - 「交叉审查等 PR 开了再说」→ 平台仓 complex 的审查结论是确认点 2 候选的一部分
 - 「收尾技能给了菜单，我选 push 并建 PR 就行」→ 平台项目内本地 merge、`git push`、建 PR 三项都不可用；停在 `AWAITING_PR_CONFIRMATION`，见 `aisoft-platform` 的「外部技能包边界」
+- 「`git.fetch.main` 取回了，本机主目录就是最新的」→ fetch 只移动远端跟踪分支，主 checkout 的 `main` 与工作树还停在合并前
+- 「主目录有未提交的改动，先 stash 再快进」→ 那可能是人或别的会话的工作，停下报告
 
 ## Common Mistakes
 
@@ -357,6 +368,7 @@ blocker；未运行写 NOT RUN。
 | 跳过第 1 步直接 `--apply` | 未合并的 Issue 被写成终态 |
 | `--apply` 仍然传 `--range` | 人点头之后 `origin/main` 又前进一次，写到别人刚合并的 Issue 上——而 `completed` 恰恰常常正是它该有的标签，所以不报错也看不出来（#175） |
 | 不清理 worktree | 残留累积——本机曾同时残留三个已合并 change 的 worktree |
+| 收尾不快进本机主 checkout | 新会话读到旧的 AGENTS.md 与技能；收尾工具读工作树报 `documents-unresolved`；installer 因源落后拒装 |
 | 进别人的 change worktree 代劳变基或修冲突 | 冲突解决无归属，验收证据来源不可分辨，错误跟着对方的 PR 直达唯一交付闸门（#298） |
 | 推送后不核对 `pushed_head` | 跳过了中途改写唯一确定性可检出的时刻，PR 带着没读过的内容进入 review |
 | 只在上下文里记依赖 | 会话一压缩，顺序关系就丢了 |
@@ -366,4 +378,4 @@ blocker；未运行写 NOT RUN。
 ## 平台适配
 
 - **采用 AISoft 平台的项目**（包括只用 `.aisoft/project.json`、未在平台登记的项目）：Issue/PR/push 走当前来源的 typed 操作；命名元组、AI 判级、语义文档合同见 `aisoft-platform` 技能。外部技能包边界（Matt / superpowers 在平台项目内的用法）也以它为准。
-- **未接入的项目**：用该项目自己的 tracker 与 `git`/`gh` 等价物。会话模型、待合并格式与收尾步骤不变（第 5 步重装读回只适用于平台仓）。
+- **未接入的项目**：用该项目自己的 tracker 与 `git`/`gh` 等价物。会话模型、待合并格式与收尾步骤不变（第 6 步重装读回只适用于平台仓）。

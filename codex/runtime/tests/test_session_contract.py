@@ -580,6 +580,62 @@ class SessionContractTests(unittest.TestCase):
         )
         self._require(self._source(self.PLATFORM), "它的项目目录不是第三种访问来源")
 
+    # #468: the merge only moves the remote-tracking ref, while the closing tools,
+    # the installers and new sessions read the main checkout's working tree. The
+    # session fast-forwards that checkout first, and stops instead of repairing it.
+    FAST_FORWARD = (
+        ("快进本机主 checkout", "整理本机主 checkout"),
+        ("`git worktree list` 的第一行", "任意一个 worktree"),
+        ("远端名取 `git.fetch.main` 回执的 `remote_name`", "远端名一律用 `origin`"),
+        ("当前分支是 `main`", "当前分支不限"),
+        ("`git status --porcelain` 没有输出", "`git status --porcelain` 可以有输出"),
+        ("`git merge-base --is-ancestor main <remote>/main` 退出 0",
+         "`git merge-base --is-ancestor main <remote>/main` 可以失败"),
+        ("`git merge --ff-only <remote>/main`", "`git merge <remote>/main`"),
+        ("读回 `git status -sb` 不含 `behind`", "不再读回"),
+        ("第 1 步的 merge 是 `HEAD` 的祖先", "主 checkout 已更新"),
+        ("任一条不成立就停下", "任一条不成立也继续"),
+        ("等人处理后从本步继续", "跳过本步继续"),
+        ("**不 stash、不 reset、不切分支、不提交**", "必要时 stash 或 reset"),
+        ("不碰任何 change worktree", "顺带快进 change worktree"),
+        ("报告 exact merge、主 checkout 快进读回", "报告 exact merge"),
+        ("第 7 步不能省", "第 6 步不能省"),
+    )
+    FAST_FORWARD_STEP = "`git merge --ff-only <remote>/main`"
+    TERMINAL_DRY_RUN = "`aisoft complete --project <id> --range <range>`"
+
+    def _assert_fast_forward_precedes_terminal(self, completion):
+        normalized = " ".join(completion.split())
+        self.assertLess(normalized.index(self.FAST_FORWARD_STEP), normalized.index(self.TERMINAL_DRY_RUN))
+
+    def test_completion_fast_forwards_main_checkout_before_terminal_tools(self):
+        self._check_role_contract(self.SESSION_FLOW, self.COMPLETION, self.FAST_FORWARD)
+        completion = self._section(self._source(self.SESSION_FLOW), self.COMPLETION)
+        self._assert_fast_forward_precedes_terminal(completion)
+        moved = completion.replace(self.FAST_FORWARD_STEP, "", 1) + "\n" + self.FAST_FORWARD_STEP
+        with self.assertRaises(AssertionError):
+            self._assert_fast_forward_precedes_terminal(moved)
+        self._check_role_contract(self.SESSION_FLOW, "## 平台适配", (
+            ("第 6 步重装读回只适用于平台仓", "第 5 步重装读回只适用于平台仓"),
+        ))
+        self._check_file_phrases(self.SESSION_FLOW, (
+            ("fetch 只移动远端跟踪分支，主 checkout 的 `main` 与工作树还停在合并前", "fetch 之后主目录就是最新的"),
+            ("那可能是人或别的会话的工作，停下报告", "先 stash 再快进"),
+            ("| 收尾不快进本机主 checkout |", "| 收尾不清理主目录 |"),
+        ))
+
+    def test_onboarding_and_issue_flow_fast_forward_before_terminal_plan(self):
+        self._check_role_contract("skills/aisoft-platform/references/onboarding-runbook.md", "## 8. 接入验收", (
+            ("先按 `issue-session-flow` 收尾第 2 步把本机主 checkout 的 `main`", "先运行"),
+            ("快进到远端，前置条件不满足就停下报告", "快进到远端，条件不满足时先整理主目录"),
+        ))
+        self._check_role_contract(self.ISSUE_FLOW, "### 谁推进 `completed`", (
+            ("再把本机主 checkout 的 `main` 快进到远端（收尾工具读的是", "再直接"),
+            ("前置条件与停法见 `issue-session-flow` 收尾第 2 步", "条件自定"),
+            ("主 checkout 快进、终态、文档、cleanup 与会话归档在 merge 后按确定性流程完成",
+             "终态、文档、cleanup 与会话归档在 merge 后按确定性流程完成"),
+        ))
+
 
 if __name__ == "__main__":
     unittest.main()

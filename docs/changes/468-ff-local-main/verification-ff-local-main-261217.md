@@ -33,6 +33,7 @@ updated: 2026-12-17
 | 阶段 | 会话 | provider | 型号 / 推理强度（读回） | 范围或 head | 结果 |
 |---|---|---|---|---|---|
 | 写合同 | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（桌面会话 `local_d459cbd0-eb23-429c-bdbb-46c8820af9ae`） | claude | `claude-opus-5-5` / `xhigh`（2026-12-17 `get_session self` 读回；负责人裁决按 xhigh 执行） | change_base 起的四份映射文档 | 2026-12-17 负责人批准，合同已改为 `approved` |
+| 治理步骤 G0 | 同上 | claude | 同上 | change_base 起的 G0 治理 diff（本行所在提交） | 独立提交后 STOP，交全新会话接手 T01 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -63,18 +64,25 @@ updated: 2026-12-17
 | broker `gitea.issue.labels.set --number 468 --lifecycle approved` 并读回 | PASS | 读回 `approved`、`triage/needs-triage` |
 | 写合同会话的预演（不替代 T01 的独立演练）：scratchpad 临时仓库按「情景与预期」五个情景跑候选 A 的命令 | PASS | 落后且干净：三条成立，`Fast-forward`，`## main...origin/main`，merge 祖先退出 0；已一致：`Already up to date.`；在 `side` 分支：第一条拦下；未跟踪文件：`?? scratch.txt` 第二条拦下；本地领先：`merge-base --is-ancestor` 退出 1 |
 | 写合同会话的预演：把候选 A 套到 scratchpad 里的技能副本，统计收尾节内各钉子短语出现次数 | PASS | 候选 A 的 13 个关键短语、第 9 步报告、「第 7 步不能省」与第 1 步两个既有钉子各出现 1 次；快进出现在 `aisoft complete --project <id> --range <range>` 之前；技能内步骤引用为第 1、3–6、7、6 步，与新编号一致 |
+| 治理步骤 G0：改文字前跑 `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py -v` | PASS（预期红） | 新加两个用例 `test_completion_fast_forwards_main_checkout_before_terminal_tools`、`test_onboarding_and_issue_flow_fast_forward_before_terminal_plan` 失败（`FAILED (failures=2)`，无 error），原因是被钉短语不存在；其余 29 个通过 |
+| 治理步骤 G0：按候选 A–D 改四份文件后重跑同一命令 | PASS | `Ran 31 tests`，`OK`；两个新用例内置变异反证（每个被钉短语替换成变体后断言失败，快进挪到 `aisoft complete --project <id> --range <range>` 之后时顺序断言失败）；既有用例零改动，测试文件 diff 为 56 行新增、0 行删除 |
+| 治理步骤 G0：spec「候选文字」七段围栏逐字比对 | PASS | 七段在目标文件里各恰好出现一次（候选 A 第 2 步、Red Flags 两条、Common Mistakes 一行、候选 B、候选 C、候选 D 首句、`03` 来历行） |
+| 治理步骤 G0：`rg -n "第 [0-9] 步" skills/issue-session-flow/SKILL.md` | PASS | 引用为第 3–6 步、第 1 步（三处）、第 7 步不能省、第 6 步重装读回，都指向新编号；全仓（除 `archive/`、`docs/changes/`）`收尾第` 只剩新写的两处「收尾第 2 步」 |
+| 治理步骤 G0：`codex/tools/aisoft resolve-route 468 --provider claude` | PASS | R3、文档义务 D4，`differences` 为空，`policy_sha256` 未变 |
+| 治理步骤 G0：`git diff --check e91d62e8487779bda7227268684541a821440f2d` | PASS | 无输出 |
+| 治理步骤 G0：`codex/tools/aisoft classify 468` 文档预检 | PASS | 「文档预检 #468: OK」 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | 待 G0 |
-| AC-2 | NOT RUN | 待 G0 |
-| AC-3 | NOT RUN | 待 G0 |
-| AC-4 | NOT RUN | 待 G0 |
+| AC-1 | PASS | G0：候选 A 围栏逐字出现一次，位于第 1 步之后、终态 dry-run 之前；原第 2–8 步顺延为 3–9 步，只改编号（第 9 步按候选改写） |
+| AC-2 | PASS | G0：「第 7 步不能省」「第 6 步重装读回」、第 9 步报告、Red Flags 两条与 Common Mistakes 一行已同步；既有钉子用例零改动且通过 |
+| AC-3 | PASS | G0：候选 B、C、D 围栏逐字各出现一次，`03` 来历表末尾加 #468 一行；小节标题未改 |
+| AC-4 | PASS | G0：两个新用例改文字前失败、改后通过，内置短语变异与顺序反证 |
 | AC-5 | NOT RUN | 待 T01 |
 | AC-6 | NOT RUN | 待 T01 |
-| AC-7 | NOT RUN | 待 G0 与 T01 |
+| AC-7 | NOT RUN | G0 已独立提交并 STOP（见「会话记录」）；全新会话接手、Codex 审查与审查证据索引待 T01 |
 
 ## 交叉审查
 
