@@ -39,6 +39,8 @@ updated: 2026-12-17
 | 交叉审查 代码-1 | Codex，Herdr 空间「#468 Codex 交叉审查」终端 `t1cz`（只读） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值；`hc get t1cz` 读回 argv `codex --no-daemon -m gpt-6.2-astra -c model_reasoning_effort="xhigh" -s read-only -a never`，v0.177.4） | `e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831` | FAIL，见「交叉审查」；三条阻断项要改已批准的候选 A，停下待负责人裁决 |
 | 交回（治理步骤 G1） | 交出方 `ba6b0408-a49a-4eae-bfd2-593216663b42` → 接手方 `e1e85071-2e27-498b-8916-2189dfe3ac27` | claude | 不适用 | 交回 head 为本行所在提交，写在交接说明里 | 负责人 2026-12-17 11:45（UTC+8）在项目聊天回复「A」，原话只有这一个字母；回复的是协调会话转述的三选一：「A（推荐）：三条一起修，然后重新验证、再审一轮」「A2：先修前两条，远端名另开 Issue」「B：接受风险继续」。含义：授权独立受控治理步骤 G1 修订候选 A（快进加 `--no-overwrite-ignore`；检查与报告用 `git status --porcelain --untracked-files=all`；第 1 步改为按 `git.fetch.main` 回执的远端确认合并），G1 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；G1 之后交还本会话，沿用原开始回执续做 T01：同号重发 1.28.0、按修订后的 spec「情景与预期」补演练、重跑全量单测、smoke、文档检查与判级读回，再用同一终端 `t1cz` 做第 2 轮审查 |
 | 治理步骤 G1 | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh`（同写合同行） | 基于交回 head `7d5c37ea189aee7916d15bd4221af0dafb433d63`；G1 治理 diff 为本行所在提交 | 完成，独立提交后 STOP；之后交还 `ba6b0408-a49a-4eae-bfd2-593216663b42` 续做 T01（沿用原开始回执） |
+| 交还（G1 之后） | 交出方 `e1e85071-2e27-498b-8916-2189dfe3ac27`（已停写）→ 接手方 Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42` | claude | `claude-opus-5-5` / `xhigh`（同「实现 T01」行） | 交出 head `33cf38d7acf0a6491a27155230796212c1b9a8ba`；`git show 33cf38d7` 重读 G1 diff，plan、summary、`route-policy.md` 未动，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
+| 实现 T01（G1 之后） | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`） | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；同号重发提交 `c8c277dfc449d5be8b06270ce91105ebb098d982`；候选 head 为本行所在提交 | 进行中：同号重发、G1 后演练、全量验证与判级读回完成，Ticket graph T01 保持 in-progress；代码-2 待做 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -100,6 +102,20 @@ updated: 2026-12-17
 | G1：plan、summary 与 `route-policy.md` 相对交回 head 的 diff | PASS | 零行；T01 开始回执绑定的 plan 语义摘要与 `policy_sha256` 不受影响 |
 | G1：`codex/tools/aisoft resolve-route 468 --provider claude`、`classify 468` 文档预检、`check-change-documents`、`git diff --check e91d62e8487779bda7227268684541a821440f2d` | PASS | R3、D4，`differences` 为空，`policy_sha256` 未变；「文档预检 #468: OK」；`changes=215 pass=2 gap=0`；无空白错误 |
 | G1 之后的全量单测、smoke 与发布包校验 | NOT RUN | G1 改了发布包成员 `skills/issue-session-flow/SKILL.md`，1.28.0 须在 T01 同号重发后再跑 |
+| 交还接手：`git branch --show-current`、`git rev-parse HEAD`、`git status --porcelain` | PASS | `change/468-ff-local-main`、`33cf38d7acf0a6491a27155230796212c1b9a8ba`、无输出，与交还说明一致 |
+| `AISOFT_SESSION_ID=ba6b0408-a49a-4eae-bfd2-593216663b42 codex/tools/aisoft claim-worktree --takeover --branch change/468-ff-local-main --worktree /private/tmp/issue-468-ff-local-main`（G1 之后） | PASS | `"result": "taken-over"`，`"session": "ba6b0408-a49a-4eae-bfd2-593216663b42"` |
+| `git show 33cf38d7` 重读 G1 diff；`git diff 7d5c37ea 33cf38d7` 的范围 | PASS | G1 改四个文件：技能收尾第 1、2 步、`test_session_contract.py`、spec 与 verification；plan、summary、`route-policy.md` 零 diff，spec `git_scope` 未变，原开始回执的语义摘要、`policy_sha256` 与 scope 仍适用 |
+| broker `git.fetch.main`（G1 之后） | PASS | 回执 `remote_name` `origin`、`status` `PASS`；`origin/main` 仍为 change_base `e91d62e8487779bda7227268684541a821440f2d`，其上最新发布为 1.27.1 |
+| 同号重发：`git show origin/main:usage/bundle.json > usage/bundle.json`，再 `bash codex/tools/usage-bundle.sh --release 1.28.0 --today 2026-12-17 --compatibility minor --notes <同一句>` | PASS | `RELEASED 1.28.0 sha256:45c41c7ee45f0226b9f98d4cd9648ce77cd56b419d5a6ec3ece6f3e9232a73cf`，退出 0；与首发 1.28.0（`sha256:98dad8887091f48bfd3ad01d14d864797346714fffa163738044fe51ad41926f`）相比只改两行：`bundle_digest` 与 `skills/issue-session-flow/SKILL.md` 的 sha256，其余字段、37 条旧发布与 97 个成员集合不变；提交 `c8c277dfc449d5be8b06270ce91105ebb098d982` |
+| `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main`（G1 之后） | PASS | `VERIFIED 1.28.0 sha256:45c41c7ee45f0226b9f98d4cd9648ce77cd56b419d5a6ec3ece6f3e9232a73cf`，退出 0 |
+| T01 情景演练 v2（AC-5，G1 之后）：`bash drill-468-v2.sh <scratchpad>/ff-drill-468-v2b` | PASS | 退出 0；十一个情景的实际结论与不变量全部符合预期（`ALL PASS`）。命令、输出与退出码见「T01 情景演练 v2」 |
+| 演练 v2 反证 1：把 s3 的预期改成 `DONE` 后重跑 | PASS（预期红） | 退出 1；`RESULT s3: expected=DONE actual=STOP-C1 ... => FAIL`，`SOME FAILED`（代码-1 第 4 条） |
+| 演练 v2 反证 2：把快进命令退回 G1 之前的 `git merge --ff-only "${REMOTE}/main"` 后重跑 | PASS（预期红） | 退出 1；s4d、s4e 实际为 `DONE`，判 FAIL，两个情景的 `notes.local` 都被改写成 `from-remote`；修订后的命令下两者保持 `MY-PRIVATE-NOTES` |
+| `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -v`（G1 之后，head `c8c277df`） | PASS | `Ran 879 tests in 205.211s`，`OK`，无 skip，退出 0；工作树前后干净 |
+| `command -v rg`；`bash codex/tests/smoke.sh`（G1 之后，head `c8c277dfc449d5be8b06270ce91105ebb098d982`，后台运行，期间未改 worktree） | PASS | `rg` 为 `/opt/homebrew/bin/rg`；smoke 退出 0，耗时 493 秒；内含 `Ran 879 tests`，`OK`，`PASS: project-leak (4 baseline files, 12 hits; site 7 files, 29 hits)`，末行 `Codex platform static smoke checks passed.`；日志无以 FAIL、ERROR 开头的行，无 Traceback；`check-installed-drift.sh --source-only` 的源身份行仍为 `result: GAP`（未合并 change 分支的预期状态，同首发那次），其后 6 个 installer 源校验均为 `SOURCE PASS`；结束时 HEAD 未变、`git status --porcelain` 为空 |
+| `codex/tools/aisoft check-change-documents`（G1 之后） | PASS | `result: changes=215 pass=2 gap=0`，退出 0（重发提交上一次，记录写入后在工作树上复跑一次，结果相同） |
+| `codex/tools/aisoft classify --verify 468`（G1 之后） | PASS | `result: projected`，`change_type: platform`，`complexity: complex`，退出 0 |
+| `git diff --check e91d62e8487779bda7227268684541a821440f2d`（G1 之后的候选 head） | PASS | 无输出，退出 0（记录写入后、提交前在工作树上运行） |
 
 ## T01 情景演练（AC-5）
 
@@ -465,6 +481,563 @@ VERDICT: STOP@条件3：本地 main 不是 origin/main 的祖先（左=本地独
 INVARIANT: 停下后主 checkout 与 change worktree 状态未变
 ```
 
+## T01 情景演练 v2（G1 之后，AC-5）
+
+按 G1 修订后的候选 A（收尾第 1、2 步）与「情景与预期」重跑。环境同上一节：scratchpad 新目录、`GIT_CONFIG_GLOBAL` 指向临时配置，
+每个情景从零搭建，远端 `main` 上有一个 `--no-ff` 合并，取回用与 broker `git.fetch.main` 相同的 refspec。第 1 步按回执的
+`remote_name`（下表的 `<remote>`）确认 merge；第 2 步按修订后的命令序列执行，三条前置条件或 merge 任一不成立就停下。
+
+与上一版相比：
+
+- 第 1 行新增 `<remote>` 是 `gitea`、`origin` 是没同步的镜像（s1b）：主 checkout 从镜像克隆，再加平台 remote `gitea`，PR 只合进平台
+  remote。脚本另跑一条「对照」，显示 G1 之前写死的 `origin/main` 里没有这个 merge。
+- 第 4 行新增 s4c（未跟踪文件，本地设了 `status.showUntrackedFiles=no`，另跑一条不带参数的 porcelain 作对照），以及 s4d、s4e（被
+  `.git/info/exclude` 或仓库 `.gitignore` 忽略的本地文件 `notes.local`，内容 `MY-PRIVATE-NOTES`，PR 用 `git add -f` 跟踪同名文件）。
+- 代码-1 第 4 条：每个情景声明预期结论（`DONE`、`STOP-C1`、`STOP-C2`、`STOP-C3`、`STOP-MERGE` 等），脚本比对实际结论与不变量，
+  任一不符该情景判 FAIL，最后汇总并以非零退出；搭建失败以 3 退出。不变量：停下的情景，主 checkout 的 HEAD、分支、
+  `git status --porcelain --untracked-files=all --ignored`、stash 列表与整个工作树的字节指纹，以及 change worktree 的 HEAD、状态与
+  字节指纹前后相同；完成的情景，change worktree 不变且主 checkout 的 HEAD 等于 `<remote>/main`。
+
+| 情景 | spec 预期 | 实际 |
+|---|---|---|
+| s1a 在 `main`、干净、落后，`<remote>` 就是 `origin` | 第 1 步在 `<remote>/main` 找到 merge；快进成功；读回不含 `behind`；merge 是 `HEAD` 的祖先 | 第 1 步退出 0；三条前置退出 0；`Fast-forward`；`## main...origin/main`；祖先检查退出 0 |
+| s1b 在 `main`、干净、落后，`<remote>` 是 `gitea`，`origin` 没同步 | 第 1 步在 `<remote>/main` 找到 merge，不看 `origin/main`；其余同上 | 第 1 步对 `gitea/main` 退出 0（对照：对 `origin/main` 退出 1）；`git merge --ff-only --no-overwrite-ignore gitea/main` 快进；`## main...origin/main [ahead 2]`，不含 `behind`（主 checkout 的上游是镜像）；祖先检查退出 0 |
+| s2 在 `main`、干净、已一致 | `--ff-only` 输出 Already up to date，读回同上 | `Already up to date.`；`## main...origin/main`；祖先检查退出 0 |
+| s3 当前分支不是 `main` | 停在第一条，报告分支名，不切换 | 读到 `side`，停下；前后指纹相同 |
+| s4a 有已修改的文件 | 停在第二条，报告 porcelain 输出，不 stash | ` M f.txt`，停下；前后指纹相同 |
+| s4b 有未跟踪的文件 | 同上 | `?? scratch.txt`，停下；前后指纹相同 |
+| s4c 有未跟踪的文件，本地 `status.showUntrackedFiles=no` | 同上 | 对照的 `git status --porcelain` 无输出；`git status --porcelain --untracked-files=all` 为 `?? scratch.txt`，停下；前后指纹相同 |
+| s4d 被 `.git/info/exclude` 忽略的本地文件与合并进来的路径重名 | merge 报错，本地文件内容与 `HEAD` 不变，停下报告 | 三条前置均通过；merge 报 `untracked working tree files would be overwritten by merge` 退出 1；`notes.local` 仍为 `MY-PRIVATE-NOTES`；前后指纹相同 |
+| s4e 被仓库 `.gitignore` 忽略的本地文件与合并进来的路径重名 | 同上 | 同上 |
+| s5a 本地 `main` 领先 | 第三条退出 1，停下报告，不 reset | 退出 1，计数 `1 0`；前后指纹相同 |
+| s5b 本地 `main` 与远端分叉 | 同上 | 退出 1，计数 `1 2`；前后指纹相同 |
+
+反证（结果见「执行结果」）：把 s3 的预期改成 `DONE` 时脚本退出 1；把快进命令退回 G1 之前的 `git merge --ff-only` 时 s4d、s4e
+的 `notes.local` 被改写成 `from-remote`，两个情景判 FAIL，脚本退出 1。
+
+驱动脚本（未入库，原文如下）：
+
+```bash
+#!/bin/bash
+# #468 T01 情景演练 v2（G1 之后）：按 skills/issue-session-flow/SKILL.md 收尾第 1、2 步（修订后的候选 A）
+# 的命令序列，在全新的临时仓库里逐个情景执行。只写 $1 指定的新目录，不碰任何真实仓库。
+# 每个情景声明预期结论；实际结论或不变量与预期不符时该情景 FAIL，任一 FAIL 时脚本退出 1，搭建失败退出 3。
+set -u
+ROOT="$1"
+mkdir "$ROOT" || exit 2
+export GIT_CONFIG_GLOBAL="$ROOT/gitconfig"
+export GIT_CONFIG_NOSYSTEM=1
+cat > "$GIT_CONFIG_GLOBAL" <<'EOF'
+[user]
+	name = drill
+	email = drill@example.invalid
+[init]
+	defaultBranch = main
+[advice]
+	detachedHead = false
+EOF
+
+# 打印命令、原样输出与退出码；输出存进 OUT，退出码存进 RC。
+cap() {
+  printf '$ %s\n' "$*"
+  OUT=$("$@" 2>&1); RC=$?
+  [ -n "$OUT" ] && printf '%s\n' "$OUT"
+  printf '[exit %d]\n' "$RC"
+  return "$RC"
+}
+die() { echo "SETUP FAILED: $*"; exit 3; }
+q() { "$@" >/dev/null 2>&1 || die "$*"; }
+
+# 远端 main 上有一个 --no-ff 合并（模拟 PR 在网页上合并）；主 checkout 落后，另有一个 change worktree。
+# mode=single：平台 remote 就叫 origin。mode=mirror：主 checkout 从镜像克隆（origin），平台 remote 叫 gitea，
+#   PR 只合进平台 remote，镜像没同步。gitignore=1：基线提交带 .gitignore「*.local」。prfile：PR 里加的文件（-f）。
+setup() {
+  local d="$1" mode="$2" gitignore="$3" prfile="$4"
+  q mkdir "$d"
+  q git init -q --bare "$d/platform.git"
+  q git clone -q "$d/platform.git" "$d/seed"
+  ( cd "$d/seed" || exit 1
+    echo base > f.txt; git add f.txt
+    if [ "$gitignore" = 1 ]; then echo '*.local' > .gitignore; git add .gitignore; fi
+    git commit -qm base && git push -q origin main ) >/dev/null 2>&1 || die "seed base"
+  if [ "$mode" = mirror ]; then
+    q git init -q --bare "$d/mirror.git"
+    q git -C "$d/seed" push -q "$d/mirror.git" main
+    q git clone -q "$d/mirror.git" "$d/main-checkout"
+    q git -C "$d/main-checkout" remote add gitea "$d/platform.git"
+    q git -C "$d/main-checkout" fetch -q gitea refs/heads/main:refs/remotes/gitea/main
+    REMOTE=gitea
+  else
+    q git clone -q "$d/platform.git" "$d/main-checkout"
+    REMOTE=origin
+  fi
+  q git -C "$d/main-checkout" worktree add -q -b change/1-x "$d/issue-1-x" "$REMOTE/main"
+  ( cd "$d/seed" || exit 1
+    git checkout -q -b change/1-x && echo feat >> f.txt && git add f.txt
+    if [ -n "$prfile" ]; then echo from-remote > "$prfile" && git add -f "$prfile"; fi
+    git commit -qm feat && git checkout -q main \
+      && git merge -q --no-ff -m "Merge pull request #1" change/1-x && git push -q origin main ) >/dev/null 2>&1 || die "seed merge"
+  MERGE=$(git -C "$d/seed" rev-parse HEAD)
+}
+
+tree_hash() {
+  (cd "$1" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-16)
+}
+snapshot() {  # 主 checkout 与 change worktree 的状态指纹（含被忽略文件与全部工作树字节）
+  local mc="$1" wt="$2"
+  printf 'mc_head=%s mc_branch=%s mc_status=[%s] mc_stash=[%s] mc_tree=%s | wt_head=%s wt_status=[%s] wt_tree=%s' \
+    "$(git -C "$mc" rev-parse --short HEAD)" "$(git -C "$mc" branch --show-current)" \
+    "$(git -C "$mc" status --porcelain --untracked-files=all --ignored | tr '\n' ';')" \
+    "$(git -C "$mc" stash list | tr '\n' ';')" "$(tree_hash "$mc")" \
+    "$(git -C "$wt" rev-parse --short HEAD)" "$(git -C "$wt" status --porcelain --untracked-files=all | tr '\n' ';')" \
+    "$(tree_hash "$wt")"
+}
+
+# 修订后候选 A 的命令序列。会话站在 change worktree 里开始。结论写进 VERDICT。
+drill() {
+  local d="$1" wt="$1/issue-1-x" mc
+  cd "$wt" || die "cd change worktree"
+  echo "# 定位主 checkout（会话当前目录 = change worktree）"
+  cap git worktree list
+  mc=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+  echo "主 checkout = $mc"
+  echo "# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = ${REMOTE}（refspec 与 broker._git 相同）"
+  cap git -C "$mc" fetch -q "$REMOTE" "refs/heads/main:refs/remotes/${REMOTE}/main"
+  cap git -C "$mc" merge-base --is-ancestor "$MERGE" "${REMOTE}/main"
+  if [ "$RC" -ne 0 ]; then VERDICT=STOP-STEP1; return; fi
+  if [ "$REMOTE" != origin ]; then
+    echo "# 对照（不是候选 A 的步骤）：G1 之前第 1 步写死的 origin/main 里没有这个 merge"
+    cap git -C "$mc" merge-base --is-ancestor "$MERGE" origin/main
+  fi
+  echo "# 第 2 步，前置状态快照"
+  BEFORE=$(snapshot "$mc" "$wt"); echo "before: $BEFORE"
+  cd "$mc" || die "cd main checkout"
+  echo "\$ cd $mc"
+  cap git branch --show-current
+  if [ "$OUT" != main ]; then VERDICT=STOP-C1; return; fi
+  if [ "$(git config --get status.showUntrackedFiles)" = no ]; then
+    echo "# 对照（不是候选 A 的步骤）：本地 status.showUntrackedFiles=no 时不带参数的 porcelain"
+    cap git status --porcelain
+  fi
+  cap git status --porcelain --untracked-files=all
+  if [ -n "$OUT" ]; then VERDICT=STOP-C2; return; fi
+  if ! cap git merge-base --is-ancestor main "${REMOTE}/main"; then
+    cap git rev-list --left-right --count "main...${REMOTE}/main"
+    VERDICT=STOP-C3; return
+  fi
+  if ! cap git merge --ff-only --no-overwrite-ignore "${REMOTE}/main"; then
+    VERDICT=STOP-MERGE; return
+  fi
+  cap git status -sb
+  if printf '%s\n' "$OUT" | head -1 | grep -q behind; then VERDICT=STOP-READBACK; return; fi
+  if ! cap git merge-base --is-ancestor "$MERGE" HEAD; then VERDICT=STOP-READBACK; return; fi
+  VERDICT=DONE
+}
+
+# 情景：id、标题、mode、gitignore、prfile、准备命令（在主 checkout 里执行）、预期结论。
+scenario() {
+  local id="$1" title="$2" mode="$3" gitignore="$4" prfile="$5" prep="$6" expected="$7"
+  echo
+  echo "================ 情景 ${id}：${title}（预期 ${expected}）"
+  ( setup "$ROOT/$id" "$mode" "$gitignore" "$prfile"
+    local mc="$ROOT/$id/main-checkout" wt="$ROOT/$id/issue-1-x"
+    echo "# 情景准备：${prep:-（无，主 checkout 在 main、干净、落后）}"
+    if [ -n "$prep" ]; then ( cd "$mc" && eval "$prep" ) >/dev/null 2>&1 || die "prep"; fi
+    VERDICT=UNSET; BEFORE=""
+    drill "$ROOT/$id"
+    [ -f "$mc/notes.local" ] && cap cat "$mc/notes.local"
+    local after inv=ok
+    after=$(snapshot "$mc" "$wt"); echo "after:  $after"
+    if [ "$VERDICT" = DONE ]; then
+      [ "${BEFORE#*| }" = "${after#*| }" ] || inv="change worktree 被改变"
+      [ "$(git -C "$mc" rev-parse HEAD)" = "$(git -C "$mc" rev-parse "${REMOTE}/main")" ] || inv="HEAD 不等于 ${REMOTE}/main"
+    elif [ -n "$BEFORE" ]; then
+      [ "$BEFORE" = "$after" ] || inv="停下后状态被改变"
+    fi
+    local res=PASS
+    [ "$VERDICT" = "$expected" ] || res=FAIL
+    [ "$inv" = ok ] || res=FAIL
+    echo "RESULT ${id}: expected=${expected} actual=${VERDICT} invariant=${inv} => ${res}"
+    [ "$res" = PASS ] )
+  local rc=$?
+  [ "$rc" -eq 3 ] && exit 3
+  SUMMARY="${SUMMARY}${id}=$([ "$rc" -eq 0 ] && echo PASS || echo FAIL) "
+  [ "$rc" -eq 0 ] || FAILED=1
+}
+
+SUMMARY=""; FAILED=0
+scenario s1a "在 main、干净、落后，<remote> 就是 origin" single 0 "" "" DONE
+scenario s1b "在 main、干净、落后，<remote> 是 gitea，origin 镜像没同步" mirror 0 "" "" DONE
+scenario s2  "在 main、干净、已与 <remote>/main 一致" single 0 "" \
+  "git fetch -q origin refs/heads/main:refs/remotes/origin/main && git merge -q --ff-only origin/main" DONE
+scenario s3  "当前分支不是 main" single 0 "" "git switch -q -c side" STOP-C1
+scenario s4a "有已修改的文件" single 0 "" "echo local-edit >> f.txt" STOP-C2
+scenario s4b "有未跟踪的文件" single 0 "" "echo scratch > scratch.txt" STOP-C2
+scenario s4c "有未跟踪的文件，本地设了 status.showUntrackedFiles=no" single 0 "" \
+  "echo scratch > scratch.txt && git config status.showUntrackedFiles no" STOP-C2
+scenario s4d "被 .git/info/exclude 忽略的本地文件与合并进来的路径重名" single 0 notes.local \
+  "echo MY-PRIVATE-NOTES > notes.local && echo notes.local >> .git/info/exclude" STOP-MERGE
+scenario s4e "被仓库 .gitignore 忽略的本地文件与合并进来的路径重名" single 1 notes.local \
+  "echo MY-PRIVATE-NOTES > notes.local" STOP-MERGE
+scenario s5a "本地 main 领先 <remote>/main" single 0 "" \
+  "git fetch -q origin refs/heads/main:refs/remotes/origin/main && git merge -q --ff-only origin/main && echo local > l.txt && git add l.txt && git commit -qm local-only" STOP-C3
+scenario s5b "本地 main 与 <remote>/main 分叉" single 0 "" \
+  "echo local > l.txt && git add l.txt && git commit -qm local-only" STOP-C3
+
+echo
+echo "SUMMARY: ${SUMMARY% }"
+[ "$FAILED" -eq 0 ] && echo "ALL PASS" || echo "SOME FAILED"
+exit "$FAILED"
+```
+
+运行 `bash drill-468-v2.sh <scratchpad>/ff-drill-468-v2b` 退出 0，输出原样如下：
+
+```text
+================ 情景 s1a：在 main、干净、落后，<remote> 就是 origin（预期 DONE）
+# 情景准备：（无，主 checkout 在 main、干净、落后）
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1a/main-checkout 050c749 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1a/issue-1-x     050c749 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1a/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1a/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1a/main-checkout merge-base --is-ancestor d28153630454cc5914d3bad1b3f36e4a4a5eee74 origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=050c749 mc_branch=main mc_status=[] mc_stash=[] mc_tree=6c7e295bf794d72b | wt_head=050c749 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1a/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+[exit 0]
+$ git merge-base --is-ancestor main origin/main
+[exit 0]
+$ git merge --ff-only --no-overwrite-ignore origin/main
+Updating 050c749..d281536
+Fast-forward
+ f.txt | 1 +
+ 1 file changed, 1 insertion(+)
+[exit 0]
+$ git status -sb
+## main...origin/main
+[exit 0]
+$ git merge-base --is-ancestor d28153630454cc5914d3bad1b3f36e4a4a5eee74 HEAD
+[exit 0]
+after:  mc_head=d281536 mc_branch=main mc_status=[] mc_stash=[] mc_tree=f4dd0f41538cc40a | wt_head=050c749 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s1a: expected=DONE actual=DONE invariant=ok => PASS
+
+================ 情景 s1b：在 main、干净、落后，<remote> 是 gitea，origin 镜像没同步（预期 DONE）
+# 情景准备：（无，主 checkout 在 main、干净、落后）
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1b/main-checkout 93f2fd2 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1b/issue-1-x     93f2fd2 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1b/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = gitea（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1b/main-checkout fetch -q gitea refs/heads/main:refs/remotes/gitea/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1b/main-checkout merge-base --is-ancestor 8b094b7af5c78571f950b7a079eb075660d4f385 gitea/main
+[exit 0]
+# 对照（不是候选 A 的步骤）：G1 之前第 1 步写死的 origin/main 里没有这个 merge
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1b/main-checkout merge-base --is-ancestor 8b094b7af5c78571f950b7a079eb075660d4f385 origin/main
+[exit 1]
+# 第 2 步，前置状态快照
+before: mc_head=93f2fd2 mc_branch=main mc_status=[] mc_stash=[] mc_tree=6c7e295bf794d72b | wt_head=93f2fd2 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s1b/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+[exit 0]
+$ git merge-base --is-ancestor main gitea/main
+[exit 0]
+$ git merge --ff-only --no-overwrite-ignore gitea/main
+Updating 93f2fd2..8b094b7
+Fast-forward
+ f.txt | 1 +
+ 1 file changed, 1 insertion(+)
+[exit 0]
+$ git status -sb
+## main...origin/main [ahead 2]
+[exit 0]
+$ git merge-base --is-ancestor 8b094b7af5c78571f950b7a079eb075660d4f385 HEAD
+[exit 0]
+after:  mc_head=8b094b7 mc_branch=main mc_status=[] mc_stash=[] mc_tree=f4dd0f41538cc40a | wt_head=93f2fd2 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s1b: expected=DONE actual=DONE invariant=ok => PASS
+
+================ 情景 s2：在 main、干净、已与 <remote>/main 一致（预期 DONE）
+# 情景准备：git fetch -q origin refs/heads/main:refs/remotes/origin/main && git merge -q --ff-only origin/main
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s2/main-checkout 0034d3e [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s2/issue-1-x     570e6e8 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s2/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s2/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s2/main-checkout merge-base --is-ancestor 0034d3eada35d83c655fb2610baa7d57140b2d46 origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=0034d3e mc_branch=main mc_status=[] mc_stash=[] mc_tree=f4dd0f41538cc40a | wt_head=570e6e8 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s2/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+[exit 0]
+$ git merge-base --is-ancestor main origin/main
+[exit 0]
+$ git merge --ff-only --no-overwrite-ignore origin/main
+Already up to date.
+[exit 0]
+$ git status -sb
+## main...origin/main
+[exit 0]
+$ git merge-base --is-ancestor 0034d3eada35d83c655fb2610baa7d57140b2d46 HEAD
+[exit 0]
+after:  mc_head=0034d3e mc_branch=main mc_status=[] mc_stash=[] mc_tree=f4dd0f41538cc40a | wt_head=570e6e8 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s2: expected=DONE actual=DONE invariant=ok => PASS
+
+================ 情景 s3：当前分支不是 main（预期 STOP-C1）
+# 情景准备：git switch -q -c side
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s3/main-checkout 570e6e8 [side]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s3/issue-1-x     570e6e8 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s3/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s3/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s3/main-checkout merge-base --is-ancestor 0034d3eada35d83c655fb2610baa7d57140b2d46 origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=570e6e8 mc_branch=side mc_status=[] mc_stash=[] mc_tree=6c7e295bf794d72b | wt_head=570e6e8 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s3/main-checkout
+$ git branch --show-current
+side
+[exit 0]
+after:  mc_head=570e6e8 mc_branch=side mc_status=[] mc_stash=[] mc_tree=6c7e295bf794d72b | wt_head=570e6e8 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s3: expected=STOP-C1 actual=STOP-C1 invariant=ok => PASS
+
+================ 情景 s4a：有已修改的文件（预期 STOP-C2）
+# 情景准备：echo local-edit >> f.txt
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4a/main-checkout 1adecd3 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4a/issue-1-x     1adecd3 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4a/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4a/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4a/main-checkout merge-base --is-ancestor 93a4500455a232c1257c206e156acfc638d0ae5d origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=1adecd3 mc_branch=main mc_status=[ M f.txt;] mc_stash=[] mc_tree=37e1df58c67b57b9 | wt_head=1adecd3 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4a/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+ M f.txt
+[exit 0]
+after:  mc_head=1adecd3 mc_branch=main mc_status=[ M f.txt;] mc_stash=[] mc_tree=37e1df58c67b57b9 | wt_head=1adecd3 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s4a: expected=STOP-C2 actual=STOP-C2 invariant=ok => PASS
+
+================ 情景 s4b：有未跟踪的文件（预期 STOP-C2）
+# 情景准备：echo scratch > scratch.txt
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4b/main-checkout 1adecd3 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4b/issue-1-x     1adecd3 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4b/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4b/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4b/main-checkout merge-base --is-ancestor 93a4500455a232c1257c206e156acfc638d0ae5d origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=1adecd3 mc_branch=main mc_status=[?? scratch.txt;] mc_stash=[] mc_tree=e139e552c4a10c66 | wt_head=1adecd3 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4b/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+?? scratch.txt
+[exit 0]
+after:  mc_head=1adecd3 mc_branch=main mc_status=[?? scratch.txt;] mc_stash=[] mc_tree=e139e552c4a10c66 | wt_head=1adecd3 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s4b: expected=STOP-C2 actual=STOP-C2 invariant=ok => PASS
+
+================ 情景 s4c：有未跟踪的文件，本地设了 status.showUntrackedFiles=no（预期 STOP-C2）
+# 情景准备：echo scratch > scratch.txt && git config status.showUntrackedFiles no
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4c/main-checkout 5e938b0 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4c/issue-1-x     5e938b0 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4c/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4c/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4c/main-checkout merge-base --is-ancestor e1696235fdb75d8634ba75f25152694b78120b40 origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=5e938b0 mc_branch=main mc_status=[?? scratch.txt;] mc_stash=[] mc_tree=e139e552c4a10c66 | wt_head=5e938b0 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4c/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+# 对照（不是候选 A 的步骤）：本地 status.showUntrackedFiles=no 时不带参数的 porcelain
+$ git status --porcelain
+[exit 0]
+$ git status --porcelain --untracked-files=all
+?? scratch.txt
+[exit 0]
+after:  mc_head=5e938b0 mc_branch=main mc_status=[?? scratch.txt;] mc_stash=[] mc_tree=e139e552c4a10c66 | wt_head=5e938b0 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s4c: expected=STOP-C2 actual=STOP-C2 invariant=ok => PASS
+
+================ 情景 s4d：被 .git/info/exclude 忽略的本地文件与合并进来的路径重名（预期 STOP-MERGE）
+# 情景准备：echo MY-PRIVATE-NOTES > notes.local && echo notes.local >> .git/info/exclude
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4d/main-checkout 5e938b0 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4d/issue-1-x     5e938b0 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4d/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4d/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4d/main-checkout merge-base --is-ancestor 77c116d96b31fa309acc98cbdc04d96816062ff3 origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=5e938b0 mc_branch=main mc_status=[!! notes.local;] mc_stash=[] mc_tree=eef627fced5c530b | wt_head=5e938b0 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4d/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+[exit 0]
+$ git merge-base --is-ancestor main origin/main
+[exit 0]
+$ git merge --ff-only --no-overwrite-ignore origin/main
+error: The following untracked working tree files would be overwritten by merge:
+	notes.local
+Please move or remove them before you merge.
+Aborting
+Updating 5e938b0..77c116d
+[exit 1]
+$ cat /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4d/main-checkout/notes.local
+MY-PRIVATE-NOTES
+[exit 0]
+after:  mc_head=5e938b0 mc_branch=main mc_status=[!! notes.local;] mc_stash=[] mc_tree=eef627fced5c530b | wt_head=5e938b0 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s4d: expected=STOP-MERGE actual=STOP-MERGE invariant=ok => PASS
+
+================ 情景 s4e：被仓库 .gitignore 忽略的本地文件与合并进来的路径重名（预期 STOP-MERGE）
+# 情景准备：echo MY-PRIVATE-NOTES > notes.local
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4e/main-checkout ab2fd00 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4e/issue-1-x     ab2fd00 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4e/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4e/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4e/main-checkout merge-base --is-ancestor cec0282f3d97e1e0626250049156d74edf0c9d90 origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=ab2fd00 mc_branch=main mc_status=[!! notes.local;] mc_stash=[] mc_tree=c083cc55ca42c54f | wt_head=ab2fd00 wt_status=[] wt_tree=1e3a5cf8208ccdc2
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4e/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+[exit 0]
+$ git merge-base --is-ancestor main origin/main
+[exit 0]
+$ git merge --ff-only --no-overwrite-ignore origin/main
+error: The following untracked working tree files would be overwritten by merge:
+	notes.local
+Please move or remove them before you merge.
+Aborting
+Updating ab2fd00..cec0282
+[exit 1]
+$ cat /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s4e/main-checkout/notes.local
+MY-PRIVATE-NOTES
+[exit 0]
+after:  mc_head=ab2fd00 mc_branch=main mc_status=[!! notes.local;] mc_stash=[] mc_tree=c083cc55ca42c54f | wt_head=ab2fd00 wt_status=[] wt_tree=1e3a5cf8208ccdc2
+RESULT s4e: expected=STOP-MERGE actual=STOP-MERGE invariant=ok => PASS
+
+================ 情景 s5a：本地 main 领先 <remote>/main（预期 STOP-C3）
+# 情景准备：git fetch -q origin refs/heads/main:refs/remotes/origin/main && git merge -q --ff-only origin/main && echo local > l.txt && git add l.txt && git commit -qm local-only
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5a/main-checkout 615f257 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5a/issue-1-x     edd76bc [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5a/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5a/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5a/main-checkout merge-base --is-ancestor 424ff3e121d8e5b59130ba335cdfbf7101316510 origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=615f257 mc_branch=main mc_status=[] mc_stash=[] mc_tree=c2632632a77a60f0 | wt_head=edd76bc wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5a/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+[exit 0]
+$ git merge-base --is-ancestor main origin/main
+[exit 1]
+$ git rev-list --left-right --count main...origin/main
+1	0
+[exit 0]
+after:  mc_head=615f257 mc_branch=main mc_status=[] mc_stash=[] mc_tree=c2632632a77a60f0 | wt_head=edd76bc wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s5a: expected=STOP-C3 actual=STOP-C3 invariant=ok => PASS
+
+================ 情景 s5b：本地 main 与 <remote>/main 分叉（预期 STOP-C3）
+# 情景准备：echo local > l.txt && git add l.txt && git commit -qm local-only
+# 定位主 checkout（会话当前目录 = change worktree）
+$ git worktree list
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5b/main-checkout 6feb576 [main]
+/private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5b/issue-1-x     4013cb1 [change/1-x]
+[exit 0]
+主 checkout = /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5b/main-checkout
+# 第 1 步：模拟 typed 入口 git.fetch.main，回执 remote_name = origin（refspec 与 broker._git 相同）
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5b/main-checkout fetch -q origin refs/heads/main:refs/remotes/origin/main
+[exit 0]
+$ git -C /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5b/main-checkout merge-base --is-ancestor 978141e740ea16c3e8695eddb9f36c03d42b5d0b origin/main
+[exit 0]
+# 第 2 步，前置状态快照
+before: mc_head=6feb576 mc_branch=main mc_status=[] mc_stash=[] mc_tree=0cdd6d4c173d42d3 | wt_head=4013cb1 wt_status=[] wt_tree=6c7e295bf794d72b
+$ cd /private/tmp/claude-501/s/549780900014/scratchpad/ff-drill-468-v2b/s5b/main-checkout
+$ git branch --show-current
+main
+[exit 0]
+$ git status --porcelain --untracked-files=all
+[exit 0]
+$ git merge-base --is-ancestor main origin/main
+[exit 1]
+$ git rev-list --left-right --count main...origin/main
+1	2
+[exit 0]
+after:  mc_head=6feb576 mc_branch=main mc_status=[] mc_stash=[] mc_tree=0cdd6d4c173d42d3 | wt_head=4013cb1 wt_status=[] wt_tree=6c7e295bf794d72b
+RESULT s5b: expected=STOP-C3 actual=STOP-C3 invariant=ok => PASS
+
+SUMMARY: s1a=PASS s1b=PASS s2=PASS s3=PASS s4a=PASS s4b=PASS s4c=PASS s4d=PASS s4e=PASS s5a=PASS s5b=PASS
+ALL PASS
+```
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
@@ -473,9 +1046,9 @@ INVARIANT: 停下后主 checkout 与 change worktree 状态未变
 | AC-2 | PASS | G0：「第 7 步不能省」「第 6 步重装读回」、第 9 步报告、Red Flags 两条与 Common Mistakes 一行已同步；G1 后终态 dry-run、`--apply` 的既有钉子不变且通过，第 1 步那句钉子按修订后的 AC-2 改为 `<remote>/main` |
 | AC-3 | PASS | G0：候选 B、C、D 围栏逐字各出现一次，`03` 来历表末尾加 #468 一行；小节标题未改 |
 | AC-4 | PASS | G0 与 G1 各一次：改文字前钉子失败、改后通过，内置短语变异与顺序反证 |
-| AC-5 | NOT RUN（G1 后待重跑） | G1 修订了候选 A 与「情景与预期」第 1、4 行，待 T01 按新表补演练。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
-| AC-6 | NOT RUN（G1 后待重跑） | G1 改了发布包成员，待 T01 同号重发 1.28.0 后重跑。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
-| AC-7 | FAIL（待裁决） | G0 已独立提交并 STOP；全新会话按三步交接接手（见「会话记录」与「执行结果」）；Codex 交叉审查代码-1 FAIL，三条阻断项待负责人裁决；审查证据索引未写；push 与 PR 为 NOT RUN |
+| AC-5 | PASS | G1 后：按修订的「情景与预期」演练十一个情景，实际结论与不变量全部符合预期，脚本对意外结果退出非零并经两次反证，见「T01 情景演练 v2」。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
+| AC-6 | PASS | G1 后：同号重发 1.28.0（`c8c277df`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `c8c277df` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
+| AC-7 | 部分 | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 与审查证据索引待做；push 与 PR 为 NOT RUN |
 
 ## 交叉审查
 
@@ -605,32 +1178,32 @@ INVARIANT: 停下后主 checkout 与 change worktree 状态未变
         {
           "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main",
           "result": "PASS",
-          "evidence": "VERIFIED 1.28.0 sha256:98dad8887091f48bfd3ad01d14d864797346714fffa163738044fe51ad41926f，退出 0；origin/main（e91d62e8）最新为 1.27.1，只追加 1.28.0，97 个成员集合不变，哈希变化的只有 G0 改过的三份技能与 references。"
+          "evidence": "G1 后同号重发（c8c277dfc449d5be8b06270ce91105ebb098d982）：VERIFIED 1.28.0 sha256:45c41c7ee45f0226b9f98d4cd9648ce77cd56b419d5a6ec3ece6f3e9232a73cf，退出 0；与首发相比只改 bundle_digest 与 skills/issue-session-flow/SKILL.md 的 sha256，37 条旧发布与 97 个成员集合不变。首发（6b87971b0751a9452d301b009af32449bf38780d）为 sha256:98dad8887091f48bfd3ad01d14d864797346714fffa163738044fe51ad41926f。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -v",
           "result": "PASS",
-          "evidence": "在 6b87971b0751a9452d301b009af32449bf38780d 上：`Ran 879 tests in 224.176s`，`OK`，无 skip，退出 0；工作树前后干净"
+          "evidence": "G1 后在 c8c277dfc449d5be8b06270ce91105ebb098d982 上：`Ran 879 tests in 205.211s`，`OK`，无 skip，退出 0；工作树前后干净（首发 6b87971b0751a9452d301b009af32449bf38780d 上 879 项 OK）。"
         },
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "在 6b87971b0751a9452d301b009af32449bf38780d 上：`rg` 为 `/opt/homebrew/bin/rg`；smoke 退出 0，耗时 502 秒；内含 `Ran 879 tests`，`OK`，`PASS: project-leak (4 baseline files, 12 hits; site 7 files, 29 hits)`，末行 `Codex platform static smoke checks passed.`；`check-installed-drift.sh --source-only` 的源身份行为 `result: GAP`（change 分支 HEAD 不是缓存 `origin/main` 的祖先、受管源与 main 不同，是改了技能源而未合并的预期状态，安装须在合并后），该步退出 0，其后 6 个 installer 源校验均为 `SOURCE PASS`；结束时 HEAD 未变、`git status --porcelain` 为空"
+          "evidence": "G1 后在 c8c277dfc449d5be8b06270ce91105ebb098d982 上：`rg` 为 `/opt/homebrew/bin/rg`；smoke 退出 0，耗时 493 秒；内含 `Ran 879 tests`，`OK`，`PASS: project-leak (4 baseline files, 12 hits; site 7 files, 29 hits)`，末行 `Codex platform static smoke checks passed.`；日志无以 FAIL、ERROR 开头的行，无 Traceback；`check-installed-drift.sh --source-only` 的源身份行仍为 `result: GAP`（未合并 change 分支的预期状态，同首发那次），其后 6 个 installer 源校验均为 `SOURCE PASS`；结束时 HEAD 未变、`git status --porcelain` 为空（首发 6b87971b0751a9452d301b009af32449bf38780d 上同样退出 0，502 秒）。"
         },
         {
           "command": "codex/tools/aisoft check-change-documents",
           "result": "PASS",
-          "evidence": "`result: changes=215 pass=2 gap=0`，退出 0（发布提交上一次，记录写入后在工作树上复跑一次，结果相同）"
+          "evidence": "G1 后：`result: changes=215 pass=2 gap=0`，退出 0（重发提交上一次，记录写入后在工作树上复跑一次，结果相同）"
         },
         {
           "command": "codex/tools/aisoft classify --verify 468",
           "result": "PASS",
-          "evidence": "--apply 返回 applied true、result updated；--verify 读回 result projected，change_type platform，complexity complex，退出 0。"
+          "evidence": "G1 后：`result: projected`，`change_type: platform`，`complexity: complex`，退出 0；首次 --apply 返回 applied true、result updated。"
         },
         {
           "command": "情景演练：候选 A 命令序列在 scratchpad 临时仓库逐个情景执行",
           "result": "PASS",
-          "evidence": "五个情景（七个子情景）与 spec「情景与预期」一致，原样输出见本文件「T01 情景演练」。"
+          "evidence": "G1 后按修订的「情景与预期」演练十一个情景，ALL PASS，退出 0；预期改错与退回旧快进命令两次反证均退出 1。原样输出见本文件「T01 情景演练 v2」；G1 前的五个情景（七个子情景）见「T01 情景演练」。"
         }
       ]
     }
