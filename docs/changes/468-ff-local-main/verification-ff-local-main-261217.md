@@ -46,6 +46,7 @@ updated: 2026-12-17
 | 治理步骤 G2 | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（交回后 `--takeover` 接手） | claude | `claude-opus-5-5` / `xhigh`（同写合同行） | 基于交回 head `0dbaf9ee167a17e9ebfa7798b94ab2f77425f030`；G2 治理 diff 为本行所在提交 | 完成，独立提交后 STOP；之后交还 `ba6b0408-a49a-4eae-bfd2-593216663b42` 续做 T01（沿用原开始回执）并做代码-3 |
 | 交还（G2 之后） | 交出方 `e1e85071-2e27-498b-8916-2189dfe3ac27`（已停写）→ 接手方 Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42` | claude | `claude-opus-5-5` / `xhigh`（同「实现 T01」行） | 交出 head `5b827599be5f5dde33c5b91562bd19f73920a24e`；`git show 5b827599` 重读 G2 diff，plan、summary、`route-policy.md` 相对 `0dbaf9ee` 零 diff，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
 | 实现 T01（G2 之后） | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`） | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；同号重发提交 `7e7ae89d8b6ce4badcdffacad8f9d1e85d6e804d`；候选 head 为本行所在提交 | 进行中：同号重发、G2 后演练、全量验证与判级读回完成，Ticket graph T01 保持 in-progress；代码-3 待做 |
+| 交叉审查 代码-3 | Codex，同一终端 `t1cz`（只读，第 3 轮，最后一轮） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值） | `e91d62e8487779bda7227268684541a821440f2d`..`a40b39f95de5ae8af406338f7f1016ae38a129d6` | FAIL，见「交叉审查」；第 3 轮仍 FAIL，剩余两条 P2 原样交负责人裁决，未修 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -1890,7 +1891,7 @@ ALL PASS
 | AC-4 | PASS | G0、G1、G2 各一次：改文字前钉子失败、改后通过，内置短语变异与顺序反证 |
 | AC-5 | PASS | G2 后：按再修订的「情景与预期」演练十五个情景，实际结论与不变量全部符合预期；取回失败即停；脚本对意外结果退出非零并经四次反证，见「T01 情景演练 v3」。G2 前的结果：G1 后：按修订的「情景与预期」演练十一个情景，实际结论与不变量全部符合预期，脚本对意外结果退出非零并经两次反证，见「T01 情景演练 v2」。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
 | AC-6 | PASS | G2 后：同号重发 1.28.0（`7e7ae89d`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `7e7ae89d` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G2 前的结果：G1 后：同号重发 1.28.0（`c8c277df`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `c8c277df` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
-| AC-7 | 部分 | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 FAIL，负责人裁决「A」，G2 独立提交并 STOP 后交还；代码-3 与审查证据索引待做；push 与 PR 为 NOT RUN |
+| AC-7 | FAIL（待裁决） | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 FAIL，负责人裁决「A」，G2 独立提交并 STOP 后交还；代码-3（最后一轮）FAIL，两条新 P2 待负责人裁决；审查证据索引未写；push 与 PR 为 NOT RUN |
 
 ## 交叉审查
 
@@ -1900,6 +1901,7 @@ ALL PASS
 |---|---|---|---|---|---|
 | 代码-1 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读） | `798fe449bb41566faad4d9d4053400f0ca4dd831` | FAIL | 1 P1、2 P2、1 P3，见下；前三条阻断，修复要改已批准的候选 A 实质内容，按 plan 停止条件交负责人裁决，未修 |
 | 代码-2 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 2 轮） | `092f67ed2be634a20867e3ee83ff3e5c3073d9ba` | FAIL | 代码-1 第 1–3 条 fixed，第 4 条（P3）residual；新增 2 条 P2，修复要改已批准的候选 A 实质内容，按停止条件交负责人裁决，未修 |
+| 代码-3 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 3 轮，最后一轮） | `a40b39f95de5ae8af406338f7f1016ae38a129d6` | FAIL | 代码-2 两条 P2 与代码-1 第 4 条遗留均 fixed；新增 2 条 P2（误停类），第 3 轮仍 FAIL，按路由表「审查节奏」与 plan 停止条件原样交负责人裁决，未修 |
 
 代码-1 审查范围：`e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831`（6 笔线性提交、10 个文件）。任务书只给四份映射文档路径、BASE 与候选 HEAD。
 审查方已运行：`git rev-parse HEAD`、`git status --porcelain`（开始与结束各一次，结束时加 `--untracked-files=all`）；
@@ -1986,6 +1988,87 @@ s1b 的 HEAD 等于 `gitea/main`）；第 4 条 residual P3：演练脚本里 fe
 时剩余发现交负责人裁决。
 
 代码-2 负责人裁决：2026-12-17 12:47（UTC+8）负责人在项目聊天回复「A」（原话只有这一个字母），对应协调会话转述的三选一中的「A（推荐）：两条一起修，做第 3 轮审查。这是最后一轮，再不通过就由你裁决」，即上文选项 A：代码-2 的两条新 P2 由本票新增的治理步骤 G2 修订候选 A——取回后用 `git rev-parse --verify 'refs/remotes/<remote>/main^{commit}'` 固定目标 SHA，第 1 步验证 merge、第 2 步祖先检查与快进都用它，成功条件改为 `HEAD` 等于它，`git status -sb` 只用于报告。G2 由 `e1e85071-2e27-498b-8916-2189dfe3ac27` 应用；之后交还本会话续做 T01，再交 Codex 第 3 轮（同一终端 `t1cz`），第 3 轮仍 FAIL 时剩余发现交负责人裁决。上表代码-2 行的结论与处置保持原样，不改写。
+
+代码-3 审查范围：`e91d62e8487779bda7227268684541a821440f2d`..`a40b39f95de5ae8af406338f7f1016ae38a129d6`（16 笔线性提交、10 个文件），重点为 `092f67ed2be634a20867e3ee83ff3e5c3073d9ba`..`a40b39f95de5ae8af406338f7f1016ae38a129d6` 的 diff（5 笔提交、7 个文件）与代码-2 各条的处置，
+另对全量 diff 回归抽查。任务书只给四份映射文档路径、BASE 与候选 HEAD。审查方原样输出如下（终端 `hc read t1cz` 读取，只去掉行尾空白与
+界面提示行）：
+
+```text
+• 结论：FAIL
+  审查的 HEAD：a40b39f95de5ae8af406338f7f1016ae38a129d6
+  审查的 BASE：e91d62e8487779bda7227268684541a821440f2d
+  审查方：Codex gpt-6.2-astra / xhigh，同一会话第 3 轮。代码-2 的三项均已修复。本轮发现两处会让有效收尾误停的问题。按
+  plan 第 29 行，当前候选停在负责人裁决，不能直接进入最终 PR 确认。
+
+  代码-2 发现的处置：
+
+  1. fixed · P2，同名引用抢占快进目标。 技能从完整的 refs/remotes/<remote>/main^{commit} 固定目标 SHA，随后用该 SHA 验合
+     并和执行快进。我只读核对了 s1c、s1d：短名分别指向同名本地分支和标签，两者都与固定目标不同；两个主 checkout 的 HEAD
+     均等于正确目标。技能第 283 行
+
+  2. fixed · P2，上游差异导致成功误判。 成功条件已改为 HEAD == <target>。s1e 的保留仓中，HEAD 与 gitea/main 同为
+     8b436326b8，git status -sb 显示相对 origin/main 为 [behind 1]，演练正确判定完成。技能第 293 行
+
+  3. fixed · P3，代码-1 第 4 条遗留的 fetch 失败漏报。 v3 在 fetch 后立即检查退出码。本轮对已缓存目标的 s0 做只读故障注
+     入，fetch 返回 128 后得到 STOP-FETCH，没有进入目标解析。演练脚本第 1202 行
+
+  新发现：
+
+  1. P2 · 祖先检查仍可能把标签 main 当成本地分支。 git merge-base --is-ancestor main <target> 的左操作数仍是短名。若存在
+     refs/tags/main 且它指向不属于目标历史的提交，即使当前分支确实是 refs/heads/main、工作树干净、HEAD 已等于目标，这一
+     条也会返回 1，违反 spec 第 187 行“已在目标时成功”的预期。Git 的解析顺序是同名标签先于本地分支。本轮在 s1d 用已有同
+     名引用验证了左操作数的差异：短名作左端返回 1，HEAD 作左端返回 0。建议在已确认当前分支为 main 后，祖先检查和分叉报告
+     均使用 HEAD 或 refs/heads/main，并补 refs/tags/main 的回归情景。技能第 291 行 · spec 第 187 行
+
+  2. P2 · 暂停期间主干前进后，“从本步继续”会反复使用过期目标。 第 1 步固定 <target>，第 2 步遇到脏目录就停。如果人在处理
+     期间已将主 checkout 快进到包含本票 merge 的更新主干，按第 295 行从第 2 步继续，会一直判定本地领先。用 s1e 保留的两
+     个真实提交核对：干净的 main 在 b4b0a44fce，与更新后的权威主干一致；对旧目标 8b436326b8 做祖先检查返回 1，对新目标返
+     回 0，本票 merge 也是新目标的祖先。建议把恢复点改为第 1 步：重新取回并固定目标，针对原本票 merge SHA 重新验祖先，再
+     执行全部前置检查。这样仍能拦住本地独有提交。技能第 295 行 · spec 第 82 行
+
+  已运行：
+
+  1. git rev-parse HEAD、git branch --show-current、git status --porcelain。起始分支、HEAD 均匹配，工作树干净；结束时加
+     --untracked-files=all 复核仍为空。
+
+  2. git log --reverse、git diff、git diff --check BASE..HEAD。全范围 16 个线性提交、10 个文件，代码-2 后新增 5 个提交、
+     涉及 7 个文件。范围符合 git_scope，无空白错误。
+
+  3. git show 配合 python3 -B 核对合同、回执、发布包和演练记录。七段候选文字在目标文件各出现一次；T01 起始 plan 摘要匹
+     配；37 条旧发布保持一致，新增 1.28.0 的 97 个成员中仅三份技能或引用文档的摘要变化。v3 记录的 15 个情景均与各自预期
+     一致。
+
+  4. PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime -p
+     test_session_contract.py -v。候选上 31 项全部通过；内存中换回代码-2 文档后，两个 G2 相关用例按预期失败，运行错误为
+     0。
+
+  5. bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main 通过，摘要为
+     sha256:8028e0d631158dbeb2ede629a740e13b7dcaf1f958050b52863bcf4f4307dbfd。codex/tools/aisoft check-change-documents
+     返回 gap=0；codex/tools/aisoft resolve-route 468 --provider claude 返回 R3、D4，differences 为空。
+
+  6. 对 v3 驱动运行 bash -n 和 s0 只读故障注入。用 git -C、rev-parse、merge-base --is-ancestor、rev-list --left-right
+     --count、status -sb 核对保留仓及上述提交关系。标签 main 的具体情景依据 Git 引用解析规则静态核对，未创建标签。
+
+  未运行： 全量 unittest、完整 smoke、重新建仓的 15 个演练均需写临时文件；aisoft classify --verify 468 还需临时文件和
+  broker 读回。实现方在 7e7ae89d8b6ce4badcdffacad8f9d1e85d6e804d 记录了 879 项测试通过、smoke 退出 0、判级 projected。该
+  提交到本轮 HEAD 仅改三份本票记录。验证记录第 144 行
+```
+
+实现方核实（2026-12-17，scratchpad 新目录、独立 git 配置，不涉及任何真实仓库；只核实，不修）：
+
+- 新发现 1 成立：主 checkout 有标签 `main` 指向目标历史之外的本地提交，当前分支是 `main`、工作树干净。落后时
+  `git merge-base --is-ancestor main <target>` 退出 1（git 警告 `refname 'main' is ambiguous`），而以 `HEAD` 或 `refs/heads/main` 作左端
+  退出 0；手工快进到 `<target>` 后同一检查仍退出 1，`git rev-list --left-right --count main...<target>` 报 `1 1`，即「已在目标」也会停在
+  第三条。反向情况（标签 `main` 是 `<target>` 的祖先、本地分支领先）第三条被误放行，`git merge --ff-only` 报 `Already up to date.`，
+  随后读回 `HEAD` 不等于 `<target>` 而停下，没有落到错误提交。两种情况都是误停，不会快进到错误的提交。
+- 新发现 2 成立：第 2 步因未跟踪文件停下（`<target>` 已固定为 PR #1 的 merge）；暂停期间平台又合并 PR #2，人删掉文件并把主 checkout
+  `git pull --ff-only` 到更新的主干。按现行文字「从本步继续」时，旧 `<target>` 下 `git merge-base --is-ancestor main <target>` 退出 1、
+  分叉计数 `1 0`，报告为本地 `main` 领先而停下，重试只会重复；从第 1 步重来时重新取回并固定新 `<target>`，原 merge 是它的祖先、
+  第三条退出 0、`--ff-only` 退出 0、`HEAD` 等于新 `<target>`。误停的报告措辞（本地领先）可能诱导人去 reset，现行文字已明令不 reset。
+  （第一次复现时脚本把 `$?` 放在同一字符串的命令替换之后，读到的是替换的退出码，那次结果作废，以上为捕获退出码后重跑的结果。）
+
+代码-3 之后的状态：`NEEDS_HUMAN_DECISION`。这是逐票审查的最后一轮，按路由表「审查节奏」与 plan 停止条件，剩余两条发现原样交负责人裁决；
+未做任何修复提交，审查证据索引未写，记录核对未做；审查会话 `t1cz` 保留。
 
 ## 遗留风险与未完成项
 
