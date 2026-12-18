@@ -36,7 +36,7 @@ route:
   confirm: 2
 confidence: high
 override_reason: ''
-status: spec-review
+status: approved
 pr_url:
 depends_on: []
 branch: change/470-platform-doc-center
