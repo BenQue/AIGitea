@@ -86,6 +86,15 @@ Herdr 桌面 ls 与 hc get 逐一核对，下表为隔离终端映射。首次�
 | A | t1dh | t1dk | t1dm | t1dn | 本票实施会话 |
 | B | t1dq | t1dr | t1ds | t1dt | t1dp |
 
+#### 重启核验与生效身份
+
+用户清理 Herdr 后旧终端已不在窗口，未派题、未取材、无答卷。主线重取无新增，T01 --resume 成功，35 项对象摘要未变。以下替换原终端，全为独立目录、turn 0、idle。逐个核实 herdr-app ls、hc get 与 hc read，Claude Code 2.1.352 显示 Opus 5.5 with high effort、Safe mode，argv 核实无内置工具、strict-mcp-config。A/B 各 4 名新读者，B0 负责独立组织和核算。发卷沿用上文封存条件。
+
+| 角色 | 卷 1 | 卷 2 | 卷 3 | 卷 4 | 核算 |
+|---|---|---|---|---|---|
+| A | t1dw | t1dx | t1dy | t1dz | 本票实施会话 |
+| B | t1f1 | t1f2 | t1f3 | t1f4 | t1f0 |
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
