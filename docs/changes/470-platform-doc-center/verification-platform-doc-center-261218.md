@@ -2873,7 +2873,7 @@ PASS：本地候选 0a432c08 没有阻断项。这个结论只针对本地候选
 - H1 经两次提示后取证，按有条件通过披露。B0、D0 自定算法、转发员代算和同算法复算不改变各自权限边界。未据此推断人工试用效果。
 - 该提交包含 Plan 执行状态更新，按路由表再做整批增量审查。后续仅变更 Verification 与本票索引行时，另做最终记录核对。
 
-#### T06 逐票审查
+#### T06 逐票复审
 
 BASE 2531a79f03b4f43c72faf3ea708e271d954c6da4，HEAD 77dac5e7f9f76e56f67b885dde9f686ca0482c3d。review-candidate 机械检查 PASS，包 5f8e0bf04d0702f577b232d891584016a201dc1e4ad102a00d8cc5868f7718ba。Herdr Claude Code Opus 5.5 high 两条独立只读审查，实际配置和送达均已核实。依次为 Standards、Spec。
 
@@ -2940,6 +2940,71 @@ PASS：增量 0a432c08…77dac5e7 没有阻断项。
 - 逐票两轴 FAIL 与整批代码-2 PASS 分列。撤回 77dac5e7f9f76e56f67b885dde9f686ca0482c3d 中提前登记的 T06 done 和完成回执，保留原启动回执及提交历史。Plan 维持 in-progress，直至必要验证都有证据。最终记录核对、最终 HEAD 回归在候选中报告，远端 CI 未运行，不把 AC-17 记为 PASS。
 - 修正全文替换误触的 t1fy 两段引文和 T05 首轮 t1fx 卷号，逐块比对 T05 首轮、T06 两轮及整批两轮终端原文。原报告与处置分开。AC-10 在 T05 回执中表示完成按需定位，需两次追加取证的条件保留，未声称首答达标。
 
+#### T06 第三轮逐票审查
+
+BASE 2531a79f03b4f43c72faf3ea708e271d954c6da4，HEAD 6ecf67d79159150dfd89329a8f9b1449aa1039a1。review-candidate 机械检查 PASS，包 1b46f204ce83da9c653e031f9bd29c0f0cc750b6c1385ac22d60c71d675bba51。Herdr Claude Code Opus 5.5 high 两条独立只读审查，实际配置和送达均已核实。依次为 Standards、Spec。
+
+t1fy
+
+~~~~text
+PASS
+
+  fixed：
+  - t1fy 的两处引文（:2779、:2785）已恢复，和我上轮的原话一致。
+  - 提前写入的 T06 完成回执已撤回。Plan 改回 in-progress，执行结果表改为「进行中」，与 AC-17「部分」一致。
+  - Plan 的 updated 日期已更新。
+
+  residual：smoke 仍然只在 9620f71c 上跑过，要等最终记录 head 复跑。
+
+  new（非阻断）：「#### T06 逐票审查」出现了两次（:2748、:2876），锚点会重名。建议参照 T05
+  的写法，把第二处改为「逐票复审」。
+
+  未执行：git、smoke、SHA256。t1fx 的「C3、D3」（:2673）是否是终端原话，我无法核对。
+~~~~
+
+t1fz
+
+~~~~text
+PASS（增量 77dac5e7…6ecf67d7）
+
+  fixed
+  - 我上轮提的阻断（T06 提前标 done）已修：Plan:47 改为 in-progress，完成回执已撤回，Verification:36
+    改为「进行中」，AC-17 记「部分」。
+  - t1fy 提的阻断（归档原文被改）已修：两段引文已恢复原话。我上轮的 t1fz 原文核对一致。Plan 的 updated 日期已补。
+
+  residual：ticket_execution.py:555 要求完成回执里每项 AC 都是 PASS，所以远端 CI 跑过之前 T06 写不了完成回执，会一直停在
+  in-progress。确认点 2 的材料里要写明这一点。
+
+  new：无。
+
+  未执行：没跑 git 和最终 head 的 smoke。没核对 t1fx 原来写的是「C3」还是「C 卷 3」，也没核对各项 SHA256 和 Herdr
+  终端记录。
+~~~~
+
+#### 整批报告 · 代码-3
+
+Herdr t1g0，Claude Code Opus 5.5 high，沿用同一只读会话。相对 77dac5e7f9f76e56f67b885dde9f686ca0482c3d 复审至 6ecf67d79159150dfd89329a8f9b1449aa1039a1。两轴确认原阻断已修，整批无新增阻断。按建议区分逐票审查标题。t1fx 处按实施方留存原文核对，其他审查者未直接读取该终端。
+
+~~~~text
+PASS：增量 77dac5e7…6ecf67d7 没有阻断项。
+
+  fixed
+  - T06 提前标 done 的问题已改正：Plan 改回 in-progress，完成回执已撤回，原启动回执保留。上一轮我的代码-2
+    漏掉了这一项，t1fz 的阻断成立。
+  - t1fy 两段归档引文已恢复为审查当时的原话，与 0a432c08 中被它引用的原句一致。
+
+  residual
+  - t1fx 第 2673 行由"C 卷 3"改为"C3"，依据是实施方比对的终端原文，我无法独立核实。
+  - 最终 head 的 smoke 还没跑。
+  - 最终 head 的记录核对还没做。
+
+  new：无。
+
+  未执行：没有跑 git、smoke 或链接检查，也没有核验 SHA256 和 Herdr 终端记录。远端 CI 还没有运行。
+~~~~
+
+本次仅回填验证记录和审查索引。最终记录提交由原整批审查者另行核对，结论与该 HEAD 的完整回归结果随确认点 2 候选报告。执行工具只接受所有 AC 均为 PASS 的完成回执，远端 CI 尚未运行，T06 保留 in-progress，AC-17 为部分。
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
@@ -2960,7 +3025,7 @@ PASS：增量 0a432c08…77dac5e7 没有阻断项。
 | AC-14 | PASS | A/B、C/D 原答、取材、成本和计数 |
 | AC-15 | PASS | 两组降幅达标。单票情境无关键误判，多问题拆票待复查 |
 | AC-16 | PASS | 9620f71c 本地守卫、127 条引用与两图通过，交付时重跑 |
-| AC-17 | 部分 | 初次回归和整批前两轮通过，逐票复核与最终记录另核。远端 CI / verify (pull_request) 未运行 |
+| AC-17 | 部分 | 初次回归、逐票复核及整批审查通过，最终记录和回归另核。远端 CI / verify (pull_request) 未运行 |
 
 ## 交叉审查
 
@@ -2970,6 +3035,7 @@ PASS：增量 0a432c08…77dac5e7 没有阻断项。
 | 方案-2 | Codex | Claude Opus 5.5 high（Herdr t1dg 可见状态） | 8f47df1daa97e28a705e2431f0bc9cdbf275e592 | PASS | 复审方案-1 到本轮 head。F1–F9 全部处置，无新增阻断。两项执行提示见下。 |
 | 代码-1 | Codex gpt-6.3-astra high | Claude Opus 5.5 high（Herdr t1g0） | 0a432c0831822fea772c48a83a1492ee2b9116e9 | PASS | 无阻断。生产卷遗漏、D3 旧例外、旧护栏和 H1 取证限制见整批报告。 |
 | 代码-2 | Codex gpt-6.3-astra high | Claude Opus 5.5 high（Herdr t1g0） | 77dac5e7f9f76e56f67b885dde9f686ca0482c3d | PASS | 整批增量无阻断。另两条逐票复审发现引用与提前完成问题，已撤回完成回执，提交复核。 |
+| 代码-3 | Codex gpt-6.3-astra high | Claude Opus 5.5 high（Herdr t1g0） | 6ecf67d79159150dfd89329a8f9b1449aa1039a1 | PASS | 逐票两项阻断已修，整批无新增阻断。最终记录与回归另核，远端 CI 未运行。 |
 
 首轮范围从 e91d62e8487779bda7227268684541a821440f2d 到上表 head。无产品改动。仅审方案。技能与 Linux 专题旧 CI 示例保留为已知范围外风险，不能忽略其对试读的影响。
 
