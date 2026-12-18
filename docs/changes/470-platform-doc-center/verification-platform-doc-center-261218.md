@@ -27,7 +27,7 @@ updated: 2026-12-18
 | Command / check | Result | Evidence |
 |---|---|---|
 | T01 | PASS（本票本地范围） | AC-14 旧版八卷已封存，复核纠正计数证据缺口。新版和降幅待 T05。 |
-| T02 | 待复核 | 本地检查见下，启动回执已存。Codex gpt-6.3-astra / high，Matt implement v1.3.1。 |
+| T02 | PASS（本票本地范围） | 复审通过。兼容入口及 §8 的链接建议留 T04 同步复核。 |
 | PR CI | NOT RUN | 确认点 2 后才可检查 |
 
 ## 首答、对照与反例
@@ -980,7 +980,24 @@ B0 独立报告如下。报告里的“新版残留”是待核提示，此轮�
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      }
+      },
+      "base": "638cd1683b2e821588a682867ef9a14e5537f762",
+      "head": "00cc46bd263fed1d4ac4d56ed71ba026e186ec4c",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-16": "PASS",
+        "AC-2": "PASS",
+        "AC-4": "PASS"
+      },
+      "validation_sha256": "104263852c88431a768ca011bc552d2fc30b32cf83307cf6ba179f6402062ee6",
+      "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9",
+      "checks": [
+        {
+          "command": "逐节对照 README，核 16 项地图，渲染与正文守卫",
+          "result": "PASS",
+          "evidence": "映射验证记录 T02 本票边界内结果，跨票及远端部分单列"
+        }
+      ]
     }
   }
 }
@@ -1046,14 +1063,40 @@ T02 BASE 638cd1683b2e821588a682867ef9a14e5537f762 与改前版本取材清单 SH
 
 T02 首轮 9410c82da3018538f8f29c681ca25eb71e4448c7。Standards t1f7 FAIL，Spec t1f8 PASS。启动时已由 prepare-ticket 生成 T02.json，原样写回上方记录供复核。补充 06 精确章节、部署和回滚双链接、四个兼容入口。文件表与路线说明分别供分册检索与证据辨别，保留两处。重跑同一组检查，108 个链接及锚点、两图、守卫与 31 项测试均通过。
 
+#### T02 逐票审查
+
+BASE 638cd1683b2e821588a682867ef9a14e5537f762，HEAD 00cc46bd263fed1d4ac4d56ed71ba026e186ec4c。review-candidate 机械检查 PASS，包 aa433141c43fc658cae2c666f9c08a78261434f12e7a0ee2b1891b53fe6f35f5。Herdr Claude Code Opus 5.5 high 两条独立只读审查，依次为 Standards、Spec。
+
+t1f7
+
+~~~~text
+PASS
+
+  原来的阻断已经消除。T02 的开始回执已写回，见验证记录第 922 行起：ticket_base、Plan
+  全文和语义摘要、起始状态、授权范围、技能来源都有，模型和强度记在第 30 行。我核过新增的 6 个锚点和 4
+  个兼容技能链接，都有效。没有新的阻断。
+
+  建议：README 第 198 行写这几个兼容入口“仅供追溯”，比 skills/aisoft-platform/SKILL.md:142
+  说的范围窄。那里写明它们仍用于标签投影、文档解析和旧调用方。
+~~~~
+
+t1f8
+
+~~~~text
+PASS。上轮没有阻断，3 条建议都已按 Spec 处理，新锚点都对上了现有标题（03:189,414,508、06:45,482、runbook
+  §4/§9），也没有扩围。本轮无新增阻断。
+
+  建议：README:180 写的是「§7 及 §8 升级」，但链接只到 §7，§8 在 03:470。
+~~~~
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | 待验 |
-| AC-2 | NOT RUN | 待验 |
+| AC-1 | PASS | T02 首页、两图和分册入口 |
+| AC-2 | PASS | T02 16 项逐一核对 |
 | AC-3 | NOT RUN | 待验 |
-| AC-4 | NOT RUN | 待验 |
+| AC-4 | PASS | T02 §1、§5、§8，旧归档入口由 archive/README.md 承接 |
 | AC-5 | NOT RUN | 待验 |
 | AC-6 | NOT RUN | 待验 |
 | AC-7 | NOT RUN | 待验 |

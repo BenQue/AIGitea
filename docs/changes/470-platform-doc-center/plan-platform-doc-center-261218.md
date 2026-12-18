@@ -40,7 +40,7 @@ updated: 2026-12-18
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
 | T01 | 固定旧版及阅读基线 | - | done |
-| T02 | 总纲与功能地图 | T01 | pending |
+| T02 | 总纲与功能地图 | T01 | done |
 | T03 | 第一张 Issue 使用路径 | T02 | pending |
 | T04 | 校正流程和编排说明 | T03 | pending |
 | T05 | 复核知识获取与新旧效果 | T04 | pending |
@@ -145,6 +145,7 @@ updated: 2026-12-18
 <!-- execution-evidence:start -->
 各票起始回执、核验及逐票审查详见映射 Verification。
 T01 本票本地部分完成，候选 aae58b2173a664fd7c13702cad07d590784d5b6b。
+T02 本票本地部分完成，候选 00cc46bd263fed1d4ac4d56ed71ba026e186ec4c。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
