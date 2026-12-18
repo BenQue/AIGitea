@@ -1431,6 +1431,17 @@ git diff --name-only 从旧版到 T05 起点仅见四正文与本票 Plan、Veri
 
 新版读者 C1–C4、独立方 D0 与 D1–D4、历史样本 H1–H4 均使用新的仓外目录。Herdr 初查 13 个会话均停在信任提示，未发题。
 
+#### T05 试读封存
+
+固定正文 3b5c0e846fee5496e5419ae40082f927f7ddec95，与 T01 取材清单同路径，SHA256 为 1da27256c15ab31a9660d402f15fc70ceae8baaa790ced3bac9236d4a8943698。35 项中除四正文外 31 项逐个 git diff 无变化。沿用 T01 统一说明、题面、顺序、评分键、权限、取材与计数方法。C 由实施会话负责，对照 A。D 由独立 D0 负责，对照 B。H2 固定旧样本，H1、H3、H4 同新版。各目录独立。Herdr ls、hc get、hc read 回读下列终端，发题前除 C2 待核外均为零回合 Claude Code Opus 5.5 high，Safe mode、禁用全部内置工具和 MCP。D0 先单独收到组织规则。
+
+| 角色 | 1 | 2 | 3 | 4 | 组织 |
+|---|---|---|---|---|---|
+| C | t1ff | t1fg | t1fh | t1fj | 实施方 |
+| D | t1fm | t1fn | t1fp | t1fq | t1fk |
+| H | t1fr | t1fs | t1ft | t1fv | 实施方 |
+
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
