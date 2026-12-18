@@ -2007,6 +2007,8 @@ C1 双确认、完整复杂合同、独立审查、PR 与主线检查、人工�
 ~~~~
 
 
+用户处理 C2 目录信任后、续卷前，Herdr 桌面再次核对读卷 C2、C3、C4 分别为 t1fg、t1fh、t1fj，各自在 /private/tmp/reading.KXdX5e5k 下同名独立目录，均 idle、0 回合。屏显 Opus 5.5 with high effort，实参 claude-opus-5-5、high、--safe-mode、--strict-mcp-config、空工具集。C2 信任等待单列，未发题，C3、C4 未提前发题。
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
