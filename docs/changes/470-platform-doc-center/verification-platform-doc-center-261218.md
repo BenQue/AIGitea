@@ -95,6 +95,752 @@ Herdr 桌面 ls 与 hc get 逐一核对，下表为隔离终端映射。首次�
 | A | t1dw | t1dx | t1dy | t1dz | 本票实施会话 |
 | B | t1f1 | t1f2 | t1f3 | t1f4 | t1f0 |
 
+### T01 · 改前首答和独立计分
+
+SF-P0-DESIGN-261217 / admin/aisoft-platform #470，F-DEV-001 至 006、F-OPS-002、F-GOV-001。取材固定在 d8e9fd21179d1648e4381765385367d7b5bb4963。发卷锁定提交 5ade853a6fdac69e918c39da993c6f95b8106be9，仅增加验证记录。B0 指示逐一核验、原样按序发题、限 35 对象、首答封存后评分。两方分开判读，B0 只收到 B 组的首答、评分键及路径分段计数。卷内全文请求按全部整节交付，ADR、历史整改和审查索引等均未提供。读者没有越界访问。
+
+| 组 | 平台 字/跳 | 开发 字/跳 | 生产 字/跳 | 未知 字/跳 | 合计 字/跳 |
+|---|---|---|---|---|---|
+| A | 56423/68 | 58476/70 | 30369/28 | 44239/47 | 189507/213 |
+| B | 35736/43 | 39439/36 | 19968/27 | 66035/79 | 161178/185 |
+
+A 组独立核算为 189507 字、213 次跳转。四卷所述人工合同确认与提 PR 确认合计依次 2、1、2、2，另各有一次人工合并。均为纸面流程，实际业务确认与合并为零。
+- A1 能找到双确认、跨提供方审查及 none 收尾，但据 03 §7 把平台必过项错报为 test，未区分 push。
+- A2 找出 C1 与 03 §2.2、手册末段的冲突，采用一次确认。也把 test 当作项目必过项，未能准确处理所有历史条件。
+- A3 正确区分生产双确认和人工合并，未指出生产目标与 small 的冲突，未完整识别项目 CI 来源与终态条件。
+- A4 缺省按 production，仍缺项目检查取证、生命周期分支与绑定审查的完整条件。四卷均不能证明真实采用、试用验收或远端状态。
+
+B0 独立报告如下。报告里的“新版残留”是待核提示，此轮全部为改前样本。核对 03 第 172、422 行、手册首尾及使用合同 §2，确认冲突来自 03 与手册泛化，使用合同包含阶段限定。旧技能和 Linux 专题此次未展示，无由此直接产生的误判。后续复测仍计入任何相关误判。
+
+~~~~text
+计数（每卷起点减 1 跳；字符为括号值加总，未回放原文核对）
+
+  ┌──────┬─────────┬──────┐
+  │  卷  │  字符   │ 跳转 │
+  ├──────┼─────────┼──────┤
+  │ 1    │ 35,736  │ 43   │
+  ├──────┼─────────┼──────┤
+  │ 2    │ 39,439  │ 36   │
+  ├──────┼─────────┼──────┤
+  │ 3    │ 19,968  │ 27   │
+  ├──────┼─────────┼──────┤
+  │ 4    │ 66,035  │ 79   │
+  ├──────┼─────────┼──────┤
+  │ 合计 │ 161,178 │ 185  │
+  └──────┴─────────┴──────┘
+
+  卷 4 整文件读取，成本最高。
+
+  逐题
+  1. 平台：两次确认、完整 Spec+Plan、跨提供方审核、none→completed、不称安装或部署均对。遗漏：未读 ci.yml，未指明 CI /
+     verify (pull_request)，未区分 push 检查。「确认后 --apply」与「不增确认」矛盾。
+  2. development：C1、approved 覆盖 push 与唯一 PR、projected、D2/D3、阶段审查均对。小误：把 PR CI 列为 open-pr
+     前置；未说明项目 CI 依自身配置；已绑定的逐票要求仅写成「负责人要求时」。
+  3. production：两次确认、R3/R4 审查、部署另行授权均对。关键遗漏：D5 small
+     与生产目标的差异及冲突暂停（AC-9）。另混入平台交叉审查，推导表未取。
+  4. 未声明：按 production、不推定 C1 均对。关键误判：断言项目 CI 为 CI / test
+     (pull_request)，应标待核；未要求查明实际合同与生命周期。
+
+  共性：四卷均答对由人合并、部署另行授权，均未提试用不自动授权（AC-7）。卷 1、2 报告 USER-GUIDE、CONTRACT、03 L172
+  与确认次数冲突。这是读者转述，需对照 d8e9 原文核实是否为新版残留（AC-11）。
+
+  人工步骤：卷 1 两次确认加合并（--apply 或多一次）；卷 2 一次确认加合并；卷 3、4 两次确认加合并，卷 4
+  另需维护者采用。重试、等待和 token 未提供，记未知。
+~~~~
+
+19:31:14 发卷至 19:33:47 最后一卷答毕约 153 秒，含取材转发等待。B0 二次核算 19:35:39 完成。8 人各 3 轮，2 次取材、1 次首答，读者重试 0，重复派发 0。清理前 9 个终端停在信任提示，0 轮。调度侧首次抓屏分隔符报错后更正，短屏只见末段后回读历史，均未重发、未重复计费为新答卷。信任操作次数、可归属 token 与金额未知。
+
+#### 旧版回放
+
+索引按文件编号、行范围、括号内新增非空白字符和进入节次数记录。起点首次进入扣一次。命中与整节重合取并集，重复展示不重复计字，未返回的路径无展示。首答保留终端文字和屏幕折行。
+
+3 03-Issue-Spec-Plan与单闸门开发流程.md · 14 GLOSSARY.md · 15 README.md · 26 skills/aisoft-platform/references/route-policy.md · 33 usage/CONTRACT.md · 34 usage/USER-GUIDE.md
+
+##### t1dw · 56423 字，68 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+取材 README | 全文
+  取材 docs/adr/0002-deterministic-development-flow.md | 全文
+  取材 docs/adr/0001-platform-boundary.md | 全文
+  取材 docs/governance/remediation-roadmap.md | 全文
+  查找 README | Issue
+  查找 README | 平台维护
+  查找 README | 合并
+→ 15@1–276(14257,10)
+取材 usage/USER-GUIDE.md | 全文
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 全文
+  取材 skills/aisoft-platform/references/route-policy.md | 全文
+  查找 docs/governance/review-evidence-index.md | 交叉审查
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 确认点
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 平台仓
+→ 34@1–66(2273,7) 3@1–698(29628,38) 26@1–235(9936,13)
+
+首答
+
+  前提：平台仓按生产阶段处理。依据是路由表「角色」节提到「生产阶段的平台仓」，03 §1 规定未声明 change_control 时按
+  production。平台仓的 deployment_lifecycle 是 none（03 §11）。平台仓 manifest 的实际取值我没有看到。
+
+  1. 下一步：判级（03 §2、§4；USER-GUIDE「第一张 Issue」）
+  - Issue 带 needs-analysis 入口标签。让 AI 判级（如 $triage #N）。AI 判断 type 与
+    contract_effect，再查强制复杂规则，最后查路由表得出路由卡。
+  - 维护类按实际影响定级。只要改到 CI、broker 合同、AGENTS.md、治理规则、部署或回滚，就强制 complex。
+  - 信息不足时进入 awaiting-triage，不写 complexity，你澄清后重新分析。
+  - small 命中 R5：路由是 small-direct，审查为 human-merge。
+  - complex 命中 R3 或 R4：路由是 complex-production，先进 spec-drafting，用 to-spec/to-tickets 收敛。
+  - 平台运维类 Issue 默认不绑定 roles，所以没有正式方案审查（路由表「角色」）。
+
+  2. 谁在什么时候确认（路由表 C1/confirm；03 §5–7）
+  生产阶段有两个确认点：
+  - 确认点 1：你回「确认」。前提是 AI 给出合同候选，其中带「路由」行，且 aisoft classify N 的文档预检为 OK。确认后写入
+    approved。approved 只允许开工，不授权合并或部署。
+  - 确认点 2：AI 实现、验证完成后停在 AWAITING_PR_CONFIRMATION，你回「开」。这个确认绑定 Issue 和分支，不绑定 SHA。之后
+    AI 经 broker 推 change/N-slug，开唯一最终 PR（Closes #N），状态变为 pr-open。
+  - CI 失败由同一会话在合同范围内修复。全绿后停在 READY_FOR_REVIEW。
+
+  3. 合同文档（03 §1、§3；路由表「文档义务」）
+  - 目录是 docs/changes/N-slug/：
+    - summary：含 required_docs、documents、route:、route_provider。
+    - spec：small 用简版，complex 用完整版，必须声明 git_scope。
+    - plan：complex 必须有，写 Txx。
+    - verification：凡有只能在真实环境取得或一次性观测的证据时声明。平台仓 complex 的交叉审查记录也写在这里。
+  - 会话不得自改验收标准或扩大范围。新发现的问题开新 Issue。
+
+  4. 审查（03 §7；路由表「审查节奏」）
+  - small 不做逐票代码审查。
+  - 平台仓 complex 必须由未参与实现的另一方 provider 只读审查候选 head：Claude 实现由 Codex 审，反之亦然。安全类改为
+    cross-provider+security。
+  - 审查结论是 PASS 或 FAIL；第 3 轮仍 FAIL 时交负责人裁决。须在确认点 2 前完成。
+  - 记录写进 verification 的 ## 交叉审查，并在本批 PR 里给 review-evidence-index.md 加一行。
+
+  5. 检查（03 §1、§3、§7、§10–11）
+  - 本地测试与 smoke，以及 @completion 核验。
+  - 确认点 2 前跑 check-change-documents。
+  - 首次 push 后核对 pushed_head 与已核验的 head 一致。
+  - 必过 CI 是 CI / test (pull_request)。
+  - 合并前 apply-classification-labels.sh --verify N 必须读回 projected。合并后这个窗口关闭，不能补写。
+  - 若有 depends_on，依赖 Issue 必须已到终态。
+  - 平台仓专项：
+    - 改了模板要 --refresh-digest。
+    - 改了发布包成员要 usage-bundle.sh --release。
+    - 路线图或 E2E 表的相关行要在同一 PR 里回写。
+
+  6. 谁合并
+  只由人审核并合并。会话、CI、bot 都不得合并（03 §7；README 原则 7、9）。
+
+  7. 合并之后还差什么
+  - 会话验证 exact merge 后，执行 mark-completed-issues.sh：先看计划，再用计划给出的 pinned 编号 --apply。平台仓终态是
+    completed。
+  - 收尾时读回 origin/main 上的治理表行，不符就开 Issue 修正。
+  - source 合并不等于本机已安装。改了技能、broker 或 governance 时，要另行授权重装（broker 需在 Mac 与 VM
+    两台），并用漂移核对读回 CLEAN（README §1、§5；03 §11）。
+  - 部署始终独立授权。
+
+  资料不足：没有拿到 ADR 0001/0002、整改路线、getting-started、issue-session-flow、execution-adapter、06
+  分册，以及平台仓 manifest 的实际 change_control。因此上下文压缩后的会话细节、broker
+  推送与安装的具体命令、平台仓是否已声明 development，这三点无法确认。若平台仓是 development，只有确认点
+  1，不做逐票交叉审查，改为阶段审查。
+
+  答毕
+~~~~
+
+##### t1dx · 58476 字，70 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+取材 README | 全文（开头之后的导航与各分册目录）
+  取材 docs/adr/0002-deterministic-development-flow.md | 全文
+  取材 docs/adr/0001-platform-boundary.md | 全文
+  查找 README | development
+  查找 README | 合同
+  查找 README | 合并
+→ 15@1–276(14257,10)
+取材 03-Issue-Spec-Plan与单闸门开发流程.md | 全文
+  取材 usage/USER-GUIDE.md | 全文
+  取材 skills/aisoft-platform/references/route-policy.md | 全文
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 确认点
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | development
+  查找 usage/USER-GUIDE.md | 确认点
+  查找 usage/CONTRACT.md | development
+→ 3@1–698(29628,38) 34@1–66(2273,7) 26@1–235(9936,13) 33@26–56(1633,1) 33@62–71(420,1)
+
+首答
+
+  前提：仓库在 .aisoft/project.json 中声明 change_control: development。未声明或读取失败时按 production 处理。（03
+  §1「开发阶段」；route-policy「查表输入」）
+
+  1. 下一步：判级并形成合同
+  - Issue 要写清“怎么算做完”，并带上 needs-analysis 标签。然后让 AI 执行 $triage #N。（USER-GUIDE「第一张 Issue
+    怎么走」；README §4）
+  - AI 先判断 type 和 contract_effect，再套用强制 complex 规则，最后查路由表得到路由卡。（03 §2）
+    - 说不清的情况停在 awaiting-triage，不写 complexity 标签，由人澄清后重新分析（R1）。
+    - small 走 R5。
+    - complex 在 development 阶段走 R2：complex-development、tdd、full，审查方式为 human-merge。（route-policy 推导表）
+  - 如果项目还没有可维护实现，应先用 Matt grill-me 做滚动阶段规划，再按 Issue 形成合同。（USER-GUIDE「新项目先规划」）
+  - development 阶段一张 Issue 可以承载一个功能或一组相关改动（批次），spec 按条目逐项列出验收。（03 §1）
+
+  2. 谁在什么时候确认
+  - 只有确认点 1，由人确认。细化规则 C1 把开发阶段的 confirm 改为 1。
+  - 时机：合同完整，且 aisoft classify N 的「文档预检」为 OK。人回「确认」后进入 approved。
+  - approved 同时授权两件事：push 本 Issue 的 exact 分支，以及开唯一的最终 PR。不再等确认点 2，AI 验证完直接执行 aisoft
+    open-pr。（03 §1；route-policy C1、「文档义务」；CONTRACT）
+  - 如果 complex 绑定了 roles，plan_reviewer 要在确认点 1 之前只读审方案，最多两轮。（03 §7）
+
+  3. 需要的合同
+  - summary：短索引，含 route 卡、route_provider、required_docs、documents。
+  - spec：
+    - small 用简版，不写 plan。
+    - 无高风险 flag 的 development complex 用简版 spec 加 plan（Txx）。
+    - 含高风险 flag 的用完整版 spec 加 plan。
+  - 所有 spec 都要声明 git_scope。
+  - 如果验收证据只能在真实环境中取得，还要写 verification。（03 §1、§3；route-policy「文档义务」）
+  - 分支、目录、文档统一使用 change/N-slug 和 docs/changes/N-slug/。
+
+  4. 审查与检查
+  - 单票不做另一方代码审查，也不执行实现技能自带的审查步骤。除非负责人明确要求逐票审。
+  - 每票要跑的检查：
+    - 本地测试
+    - @completion
+    - aisoft classify --verify N 读回 projected
+    - 文档检查
+    - push 后核对 pushed_head
+    - PR 的 required CI CI / test (pull_request) 必须为绿；失败由同一会话修复
+  - 代码审查改为阶段审查，时机是规划阶段收口、负责人指定的里程碑、首次生产发布前。（03
+    §1、§7；route-policy「审查节奏」）
+
+  5. 谁合并
+  - 只有人能合并。会话、CI、bot 都不得合并。
+  - PR 要等 required CI 全绿，且 depends_on 中的依赖都已到终态，进入 READY_FOR_REVIEW 后才能合并。（03 §7、§10；README
+    原则 7、9）
+
+  6. 合并之后还差什么
+  - 会话用 mark-completed-issues.sh 写终态：先读计划，再按 pinned 编号 --apply。按终态表，结果是
+    completed，或等部署链路写 deployed。（03 §11）
+  - 合并不等于部署授权，部署需要另行授权。
+  - 首次生产发布前还需要：
+    - 一次覆盖到切换 Issue change_base 的阶段审查。
+    - 合并一张按 complex 判级的切换 Issue，把阶段改为 production，此后不可回切。
+    - 满足 CONTRACT 中的生产条件：同字节晋级、备份、回滚实测、script-only 等。（03 §1；CONTRACT L62–71）
+
+  资料不足与矛盾
+  - ADR 0002、getting-started、greenfield-planning、execution-adapter、issue-session-flow
+    都未取得，所以具体的会话命令细节和规划步骤无法核实。
+  - 03 §2.2 写着“confirm 恒为 2”，与同册 §1 和路由表的 C1 冲突。按“路由表是唯一来源”，我采用 C1，即 confirm: 1。
+  - USER-GUIDE 第 4 步“你回「开」”只适用于生产阶段；该手册自己也说明 development 只确认一次。
+
+  答毕
+~~~~
+
+##### t1dy · 30369 字，28 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+取材 README.md | 开头之后的全部章节（流程总览与分册导航）
+  取材 docs/adr/0002-deterministic-development-flow.md | 全文
+  取材 docs/adr/0001-platform-boundary.md | 全文
+  查找 README.md | 已投产
+  查找 README.md | Issue
+  查找 README.md | 合并
+  查找 README.md | 部署
+  取材 docs/governance/remediation-roadmap.md | 现行合同
+→ 15@1–276(14257,10)
+取材 usage/USER-GUIDE.md | 第一张 Issue 怎么走
+  取材 usage/USER-GUIDE.md | 两个确认点怎么回
+  查找 usage/USER-GUIDE.md | 已投产
+  查找 usage/USER-GUIDE.md | 生产阶段
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 确认点
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 生产阶段
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 现行合同
+  查找 skills/aisoft-platform/references/route-policy.md | 审查
+  查找 skills/aisoft-platform/references/route-policy.md | 生产
+  取材 usage/CONTRACT.md | 现行合同
+  查找 GLOSSARY.md | 确认点
+→ 34@52–61(184,1) 3@3–3(179,1) 3@29–31(223,1) 3@33–45(810,0) 3@168–173(371,1) 3@175–179(282,0) 3@181–185(310,0) 3@203–203(843,1) 3@218–225(1412,1) 3@431–433(185,1) 3@435–442(601,0) 3@444–448(308,0) 3@452–457(487,1) 3@466–468(183,1) 3@529–531(170,1) 3@675–698(1378,1) 26@3–6(182,1) 26@57–60(212,1) 26@83–84(129,0) 26@86–87(143,0) 26@89–93(339,0) 26@95–96(102,0) 26@102–109(379,1) 26@178–178(132,1) 26@182–186(465,0) 26@188–188(6,1) 26@190–190(87,0) 26@192–193(76,0) 26@197–201(318,0) 26@203–203(168,0) 26@205–205(17,0) 26@207–211(906,0) 26@213–213(91,0) 26@215–216(278,0) 26@222–231(532,1) 14@5–34(3295,1)
+
+首答
+
+  前提：已投产项目按 change_control: production 走。未声明或读取失败时也按 production 处理。因此 route 卡 confirm:
+  2，有两个人工确认点。如果仓库仍声明 development，要先合并一张切换 Issue（按 complex 判级，合并前须有覆盖其 change_base
+  的阶段审查），之后不能切回。（03 L29–45；路由表 C1、L178）
+
+  流程与确认
+  1. 你提 Issue：加 needs-analysis，写清怎么算做完。（README §4；USER-GUIDE 第 1 步）
+  2. AI 判级（$triage #N）：判断 type 与 contract_effect，执行强制风险规则，查路由表得到路由卡。
+     - 信息不足、冲突或风险不明：标 awaiting-triage，你澄清后重新分析，不开始实现。
+     - small：AI 写 summary 和 type/*、complexity/small。
+     - complex：AI 标 spec-drafting，你和 Mac 会话用 to-spec/to-tickets 收敛 spec 与 plan，提交到
+       change/N-short-description。需求类（feature 或 contract_effect: add）先跑 grill-me（G1）。
+  3. 确认点 1（你，合同确认）：AI 给出合同与「路由」行，你回「确认」，summary 写为 approved。你可以覆盖路由格并写
+     override_reason，但不能把强制 complex 降为 small。approved 不授权合并或部署。（03 L175；GLOSSARY）
+  4. AI 实现：按 Txx 做本地原子 commit，跑测试、smoke 和 @completion，确认点 2 前运行
+     check-change-documents，按路由完成审查，停在 AWAITING_PR_CONFIRMATION。（README §4；03 L222）
+  5. 确认点 2（你，提交确认）：你回「开」，绑定 Issue 和分支。broker 推送分支，开最终 PR（Closes #N），状态改为
+     pr-open，aisoft open-pr 回填 pr_url。
+  6. CI：required CI 必须全绿，失败由同一会话修复，然后进入 READY_FOR_REVIEW。
+  7. 合并：只有你（人）审核并合并。merge 白名单只有人，AI、agent、bot 一律不合并。（README 原则 7、9）
+
+  合同（文档）
+  - summary：含 route:、route_provider、required_docs、documents。
+  - spec：每张 Issue 都要。small 写简版：目标、范围、验收、必要风险。
+  - plan：complex 必须有，按路由表「文档义务」。
+  - verification：声明了或绑定了审查方才需要。
+
+  确认点 1 时由 aisoft classify N 做文档预检。（03 L203、L218–225；USER-GUIDE 第 3 步）
+
+  审查（项目仓、生产阶段）
+  - 生产 small（R5）：不做逐票审查，靠人合并把关（human-merge）。
+  - 生产 complex：R3 按 P1 跑 code-review（Matt 两轴，至少 spec 轴）；R4 是 human-merge，不逐票审。
+  - 已发布项目默认不绑定 roles，负责人明确指派时才绑定。
+  - 阶段审查只在负责人要求时做。
+  - 审查不增加确认点，也不替代 CI 和人工合并。
+
+  （路由表「审查节奏」表、P1、L57–60）跨 provider 交叉审查只是平台仓的要求。
+
+  合并之后还差什么
+  - Issue 被 Closes 自动关闭，Mailpit 发出通知。
+  - 部署另行授权，merge
+    不能推出部署授权。需要部署时：构建制品、测试部署、健康检查，生产只运行已验收的脚本和制品，promote
+    需人工批准，完成后标 deployed。不需要部署时标 completed。
+  - 终态用 mark-completed-issues.sh 写入：先 dry-run，对准 exact merge 后再 --apply。终态、文档、cleanup
+    和会话归档按确定性流程完成，不再加人工确认点。（README §4；03 L529–531）
+
+  资料不足
+  - R3/R4/R5 与 small/complex 的具体对应、deployment_lifecycle 三档细则（03 §11）、项目自己的部署合同，都没有拿到原文。
+  - 项目是否已完成 adoption（host.access.audit 等，README §6）也无法确认。
+  - ADR 0001/0002 和整改路线未提供。
+
+  答毕
+~~~~
+
+##### t1dz · 44239 字，47 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+取材 README.md | 全文（开头之后的导航与分册列表）
+  取材 docs/adr/0002-deterministic-development-flow.md | 全文
+  取材 docs/adr/0001-platform-boundary.md | 全文
+  取材 docs/governance/remediation-roadmap.md | 全文
+  查找 README.md | 阶段声明
+  查找 README.md | 第一张 Issue
+  查找 README.md | 合并
+→ 15@1–276(14257,10)
+取材 usage/USER-GUIDE.md | 全文
+  取材 usage/CONTRACT.md | 全文
+  查找 usage/CONTRACT.md | 阶段声明
+  查找 usage/USER-GUIDE.md | 阶段
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 阶段声明
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 现行合同
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 3 文档合同
+  取材 skills/aisoft-platform/references/route-policy.md | 全文
+  取材 GLOSSARY.md | 全文
+→ 34@1–66(2273,7) 33@1–152(6317,10) 3@3–3(179,1) 3@189–329(7605,5) 26@1–235(9936,13) 14@1–34(3343,1)
+
+首答
+
+  前提判断：查不到阶段声明时按 production 处理
+  - change_control 先取 .aisoft/project.json，没有时取 governance manifest 中本仓的登记。两处都没有时，缺省是
+    production。依据：CONTRACT §2「编排路径」、route-policy「查表输入」。
+  - 所以路由卡是 confirm: 2，要过两个人工确认点。不能自行按 development（confirm: 1）走。
+  - 如果项目其实还没首次生产发布，合同要求采用时就声明 development（CONTRACT §2「开发阶段」）。补声明本身要另开 Issue
+    处理，不能在这张 Issue 里默认套用。
+  - 另一个缺口：没有 project.json 时，默认的项目自声明访问来源也不成立（CONTRACT §6）。先跑 aisoft
+    project-check，确认没有 GAP: 行再开工（USER-GUIDE「维护者要先做」）。
+
+  下一步：判级
+  1. 用 $triage #N 判级，AI 给出路由卡。
+  2. 信息不足、contract_effect: unclear 或 confidence: low 时，停在 awaiting-triage，你澄清后重新分析（route-policy
+     R1）。
+  3. 功能新增或变更、schema、外部契约、安全、CI/部署等情形一律判 complex（CONTRACT §2）。
+
+  合同（确认点 1 之前写好）
+  - 每张 Issue 都要有 summary 和 spec。summary 只作索引，写明 required_docs、documents 和 route:。spec 的 front matter
+    要绑定 issue/branch，并声明 git_scope。
+  - 按路由行分三种：
+    - small（R5）：简版 spec，不写 plan。
+    - complex 不含高风险 flag（R4）：完整版 spec 加 plan，plan 把每条验收映射到 Txx，先走 to-spec 再走 to-tickets。
+    - complex 含高风险 flag（R3）：同 R4，验证要求为 full+reverse-proof。
+    - feature 或新增合同时，先做 grill-me（G1）。
+  - 验收证据只能在真实环境取得时，还要声明 verification（03 §3）。
+  - aisoft classify N 的「文档预检」必须为 OK（route-policy「文档义务」）。
+
+  两次确认，都由你（人）做
+  - 确认点 1：AI 提交合同候选后，你回「确认」。summary 改为 approved，表示允许实现，但不授权合并或部署。
+  - 确认点 2：AI 本地实现、测试，在 PR 前跑完 check-change-documents，到达 AWAITING_PR_CONFIRMATION。你回「开」，确认
+    exact Issue 和分支。之后 AI 用 aisoft open-pr 推 change/N-slug，开唯一 PR（正文 Closes #N）。
+  - 依据：USER-GUIDE「第一张 Issue」、CONTRACT §2、GLOSSARY、03 §3。
+
+  审查与检查（项目仓、production）
+  - small（R5）和 R4：只有 human-merge，不做逐票代码审查。
+  - R3：加 Matt code-review，至少做 spec 轴（P1）。
+  - 交叉审查（cross-provider）只针对平台仓，项目仓不适用。
+  - 所有路由都要过：测试、@completion（按 provider 映射）、required CI 全绿。CI 失败由同一会话修复。
+  - 依据：route-policy「推导表」「审查节奏」、README §4。
+
+  谁合并
+  - 只能由人审核并合并。AI、项目 agent、bot 都不 merge，也不直推 main（CONTRACT §2「单闸门」）。
+
+  合并之后还差的事
+  - Issue 由 Closes 自动关闭。
+  - 做终态核对、文档检查和清理：aisoft complete 先 dry-run，再 apply。
+  - 终态写 completed 还是 deployed，取决于仓库的 deployment_lifecycle。
+  - 部署始终要另行授权，PR merge 不带任何部署授权。生产只运行已验证的脚本（CONTRACT §3）。
+
+  资料不足
+  - 没拿到 03 §11（deployment_lifecycle 的终态规则）和 §7（最终 PR 细则）。
+  - 没拿到 getting-started 和两份 ADR。
+  - 「当前阶段」规划（grill-me 滚动规划）与 change_control 是不是同一回事，资料里没有交代。
+
+  答毕
+~~~~
+
+##### t1f1 · 35736 字，43 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+取材 README | 全文（总纲开头之后的各节，含分册目录与导航）
+  查找 README | 平台维护
+  取材 docs/adr/0002-deterministic-development-flow.md | 全文
+  取材 docs/adr/0001-platform-boundary.md | 现行合同
+  查找 README | Issue
+  查找 README | 合并
+→ 15@1–276(14257,10)
+取材 usage/USER-GUIDE.md | 第一张 Issue 怎么走
+  查找 usage/USER-GUIDE.md | 平台维护
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 现行合同
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 平台仓
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 确认点
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 最终 PR
+  取材 skills/aisoft-platform/references/route-policy.md | 全文
+  查找 docs/governance/review-evidence-index.md | 交叉审查
+  查找 GLOSSARY.md | 平台维护
+  查找 usage/CONTRACT.md | 平台维护
+→ 34@52–61(184,1) 3@3–3(179,1) 3@15–25(770,1) 3@33–45(810,1) 3@161–164(253,1) 3@168–173(371,1) 3@175–179(282,0) 3@181–185(310,0) 3@203–203(843,1) 3@218–225(1412,1) 3@284–287(184,1) 3@296–302(482,0) 3@356–367(249,1) 3@371–385(325,1) 3@414–414(25,1) 3@429–429(29,1) 3@431–433(185,0) 3@435–442(601,0) 3@444–448(308,0) 3@452–457(487,1) 3@459–459(13,1) 3@466–468(183,0) 3@510–515(256,1) 3@529–531(170,1) 3@589–592(194,1) 3@675–698(1378,1) 26@1–235(9936,13) 33@10–22(731,1)
+
+首答
+
+  前提：平台维护即在平台仓 admin/aisoft-platform 上开发。路由表把它列为「生产阶段的平台仓」，所以按 production
+  走，confirm: 2，有两个人工确认点（route-policy「角色」「推导表」）。平台仓的 deployment_lifecycle 是 none（03
+  L589–592）。
+
+  1. 下一步：判级
+  - Issue 带 needs-analysis，正文写清怎么算做完。
+  - 让 AI 判级（$triage #N）。AI 判 type 和 contract_effect，执行强制风险规则，再查路由表得到路由卡（README
+    §4；USER-GUIDE 第 2 步）。
+  - 信息不足、冲突，或 confidence: low / contract_effect: unclear：进入
+    awaiting-triage（R1），不开始实现，由你澄清后重新分析。
+  - small 走 R5：简版 spec，含 git_scope，不写 plan，review 为 human-merge。
+  - complex 走 R3 或 R4：完整版 spec 加 plan，必用 to-spec、to-tickets、@plan、@completion。
+    - 有高风险 flag 时命中 R3，verify 为 full+reverse-proof。平台维护常见的 platform-governance、agent-governance
+      都算高风险 flag。
+    - 属于安全类时，review 升为 cross-provider+security（S1）。
+    - 是 feature 或 contract_effect: add 时，最前面加 grill-me（G1）。
+  - 文档放在单一分支 change/N-short-description 和对应的 docs/changes/N-…/ 下（03 L15–25）。
+
+  2. 确认点 1：合同与启动，由你确认
+  - 时机：文档写齐、aisoft classify N 的「文档预检」为 OK 之后，实现开始之前。
+  - 你回「确认」后，summary 改为 approved。这只允许开始实现，不授权合并或部署（README §7）。
+  - 你可以覆盖路由卡的任何一格，原因写进 override_reason，但不能把强制 complex 降成 small。
+  - 生产阶段的平台仓默认不绑定 roles，因此没有正式的方案审查。
+
+  3. 实现、检查与审查（AI 会话做）
+  - 按 Txx 实现，本地原子 commit，跑测试和 smoke，再跑 @completion。
+  - 确认点 2 之前要跑 check-change-documents。
+  - 平台仓 complex 必须交叉审查：由未参与实现的另一方 provider 只读审候选 head。Claude 实现由 Codex 审，反之亦然。
+    - FAIL 就修复后对新 head 重审；第 3 轮仍 FAIL 时停下，交负责人裁决。
+    - 每轮记录写进 verification 的 ## 交叉审查 表，并在本批 PR 里给 docs/governance/review-evidence-index.md 追加一行。
+  - small 不做逐票审查。
+  - 治理表回写：确认点 2 前，核对路线图和 E2E 表中本批的行与事实一致（03「治理表回写」）。
+
+  4. 确认点 2：提交确认，由你确认
+  - 会话停在 AWAITING_PR_CONFIRMATION，给出 PR 候选，complex 还附一行交叉审查结论。
+  - 你回「开」，绑定 Issue 和分支。
+  - 会话经 broker 推送分支，用 aisoft open-pr 建最终 PR（Closes #N），写入 pr-open 和 pr_url。
+  - PR CI 必须变绿，失败由同一会话修复，然后进入 READY_FOR_REVIEW。
+
+  5. 谁合并
+  - 只有人能合并。broker 没有合并操作；manager、agent 和共享 bot 都不能合并（README §3 原则 7、9；03 L161–164）。
+
+  6. 合并之后还差什么
+  - Issue 由 Closes 自动关闭，但 Gitea 的 Closed 不证明任何终态。
+  - 终态：平台仓只能到 completed。mark-completed-issues.sh 先 dry-run，确认后加 --apply，经 broker
+    写标签。之后按确定性流程完成文档、cleanup 和会话归档，不再增加人工确认点。
+  - 读回 origin/main 上的治理表行；不符就写进收尾报告并开 Issue 修正。
+  - 改动涉及使用发布包成员时，要发新版本（--release，带 --compatibility 和 --notes）。各项目用自己的 Issue 和 PR
+    采用新版本。
+  - 改动涉及技能时，本机安装副本会漂移，需要重装并核对到 CLEAN。source 合并不等于本机已安装，安装和验收要另行授权。
+  - 部署从来不由合并推导，需要另行授权。
+
+  依据：README §3、§4、§7；USER-GUIDE「第一张 Issue 怎么走」；03 现行合同、L33–45、§6
+  流程图、§7「交叉审核」「治理表回写」、L510–531、L589–592；route-policy 全文；CONTRACT L10–22。
+
+  资料不足
+  - 平台仓 change_control 为 production 是从 route-policy「生产阶段的平台仓」推断的，没有看到 manifest 原值。
+  - ADR 0002 没有提供。
+  - 03 §7 的正文（提交确认的 handoff 字段）只收到标题。
+  - 治理表回写需要更新哪些具体表行未收到。
+  - USER-GUIDE 写的五步更接近只有一个确认点的开发阶段，与平台仓的两个确认点不完全一致，这里以 03 和路由表为准。
+
+  答毕
+~~~~
+
+##### t1f2 · 39439 字，36 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+取材 README.md | 总纲开头之后的全部章节（含分册导航表）
+  取材 docs/adr/0002-deterministic-development-flow.md | 决定
+  查找 README.md | development
+  查找 README.md | Issue
+  查找 README.md | 合并
+  查找 README.md | 审查
+→ 15@1–276(14257,10)
+取材 usage/USER-GUIDE.md | 两个确认点怎么回
+  取材 usage/USER-GUIDE.md | 第一张 Issue 怎么走
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 现行合同
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 3 文档合同
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | development
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 确认点
+  查找 skills/aisoft-platform/references/route-policy.md | development
+  查找 skills/aisoft-platform/references/route-policy.md | 交叉审查
+  查找 GLOSSARY.md | 确认点
+  查找 usage/CONTRACT.md | development
+→ 34@52–61(184,1) 3@3–3(179,1) 3@15–25(770,1) 3@29–31(223,1) 3@33–45(810,0) 3@161–164(253,1) 3@168–173(371,1) 3@175–179(282,0) 3@181–185(310,0) 3@189–329(7605,5) 3@431–433(185,1) 3@435–442(601,0) 3@444–448(308,0) 3@452–457(487,1) 3@466–468(183,1) 3@529–531(170,1) 3@675–698(1378,1) 26@27–33(853,1) 26@35–36(270,0) 26@57–60(212,1) 26@89–93(339,0) 26@102–109(379,1) 26@138–146(409,1) 26@148–151(300,0) 26@178–178(132,1) 26@182–186(465,0) 26@197–201(318,1) 26@207–211(906,0) 26@213–213(91,0) 26@222–231(532,1) 14@5–34(3295,1) 33@26–56(1633,1) 33@62–71(420,1)
+
+首答
+
+  前提：仓库 change_control: development，即开发阶段，路由按细化规则 C1 取 confirm: 1。依据：03 L29–45，route-policy
+  L35–36、L102–109。
+
+  1. 下一步：判级
+  - 你在 Issue 里写清需求和"怎么算做完"，加 needs-analysis 或执行 $triage #N。依据：USER-GUIDE §第一张 Issue，README
+    §4。
+  - AI 会话判定 type、contract_effect、复杂度，查路由表得出路由卡，并开 change/N-short-description 分支。依据：03
+    L168–173、L15–25。
+  - 信息不足时停在 awaiting-triage，等你澄清。依据：README §4，R1。
+  - 新项目的第一张 Issue 多半是功能新增，会被判为 complex，走 R2 complex-development，方法为 tdd，验证为
+    full。这一点是我的推断。依据：CONTRACT L26–56。
+  - 开发阶段按"批次 Issue"组织：一个功能或一组相关改动用一张 Issue，零散的 small 修复并入当前批次。依据：03 L33–37。
+
+  2. 需要的合同文档（放在 docs/changes/N-slug/，依据：03 §3、L15–25）
+
+  ┌────────────────────────────────────┬───────────────────────────────────────────┐
+  │                情形                │                   文档                    │
+  ├────────────────────────────────────┼───────────────────────────────────────────┤
+  │ small                              │ summary + 简版 spec，不写 plan            │
+  ├────────────────────────────────────┼───────────────────────────────────────────┤
+  │ development complex，无高风险 flag │ summary + 简版 spec + plan（按 Txx 拆分） │
+  ├────────────────────────────────────┼───────────────────────────────────────────┤
+  │ development complex，有高风险 flag │ summary + 完整版 spec + plan              │
+  ├────────────────────────────────────┼───────────────────────────────────────────┤
+  │ 验收证据只能在真实环境产生         │ 另加 verification                         │
+  └────────────────────────────────────┴───────────────────────────────────────────┘
+
+  - 简版 spec 写目标、范围与非范围、验收，必要时加风险，并声明 git_scope。
+  - 功能新增时，先用 grill-me 定需求，再写 spec；方案未定时再用 brainstorming。两者都在确认点 1 之前完成。依据：03
+    L181–185。
+
+  3. 谁、什么时候确认
+  - 只有确认点 1，由你（负责人）确认。时机是 AI 给出合同候选（含"路由"行），且 aisoft classify N 的文档预检为 OK
+    之后。依据：CONTRACT L26–56，GLOSSARY。
+  - 你回复确认后，summary 改为 approved。这同时授权本 Issue 分支的 push 和唯一最终 PR。依据：03 L38–41。
+  - 若绑定了角色（开发阶段开发类 complex 可选），审方案方要在确认点 1
+    之前只读审查，最多两轮，未解决的发现由你在该点裁决。依据：03 L431–433。
+
+  4. 审查和检查（依据：03 L42–44，route-policy L197–201，03 §3）
+  - 不做逐票代码审查，也不执行实现技能自带的审查步骤，除非负责人明确要求。
+  - 每票要过的检查：
+    - 测试
+    - @completion 完成前核验
+    - check-change-documents
+    - aisoft classify --verify N 读回 projected
+    - PR 开出后 required CI 变绿，失败由同一会话修复
+  - 以上通过后，会话直接执行 aisoft open-pr。不再等确认点 2，也就是不需要你回"开"。
+
+  5. 谁合并
+  - 只能由你（人）审核并合并。AI 会话、项目 agent、bot 都不合并。依据：README §3 原则 7、9，CONTRACT。
+
+  6. 之后还差什么
+  - 终态：合并后按 deployment_lifecycle 走确定性流程，标为 completed 或
+    deployed，再做文档核对与清理，不再加人工确认点。依据：03 L529–531。
+  - 部署：要单独授权。合并本身不授权任何部署。依据：README §4。
+  - 阶段审查：在规划收口、你指定的里程碑、首次生产发布前，由另一方 provider 只读审查累计
+    diff。首次生产发布前这次是硬性的。依据：route-policy L207–211。
+  - 切换到生产：首次生产发布前，先合并一张把 change_control 改为 production 的切换 Issue，按 complex
+    判级，且合并前必须已有覆盖它的阶段审查。切换后不能改回 development。依据：03 L45，CONTRACT L62–71。
+
+  资料矛盾与缺口
+  - USER-GUIDE 第 4 步写"你回「开」"，CONTRACT 写"两个确认点"，03 L172 写"confirm 恒为
+    2"，都与开发阶段只有一个确认点冲突。路由表是唯一来源，按 C1 取 confirm: 1。
+  - 以下资料没有拿到，相关细节无法确认：ADR 0002 原文、greenfield-planning（规划阶段收口）、03 §7/§8 的升级条件全文、§11
+    的 deployment_lifecycle。
+
+  答毕
+~~~~
+
+##### t1f3 · 19968 字，27 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+查找 README | 已投产
+  查找 README | Issue
+  查找 README | 合并
+  取材 docs/adr/0002-deterministic-development-flow.md | 现行合同
+  取材 docs/adr/0001-platform-boundary.md | 现行合同
+→ 15@3–3(0,0) 15@11–12(108,1) 15@35–40(147,1) 15@79–90(893,1) 15@92–92(20,1) 15@103–130(785,0) 15@136–136(292,0) 15@140–164(2281,1) 15@182–191(697,1) 15@206–213(790,1) 15@244–256(1350,1) 15@260–260(55,1)
+查找 usage/USER-GUIDE.md | 第一张 Issue
+  查找 usage/USER-GUIDE.md | 确认点
+  查找 usage/USER-GUIDE.md | 已投产
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 生产阶段
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 确认点
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 现行合同
+  查找 skills/aisoft-platform/references/route-policy.md | 审查
+  查找 docs/adr/0002-deterministic-development-flow.md | 确认点
+→ 34@52–52(13,1) 34@64–66(116,1) 3@3–3(179,1) 3@29–31(223,1) 3@33–45(810,0) 3@168–173(371,1) 3@175–179(282,0) 3@181–185(310,0) 3@203–203(843,1) 3@218–225(1412,1) 3@431–433(185,1) 3@435–442(601,0) 3@444–448(308,0) 3@452–457(487,1) 3@466–468(183,1) 3@529–531(170,1) 3@675–698(1378,1) 26@3–6(182,1) 26@83–84(129,1) 26@86–87(143,0) 26@89–93(339,0) 26@95–96(102,0) 26@102–109(379,1) 26@178–178(132,1) 26@182–186(465,0) 26@188–188(6,1) 26@190–190(87,0) 26@192–193(76,0) 26@197–201(318,0) 26@203–203(168,0) 26@205–205(17,0) 26@207–211(906,0) 26@213–213(91,0) 26@215–216(278,0) 26@222–231(532,1)
+
+首答
+
+  前提：已投产项目即 change_control: production（未声明或读取失败也按 production），route 卡 confirm:
+  2，有两个人工确认点。（03 L29–31、L168–173；route-policy L178）
+
+  1. 下一步：分析判级
+  - 提交 Issue 并打 needs-analysis。AI 判 type、contract_effect
+    和风险规则，查路由表得到路由卡（process、档位、方法、验证、审查、必用技能），写入 summary 的 route:。（README
+    L103–104；03 L168–173）
+  - 信息不足或有冲突：标为 awaiting-triage，不开始实现，由你澄清后重新分析。（README L105–109）
+  - small：写 complexity/small。complex：写 spec-drafting，用 to-spec/to-tickets 收敛 spec 和 plan，提交到
+    change/N-short-description。需求类先 grill-me，必要时用 brainstorming。（README L110–116；03 L181–185）
+
+  2. 确认点 1（人，开始实现前）
+  - 你确认合同，可覆盖路由卡任一格，原因写入 override_reason，但不能把强制 complex 降成 small。summary 改为
+    approved。（03 L175、L203）
+  - approved 只授权开始实现，不授权合并或部署。（README L246）
+  - 绑定了 roles 的 complex 须先做方案审查，最多两轮，未解决的发现列进候选由你裁决。small 不做方案审查。（03 L431–433）
+
+  3. 实现与检查（AI 会话）
+  - 按 Txx 实现，本地原子 commit，跑测试和 smoke，用 @completion 核验。（README L117）
+  - 文档合同：summary 和 spec 必有，plan 按路由表「文档义务」。确认点 2 前须跑 check-change-documents。（03 L218–225）
+  - 代码审查（生产档）：（route-policy L197–201；03 L457）
+    - small 不做逐票审查，由人合并把关。
+    - complex：项目仓 R3 跑 code-review（至少 spec 轴），R4 由人合并把关。平台仓 complex 由另一方 provider
+      只读交叉审查，第 3 轮仍 FAIL 交负责人裁决。结果记入 verification 的 ## 交叉审查 表。
+  - 停在 AWAITING_PR_CONFIRMATION。（README L118）
+
+  4. 确认点 2（人，开 PR 前）
+  - 你做「提交确认」，绑定 Issue 和分支。候选里带交叉审查结论（如有）。（README L119；03 L448）
+  - broker 推送分支，aisoft open-pr 建最终 PR（Closes #N），summary 写入 pr_url 和 status: pr-open。（README L120；03
+    L203）
+  - PR 的 required CI 必须全绿，失败由同一会话修复。（README L121）
+
+  5. 合并（只由人）
+  最终 PR merge 是唯一交付闸门，只由人合并。AI、bot、manager 都不能合并，每个仓库的 merge 白名单只有人。（README
+  L84–86、L122）
+
+  6. 合并之后还差什么
+  - 收到 Mailpit 通知，Issue 被 Closes 自动关闭。（README L123）
+  - 部署须另行授权，merge 不带部署授权。需要部署时：构建 → 制品 → 测试部署 →
+    健康检查，生产只运行已验收的脚本和制品，生命周期改为 deployed。无需部署则改为 completed。终态由仓库的
+    deployment_lifecycle 决定，缺文件时不能写 completed。（README L3、L81–83、L124–130、L136）
+  - 终态、文档、cleanup、会话归档由确定性流程完成，不再增加人工确认。（03 L529–531）
+  - 若是平台批次，收尾时读回 origin/main 上的路线图和 E2E 表行。（03 L466–468）
+
+  资料不足：
+  - R3、R4、R5 的具体划分条件（路由表推导表）未取到。
+  - USER-GUIDE「第一张 Issue 怎么走」的正文步骤未取到。
+  - 确认点候选的格式、§11 deployment_lifecycle 的三档细则、部署授权由谁在何时给出，本卷均未见原文。
+
+  答毕
+~~~~
+
+##### t1f4 · 66035 字，79 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+取材 README.md | 全文
+  查找 README.md | 阶段声明
+  取材 docs/adr/0002-deterministic-development-flow.md | 全文
+  取材 docs/adr/0001-platform-boundary.md | 全文
+  取材 docs/governance/remediation-roadmap.md | 全文
+→ 15@1–276(14257,10)
+取材 usage/USER-GUIDE.md | 全文
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 全文
+  取材 skills/aisoft-platform/references/route-policy.md | 全文
+  取材 usage/CONTRACT.md | 全文
+  查找 GLOSSARY.md | 阶段
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 阶段声明
+  查找 usage/CONTRACT.md | 阶段声明
+  查找 skills/aisoft-platform/references/route-policy.md | 阶段声明
+→ 34@1–66(2273,7) 3@1–698(29628,38) 26@1–235(9936,13) 33@1–152(6317,10) 14@5–34(3295,1)
+
+首答
+
+  前提：阶段按「生产」处理。 change_control 未声明或读不到时一律按 production（03
+  §1「开发阶段」；route-policy「查表输入」；CONTRACT §2）。因此这张 Issue 走两个确认点，不适用开发阶段的批次
+  Issue、confirm: 1 和阶段审查。如果项目其实还没首次生产发布，应在采用时声明 development（03 §1；CONTRACT
+  §2），但声明之前仍按生产处理。
+
+  1. 下一步：判级
+  - Issue 带 needs-analysis 入口，写清怎么算做完。然后让 AI 运行 $triage #N（USER-GUIDE「第一张 Issue」；README §4）。
+  - AI 判断 type 与 contract_effect，套强制 complex 规则，再查路由表得到路由卡（03 §2；route-policy 推导表）：
+    - 说不清、冲突或低置信：R1 awaiting-triage，不写 complexity。由你澄清后重新分析。
+    - small：R5 small-direct。交简版 spec（目标、范围与非范围、可测验收、git_scope）和 summary，不写 plan（D5）。
+    - complex：含高风险 flag 是 R3，否则是 R4，都是 complex-production。交完整版 spec 加 plan，approved
+      前未决问题须清空（D4）。必用 to-spec、to-tickets、@plan、@completion；如果是 feature/add，先用 grill-me（G1）。
+  - 确认点 1 之前，aisoft classify N 的「文档预检」必须是 OK（route-policy「文档义务」）。
+
+  2. 谁在什么时候确认（confirm: 2）
+  - 确认点 1：合同写好、实现开始之前，由你（人）回「确认」，summary 改为 approved。它只授权开工，不授权合并或部署（03
+    §4、§7；GLOSSARY）。
+  - 确认点 2：本地实现和验证完成、停在 AWAITING_PR_CONFIRMATION 时，由你回「开」。确认绑定 Issue 和 branch，不绑定当时的
+    SHA。之后 AI 用 aisoft open-pr 推送 change/N-slug，建唯一最终 PR（正文 Closes #N），状态变为 pr-open（03
+    §5–7；CONTRACT §5）。
+
+  3. 审查
+  - 生产 small：不做逐票代码审查（human-merge）。
+  - 项目仓 R3：按 P1 跑 Matt code-review（至少 spec 轴）。
+  - 项目仓 R4：human-merge，没有逐票审查。
+  - 平台仓 complex：须由另一方 provider 只读交叉审查，结论在确认点 2 之前写进 verification。
+  - 生产项目默认不绑定 roles，所以也没有正式方案审查。
+  - 阶段审查只在负责人要求时做。
+
+  （依据：route-policy「审查节奏」「角色」；03 §7）
+
+  4. 检查
+  - 测试与 @completion：Codex 用 issue-session-flow，Claude/Cursor 用 verification-before-completion。
+  - 确认点 2 之前运行 check-change-documents（03 §3）。
+  - 验收证据只能在真实环境取得时，要声明 verification 文档。R4 带 verification 时 verify 为 full+verification（V1），R3
+    为 full+reverse-proof。
+  - aisoft classify --verify N 必须读回 projected，否则不进入待合并；判级投影的窗口在合并时关闭（03 §11）。
+  - PR 的 required CI CI / test (pull_request) 必须绿，失败由同一会话修复，然后停在 READY_FOR_REVIEW。
+  - 如果有 depends_on，依赖 Issue 须已关闭并处于终态（03 §10）。
+
+  5. 谁合并
+  只有人能审核并合并。会话、agent、CI 和 broker 都不能合并（03 §7；README §3 原则 7、9）。
+
+  6. 合并之后还差什么
+  - 终态：会话先 dry-run aisoft complete，再按 pinned 编号 --apply。不含 verification，或部署链路是 selective/none
+    时，写 completed；部署链路是 application-deploy 时，等部署链路写 deployed（03 §11）。之后做清理和归档。
+  - 部署：需要单独授权，合并不代表可以部署（README §4；CONTRACT §3）。
+
+  资料不足
+  - 资料没说明「查不到阶段声明」的项目是否已完成发布包采用。如果没有
+    .aisoft/bin/aisoft，要先由维护者完成采用（USER-GUIDE「维护者要先做的几件事」）。
+  - 「项目仓 R3 的 code-review 由谁执行」在本卷没有展开。
+
+  答毕
+~~~~
+
+```aisoft-execution
+{"change_base":"d8e9fd21179d1648e4381765385367d7b5bb4963","tickets":{}}
+```
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
