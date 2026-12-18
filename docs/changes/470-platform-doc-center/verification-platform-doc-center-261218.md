@@ -27,6 +27,7 @@ updated: 2026-12-18
 | Command / check | Result | Evidence |
 |---|---|---|
 | T01 | PASS（本票本地范围） | AC-14 旧版八卷已封存，复核纠正计数证据缺口。新版和降幅待 T05。 |
+| T02 | 待复核 | 本地检查见下，启动回执已存。Codex gpt-6.3-astra / high，Matt implement v1.3.1。 |
 | PR CI | NOT RUN | 确认点 2 后才可检查 |
 
 ## 首答、对照与反例
@@ -917,6 +918,69 @@ B0 独立报告如下。报告里的“新版残留”是待核提示，此轮�
           "evidence": "映射验证记录 T01 本票边界内结果，跨票及远端部分单列"
         }
       ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 470,
+          "branch": "change/470-platform-doc-center",
+          "owner": "01a288c7-3b73-7a90-b318-d4aea5b0c284",
+          "worktree": "/private/tmp/issue-470-platform-doc-center",
+          "provider": "codex",
+          "plan_path": "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9"
+        },
+        "ticket": "T02",
+        "ticket_base": "638cd1683b2e821588a682867ef9a14e5537f762",
+        "raw_plan_sha256": "e74adb40cffd6b54f87dcf1e2ba9ea74cd03d1d8424b2a5e3e5b5285c4e28beb",
+        "scope": [
+          "README.md",
+          "usage/USER-GUIDE.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "04-Agent编排与定时任务.md",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/470-platform-doc-center/summary-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/spec-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/verification-platform-doc-center-261218.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/470/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7.md",
+        "scratch": ".superpowers/sdd/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+verification",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
     }
   }
 }
@@ -979,6 +1043,8 @@ PASS
 T02 BASE 638cd1683b2e821588a682867ef9a14e5537f762 与改前版本取材清单 SHA256 同为 726113212f3eae3bdfae04d0e3c4258deebf988502c1dc0e03b716761a6ded05，仅本票 Plan 与验证有差异。逐节对照后保留原 §1–8、技能安装与交付形态标题、架构图、状态来源和未完成项。旧流程图中的投影、分支、验证和终态细节由 03 §1–7、§11 承接，部署路径由 02 和项目脚本承接。§5.2 对照 Spec 的 3、6、5、2 项逐个查 ID 与名称，打开全部主入口。无统一待确认看板，未发布个人资料。
 
 本票正文守卫均实跑。git diff --check、check-project-leak、tests.test_architecture_governance 与 tests.test_session_contract（31 项）通过。逐项核对 smoke.sh 的 03/04 require_heading、第三行现行合同和来历、README 日期版本限制、交付形态标题。现有 markdown-it 解析四正文 103 个本地链接，逐个核文件和标题锚点，无缺失。现有 Mermaid 在离线 Chromium Headless Shell 中渲染两张 SVG 成功。
+
+T02 首轮 9410c82da3018538f8f29c681ca25eb71e4448c7。Standards t1f7 FAIL，Spec t1f8 PASS。启动时已由 prepare-ticket 生成 T02.json，原样写回上方记录供复核。补充 06 精确章节、部署和回滚双链接、四个兼容入口。文件表与路线说明分别供分册检索与证据辨别，保留两处。重跑同一组检查，108 个链接及锚点、两图、守卫与 31 项测试均通过。
 
 ## Acceptance criteria 结果
 
