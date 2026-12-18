@@ -28,7 +28,7 @@ updated: 2026-12-18
 |---|---|---|
 | T01 | PASS（本票本地范围） | AC-14 旧版八卷已封存，复核纠正计数证据缺口。新版和降幅待 T05。 |
 | T02 | PASS（本票本地范围） | 复审通过。兼容入口及 §8 的链接建议留 T04 同步复核。 |
-| T03 | 待复核 | 本地检查见下，启动回执已存。Codex gpt-6.3-astra / high，Matt implement v1.3.1。 |
+| T03 | PASS（本票本地范围） | 双轴通过，确认回复示例与 R3/R4 表述建议于 T04 同步。 |
 | PR CI | NOT RUN | 确认点 2 后才可检查 |
 
 ## 首答、对照与反例
@@ -1061,7 +1061,27 @@ B0 独立报告如下。报告里的“新版残留”是待核提示，此轮�
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      }
+      },
+      "base": "efad2e018a4073622ce1b0c95bfaa64d266c3ed1",
+      "head": "6f1c4dec4a6b3d3bb394fe9f60667e4c9de439a3",
+      "ac": {
+        "AC-16": "PASS",
+        "AC-3": "PASS",
+        "AC-5": "PASS",
+        "AC-6": "PASS",
+        "AC-7": "PASS",
+        "AC-8": "PASS",
+        "AC-9": "PASS"
+      },
+      "validation_sha256": "a7a6575656746dc1f2cba0c325c2e58f8af615153003b7cf66c75a038b53d383",
+      "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9",
+      "checks": [
+        {
+          "command": "README 至第一张 Issue 四情境走查及正文守卫",
+          "result": "PASS",
+          "evidence": "映射验证记录 T03 本票边界内结果，跨票及远端部分单列"
+        }
+      ]
     }
   }
 }
@@ -1155,7 +1175,47 @@ PASS。上轮没有阻断，3 条建议都已按 Spec 处理，新锚点都对�
 
 ### T03 · 本地检查
 
-从 README 首段点入第一张 Issue，按角色复核同一条任务路径。平台维护为两次、跨提供方、PR verify 与 none。开发明确声明走 C1，checked projected、绑定审查和 D2/D3 区分。生产两次，按 R3/P1、R4 及绑定情况执行，D5 与评论 25433 的规划分栏。未声明或读取失败按生产且现场未知待核。四者均由人合并、试用不授权、部署另批。回查路由表、使用合同 §1–2、03 §1/3/7/11、治理配置、工作流及 #444 旧例外。逐票 git diff --check、check-project-leak、31 项架构与会话测试通过。逐一核实 03/04 受控标题、第三行及来历、交付形态标题和 README 日期版本限制。离线 Chromium Headless Shell 渲染两图，markdown-it 解析正文，文件与锚点无断链。 共 119 条本地链接。未将本次静态走查计入盲读。
+从 README 首段点入第一张 Issue，按角色复核同一条任务路径。平台维护为两次、跨提供方、PR verify 与 none。开发明确声明走 C1，核对 projected、绑定审查和 D2/D3 区分。生产两次，按 R3/P1、R4 及绑定情况执行，D5 与评论 25433 的规划分栏。未声明或读取失败按生产且现场未知待核。四者均由人合并、试用不授权、部署另批。回查路由表、使用合同 §1–2、03 §1/3/7/11、治理配置、工作流及 #444 旧例外。逐票 git diff --check、check-project-leak、31 项架构与会话测试通过。逐一核实 03/04 受控标题、第三行及来历、交付形态标题和 README 日期版本限制。离线 Chromium Headless Shell 渲染两图，markdown-it 解析正文，文件与锚点无断链。共 119 条本地链接。未将本次静态走查计入盲读。
+
+#### T03 逐票审查
+
+BASE efad2e018a4073622ce1b0c95bfaa64d266c3ed1，HEAD 6f1c4dec4a6b3d3bb394fe9f60667e4c9de439a3。review-candidate 机械检查 PASS，包 73eee84249be307ea25a73f007e55399656784ef1072c34aea19e20971b8def6。Herdr Claude Code Opus 5.5 high 两条独立只读审查，依次为 Standards、Spec。
+
+t1f9
+
+~~~~text
+PASS（T03 范围内没有阻断项）
+
+  阻断：无。四种情境的确认次数、C1 条件、D2/D3/D5 和 #444 旧合同、平台 PR 检查名、终态和部署，都与 route-policy、03
+  §1/§11、治理配置一致。各锚点都能找到对应标题，diff 没有越出 git_scope。
+
+  建议：
+  1. usage/USER-GUIDE.md:68,75 让用户回复「确认启动 #N」和「确认提交 #N、分支…的唯一最终
+     PR」。这两句在权威来源里都找不到。第 3 行链接的 getting-started.md:132,134 写的是回「确认」和「开」，第 74
+     行又说“无需再回「开」”，前后不一致。建议注明这是示例，或给出依据（03 §7:427 要求确认绑定 Issue 和分支）。
+  2. USER-GUIDE.md:65 的“R4 默认由人把关合并”容易被读成 R3 不需要。按 route-policy:31-32，项目仓 R3 和 R4 的审查都是
+     human-merge。
+  3. USER-GUIDE.md:5 的标题仍叫“平台替你管什么”，下面的内容已换成角色表，标题对不上内容。
+  4. 验证记录第 1158 行的“checked projected”看不懂，“共 119 条”前面多了一个空格。
+~~~~
+
+t1fb
+
+~~~~text
+PASS（Spec 轴，T03）
+
+  阻断：无。diff 只改了 USER-GUIDE 和映射 Verification，在 Spec git_scope 和 Plan T03 允许的范围内，没有扩围。
+  - 角色入口、准备、采用、规划、六步路径、常见疑问和深入阅读都已覆盖（Spec 第 3 项）。
+  - 四情境表与 route-policy 的 C1、D2–D5、P1、S1，以及 03 §1、§11 一致。
+  - 检查名与治理配置第 78–83 行一致，发布包版本 1.27.1 与 bundle.json 一致。
+  - #444 旧合同例外、生产目标差异暂停、试用不授权都写到了（AC-5～9）。
+
+  建议：
+  1. USER-GUIDE:68、75 把回复改成「确认启动 #N」和长句，但 getting-started:132、134 仍是「确认」「开」。:74
+     写「无需再回『开』」，读者不知道「开」指什么，建议统一说法。
+  2. Verification:1166–1180 的 AC 表还没写 T03 的本地结论，至少 AC-16 可以先记部分结果。
+  3. Verification:1158 有多余空格，「checked」可改成中文。
+~~~~
 
 ## Acceptance criteria 结果
 
@@ -1163,20 +1223,20 @@ PASS。上轮没有阻断，3 条建议都已按 Spec 处理，新锚点都对�
 |---|---|---|
 | AC-1 | PASS | T02 首页、两图和分册入口 |
 | AC-2 | PASS | T02 16 项逐一核对 |
-| AC-3 | NOT RUN | 待验 |
+| AC-3 | 部分 | T03 走查及正文守卫通过，待分册同步与后续复核 |
 | AC-4 | PASS | T02 §1、§5、§8，旧归档入口由 archive/README.md 承接 |
-| AC-5 | NOT RUN | 待验 |
-| AC-6 | NOT RUN | 待验 |
-| AC-7 | NOT RUN | 待验 |
-| AC-8 | NOT RUN | 待验 |
-| AC-9 | NOT RUN | 待验 |
+| AC-5 | 部分 | T03 走查及正文守卫通过，待分册同步与后续复核 |
+| AC-6 | 部分 | T03 走查及正文守卫通过，待分册同步与后续复核 |
+| AC-7 | 部分 | T03 走查及正文守卫通过，待分册同步与后续复核 |
+| AC-8 | 部分 | T03 走查及正文守卫通过，待分册同步与后续复核 |
+| AC-9 | 部分 | T03 走查及正文守卫通过，待分册同步与后续复核 |
 | AC-10 | NOT RUN | 待验 |
 | AC-11 | NOT RUN | 待验 |
 | AC-12 | NOT RUN | 待验 |
 | AC-13 | NOT RUN | 待验 |
 | AC-14 | 部分 | 基线已取，待 T05 同题新卷。 |
 | AC-15 | NOT RUN | 待验 |
-| AC-16 | NOT RUN | 待验 |
+| AC-16 | 部分 | T03 走查及正文守卫通过，待分册同步与后续复核 |
 | AC-17 | NOT RUN | 待验 |
 
 ## 交叉审查
