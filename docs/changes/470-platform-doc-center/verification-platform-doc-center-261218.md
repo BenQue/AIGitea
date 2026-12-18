@@ -974,6 +974,12 @@ PASS
   建议：这次复算由转发员代为运行，B0 无法自行核验，最好记下转发员身份。
 ~~~~
 
+### T02 · 导航核验
+
+T02 BASE 638cd1683b2e821588a682867ef9a14e5537f762 与改前版本取材清单 SHA256 同为 726113212f3eae3bdfae04d0e3c4258deebf988502c1dc0e03b716761a6ded05，仅本票 Plan 与验证有差异。逐节对照后保留原 §1–8、技能安装与交付形态标题、架构图、状态来源和未完成项。旧流程图中的投影、分支、验证和终态细节由 03 §1–7、§11 承接，部署路径由 02 和项目脚本承接。§5.2 对照 Spec 的 3、6、5、2 项逐个查 ID 与名称，打开全部主入口。无统一待确认看板，未发布个人资料。
+
+本票正文守卫均实跑。git diff --check、check-project-leak、tests.test_architecture_governance 与 tests.test_session_contract（31 项）通过。逐项核对 smoke.sh 的 03/04 require_heading、第三行现行合同和来历、README 日期版本限制、交付形态标题。现有 markdown-it 解析四正文 103 个本地链接，逐个核文件和标题锚点，无缺失。现有 Mermaid 在离线 Chromium Headless Shell 中渲染两张 SVG 成功。
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
