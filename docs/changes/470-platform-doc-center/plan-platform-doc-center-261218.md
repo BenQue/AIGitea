@@ -42,7 +42,7 @@ updated: 2026-12-18
 | T01 | 固定旧版及阅读基线 | - | done |
 | T02 | 总纲与功能地图 | T01 | done |
 | T03 | 第一张 Issue 使用路径 | T02 | done |
-| T04 | 校正流程和编排说明 | T03 | pending |
+| T04 | 校正流程和编排说明 | T03 | done |
 | T05 | 复核知识获取与新旧效果 | T04 | pending |
 | T06 | 回归、独立审核与最终候选 | T05 | pending |
 
@@ -147,6 +147,7 @@ updated: 2026-12-18
 T01 本票本地部分完成，候选 aae58b2173a664fd7c13702cad07d590784d5b6b。
 T02 本票本地部分完成，候选 00cc46bd263fed1d4ac4d56ed71ba026e186ec4c。
 T03 本票本地部分完成，候选 6f1c4dec4a6b3d3bb394fe9f60667e4c9de439a3。
+T04 本票本地部分完成，候选 ddd4f25739509f253c573cbe98f6d03623272488。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

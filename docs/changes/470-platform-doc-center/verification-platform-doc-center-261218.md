@@ -29,7 +29,7 @@ updated: 2026-12-18
 | T01 | PASS（本票本地范围） | AC-14 旧版八卷已封存，复核纠正计数证据缺口。新版和降幅待 T05。 |
 | T02 | PASS（本票本地范围） | 复审通过。兼容入口及 §8 的链接建议留 T04 同步复核。 |
 | T03 | PASS（本票本地范围） | 双轴通过，确认回复示例与 R3/R4 表述建议于 T04 同步。 |
-| T04 | 待复核 | 本地检查见下，启动回执已存。Codex gpt-6.3-astra / high，Matt implement v1.3.1。 |
+| T04 | PASS（本票本地范围） | 两轴通过。04 §2 所述平台脚本仍按 broker 执行，项目来源遵循随包合同。兼容技能旧确认措辞留范围外处理，T05 复查。 |
 | PR CI | NOT RUN | 确认点 2 后才可检查 |
 
 ## 首答、对照与反例
@@ -1145,7 +1145,26 @@ B0 独立报告如下。报告里的“新版残留”是待核提示，此轮�
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      }
+      },
+      "base": "a5fde9d047b2a1e0279408ff5b1cfe8535aea254",
+      "head": "ddd4f25739509f253c573cbe98f6d03623272488",
+      "ac": {
+        "AC-16": "PASS",
+        "AC-5": "PASS",
+        "AC-6": "PASS",
+        "AC-7": "PASS",
+        "AC-8": "PASS",
+        "AC-9": "PASS"
+      },
+      "validation_sha256": "14ec4dc06254abe8d136822450fd4a96cb68fdba1420a138727de1bc90b56274",
+      "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9",
+      "checks": [
+        {
+          "command": "四正文定向 rg、合同交叉对照、正文守卫与链接检查",
+          "result": "PASS",
+          "evidence": "映射验证记录 T04 本票边界内结果，跨票及远端部分单列"
+        }
+      ]
     }
   }
 }
@@ -1284,6 +1303,48 @@ PASS（Spec 轴，T03）
 ### T04 · 本地检查
 
 逐一查四正文“两个确认点”“恒为 2”“CI / test”“按风险另有”“approved”，结合相邻段复核。03 §2.2、§5–7 和 04 的现行合同、编排、已迁出引擎的现行执行去向按 C1 修正。03 §6.1 轮换仍是平台专属的两次确认，§1、§3、§4、§11 和来历不动。核对路由 P1/S1、授权、#444、终态以及治理配置与工作流的 PR/push 事件。同步 T02、T03 建议，兼容技能用途、§8 链接、确认话术和 R3/R4 已澄清，保留原角色表标题和锚点。逐票 git diff --check、check-project-leak、31 项架构与会话测试通过。逐一核实 03/04 受控标题、第三行及来历、交付形态标题和 README 日期版本限制。离线 Chromium Headless Shell 渲染两图，markdown-it 解析正文，文件与锚点无断链。共 125 条。
+
+#### T04 逐票审查
+
+BASE a5fde9d047b2a1e0279408ff5b1cfe8535aea254，HEAD ddd4f25739509f253c573cbe98f6d03623272488。review-candidate 机械检查 PASS，包 38e6f6d99b276ed81c6cdce0af4aa2c21230d41df3390e160e9af9a08ec6123f。Herdr Claude Code Opus 5.5 high 两条独立只读审查，依次为 Standards、Spec。
+
+t1fc
+
+~~~~text
+PASS（只审本票：规范、可维护性和仓内规则）
+
+  阻断：无。
+  - 03:172、391–401 与 04:3、12–15 的说法和依据一致。依据是路由表第 35 行（confirm 缺省为 2）和第 109、119–122 行（C1 及
+    D2–D5 文档义务），以及治理配置第 78–79 行、ci.yml 第 1–9 行（平台 PR 看 CI / verify (pull_request)）。
+  - 第三行 > 现行合同： 与 smoke 要求的标题都还在。删掉的流程块在测试和守卫里没有引用。
+  - README 新增的 #8-升级给人的条件 锚点能对上 03:449。
+
+  建议（不阻断）：
+  1. 03:389 的「按本票编号」容易被读成 Txx 编号。建议改成「按本 Issue 编号」。
+  2. 有两处重复：03:364–365 和 04:12 都复述了 D2/D3/D4 及旧合同 T01，04:15 又重写了 03:400 的 CI 检查名。可 03:19、173
+     已写明路由表是唯一来源、本册不复述。建议改成链接，免得以后改一处漏一处。
+  3. USER-GUIDE:70 的「编号。 AI」在全角句号后多了一个空格。
+~~~~
+
+t1fd
+
+~~~~text
+PASS。T04 没有阻断问题。
+
+  核对结果
+  - 03 §2.2:172、§5–7:356–406 和 04:3/9–12 的改动，与路由表 route-policy.md:30–35（C1、confirm）和 109（C1
+    细则）一致，也符合 Spec AC-5 至 AC-9。
+  - 03 删掉的 §5/§6 流程块，内容已由 §6:362 和 §7 承接。smoke 和测试都不依赖这段原文（smoke.sh:833–859、928）。
+  - 手册 R3/R4 的写法与 route-policy.md:31–32、107 一致。
+  - README 两处新锚点有效，03/04 第三行、来历表和受控标题都保留着。
+
+  建议（不阻断）
+  1. 04:60 仍写判级投影一律“经 broker”。按 execution-adapter.md:27，项目来源走 aisoft-access，与 04:12
+     只写平台仓的说法不一致。建议在 T05 澄清。
+  2. 范围外的 skills/gitea-implement-change/SKILL.md:3 仍写 PR 要等第二次确认，与 C1 不符。建议参照旧 test
+     示例的做法记入 Verification，由后续批次处理。
+  3. USER-GUIDE:70“实际编号。 AI”中多了一个空格。
+~~~~
 
 ## Acceptance criteria 结果
 
