@@ -353,7 +353,7 @@ Matt triage 另有两个正交维度：category 使用 `triage/bug` 或 `triage/
 
 ## 5. 小变更路径
 
-Issue 带 `needs-analysis` 进入判级。先查 type、contract_effect、强制风险及显式标签。符合 small 条件才投影 `complexity/small`。
+Issue 按 §1 选入口标签后进入判级。先查 type、contract_effect、强制风险及显式标签。符合 small 条件才投影 `complexity/small`。
 按 D5 写 summary 和简版 Spec（含 `git_scope`），免 Plan。文档预检 OK 后，由人确认合同与启动，复核 `approved` 后实现和验证。
 提交、检查与人工合并按 §7，部署另行授权。
 
@@ -386,7 +386,7 @@ agent 与 manager PAT。缺授权、身份/版本/marker/路径不符或未知 s
 
 ## 7. 最终 PR、提交确认与 merge policy
 
-两条路径都要完成本地验证、文档检查及适用审查，按本票编号执行 `aisoft classify --verify N` 读回 `projected`。提交前看 `confirm`。
+两条路径都要完成本地验证、文档检查及适用审查，按本 Issue 编号执行 `aisoft classify --verify N` 读回 `projected`。提交前看 `confirm`。
 
 - 平台仓和生产项目在 `AWAITING_PR_CONFIRMATION` 等人确认 Issue 和分支。确认点 2 后才可推送并开唯一最终 PR。
 - 明确处于开发阶段的项目按 §1 的 C1 执行。确认点 1 的 `approved` 已授权本 Issue 确切分支的推送与唯一 PR。满足上述条件后直接提交，无需第二次确认。默认阶段审查，已绑定的逐票审查不能省。

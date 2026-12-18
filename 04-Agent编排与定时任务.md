@@ -9,7 +9,7 @@
 - Issue、summary、Spec 和适用的 Plan 构成执行合同。small 免 Plan，complex 都要 Plan。开发普通 D3 用简版 Spec，开发高风险 D2 和生产 D4 用完整版。仅 #444 前已批准且未声明 Plan 的 D3 旧合同可按 Spec 合成 T01，详见 [03 §1](03-Issue-Spec-Plan与单闸门开发流程.md#1-绑定模型)。
 - 人确认启动且会话复核 `approved` 后，在 `change/N-short-description` 本地原子提交，有计划时每次只做一张前置已完成的 Txx。提交 PR 前完成本地验证、文档检查、判级读回 `projected` 及适用审查。
 - 未声明交付阶段或读取失败按生产处理。平台和生产项目等确认点 2 才能推送与提 PR。只有明确声明 `change_control: development` 时按 C1 执行，`approved` 同时授权该 Issue 确切分支 push 与唯一 PR，满足条件即提交。开发阶段默认阶段审查，已指定或绑定的逐票审查仍要执行。
-- 平台仓的推送、PR 和判级投影走 broker。按[治理配置](codex/config/gitea-governance.json)与[工作流](.gitea/workflows/ci.yml)，平台 PR 看 `CI / verify (pull_request)`，主线 `CI / verify (push)` 和技能、Linux 专题里的旧 test 示例均不能替代。项目仓看自己的保护规则与工作流，缺现场读回标待核。
+- 平台仓的推送、PR 和判级投影走 broker。项目按[使用合同](usage/CONTRACT.md)选择受控访问来源，项目自声明来源用 `aisoft-access`。按[治理配置](codex/config/gitea-governance.json)与[工作流](.gitea/workflows/ci.yml)，平台 PR 看 `CI / verify (pull_request)`，主线 `CI / verify (push)` 和技能、Linux 专题里的旧 test 示例均不能替代。项目仓看自己的保护规则与工作流，缺现场读回标待核。
 - Claude Code 与 Codex 对等，共用同一合同；平台仓 complex 由未参与实现的一方只读交叉审查。
 - 最终 PR 只由人合并；生产部署不由任何会话执行。
 

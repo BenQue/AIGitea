@@ -30,6 +30,7 @@ updated: 2026-12-18
 | T02 | PASS（本票本地范围） | 复审通过。兼容入口及 §8 的链接建议留 T04 同步复核。 |
 | T03 | PASS（本票本地范围） | 双轴通过，确认回复示例与 R3/R4 表述建议于 T04 同步。 |
 | T04 | PASS（本票本地范围） | 两轴通过。04 §2 所述平台脚本仍按 broker 执行，项目来源遵循随包合同。兼容技能旧确认措辞留范围外处理，T05 复查。 |
+| T05 | 待复核 | 本地检查见下，启动回执已存。Codex gpt-6.3-astra / high，Matt implement v1.3.1。 |
 | PR CI | NOT RUN | 确认点 2 后才可检查 |
 
 ## 首答、对照与反例
@@ -1165,6 +1166,69 @@ B0 独立报告如下。报告里的“新版残留”是待核提示，此轮�
           "evidence": "映射验证记录 T04 本票边界内结果，跨票及远端部分单列"
         }
       ]
+    },
+    "T05": {
+      "start": {
+        "identity": {
+          "issue": 470,
+          "branch": "change/470-platform-doc-center",
+          "owner": "01a288c7-3b73-7a90-b318-d4aea5b0c284",
+          "worktree": "/private/tmp/issue-470-platform-doc-center",
+          "provider": "codex",
+          "plan_path": "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9"
+        },
+        "ticket": "T05",
+        "ticket_base": "b565519ff0ffb92a127d3fda2dc02cd2abd12982",
+        "raw_plan_sha256": "13bc5f9b1a41e1c1a83ef118de2a55cf1be059c56fd58fdbc53c6718b8e444be",
+        "scope": [
+          "README.md",
+          "usage/USER-GUIDE.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "04-Agent编排与定时任务.md",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/470-platform-doc-center/summary-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/spec-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/verification-platform-doc-center-261218.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/470/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7.md",
+        "scratch": ".superpowers/sdd/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+verification",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
     }
   }
 }
@@ -1345,6 +1409,27 @@ PASS。T04 没有阻断问题。
      示例的做法记入 Verification，由后续批次处理。
   3. USER-GUIDE:70“实际编号。 AI”中多了一个空格。
 ~~~~
+
+### T05 · 改前改后影响反查
+
+T05 BASE b565519ff0ffb92a127d3fda2dc02cd2abd12982。用户试读请求首先指向 ddd4f25739509f253c573cbe98f6d03623272488。以下复核后在新读者发卷前同步澄清了入口标签、Issue 编号和项目访问来源，未修改治理。以发卷版本为准，用户反馈另记具体版本。
+
+| 关联功能 | 需求与同步入口 | 反查未改来源及处理 |
+|---|---|---|
+| F-DEV-001、002、003 | T02 地图、T03 合同、T04 阶段路径与旧例外 | 对照 03 §1/3、08、route-policy、usage/CONTRACT、getting-started 第 5 步。建票时可选两个入口，补齐四正文相关指引。版本取自项目 lock，不改使用包。 |
+| F-DEV-004、005、006 | T03 回复与收尾、T04 审查时点与交付 | 对照 03 §7/11、issue-session-flow、execution-adapter。保留 §6.1 等平台限定。gitea-implement-change 技能第 3、20 行仍泛称二次确认，记录给后续技能治理，未改旧适配器。 |
+| F-OPS-002 | 四处对照平台 PR、push 和项目检查 | 治理配置 aisoft-platform 与 ci.yml 事件和 verify 一致。平台技能第 128 行、12-Linux 专题第 492 行旧 test 仍在，分别留技能治理和专题维护，计入实际读者错误，不为此改检查。 |
+| F-GOV-001 | 首页指向路线、E2E、审核与历史 | 对照审查索引和 03 §7。没有适用整改批次或部署演练，T06 仅加本票索引。 |
+
+git diff --name-only 从旧版到 T05 起点仅见四正文与本票 Plan、Verification，允许取材集合内只变化四正文。复查后再次运行正文守卫，31 项测试、126 个本地链接和锚点、两图渲染均通过。另跑 tests.test_route_policy 和 tests.test_ticket_execution 共 65 项通过。
+
+**实现方只读回放，另记盲查。** #444 前后的规则由 route_policy.py 的 document_obligations 与 ticket_execution.py 的 _pre_444_d3 承接，test_ticket_execution.py 的 pre_444 和 declaring_a_plan 用例区分授权例外。07362dc2fc49a5ffeea5a6e45a7230aa4275d6d1 手册第 56 行仍称按风险另有计划。#451 T02 第 60 行原文用“至”连接，按 #454 记录的旧正则只得到 1、8，漏 2–7。当前 _acceptance_ids 单独解析该字段报 offset 10，合法 AC-1–AC-8 展开八项。另以 AC-1–AC-3 对照只有 1、3 的通过集合，必测 2 缺失，不能判通过。只读模拟 r1 首次失败、第二次成功并重复送达一次，3 个回执按同一事件键去重为 2 次尝试，重试 1、重复 1。无实际业务写入。
+
+| 参考版本 | 命中与未覆盖 | 交付证据与取舍 | 复查条件 |
+|---|---|---|---|
+| 知识库 a0fba540 的「上下文工程」「知识工厂与知识治理」 | 分层入口、按需读取、反馈补漏。未覆盖本仓授权与版本语义 | 地图只维护知识入口，规则由原合同承接，操作归手册，短期检索不沉淀成第二套规则，保留本票可复核记录 | 下次变更按相同需求复查手册、代码和测试，重复遗漏优先考虑测试，重大决策另议 ADR |
+
+新版读者 C1–C4、独立方 D0 与 D1–D4、历史样本 H1–H4 均使用新的仓外目录。Herdr 初查 13 个会话均停在信任提示，未发题。
 
 ## Acceptance criteria 结果
 

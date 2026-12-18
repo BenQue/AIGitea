@@ -56,7 +56,7 @@ AI 负责按证据判级、整理合同、实现和验证。你可以按自己�
 
 ## 第一张 Issue 怎么走
 
-**1. 提需求，写出能检查的结果。** 例如「导出列表时保留当前筛选条件。选中一个仓库后，导出行数应与该仓库结果数一致」。给 Issue 加 `needs-analysis`，在对应仓库让 AI 执行 `$triage #N`。先看它判定的影响、风险、复杂度与路由卡。材料不足或冲突时停在 `awaiting-triage`，补清再判。
+**1. 提需求，写出能检查的结果。** 例如「导出列表时保留当前筛选条件。选中一个仓库后，导出行数应与该仓库结果数一致」。创建 Issue 时带上 `needs-analysis`，走 triage 入口则选 `triage/needs-triage`。在对应仓库让 AI 执行 `$triage #N`。先看它判定的影响、风险、复杂度与路由卡。材料不足或冲突时停在 `awaiting-triage`，补清再判。
 
 **2. 核对采用版本与交付阶段。** 项目先查 `.aisoft/platform-usage.lock.json` 的 `bundle_version`，读项目随包的 `.aisoft/platform-usage.md`。平台最新源码不会替项目升级。有 `.aisoft/project.json` 时从它读 `change_control`，否则查治理配置中的本仓条目。对照下表选择一行。
 
@@ -67,7 +67,7 @@ AI 负责按证据判级、整理合同、实现和验证。你可以按自己�
 | 已投产项目 `production` | 两次，启动、提交 PR | 完整 Spec + Plan。R3 和 R4 都由人审核合并，R3 另按 P1 做 `code-review`（至少 Spec 轴） |
 | 未声明或读取失败 | 按生产，两次 | 同生产。先查实际合同、分支保护、工作流和部署生命周期，未知项标待核，不能套用 C1 |
 
-**3. 看合同，再回复「确认」。** 例如「确认启动 #N」，把 N 换成实际编号。 AI 把摘要与文档映射写进 summary。每张 Issue 都有 Spec，列目标、范围、可测验收和 `git_scope`。按上表核对复杂需求的 Plan。small 按现行 D5 用简版 Spec、免 Plan，默认无需逐票代码审查。声明的文档不能省略。涉及现场观测、部署、迁移或绑定审查方时，核对 verification。绑定角色的 complex 先由另一提供方审方案，最多两轮，未决发现交你裁决。确认前检查 `aisoft classify N` 的文档预检为 OK。确认后写入 `approved`，AI 复核后才动手。仅有 `triage/ready-for-agent` 不够。
+**3. 看合同，再回复「确认」。** 例如「确认启动 #N」，把 N 换成实际编号。AI 把摘要与文档映射写进 summary。每张 Issue 都有 Spec，列目标、范围、可测验收和 `git_scope`。按上表核对复杂需求的 Plan。small 按现行 D5 用简版 Spec、免 Plan，默认无需逐票代码审查。声明的文档不能省略。涉及现场观测、部署、迁移或绑定审查方时，核对 verification。绑定角色的 complex 先由另一提供方审方案，最多两轮，未决发现交你裁决。确认前检查 `aisoft classify N` 的文档预检为 OK。确认后写入 `approved`，AI 复核后才动手。仅有 `triage/ready-for-agent` 不够。
 
 > **规划与现行合同的差异**　#470 评论 25433 记录的生产目标是每个独立问题单独立 Issue，先批准 Spec 和 Plan 才开发。发布包 1.27.1 的 D5 仍允许 small 免 Plan，差异待治1处理。若实际要求与采用合同冲突，暂停并交负责人裁决，不能擅自开工。
 

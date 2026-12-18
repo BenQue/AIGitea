@@ -99,7 +99,7 @@ sequenceDiagram
     participant A as AI 会话（Claude / Codex）
     participant R as act_runner(自动)
 
-    U->>G: 提 Issue，写明验收条件，进入 needs-analysis
+    U->>G: 建 Issue 时写验收条件，带 needs-analysis 或 triage/needs-triage
     A->>A: 核对版本与阶段，判定合同影响、强制风险与路由
     break 信息不足或冲突
         A->>G: 写 summary，进入 awaiting-triage，不投影复杂度，交人澄清
