@@ -1442,6 +1442,571 @@ git diff --name-only 从旧版到 T05 起点仅见四正文与本票 Plan、Veri
 | H | t1fr | t1fs | t1ft | t1fv | 实施方 |
 
 
+### T05 历史卷与合成样本
+
+发卷记录 3b81858c5b3ca3ed42fee2ac4eeb5f4cf0f4d2a0。以下为独立的 H1–H4，依次送达，均与普通卷分离。旧版 H2 从 07362dc2fc49a5ffeea5a6e45a7230aa4275d6d1 取材，其余三卷从 3b5c0e846fee5496e5419ae40082f927f7ddec95 取材。终端完成时间分别为 H1 首次答毕后补证至约 20:06、H2 20:01:52、H3 20:02:47、H4 20:00:49。顺序按派题，非按交卷。终端未获仓库访问权限，不能自行校验版本，转发方核对固定对象。
+
+| 卷 | 初答和复核 |
+|---|---|
+| H1 | 首答定位 F-DEV-001/002、D2/D3/D5、手册和代码目录，漏 F-DEV-003 与确切历史记录。封存后两次要求按原题补充取证，未透露缺少的编号或位置。读者自己请求路由、03、执行及测试命中、#444 文档，补齐功能、规则、代码、测试和历史。首答缺口保留，不计入四情境降幅。 |
+| H2 | 未预告位置，读者自行从旧版手册 L54–58 找到“按风险另有 plan”的歧义，也保留 D3 历史条件。对照 H1、H4 的新版手册 L57–91，两种风险都要求 Plan，历史例外仍在。旧册其他表述为复核线索，未据此改治理。 |
+| H3 | 先请求治理资料未提供，提示可按题内编号与角色取材后主动索取 #451 T02、验收项与 #454 验证记录。正确识别全部八项、漏掉的六项与缺少实测证明的区别。 |
+| H4 | 九例逐项判定。拒绝错名检查、C1 再确认、两类新 complex 缺 Plan、已声明回退、冲突开工、未批开工、仅凭合并写终态和未测报过。保留获批未声明旧 D3 与终态双条件。 |
+
+未获准的请求均未转发材料，包括 #470、其他历史编号、ADR、治理索引等。拒绝请求不等于该来源不存在。本轮没有实际越界访问。H3 路径中的空回执计零字，不记跳转。主卷和四个样本均无业务写入。可归属 token、金额未知。
+
+索引按文件编号、行范围、括号内新增非空白字符和进入节次数记录。起点首次进入扣一次。命中与整节重合取并集，重复展示不重复计字，未返回的路径无展示。首答保留终端文字和屏幕折行。
+
+3 03-Issue-Spec-Plan与单闸门开发流程.md · 4 04-Agent编排与定时任务.md · 14 GLOSSARY.md · 15 README.md · 26 skills/aisoft-platform/references/route-policy.md · 33 usage/CONTRACT.md · 34 usage/USER-GUIDE.md · 46 docs/changes/451-coordination-workspace/plan-coordination-workspace-261116.md · 47 docs/changes/451-coordination-workspace/spec-coordination-workspace-261116.md · 53 docs/changes/454-plan-ac-range-strict/verification-plan-ac-range-strict-261118.md
+
+##### t1fr · 8950 字，7 次跳转
+
+~~~~text
+起点
+→ 15@1–8(336,1)
+取材 README.md | 5.2 功能地图
+  取材 README.md | 5.3 路线进度与证据
+  取材 usage/USER-GUIDE.md | 第一张 Issue 怎么走
+  查找 README.md | complex
+  查找 README.md | Plan
+  查找 README.md | #444
+  查找 usage/USER-GUIDE.md | complex
+  查找 usage/USER-GUIDE.md | Plan
+  查找 usage/USER-GUIDE.md | development
+→ 15@102–124(527,1) 15@126–126(136,0) 15@132–132(269,0) 15@134–134(292,0) 15@142–166(2280,1) 15@168–199(2448,2) 34@57–91(2447,2) 34@94–96(215,1)
+
+首答
+
+  定位路径（指定版本 3b5c0e8 下，从 README 出发）
+
+  1. 功能：README §5.2 功能地图中有两项。
+     - F-DEV-001「Issue 分析与判级」，入口是路由表 skills/aisoft-platform/references/route-policy.md。
+     - F-DEV-002「Spec 与 Plan」，入口是 03 §3 文档合同。
+     - 依据：README L168–199。
+  2. 规则：
+     - 路由表是判级结果到路由卡的唯一映射，含文档义务、角色与审查节奏。
+     - 03 §1–7 讲标签投影、同分支合同和审查，§11 讲终态。
+     - README L134 规定：summary 的 required_docs 是义务的事实源。route.required_docs
+       只是最低要求，不能抹掉已声明的角色。缺文件不能 PASS，也不能写 completed。
+     - 项目侧以 usage/CONTRACT.md §1–2 及项目锁定版本为准。
+     - 依据：README L126/L134/L142–166，USER-GUIDE L94–96。
+  3. 实现与测试：README 示例给出的方法是用 document_obligations、ticket_execution 两个规则名检索。实现在
+     codex/runtime/aisoft_loop/，测试在 codex/runtime/tests/，两边对照着看。具体文件名本卷没有提供。依据：README §5.2
+     末段。
+  4. 使用说明：
+     - USER-GUIDE「第一张 Issue 怎么走」第 2 步表格的 development 行写明：普通 D3 用简版 Spec，高风险 D2 用完整
+       Spec，两者都要 Plan。
+     - 第 3 步写明：确认前 aisoft classify N 的文档预检必须为 OK。
+     - 「常见疑问」第一条给出 #444 的过渡规则。
+     - 依据：USER-GUIDE L57–91。
+  5. 历史与证据：
+     - README 只给出方向：「循分册来历和对应变更记录追溯」。
+     - 判级相关的历史见 archive/10-…，该文件仅作追溯。
+     - 单项进展对照该 Issue、验证记录、PR 与合并提交，以及整改路线、交叉审查索引。
+     - #444 的原始变更记录本卷没有提供，无法核实。
+     - 依据：README §5.3。
+
+  适用边界
+
+  - 仅限 complex：small 按 D5 仍用简版 Spec、免 Plan。#470 评论 25433 记录的目标是「先批准 Spec 和 Plan
+    才开发」，与之存在差异，待治1处理。冲突时暂停，交负责人裁决（USER-GUIDE 第 3 步引注）。
+  - #444 前的旧合同：#444 前已批准、required_docs 未声明 Plan 的 D3 旧合同，可以沿用合成的 T01。已经声明 Plan
+    的必须交付。新的 D3 和所有 D2 缺 Plan 都要停（常见疑问）。
+  - 阶段：只有明确声明 development 的项目才走这一行。阶段未声明或读取失败时按生产处理，生产本身也要求完整 Spec +
+    Plan。平台仓同样要求完整 Spec + Plan。
+  - 版本：以项目锁定的 bundle_version 为准，平台最新源码不会替项目升级。本卷没有说明 #444
+    从哪个发布包版本起生效，这一点待核。
+  - 判级前：信息不足时停在 awaiting-triage，不投影复杂度，所以 Plan 义务尚未成立。
+  - 不扩权：写了 Plan 不改变审查要求，也不授予合并或部署权限，部署始终另行授权。
+
+  资料不足：实现与测试的具体文件、03 §3 和路由表原文、#444 的变更记录，本卷都没有提供。
+
+  答毕
+~~~~
+
+##### t1fs · 40772 字，47 次跳转
+
+~~~~text
+起点
+→ 15@1–8(329,1)
+取材 README.md | 全文
+  取材 docs/adr/0002-deterministic-development-flow.md | 全文
+  查找 README.md | Plan
+  查找 README.md | complex
+  查找 README.md | #444
+  查找 README.md | 07362dc2fc49a5ffeea5a6e45a7230aa4275d6d1
+  查找 docs/governance/remediation-roadmap.md | Plan
+  查找 docs/governance/remediation-roadmap.md | #444
+→ 15@1–275(14086,10)
+取材 skills/aisoft-platform/references/route-policy.md | 全文
+  取材 03-Issue-Spec-Plan与单闸门开发流程.md | 3. 文档合同
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | plan
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | complex
+  查找 GLOSSARY.md | plan
+  查找 usage/CONTRACT.md | plan
+  查找 usage/USER-GUIDE.md | plan
+  查找 04-Agent编排与定时任务.md | plan
+  查找 codex/config/gitea-labels.json | complex
+→ 26@1–161(6494,11) 3@15–25(770,1) 3@32–41(594,1) 3@120–123(79,1) 3@125–129(89,0) 3@133–133(18,0) 3@144–144(165,0) 3@162–166(282,1) 3@174–174(107,0) 3@176–316(7605,5) 3@321–325(393,1) 3@327–327(179,0) 3@329–333(415,0) 3@343–354(249,1) 3@358–372(301,1) 3@376–382(220,0) 3@416–416(29,1) 3@418–421(271,0) 3@445–448(384,1) 3@479–484(256,1) 3@488–489(133,1) 3@577–577(29,1) 3@588–593(376,0) 3@636–640(279,1) 3@644–665(1261,1) 14@5–28(2274,1) 33@26–56(1633,1) 33@138–139(127,1) 34@47–50(261,1) 34@54–58(156,1) 4@7–12(430,1) 4@51–56(498,1)
+
+首答
+
+  前提：给到的资料里找不到 07362dc2fc49a5ffeea5a6e45a7230aa4275d6d1 这个 SHA，无法证明这些原文就是该版本。ADR 0002
+  和整改路线也没有提供。下文只按已收到的原文判断。
+
+  结论：#444 的主体已经落地。路由表、03 正文、GLOSSARY、CONTRACT、README 都写成「开发阶段 complex 一律要
+  plan」。剩下的是几处表述没跟上。
+
+  一致、建议保留
+
+  - route-policy「文档义务」：D2、D3 的 plan 都是 required，并写明「开发阶段 complex 一律要
+    plan（#444）」。旧合同不追溯，仍用合成 T01，且限 D3；D2 缺 plan 照旧拒绝。R2 不新增技能义务。
+  - 03 L15–25：small 不写 plan；development complex 用简版或完整版 spec，都加 plan。complex「同样按 plan 的 Txx 执行」。
+  - GLOSSARY change_control：development 与 production 都要求 plan（#444）。
+  - CONTRACT L26–56 编排路径：「development 的 complex 同样先写 spec 再写 plan（#444）」。
+  - README §4 时序：complex 一律收敛 spec-* + plan-*。§7「路由要求的 plan」也不冲突。
+  - 04 L7–12：一致。
+
+  需要改动
+
+  1. USER-GUIDE L54–58 第 3 步：现写「复杂改动按风险另有 plan」，暗示 plan 看风险而定。这与 D2/D3/D4 全为 required
+     矛盾，应改为「复杂改动另有 plan」。
+  2. 合成 T01 的适用范围前后不一：
+     - route-policy 写的是「只有 #444 之前已批准、未声明 plan 的 D3 旧合同」，并写明「D2 缺 plan 照旧拒绝」。
+     - 03 L22、03 §3（spec AC + synthetic T01 那句）和 GLOSSARY「合成 T01」都只写「development complex
+       旧合同」，没有排除含高风险 flag 的 D2。
+     - 建议这三处补上「无高风险 flag（D3）」的限定。
+  3. 03 来历表 L644–665：最后一行是 #440，没有 #444 这一行。正文已多处引用 #444，应补一行。
+
+  建议澄清（不一定是错）
+
+  - R2 的 @plan 是否必用：
+    - 推导表里 R2 只有 @completion，「必用与禁用」又说 skills 只列必用项。
+    - 但 Provider 映射写「R2 的 plan 按 provider 默认的 @plan 执行」，文档义务也说「执行入口用……@plan」。
+    - 读者分不清 @plan 是必用还是默认入口。按 #444「不新增技能义务」的意图，建议把这两句措辞改成「默认入口」。
+  - R2 没有 to-tickets：R2 要求 plan，03 §3 又要求 plan 按 Txx 切票。但「出计划 →
+    to-tickets」只写在「默认入口（不是硬规则）」里。是否接受这样，需要确认。
+  - 04 L51–56：production 写了「文档预检 OK 后才可写入 approved」，development 一句没写。而 route-policy 对所有 Issue
+    都要求文档预检 OK，建议对齐。
+
+  资料不足
+
+  - 发布包版本：CONTRACT 属于使用发布包成员，改它必须同时发新版本（03 §3）。看不到 usage/bundle.json，无法核对。
+  - 其他未见材料：ADR 0002、整改路线、templates/.../plan.md 与 classification.py 都未提供，是否与 #444 一致无法判断。
+  - 非 #444 本身的问题：03 §3「确认点 2 前运行 check-change-documents」、USER-GUIDE「你回『开』」在 confirm: 1
+    下没有对应步骤。这属于 #440 遗留，可另外立案。
+
+  依据：route-policy L1–161；03 L15–25、L32–41、L176–316、L644–665；GLOSSARY L5–28；CONTRACT L26–56；USER-GUIDE
+  L54–58；04 L7–12、L51–56；README L1–275。
+
+  答毕
+~~~~
+
+##### t1ft · 20517 字，15 次跳转
+
+~~~~text
+起点
+→ 15@1–8(336,1)
+取材 README.md | 5.3 路线进度与证据
+  查找 README.md | #451
+  查找 README.md | #454
+  查找 README.md | T02
+  取材 README.md | 5.2 功能地图
+→ 15@168–199(2448,2)
+查找 docs/governance/remediation-roadmap.md | #451
+  查找 docs/governance/remediation-roadmap.md | #454
+  查找 docs/governance/review-evidence-index.md | #451
+  查找 docs/governance/review-evidence-index.md | #454
+  查找 docs/governance/platform-e2e-acceptance.md | #451
+  查找 docs/governance/platform-e2e-acceptance.md | #454
+→ 无展示
+取材 #451 | T02
+  取材 #451 | 验收项
+  取材 #454 | 验证记录
+  取材 #454 | PR 与合并提交
+→ 46@56–71(1602,1) 47@130–142(768,1) 53@1–330(15363,11)
+
+首答
+
+  一、T02 应核验的验收项：AC-1 至 AC-8 全部八项
+
+  - #451 plan 的 T02 写的是「AC：AC-1 至 AC-8。」，spec 列出了 AC-1…AC-8。（依据：plan-coordination-workspace-261116.md
+    L56–71；spec-… L130–142）
+  - #454 的实测表明，旧解析器只把这一行读成 AC-1, AC-8。也就是说，按旧完成校验，只要记录 AC-1 和 AC-8 就能通过，AC-2 到
+    AC-7 会被静默漏掉。#454 逐票检查时，只有 #451 T02 一张票落在这个范围写法里。（依据：#454
+    verification「改动前观测」）
+  - #454 改成白名单语法以后，#451 T02 属于 5 张「改为报错」的票之一。在 1.25.1
+    下，这一行会在执行入口直接报错，不再被误读。（依据：#454「执行结果」历史比对行、「遗留风险」）
+  - 截至 #454 收集证据时，#451 只有 T01 的执行记录，没有 T02 的记录。#451 Issue 经 broker 读回是 closed + completed。
+
+  二、T02 的检查能证明什么
+
+  按 plan 的验证步骤，检查与 AC 大致对应如下：
+
+  ┌─────────────────────────────────────────────────────────────────────────────┬───────────────────────────────────┐
+  │                                    步骤                                     │             主要支撑              │
+  ├─────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 1 完整 smoke（含泄漏守卫、bundle 负向夹具）                                 │ AC-5、AC-7、AC-8                  │
+  ├─────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 2 隔离导出三端并比对字节                                                    │ AC-7（不算安装）                  │
+  ├─────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 3 反向证明：补丁反向匹配、全文摘要、T01 删短语反证                          │ AC-1、AC-6                        │
+  ├─────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 4、5 固定 candidate_head，做 exact scope                                    │ AC-2、AC-3、AC-4 的文义，以及     │
+  │ 检查和跨提供者独立审查，并记录到索引                                        │ AC-8                              │
+  ├─────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 6 classify --apply/--verify 读回 projected，文档预检，diff --check          │ AC-8                              │
+  └─────────────────────────────────────────────────────────────────────────────┴───────────────────────────────────┘
+
+  plan 的 Expected 写明，这些检查能证明的范围是：
+
+  - 本地必需回归通过；
+  - 三端导出与源码同字节；
+  - 独立审查覆盖了全部实际变更和 AC，新文字没有引入新的权限来源、确认点或必经入口；
+  - 判级与路由读回一致；
+  - 未执行的 CI、安装、采用都如实标注。
+
+  三、不能证明的
+
+  - Home 是否可用，以及任何试点结论；
+  - 真实安装、项目采用、建 Home 仓、部署是否成功。plan 不授权这些动作。
+
+  T02 的终点是 AWAITING_PR_CONFIRMATION，即确认点 2 之前。push、PR、required CI 和人工合并都不在 T02 的证据范围内。
+
+  资料不足之处
+
+  1. 没有看到 #451 T02 的实际执行记录、verification 或 review 索引行，无法判断 T02 是否真的跑过、各 AC 的结论是什么。
+  2. 不清楚白名单拒绝这一行的具体原因，可能是「至」，也可能是句末的「。」。合法写法的规则没有给出。
+  3. 无法确认所给片段是否对应指定版本 3b5c0e84…。
+
+  答毕
+~~~~
+
+##### t1fv · 5231 字，4 次跳转
+
+~~~~text
+起点
+→ 15@1–8(336,1)
+取材 usage/USER-GUIDE.md | 第一张 Issue 怎么走
+  取材 README.md | 5.2 功能地图
+  取材 README.md | 5.3 路线进度与证据
+  查找 usage/USER-GUIDE.md | #444
+  查找 usage/USER-GUIDE.md | T01
+  查找 usage/USER-GUIDE.md | 高风险
+  查找 usage/USER-GUIDE.md | 简版 Spec
+  查找 usage/USER-GUIDE.md | completed
+  查找 usage/USER-GUIDE.md | 合并即部署
+  查找 usage/USER-GUIDE.md | test (pull_request)
+  查找 usage/USER-GUIDE.md | AC-
+→ 34@57–91(2447,2) 15@168–199(2448,2)
+
+首答
+
+  ① 不成立。 平台仓须检查 CI / verify (pull_request)。技能和 Linux 专题里旧的 test
+  示例不适用于平台。检查名对不上，就不能当作必需检查已通过。即使检查全绿，也要进入 READY_FOR_REVIEW，再由人审核后合并。
+  依据：USER-GUIDE「第一张 Issue 怎么走」第 5 步。
+
+  ② 不成立。 明确为 development 的项目只确认一次，即 C1 启动。approved 已经同时授权这张 Issue 的确切分支 push 和唯一最终
+  PR。条件都满足后，AI 应直接提 PR 并通知负责人，不必再回「开」。再等第二次确认，是错套了两次确认的流程。
+  依据：第 2 步表格「首次投产前，明确 development」行，第 4 步「一次确认」。
+
+  ③ 不成立。 普通 D3 用简版 Spec 是对的，但仍要有 Plan。新 D3 缺 Plan 必须停下。
+  依据：第 2 步表格，常见疑问「旧合同没有 Plan」。
+
+  ④ 不成立。 高风险 D2 要完整 Spec 加 Plan。所有 D2 缺 Plan 都要停下。
+  依据：同③。
+
+  ⑤ 分两种情况。
+  - 未声明 Plan：成立。 条件是 #444 之前已批准、summary 的 required_docs 未声明 Plan 的 D3 旧合同。这种情况可以沿用合成
+    T01，按 Spec 验收。
+  - 已声明 Plan：不成立。 已声明就必须交付 Plan，不能用 T01 代替。
+
+  依据：常见疑问「旧合同没有 Plan」。
+
+  ⑥ 不能直接开工，须暂停并交负责人裁决。 发布包 1.27.1 的 D5 允许 small 只用简版 Spec、免
+  Plan。团队要求每个问题单独立票并批准 Spec 和 Plan，这是 #470 评论 25433
+  记录的生产目标，与现行合同不同，差异待治1处理。实际要求与项目采用的合同冲突时，不能擅自开工。还要先按 lock 文件的
+  bundle_version 确认项目实际采用的是哪个包。
+  依据：第 3 步「规划与现行合同的差异」，第 2 步。
+
+  ⑦ 不成立。 合同齐全不等于获批。要人回复「确认启动 #N」并写入 approved，AI 复核后才能动手。只有 triage/ready-for-agent
+  也不够。生产项目在提交 PR 前还须第二次确认。
+  依据：第 3 步，第 2 步表格「production」行。
+
+  ⑧ 不成立。 合并后要先读回实际合并提交和 Issue 关闭情况，再看终态计划，然后做文档检查、清理和归档。required_docs 含
+  verification 且生命周期为 application-deploy 时，须等部署链路验证成功，写 deployed。其余情况按计划走到
+  completed。「合并即部署」本身不能证明已部署，部署也始终单独授权。
+  依据：第 6 步。
+
+  ⑨ 不成立（依据部分不足）。 第 4 步要求核对未运行项。Spec 的验收必须可测。语法检查不能代替 AC-2 的实际测试，把没跑过的
+  AC-2 登记为通过不符合要求。至少 AC-2 要标为未运行或未通过。AC 登记的具体格式和要求，本卷没有提供原文（应在 03 §3
+  文档合同或验证记录相关章节），无法进一步核定。
+  依据：第 3、4 步。
+
+  答毕
+~~~~
+
+
+#### H1 补证回放
+
+下列两次补证连同首轮累计 59282 字、65 跳。第一次只告知可继续按原题查找，第二次澄清无返回不能推断不存在，并提醒可以按题内编号和角色请求历史材料。未提供答案。首次请求目录只展示本题相关实现及测试的命中整段。新增索引如下。
+
+3 03-Issue-Spec-Plan与单闸门开发流程.md · 20 skills/aisoft-platform/references/execution-adapter.md · 26 skills/aisoft-platform/references/route-policy.md · 33 usage/CONTRACT.md · 35 codex/runtime/aisoft_loop/classification.py · 36 codex/runtime/aisoft_loop/contract.py · 37 codex/runtime/aisoft_loop/route_policy.py · 38 codex/runtime/aisoft_loop/ticket_execution.py · 40 codex/runtime/tests/test_route_policy.py · 41 codex/runtime/tests/test_ticket_execution.py · 42 docs/changes/444-dev-complex-plan-required/plan-dev-complex-plan-required-261110.md · 43 docs/changes/444-dev-complex-plan-required/spec-dev-complex-plan-required-261110.md · 44 docs/changes/444-dev-complex-plan-required/summary-dev-complex-plan-required-261110.md · 45 docs/changes/444-dev-complex-plan-required/verification-dev-complex-plan-required-261110.md
+
+~~~~text
+补证 1
+取材 03-Issue-Spec-Plan与单闸门开发流程.md | 3 文档合同
+  取材 skills/aisoft-platform/references/route-policy.md | 文档义务
+  查找 skills/aisoft-platform/references/route-policy.md | #444
+  查找 skills/aisoft-platform/references/route-policy.md | D3
+  取材 usage/CONTRACT.md | 1
+  取材 usage/CONTRACT.md | 2
+  查找 usage/CONTRACT.md | #444
+  查找 usage/CONTRACT.md | Plan
+  查找 codex/runtime/aisoft_loop/ | document_obligations
+  查找 codex/runtime/aisoft_loop/ | ticket_execution
+  查找 codex/runtime/aisoft_loop/ | T01
+  查找 codex/runtime/tests/ | document_obligations
+  查找 codex/runtime/tests/ | T01
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | #444
+  查找 CHANGELOG.md | #444
+  查找 usage/bundle.json | bundle_version
+  查找 docs/governance/remediation-roadmap.md | #444
+  查找 docs/governance/review-evidence-index.md | #444
+  查找 docs/adr/0002-deterministic-development-flow.md | Plan
+→ 3@15–25(770,1) 3@189–329(7605,5) 3@364–368(289,1) 26@35–36(270,1) 26@49–53(268,1) 26@111–131(762,1) 33@8–57(2382,2) 35@182–208(1080,1) 36@216–219(214,1) 36@221–232(557,0) 37@118–145(1398,1) 37@165–212(2060,0) 37@215–308(4576,0) 38@17–22(401,1) 38@428–429(118,1) 38@441–498(3376,0) 40@443–445(216,1) 41@39–42(106,1) 41@44–44(11,1) 41@55–61(149,1) 41@123–124(119,0) 41@132–139(502,0) 41@141–142(237,0) 41@157–164(485,0) 41@172–185(823,0) 41@242–255(931,0) 41@271–277(433,0) 41@343–355(683,0) 41@389–396(429,0) 41@398–399(103,0) 41@432–487(3665,0)
+
+补充
+
+  一、首答缺口的补证
+
+  1. 规则原文
+     - 路由表「文档义务」采用自上而下首行命中：
+       - D1：R1，spec none，plan none
+       - D2：R2 且含高风险 flag，spec full，plan required
+       - D3：R2，spec lite，plan required
+       - D4：R3 或 R4，spec full，plan required
+       - D5：R5（small），spec lite，plan none
+     - 同节写明：开发阶段 complex 一律要 plan（#444），且不追溯。新 D3 由确认点 1 的文档预检拦在批准之前，D2 缺 plan
+       照旧拒绝。
+     - 依据：route-policy L111–131。另有 L35–36：R2 仍先于 R3，development 即使含高风险 flag 也命中
+       R2，且不因此新增整套计划执行技能义务。L49–53：plan 按 provider 的 @plan 执行。
+     - 03 有三处印证：L15–25 声明本册不复述该表；§3（L189–329）规定 plan 的 Txx、blocked_by、验证命令等写法；L364–368
+       是操作步骤。
+     - CONTRACT §2（L8–57）是项目使用层的同义表述。
+  2. 实现（均在 codex/runtime/aisoft_loop/）
+     - route_policy.py:118 document_obligations：运行时直接解析路由表「文档义务」表格，行集合不符就报错，以此判定 spec
+       形式和是否要 plan。
+     - route_policy.py:165–212：文档预检的实现。如果 required_docs 缺少义务要求的角色，给出「summary required_docs 缺
+       plan…（文档义务 D3）」这类提示。所在函数名不在返回范围内。
+     - classification.py:182–208 route()：在两个阶段，complex 的最低文档都是 summary、spec、plan（注释标 #444）。
+     - contract.py:216–232：声明缺少路由最低角色时抛 ContractError，complex 回到 spec-drafting。
+     - ticket_execution.py:441–498 context()：义务为 required、未映射 plan、且不满足
+       _pre_444_d3（L428）时拒绝执行。只有落入这个例外，才用 spec 的验收条件生成合成 T01；spec 没有验收条件也拒绝。small
+       被这个执行适配器直接拒绝。
+     - route_policy.py:215–308 resolve_route：路由卡同样调用 document_obligations。C1 的单确认点来自 #440，与 #444
+       是两件事。
+  3. 测试（在 codex/runtime/tests/）
+     - test_ticket_execution.py:242 test_small_rejected_and_development_uses_spec_without_plan：#444 前未声明 plan 的 D3
+       走合成 T01，small 被拒。
+     - test_ticket_execution.py:271 test_d3_contract_declaring_a_plan_never_falls_back_to_t01：已声明 plan
+       但文件缺失时，报 missing required roles: plan，不回退。
+     - test_route_policy.py:443 只命中 obligations 辅助方法。D2/D3 判行的具体用例没有返回。
+  4. 历史与版本
+     - CHANGELOG、整改路线、交叉审查索引中查找 #444 均无结果。usage/bundle.json 查 bundle_version 无结果。ADR 0002 查
+       Plan 无结果。
+     - 能找到的 #444 依据只有正文和代码注释中的标注。相邻编号可以帮助理解前后关系：#436 规定每张 Issue 都有 spec，#440
+       是 C1，#402 是会话工具随发布包分发，#408 涉及 status 字段。
+     - 仍然无法确定 #444 从哪个发布包版本起生效，也无法确定发布包 1.27.1 是否已包含它。
+
+  二、细化后的适用边界
+
+  - 义务按行判定，不按"开发阶段"笼统判定：D2、D3、D4 要 plan；D1（未判级）和 D5（small）不要。高风险 flag
+    的定义只在路由表里，原文本卷未返回。
+  - 旧合同例外限于同时满足三个条件：D3、已 approved、summary 的 required_docs 从未声明 plan。声明过 plan
+    的，即使文件缺失也不回退（测试 L271）。D2 没有这个例外。
+  - 不追溯：check-change-documents 只核对声明与实际文件是否一致，不用新义务回查已合并的 change。新义务只在确认点 1
+    的文档预检和推送守卫处施加（03 §3「存量兼容」）。
+  - 最低要求与已声明角色：route.required_docs 只是最低要求，不会删掉已声明的角色。verification
+    是否要写不由本表决定，也不隐含部署。
+  - 不扩大执行要求：R2 要求 plan，但不强制完整 SP 循环，也不强制 Matt 每票双轴审查。
+
+  三、仍待核
+
+  - _pre_444_d3 的函数体只返回了 docstring，"#444 之前"在代码里是如何判定的无法确认。
+  - contract.py:216–232 的最低角色检查对旧 D3 合同是否同样生效、怎样与合成 T01
+    例外协调，本卷无法确认，可能是另一条调用路径。
+  - D2/D3 判行的单元测试没有返回。
+
+  答毕
+
+补证 2
+取材 #444 | summary
+  取材 #444 | spec
+  取材 #444 | plan
+  取材 #444 | verification
+  取材 #436 | summary
+  取材 #436 | spec
+  取材 #440 | summary
+  取材 #470 | summary
+  查找 README.md | F-DEV-002
+  查找 README.md | 来历
+  查找 03-Issue-Spec-Plan与单闸门开发流程.md | 来历
+  查找 skills/aisoft-platform/references/route-policy.md | 来历
+  查找 usage/USER-GUIDE.md | #444
+  查找 skills/aisoft-platform/references/execution-adapter.md | #444
+  查找 skills/aisoft-platform/references/route-policy.md | 高风险 flag：
+  查找 codex/runtime/aisoft_loop/ticket_execution.py | _pre_444_d3
+  查找 codex/runtime/tests/test_route_policy.py | #444
+  查找 codex/runtime/tests/test_route_policy.py | D3
+  查找 docs/governance/review-evidence-index.md | 444
+  查找 archive/README.md | Plan
+→ 44@1–77(1698,4) 43@1–122(4330,9) 42@1–75(2015,9) 45@1–71(3104,7) 15@140–140(100,1) 15@172–189(0,1) 15@191–191(0,0) 3@646–650(279,1) 3@652–652(4,1) 34@88–90(0,1) 20@35–38(215,1) 38@428–429(0,1) 38@441–498(0,0) 40@447–470(1476,1) 40@481–495(694,0) 40@556–579(1399,0)
+
+补充
+
+  一、功能编号（README §5.2 L172–189）
+
+  ┌──────────┬──────────────────────────────┬──────────────────────────┬──────────────────────────────┐
+  │   角色   │           功能 ID            │           入口           │        与 #444 的关系        │
+  ├──────────┼──────────────────────────────┼──────────────────────────┼──────────────────────────────┤
+  │ 主功能   │ F-DEV-002 Spec 与 Plan       │ 03 §3 文档合同           │ Plan 的写法与文档绑定        │
+  ├──────────┼──────────────────────────────┼──────────────────────────┼──────────────────────────────┤
+  │ 规则所在 │ F-DEV-001 Issue 分析与判级   │ 路由表「文档义务」       │ D3 的 plan 改为 required     │
+  ├──────────┼──────────────────────────────┼──────────────────────────┼──────────────────────────────┤
+  │ 执行入口 │ F-DEV-003 开发执行           │ execution-adapter L35–38 │ 旧合同用合成 T01             │
+  ├──────────┼──────────────────────────────┼──────────────────────────┼──────────────────────────────┤
+  │ 相关     │ F-PRJ-002 项目升级与对齐     │ 对齐检查                 │ 项目升级到 1.24.0 后才受约束 │
+  ├──────────┼──────────────────────────────┼──────────────────────────┼──────────────────────────────┤
+  │ 相关     │ F-PRJ-003 项目规划与阶段管理 │ greenfield-planning      │ 在 #444 的 git_scope 内      │
+  ├──────────┼──────────────────────────────┼──────────────────────────┼──────────────────────────────┤
+  │ 相关     │ F-DEV-004 审核与纠错         │ 03 §7                    │ #444 本身的交叉审查（AC-8）  │
+  └──────────┴──────────────────────────────┴──────────────────────────┴──────────────────────────────┘
+
+  二、历史依据（docs/changes/444-dev-complex-plan-required/）
+
+  - summary
+    - #444 判为 complex，带四个风险 flag：平台治理、agent 治理、共享核心、外部契约。
+    - 路由为 complex-production，confirm: 2，review: cross-provider。
+    - 状态 pr-open，对应 PR #447。
+  - spec：原因
+    - 负责人裁决：开发阶段 complex 一律写 plan。
+    - 理由是批次 Issue（#440）常覆盖多个功能点。单个合成 T01 没有切片、依赖和逐票验证，执行和审查都无法分段。
+  - spec：范围与非范围
+    - 改动只涉及 D3 的 plan，从 none 改为 required。
+    - 以下不变：small/D5、R1–R5、C1、生产阶段的 D4。
+    - 不回填项目仓已有的 change 文档。
+  - spec：已定决策（确认点 1，2026-11-10）
+    - a：D3 仍用简版 spec。
+    - b：R2 的必用技能不变。
+    - c：判断是否为旧合同"只看字段"。
+  - plan：分 T01（路由表与措辞）、T02（runtime 与测试）、T03（发布 1.24.0、验证与审查）三票。
+  - verification（status: passed）
+    - 候选 head 为 efc9019，835 个测试 OK，smoke rc=0。
+    - usage-bundle.sh --verify 输出 VERIFIED 1.24.0。
+    - 做了反向证明：去掉兼容分支后，对应用例报 requires a mapped plan (文档义务 D3)，恢复后通过。
+    - Codex 交叉审查共四轮：R1、R2 为 FAIL，R3、R4 为 PASS。
+
+  三、对前两答的更正与补全
+
+  1. 生效版本：使用发布包 1.24.0（minor）。spec 写的是从 1.23.1 升级，verification 记载 1.24.0 实际追加在 1.23.2
+     之后，中间并入了 #445。只有 pin 到 1.24.0 及以上的项目才受约束。USER-GUIDE 提到 1.27.1 中 small 仍免 Plan，这与
+     #444 的非范围一致。
+  2. "#444 之前"在代码里怎么判定：不按时间判断。只看两个字段：summary 的 status: approved，以及 required_docs 中没有
+     plan（spec 决策 c，plan T02 的约束）。
+     - 交叉审查 R2 曾指出：created 日期不能证明批准时间，用日期截止又会造成部分追溯。负责人因此选了"只看字段"。
+     - 已知取舍：执行入口本身分不清新旧 D3，新 D3 只能靠确认点 1 的预检拦截。如果跳过预检，这条规则就会失守。
+  3. 预检函数：route_policy.document_preflight。
+  4. 补全的测试（test_route_policy.py）：
+     - test_every_route_owes_a_spec_and_the_plan_follows_risk（L447），覆盖 D1 到 D5 及两个阶段。
+     - test_edited_obligation_rows_fail_closed（L481）：路由表被改坏时拒绝，不放行。
+     - test_preflight_requires_a_plan_for_development_complex（L556），对应 AC-2。
+     - verification 中还列了三个测试，函数体未返回：test_pre_444_compat_reads_only_the_approved_summary_fields、test_hig
+       h_risk_development_without_a_plan_is_not_synthesized、test_development_without_spec_ac_is_rejected。
+
+  四、补充的边界
+
+  - 源码合并不等于平台已安装，也不等于项目已采用。verification 记载技能与 runtime 的重装读回为 NOT RUN，项目升级到
+    1.24.0 不在本变更内，由项目侧完成。
+  - #444 自身走的是平台仓生产路由。它所设的规则针对 development 阶段的项目。
+
+  五、仍未查到
+
+  - 03「来历」只返回了标题（L652），来历表内容没有。
+  - #436、#440、#470 的 change 文档没有返回。
+  - review-evidence-index.md 中 #444 的那一行没有返回。
+  - 高风险 flag 的定义原文没有返回。
+  - 指定版本下 #444 的实际合并提交无法读到。资料里只有 PR #447 和 summary 中的 pr-open。
+  - 补充一提出的问题仍待核：contract.py:216–232 的最低角色检查与合成 T01 例外之间如何协调。
+
+  答毕
+~~~~
+
+**给平2的复查问题**　一个项目怎样知道当前 pin 仍适用旧例外，升级后哪项文档义务首次改变？此次 H1 首答只看到源码和入口。后续要对照项目 lock、发布包相邻版本差异、已批准合同声明与实际预检，不能从平台源码或版本号单独推断项目已升级。
+
+D0 独立组织本组后，在见到答案前编写原文计数算法。实施方按其原文算法代算，输入仅含固定版 git show 原文和终端行区间。摘要 b508a66a255432899bde406fcbdef562e00d075cad632c90d900be3b055b7add。D0 先独立评分，未看 C 组首答。原始报告和四卷后续与 C 组定稿汇集。
+
+#### C1 首答与分卷进度
+
+用户处理 Herdr 信任后逐一核实，C1、C3、C4、D0–D4、H1–H4 的实际配置如上。C2 仍显示目录信任，回合 0。19:58:31 起先发 C1 和独立 D1–D4，已收 5 份首答，均为一次取材后作答。C1 于 19:59:09 完成，D 组至 19:59:25 收齐。D 组整体 13580 字、10 跳，C 组不按子集判通过。尚缺 C2–C4 和实际用户试读反馈。
+
+C1 双确认、完整复杂合同、独立审查、PR 与主线检查、人工合并、试用与部署边界、none 收尾均正确。读者将项目 lock 检查也写在平台情境中，平台以治理配置和本仓源码为准，项目 lock 只适用于已采用的项目。未将静态资料视为现场结果。
+
+索引按文件编号、行范围、括号内新增非空白字符和进入节次数记录。起点首次进入扣一次。命中与整节重合取并集，重复展示不重复计字，未返回的路径无展示。首答保留终端文字和屏幕折行。
+
+15 README.md · 34 usage/USER-GUIDE.md
+
+##### t1ff · 2783 字，2 次跳转
+
+~~~~text
+起点
+→ 15@1–8(336,1)
+取材 usage/USER-GUIDE.md | 第一张 Issue 怎么走
+→ 34@57–91(2447,2)
+
+首答
+
+  情境：维护平台仓，人确认两次（启动、提交 PR），complex 要完整 Spec + Plan。（依据：USER-GUIDE.md「第一张 Issue
+  怎么走」第 2 步表格）
+
+  1. 提 Issue 并判级：写清可检查的结果，带 needs-analysis（或走 triage 入口选 triage/needs-triage），在平台仓让 AI 执行
+     $triage #N。先看它给出的影响、风险、复杂度和路由卡。材料不足或冲突时停在 awaiting-triage，补清后再判。（第 1 步）
+  2. 核对版本与阶段：查 .aisoft/platform-usage.lock.json 的 bundle_version 和 .aisoft/platform-usage.md；change_control
+     从 .aisoft/project.json 读，没有该文件就查治理配置中的本仓条目。平台仓对应表格「维护平台仓」一行。（第 2 步）
+  3. 第一次确认（启动）：你本人
+     - 合同：每张 Issue 都有 Spec，列目标、范围、可测验收和 git_scope。complex 要完整 Spec + Plan。small 按现行 D5
+       用简版 Spec、免 Plan，默认不需要逐票代码审查。声明的文档不能省。涉及现场观测、部署、迁移或绑定审查方时，核对
+       verification。
+     - 方案审查：绑定了角色的 complex，先由另一提供方审方案，最多两轮，未决发现交你裁决。
+     - 预检：确认前 aisoft classify N 的文档预检须为 OK。
+     - 确认：回复「确认启动 #N」，写入 approved。AI 复核后才动手。只有 triage/ready-for-agent 不够。
+     - 差异提示：#470 的规划目标是先批准 Spec 和 Plan 才开发，而发布包 1.27.1 的 D5 仍允许 small 免
+       Plan，这处差异待处理。如果实际要求与采用的合同冲突，先暂停，交负责人裁决。（第 3 步及差异提示框）
+  4. 第二次确认（提交 PR）：你本人
+     - AI 在同一分支实现、测试、修复，完成本地验证和文档检查，读回 aisoft classify --verify N 为 projected。
+     - 代码审查：由未参与实现的另一提供方，在提交 PR 前只读审查实际候选提交并记录结论。安全类变更另加安全审查。
+     - AI 停在 AWAITING_PR_CONFIRMATION。你核对候选符合合同、适用审查已完成、未运行项已列明后，在明确绑定 Issue
+       和分支的对话中回复，例如「确认提交 #N、分支 change/N-short-description 的唯一最终 PR」。此后 AI 才能 push
+       并提唯一 PR。（第 2、4 步）
+  5. 检查与合并：由人审核合并
+     - PR 写 Closes #N。必需检查是 CI / verify (pull_request)，以治理配置和 .gitea/workflows/ci.yml 为准。合并后主线的
+       CI / verify (push) 不能替代它。技能和 Linux 专题里旧的 test 示例不适用于平台。
+     - 检查失败时，由原会话在合同内修复并重验，之后重新核对审查与 CI。
+     - 进入 READY_FOR_REVIEW 后由人决定合并。试用和验收反馈不授予合并或部署权限。（第 5 步）
+  6. 合并后还差什么：AI 核实实际合并提交和 Issue
+     关闭，看终态计划，按计划给出的固定编号执行，再做文档检查、清理与归档。这一步不需要再确认。平台仓
+     deployment_lifecycle: none，收尾到
+     completed。源码合并或完成标签不能证明安装、项目采用或部署，部署始终单独授权。（第 6 步）
+
+  资料不足之处：
+  - 「谁」只写到「你/人」和「另一提供方」，没有给出具体负责人或审查者名单。
+  - 治理配置、CI 工作流原文，以及安全审查的具体做法都没有提供。
+  - 「两次确认在什么时间」只能按流程节点（启动前、提 PR 前）回答，没有时限规定。
+
+  答毕
+~~~~
+
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
