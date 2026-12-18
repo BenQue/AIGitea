@@ -31,6 +31,7 @@ updated: 2026-12-18
 | T03 | PASS（本票本地范围） | 双轴通过，确认回复示例与 R3/R4 表述建议于 T04 同步。 |
 | T04 | PASS（本票本地范围） | 两轴通过。04 §2 所述平台脚本仍按 broker 执行，项目来源遵循随包合同。兼容技能旧确认措辞留范围外处理，T05 复查。 |
 | T05 | PASS（本票本地范围） | 两轴复审通过。用户实读待反馈。 本地检查见下，启动回执已存。Codex gpt-6.3-astra / high，Matt implement v1.3.1。 |
+| T06 | 待复核 | Codex gpt-6.3-astra / high，Matt implement v1.3.1。仅本地候选，未授权提交 PR。 |
 | PR CI | NOT RUN | 确认点 2 后才可检查 |
 
 ## 首答、对照与反例
@@ -1254,6 +1255,69 @@ B0 独立报告如下。报告里的“新版残留”是待核提示，此轮�
           "evidence": "映射验证记录 T05 本票本地部分，AC-17 远端 CI 未运行，另行记录"
         }
       ]
+    },
+    "T06": {
+      "start": {
+        "identity": {
+          "issue": 470,
+          "branch": "change/470-platform-doc-center",
+          "owner": "01a288c7-3b73-7a90-b318-d4aea5b0c284",
+          "worktree": "/private/tmp/issue-470-platform-doc-center",
+          "provider": "codex",
+          "plan_path": "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9"
+        },
+        "ticket": "T06",
+        "ticket_base": "2531a79f03b4f43c72faf3ea708e271d954c6da4",
+        "raw_plan_sha256": "70f4088e15680ee163caf198e5f67e53e627a786beb2211c3e0f00bc1ce528d9",
+        "scope": [
+          "README.md",
+          "usage/USER-GUIDE.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "04-Agent编排与定时任务.md",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/470-platform-doc-center/summary-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/spec-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/verification-platform-doc-center-261218.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/470/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7.md",
+        "scratch": ".superpowers/sdd/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+verification",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
     }
   }
 }
