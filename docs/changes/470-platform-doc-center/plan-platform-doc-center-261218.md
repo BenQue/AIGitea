@@ -39,7 +39,7 @@ updated: 2026-12-18
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 固定旧版及阅读基线 | - | pending |
+| T01 | 固定旧版及阅读基线 | - | in-progress |
 | T02 | 总纲与功能地图 | T01 | pending |
 | T03 | 第一张 Issue 使用路径 | T02 | pending |
 | T04 | 校正流程和编排说明 | T03 | pending |
@@ -143,7 +143,7 @@ updated: 2026-12-18
 ## 执行证据
 
 <!-- execution-evidence:start -->
-未启动。实际记录按任务引用映射 Verification。
+各票起始回执、核验及逐票审查详见映射 Verification。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
