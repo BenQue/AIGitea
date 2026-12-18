@@ -29,6 +29,7 @@ updated: 2026-12-18
 | T01 | PASS（本票本地范围） | AC-14 旧版八卷已封存，复核纠正计数证据缺口。新版和降幅待 T05。 |
 | T02 | PASS（本票本地范围） | 复审通过。兼容入口及 §8 的链接建议留 T04 同步复核。 |
 | T03 | PASS（本票本地范围） | 双轴通过，确认回复示例与 R3/R4 表述建议于 T04 同步。 |
+| T04 | 待复核 | 本地检查见下，启动回执已存。Codex gpt-6.3-astra / high，Matt implement v1.3.1。 |
 | PR CI | NOT RUN | 确认点 2 后才可检查 |
 
 ## 首答、对照与反例
@@ -1082,6 +1083,69 @@ B0 独立报告如下。报告里的“新版残留”是待核提示，此轮�
           "evidence": "映射验证记录 T03 本票边界内结果，跨票及远端部分单列"
         }
       ]
+    },
+    "T04": {
+      "start": {
+        "identity": {
+          "issue": 470,
+          "branch": "change/470-platform-doc-center",
+          "owner": "01a288c7-3b73-7a90-b318-d4aea5b0c284",
+          "worktree": "/private/tmp/issue-470-platform-doc-center",
+          "provider": "codex",
+          "plan_path": "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9"
+        },
+        "ticket": "T04",
+        "ticket_base": "a5fde9d047b2a1e0279408ff5b1cfe8535aea254",
+        "raw_plan_sha256": "67fe332f16c392733deba9f68c7b947fa5f60188ebe7c74da8ca2f585fda4943",
+        "scope": [
+          "README.md",
+          "usage/USER-GUIDE.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "04-Agent编排与定时任务.md",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/470-platform-doc-center/summary-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/spec-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/verification-platform-doc-center-261218.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/470/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7.md",
+        "scratch": ".superpowers/sdd/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+verification",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
     }
   }
 }
@@ -1216,6 +1280,10 @@ PASS（Spec 轴，T03）
   2. Verification:1166–1180 的 AC 表还没写 T03 的本地结论，至少 AC-16 可以先记部分结果。
   3. Verification:1158 有多余空格，「checked」可改成中文。
 ~~~~
+
+### T04 · 本地检查
+
+逐一查四正文“两个确认点”“恒为 2”“CI / test”“按风险另有”“approved”，结合相邻段复核。03 §2.2、§5–7 和 04 的现行合同、编排、已迁出引擎的现行执行去向按 C1 修正。03 §6.1 轮换仍是平台专属的两次确认，§1、§3、§4、§11 和来历不动。核对路由 P1/S1、授权、#444、终态以及治理配置与工作流的 PR/push 事件。同步 T02、T03 建议，兼容技能用途、§8 链接、确认话术和 R3/R4 已澄清，保留原角色表标题和锚点。逐票 git diff --check、check-project-leak、31 项架构与会话测试通过。逐一核实 03/04 受控标题、第三行及来历、交付形态标题和 README 日期版本限制。离线 Chromium Headless Shell 渲染两图，markdown-it 解析正文，文件与锚点无断链。共 125 条。
 
 ## Acceptance criteria 结果
 

@@ -177,7 +177,7 @@ sequenceDiagram
 | F-DEV-001 | Issue 分析与判级 | [路由表](skills/aisoft-platform/references/route-policy.md) |
 | F-DEV-002 | Spec 与 Plan | [03 §3 文档合同](03-Issue-Spec-Plan与单闸门开发流程.md#3-文档合同) |
 | F-DEV-003 | 开发执行 | [执行与恢复](skills/aisoft-platform/references/execution-adapter.md) |
-| F-DEV-004 | 审核与纠错 | [03 §7 交叉审核及 §8 升级](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy) |
+| F-DEV-004 | 审核与纠错 | [03 §7 交叉审核](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy)、[§8 升级](03-Issue-Spec-Plan与单闸门开发流程.md#8-升级给人的条件) |
 | F-DEV-005 | PR 与合并 | [03 §7 提交与合并](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy) |
 | F-DEV-006 | 交付收尾 | [03 §11 终态](03-Issue-Spec-Plan与单闸门开发流程.md#11-合批关闭与交付终态) |
 | F-OPS-001 | 基础设施与 Runner 及通知 | [01 基础设施](01-基础设施-VM-Gitea-Runner.md)、[05 通知](05-通知与多人协作.md) |
@@ -195,7 +195,7 @@ sequenceDiagram
 - [整改路线](docs/governance/remediation-roadmap.md)列已确定批次、进度与退出条件。[交叉审查索引](docs/governance/review-evidence-index.md)记录候选审查，[平台级 E2E 验收表](docs/governance/platform-e2e-acceptance.md)记录实际演练。查单项进展时对照该 Issue、映射的验证记录、PR 与合并提交。
 - [§8](#8-未实施清单)列未实施及待验证项。待确认提案以相应 Issue 和负责人决定为准。仓内没有统一待确认看板。个人管理视图不作为平台演进或交付证据。
 - [平台技能](skills/aisoft-platform/SKILL.md)查接入与授权，[Matt 适配](skills/aisoft-matt-workflow/SKILL.md)查编排，[会话流程](skills/issue-session-flow/SKILL.md)查确认和收尾，[运维技能](skills/gitea-platform-ops/SKILL.md)查诊断与回滚规划。无人值守执行引擎已迁出，重建条件见 [ADR 0002](docs/adr/0002-deterministic-development-flow.md)。
-- 旧流程兼容入口仅供追溯适配方式。可查[分析判级](skills/gitea-analyze-change/SKILL.md)、[整理合同](skills/gitea-spec-plan/SKILL.md)、[开发循环](skills/gitea-development-loop/SKILL.md)和[单票实现](skills/gitea-implement-change/SKILL.md)。当前执行入口按路由表选择。
+- 兼容入口用于标签投影、文档解析与发布、旧调用方。可查[分析判级](skills/gitea-analyze-change/SKILL.md)、[整理合同](skills/gitea-spec-plan/SKILL.md)、[开发循环](skills/gitea-development-loop/SKILL.md)和[单票实现](skills/gitea-implement-change/SKILL.md)。当前执行入口按路由表选择。
 
 ### 技能安装与漂移核对
 
