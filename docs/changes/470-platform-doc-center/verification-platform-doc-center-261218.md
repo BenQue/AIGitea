@@ -26,8 +26,8 @@ updated: 2026-12-18
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| T01 | 待复核 | 旧卷八份已齐，正文未动，新版留 T05。 |
-| T02–T06、回归和 PR CI | NOT RUN | 各自等待前置条件 |
+| T01 | PASS（本票本地范围） | AC-14 旧版八卷已封存，复核纠正计数证据缺口。新版和降幅待 T05。 |
+| PR CI | NOT RUN | 确认点 2 后才可检查 |
 
 ## 首答、对照与反例
 
@@ -838,7 +838,88 @@ B0 独立报告如下。报告里的“新版残留”是待核提示，此轮�
 ~~~~
 
 ```aisoft-execution
-{"change_base":"d8e9fd21179d1648e4381765385367d7b5bb4963","tickets":{}}
+{
+  "change_base": "d8e9fd21179d1648e4381765385367d7b5bb4963",
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 470,
+          "branch": "change/470-platform-doc-center",
+          "owner": "01a288c7-3b73-7a90-b318-d4aea5b0c284",
+          "worktree": "/private/tmp/issue-470-platform-doc-center",
+          "provider": "codex",
+          "plan_path": "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9"
+        },
+        "ticket": "T01",
+        "ticket_base": "d8e9fd21179d1648e4381765385367d7b5bb4963",
+        "raw_plan_sha256": "1839ffce094f4e1115d9af4817161dfe86a83e5ea27b46bce1b9d9488f94f664",
+        "scope": [
+          "README.md",
+          "usage/USER-GUIDE.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "04-Agent编排与定时任务.md",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/470-platform-doc-center/summary-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/spec-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/plan-platform-doc-center-261218.md",
+          "docs/changes/470-platform-doc-center/verification-platform-doc-center-261218.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/470/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7.md",
+        "scratch": ".superpowers/sdd/issue-470-aeace3cd5ae252ed-05e4480eaeab49e7",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+verification",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "d8e9fd21179d1648e4381765385367d7b5bb4963",
+      "head": "aae58b2173a664fd7c13702cad07d590784d5b6b",
+      "ac": {
+        "AC-14": "PASS"
+      },
+      "validation_sha256": "c09654e254ec08b01f997c6d885cd0f6e65192a483075115d21a3d1ce520d591",
+      "semantic_hash": "05e4480eaeab49e7991f76fdec477470596d38083ef2db30148068d67bfe34d9",
+      "checks": [
+        {
+          "command": "git show 固定原文、35 项清单及 A/B 逐卷重放、git diff --check、check-change-documents",
+          "result": "PASS",
+          "evidence": "映射验证记录 T01 本票边界内结果，跨票及远端部分单列"
+        }
+      ]
+    }
+  }
+}
 ```
 
 #### T01 首轮审查处置
@@ -862,6 +943,35 @@ dc472f339ff9bfd4e5a3816646a339fa4ae025175e0a8c637674ae727ecdf170
 独立算法结果与先前加总完全一致，四卷及合计无差异：字符 161,178，跳转 185。B 组计数核算成立。
 
   该结果由转发员代算，我未亲自运行。所附 SHA256 我无法独立核验。
+~~~~
+
+转发与代算均由实施会话 01a288c7-3b73-7a90-b318-d4aea5b0c284 完成。B0 算法保留在 Herdr t1f0 第三轮。为遵守本票不新增测试程序的范围，仅记录算法、入参、摘要与结果，不引入执行脚本。
+
+#### T01 逐票审查
+
+BASE d8e9fd21179d1648e4381765385367d7b5bb4963，HEAD aae58b2173a664fd7c13702cad07d590784d5b6b。review-candidate 机械检查 PASS，包 99acbd72abc3912fc4cc5911f8c4848b0db20a91a121e820ea7e0fda7590888e。Herdr Claude Code Opus 5.5 high 两条独立只读审查，依次为 Standards、Spec。
+
+t1f5
+
+~~~~text
+PASS
+
+  原阻断已消除：B0 自己写了计数算法，只用旧版原文和行号重算，结果与原数一致。Plan 中的 in-progress
+  是运行时认可的状态值（codex/runtime/aisoft_loop/ticket_execution.py:298），没有新增阻断。
+
+  建议：B0 的算法源码没有存档，只留了 SHA256，这个哈希没人能复核，建议把源码附进验证记录。
+~~~~
+
+t1f6
+
+~~~~text
+PASS
+
+  两项原阻断都已消除，也没有新阻断：
+  1. A 组已按卷补齐误判，包括都漏了"试用不授权"。我上轮说"确认后 --apply"出自 t1dw，记错了，实际出自 t1f1。
+  2. B0 用自己写的算法按原文行号复算，结果一致。
+
+  建议：这次复算由转发员代为运行，B0 无法自行核验，最好记下转发员身份。
 ~~~~
 
 ## Acceptance criteria 结果
