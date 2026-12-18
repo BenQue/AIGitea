@@ -2733,6 +2733,16 @@ PASS（B1 已修复，增量里没有新的阻断）
 
 B1 已关闭。统一卷号及反查说明，原始答卷保留原话。03 §1 的节引用有效，细分锚点建议本票不采纳。生产卷遗漏交 T06 整批独立判读。
 
+### T06 · 本地候选与整批核验
+
+本票从 2531a79f03b4f43c72faf3ea708e271d954c6da4 启动。第一轮本地回归对象 9620f71c42ca3935e5168eaf4c7747be81425325。实现范围自 d8e9fd21179d1648e4381765385367d7b5bb4963，整份 PR 候选自 e91d62e8487779bda7227268684541a821440f2d。主线与实施起点不同，前者含准备、方案审核及批准记录。
+
+- 用 git diff --check、git diff --name-status 逐路径对照 Spec git_scope。全批仅 9 个文件，4 份正文、映射的 4 份合同及验证文档、本批交叉审查索引。相对启动时的 summary 和 Spec 字节不变。逐份核验 T01–T05 归档起始回执、BASE/HEAD 祖先关系、原始 AC 集合、验证摘要和 Plan 语义摘要。未改运行时、技能、配置、检查或模板，未新增路线和 E2E 行。
+- 4 份正文与 T05 复审版 0880ee2a84c960d3d2331475e5a0519119e89de1 相同。用 markdown-it 解析 127 条本地引用，逐条检验目标和锚点。16 个功能 ID、名称各自唯一且有入口。Playwright Chromium Headless Shell 禁网渲染两图并检查 SVG。索引指向本票交叉审查节，未把拟提交的 PR 号、合并或项目采用当成已发生。
+- T05 纠错后同算法复算，正确性与降幅见 T05 同题结论。两份生产卷都漏述独立立票，作为单题限制提交独立方判断。未收到用户实读意见，待随候选补充。用户试读与平台合同授权分开。
+- codex/tools/aisoft check-change-documents 检查 215 份变更，gap=0。python3 -B codex/tests/check-project-leak.py 通过。codex/tools/aisoft classify --verify 470 经受控入口读回 projected、platform、complex，未改标签。
+- bash codex/tests/smoke.sh 返回 0，终行 Codex platform static smoke checks passed. 包括运行时 877 项、安装漂移夹具 46 项，本轮本地日志 SHA256 abe61f7b9ef4cf5e08c0f78fd01edd6b7d9461462595cebfcc7f494b5a1dbf8c。仅代表本地源码和夹具。最终记录提交仍须核验。远端 CI / verify (pull_request) 未运行，确认点 2 后按实际 PR head 读回。
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
@@ -2749,11 +2759,11 @@ B1 已关闭。统一卷号及反查说明，原始答卷保留原话。03 §1 �
 | AC-10 | PASS | H1 首答未达，经两次同题提示后取证补齐 |
 | AC-11 | PASS | H2 盲查旧手册，对照新版及历史例外 |
 | AC-12 | PASS | H3 识别出旧正则漏 2–7，H4 必测未跑不得报过 |
-| AC-13 | 部分 | T05 影响反查完成，T06 复核最终差异 |
+| AC-13 | PASS | T05 影响表和 T06 九文件范围、差异反查 |
 | AC-14 | PASS | A/B、C/D 原答、取材、成本和计数 |
-| AC-15 | 部分 | 两组降幅及遗留判读见 T05 同题结论，T06 复核 |
-| AC-16 | 部分 | 分册已同步，T05 复验通过，待 T06 整批检查 |
-| AC-17 | NOT RUN | 待验 |
+| AC-15 | 部分 | T05 统一复算无退化，生产卷遗漏交整批复核 |
+| AC-16 | PASS | T06 四正文、127 条引用、两图、标题与 smoke |
+| AC-17 | 部分 | 本地检查通过，待审查和确认点 2 后的远端 CI |
 
 ## 交叉审查
 
