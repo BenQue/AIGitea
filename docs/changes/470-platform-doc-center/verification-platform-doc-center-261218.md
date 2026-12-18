@@ -1,0 +1,60 @@
+---
+issue: 470
+gitea_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/470
+change_type: platform
+requested_complexity: auto
+assessed_complexity: complex
+effective_complexity: complex
+contract_effect: change
+risk_flags:
+  - cross-module
+confidence: high
+status: pending
+depends_on: []
+branch: change/470-platform-doc-center
+created: 2026-12-18
+updated: 2026-12-18
+---
+
+# 平1 · 验证与独立审查
+
+## 基线与范围
+
+合同准备时 origin/main 为 e91d62e8487779bda7227268684541a821440f2d。仅作合同锚点，T01 须另记实际试读基线。当前只允许合同核验和方案审查。未启动任何实施任务。
+
+## 执行结果
+
+| Command / check | Result | Evidence |
+|---|---|---|
+| T01–T06、试读、回归和 PR CI | NOT RUN | 等待合同启动 |
+
+## 首答、对照与反例
+
+待 T01、T05 依 Plan 在此记录四情境原始首答、依据、成本、差异、知识线索及复核。当前无试读结果。
+
+## Acceptance criteria 结果
+
+| AC | 结论 | 证据 |
+|---|---|---|
+| AC-1 | NOT RUN | 待验 |
+| AC-2 | NOT RUN | 待验 |
+| AC-3 | NOT RUN | 待验 |
+| AC-4 | NOT RUN | 待验 |
+| AC-5 | NOT RUN | 待验 |
+| AC-6 | NOT RUN | 待验 |
+| AC-7 | NOT RUN | 待验 |
+| AC-8 | NOT RUN | 待验 |
+| AC-9 | NOT RUN | 待验 |
+| AC-10 | NOT RUN | 待验 |
+| AC-11 | NOT RUN | 待验 |
+| AC-12 | NOT RUN | 待验 |
+| AC-13 | NOT RUN | 待验 |
+| AC-14 | NOT RUN | 待验 |
+| AC-15 | NOT RUN | 待验 |
+| AC-16 | NOT RUN | 待验 |
+| AC-17 | NOT RUN | 待验 |
+
+## 交叉审查
+
+| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
+|---|---|---|---|---|---|
