@@ -32,7 +32,7 @@ updated: 2026-12-19
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 统一交付、回报和恢复规则，发布包一致 | - | in-progress |
+| T01 | 统一交付、回报和恢复规则，发布包一致 | - | done |
 | T02 | 反证、历史回放、通信演练、候选验证和真实交接 | T01 | pending |
 
 ## T01：执行规范与回报规则
@@ -101,7 +101,7 @@ T01 完整执行 AC-3、AC-4 证据比对，T02 覆盖全部十四项并复用�
 ## 执行证据
 
 <!-- execution-evidence:start -->
-T01 已启动，原始开始回执、固定基线与分阶段核验见本票 Verification。T02 未启动。
+T01 已完成。治理提交 `1424d4c76846626726158741706512fa55491feb` 的 AC-3、AC-4、必测与独立双轴审查通过。原回执、证据边界和未验项见本票 Verification。T02 未启动。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
