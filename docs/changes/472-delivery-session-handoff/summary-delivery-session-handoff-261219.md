@@ -38,7 +38,7 @@ route:
   confirm: 2
 confidence: high
 override_reason: ''
-status: spec-review
+status: approved
 depends_on: []
 branch: change/472-delivery-session-handoff
 created: 2026-12-19
