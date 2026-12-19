@@ -1,6 +1,7 @@
 ---
 issue: 472
 gitea_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/472
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/473
 change_type: platform
 requested_complexity: auto
 assessed_complexity: complex
@@ -38,7 +39,7 @@ route:
   confirm: 2
 confidence: high
 override_reason: ''
-status: approved
+status: pr-open
 depends_on: []
 branch: change/472-delivery-session-handoff
 created: 2026-12-19
