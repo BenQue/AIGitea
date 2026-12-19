@@ -1,0 +1,357 @@
+"""Public, offline evidence queries against isolated Issue contracts."""
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+import subprocess
+from unittest.mock import patch
+
+from aisoft_loop.cli import main
+from tests.test_ticket_execution import GitFixture, PLAN
+
+
+MAPPING = """
+## 测试与验收映射
+
+| Acceptance criterion | Verification command or review |
+|---|---|
+| AC-1 | 检查列表 |
+| AC-2 | 校对总计 |
+"""
+TABLE = """
+## Acceptance criteria 结果
+
+| AC | 结论 | 证据 |
+|---|---|---|
+| AC-1 | PASS | 已核对 |
+| AC-2 | 部分 | 远端未运行 |
+"""
+
+
+class EvidenceTests(GitFixture):
+    def setUp(self):
+        super().setUp()
+        self.spec = self.directory / 'spec-ticket-adapter-261023.md'
+        self.append(self.spec, '\n## 验收条件\n- [ ] AC-1：列表完整\n- AC-2：总计正确\n')
+        self.plan.write_text(PLAN + MAPPING)
+        self.append(self.verification, TABLE)
+
+    @staticmethod
+    def append(path, value):
+        path.write_text(path.read_text() + value)
+
+    def query(self, *args, code=0, options=('--issue', '57', '--evidence')):
+        out = StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            try:
+                result = main(['check-change-documents', '--repo', str(self.repo), *options, *args])
+            except SystemExit as exc:
+                result = exc.code
+        self.assertEqual(result, code, out.getvalue())
+        return out.getvalue()
+
+    def test_explicit_selection_and_no_fallback(self):
+        other = self.directory.parent / '58-other-change'
+        other.mkdir()
+        (other / '00-summary.md').write_bytes(b'\xff')
+        for bad in (('--issue', '57'), ('--evidence',), ('--ac', 'AC-1'),
+                    ('--issue', '057', '--evidence'), ('--issue', '57', '--evi'),
+                    ('--issue', '58', '--evidence'), ('--issue', '59', '--evidence')):
+            with self.subTest(bad=bad):
+                self.assertNotIn('change-pr-url', self.query(options=bad, code=2))
+        for bad in (('--ac', ''), ('--ac', 'AC-01'), ('--ac', 'AC-9'), ('--issue', '57'), ('--evidence',),
+                    ('--ac', 'AC-1', '--ac', 'AC-2'), ('--porcelain',)):
+            self.query(*bad, code=2)
+        self.assertIn('工作区', self.query())
+
+    def test_task_union_and_methods(self):
+        self.assertIn('2项', self.query())
+        for ids in ('AC-1、AC-2', 'AC-1–AC-2', 'AC-1/AC-2'):
+            self.plan.write_text(PLAN.replace('**AC**: AC-1', '**AC**: AC-1、AC-2')
+                                 + MAPPING.split('| AC-1 |')[0] + f'| {ids} | 检查列表 |\n')
+            with self.subTest(ids=ids):
+                self.assertNotIn('BLOCK', self.query('--ac', 'AC-2'))
+                self.assertIn('T01', self.query('--ac', 'AC-2'))
+                self.assertIn('T02', self.query('--ac', 'AC-2'))
+        for plan, problem in (
+            (PLAN.replace('AC-2', 'AC-1') + MAPPING, '缺任务'),
+            (PLAN + MAPPING.replace('AC-2', 'AC-3'), '未知'),
+            (PLAN + MAPPING.replace('校对总计', ''), '空方法'),
+            (PLAN + MAPPING.split('| AC-2')[0], '缺方法'),
+        ):
+            self.plan.write_text(plan)
+            with self.subTest(problem=problem):
+                self.assertIn(problem, self.query(code=1))
+                self.assertNotIn('BLOCK', self.query('--ac', 'AC-1'))
+        self.plan.write_text(PLAN + MAPPING)
+        self.append(self.spec, '- AC-2：再次定义\n')
+        self.assertIn('重复', self.query('--ac', 'AC-2', code=1))
+        self.query('--ac', 'AC-1')
+
+    def test_results_are_local_and_unambiguous(self):
+        status = self.query('--ac', 'AC-2')
+        self.assertIn('PENDING', status)
+        self.assertIn('远端未运行', status)
+        self.assertNotIn('AC-1', status)
+        self.assertIn('S13', status)
+        self.assertIn('P', status)
+        for sample in (
+            TABLE.replace('Acceptance criteria 结果', '历史回放 #900'),
+            '\n'.join('> ' + row for row in TABLE.splitlines()),
+            '~~~\n' + TABLE + '\n~~~\n',
+            '<!--\n' + TABLE + '\n-->\n',
+            TABLE.replace('Acceptance criteria 结果', '示例'),
+            TABLE.replace('Acceptance criteria 结果', '自定结论'),
+            TABLE + TABLE, TABLE + '| AC-1 | PASS | 重复 |\n',
+        ):
+            self.verification.write_text(self.verification.read_text().split('# Verification')[0]
+                                         + '# Verification\n' + sample)
+            with self.subTest(sample=sample[:32]):
+                out = self.query('--ac', 'AC-1')
+                self.assertNotIn('PASS', out)
+                self.assertIn('REVIEW', out)
+        self.verification.write_text(self.verification.read_text().split('# Verification')[0]
+                                     + TABLE.replace('PASS', '有条件通过').replace('已核对', '仅本地'))
+        self.assertIn('有条件通过', self.query('--ac', 'AC-1'))
+        self.assertIn('仅本地', self.query('--ac', 'AC-1'))
+
+    def test_stage_table_uses_columns_not_positions(self):
+        self.append(self.verification, """
+### T02 分阶段验收
+| 真实通信 | 完整现场交付 | 当前结论 | 验收 | 合同测试与核对 |
+|---|---|---|---|---|
+| 通过 | — | 规则核对通过 | AC-1 | 有 |
+| — | 合并 NOT RUN | 部分 | AC-2 | 有 |
+""")
+        self.assertIn('歧义', self.query('--ac', 'AC-2'))
+        self.verification.write_text(self.verification.read_text().replace(TABLE, ''))
+        self.assertIn('规则核对通过', self.query('--ac', 'AC-1'))
+        self.assertIn('合并 NOT RUN', self.query('--ac', 'AC-2'))
+
+    def finish_first(self):
+        self.prepare()
+        self.commit()
+        self.plan.write_text(self.plan.read_text().replace('| - | pending |', '| - | done |'))
+        entry = self.completion()
+        self.install(entry)
+        return entry
+
+    def install(self, entry, table=TABLE):
+        self.evidence(entry)
+        self.append(self.verification, table)
+
+    def test_partial_cannot_be_cancelled_by_prose(self):
+        entry = self.finish_first()
+        table = TABLE.replace('| PASS | 已核对', '| 部分 | 仅本地通过')
+        self.install(entry, table)
+        out = self.query('--ac', 'AC-1', code=1)
+        self.assertIn('BLOCK', out)
+        self.assertIn('PASS', out)
+        self.assertIn('部分', out)
+        self.assertNotIn('BLOCK', self.query('--ac', 'AC-2'))
+        self.plan.write_text(self.plan.read_text().replace('done', 'in-progress'))
+        self.install({'start': entry['start']}, table)
+        self.assertIn('PENDING', self.query('--ac', 'AC-1'))
+        self.install(entry, table)
+        self.assertIn('BLOCK', self.query(code=1))
+
+    def test_shared_pending_and_missing_results(self):
+        self.plan.write_text(self.plan.read_text().replace('**AC**: AC-2', '**AC**: AC-1、AC-2'))
+        entry = self.finish_first()
+        self.install(entry, TABLE.replace('PASS', '部分'))
+        self.assertIn('PENDING', self.query('--ac', 'AC-1'))
+        self.install(entry, '')
+        self.assertIn('缺正式结论', self.query())
+        self.prepare('T02')
+        self.commit('second')
+        self.plan.write_text(self.plan.read_text().replace('pending', 'done'))
+        data = {'tickets': {'T01': entry, 'T02': self.completion('T02',
+                base=json.loads((self.repo / '.superpowers/aisoft/57/T02.json').read_text())['ticket_base'])}}
+        self.verification.write_text(self.verification.read_text().split('```')[0]
+                                     + '```aisoft-execution\n' + json.dumps(data) + '\n```\n')
+        self.assertIn('缺正式结论', self.query(code=1))
+        self.append(self.verification, TABLE.replace('PASS', '部分').replace('| 部分 | 远端未运行', '| PASS | 已核对'))
+        self.assertIn('REVIEW', self.query('--ac', 'AC-1'))
+
+    def test_done_checks_bind_exact_scope(self):
+        original = self.finish_first()
+        self.assertIn('REVIEW', self.query('--ac', 'AC-1'))
+        for key in ('missing', 'FAIL', 'NOT RUN', 'identity', 'scope', 'base', 'ac', 'tid'):
+            entry = json.loads(json.dumps(original))
+            if key == 'missing':
+                entry['checks'][0]['command'] = 'other'
+            elif key in ('FAIL', 'NOT RUN'):
+                entry['checks'][0]['result'] = key
+            elif key == 'identity':
+                entry['start']['identity']['issue'] = 99
+            elif key == 'scope':
+                entry['start']['scope'] = ['elsewhere']
+            elif key == 'base':
+                entry['base'] = entry['head']
+            elif key == 'ac':
+                entry['ac'] = {'AC-2': 'PASS'}
+            else:
+                entry['start']['ticket'] = 'T02'
+            self.install(entry)
+            with self.subTest(key=key):
+                self.assertIn('BLOCK', self.query('--ac', 'AC-1', code=1))
+                self.assertNotIn('BLOCK', self.query('--ac', 'AC-2'))
+        original['head'] = 'c' * 40
+        original['start']['identity']['worktree'] = '/private/old/checkout'
+        self.install(original)
+        self.assertIn('REVIEW', self.query())
+        self.assertNotIn('/private', self.query())
+
+    def test_observation_is_not_a_missing_command(self):
+        self.plan.write_text(self.plan.read_text().replace('`python3 -m unittest first`', '观察总数'))
+        entry = self.finish_first()
+        entry['checks'] = [{'command': '观察', 'result': 'PASS', 'evidence': '两项'}]
+        self.install(entry)
+        self.assertIn('观察', self.query('--ac', 'AC-1'))
+
+    def test_numbered_method_and_result_positions(self):
+        self.assertIn('列表完整', self.query('--ac', 'AC-1'))
+        self.assertIn('方法P40', self.query('--ac', 'AC-1'))
+        self.assertIn('V12', self.query('--ac', 'AC-1'))
+        self.assertIn('任务', self.query())
+        self.assertIn('方法', self.query())
+        self.verification.write_text(self.verification.read_text().replace(TABLE, ''))
+        out = self.query()
+        self.assertIn('AC-1', out)
+        self.assertIn('AC-2', out)
+        self.assertIn('2行', out)
+        self.assertIn('缺正式结论', out)
+
+    def test_sparse_conclusions_have_no_interpolated_locations(self):
+        self.verification.write_text(self.verification.read_text().replace(TABLE, TABLE.split('| AC-2')[0]))
+        self.assertIn('缺正式结论', self.query('--ac', 'AC-2'))
+        self.assertNotIn('缺正式结论', self.query('--ac', 'AC-1'))
+        self.assertNotIn('AC-2', self.query('--ac', 'AC-1'))
+
+    def omit(self, role, path):
+        self.summary.write_text(self.summary.read_text().replace(f'  - {role}\n', '')
+                                .replace(f'  {role}: {path.name}\n', ''))
+        path.unlink()
+
+    def test_legitimate_plan_exemptions(self):
+        self.plan.unlink()
+        self.query(code=2)
+        self.plan.write_text(PLAN)
+        self.omit('plan', self.plan)
+        self.query(code=2)
+        self.summary.write_text(self.summary.read_text().replace(': complex', ': small')
+                                .replace('feature', 'bugfix').replace('effect: add', 'effect: restore'))
+        self.assertIn('D5', self.query())
+        self.summary.write_text(self.summary.read_text().replace(': small', ': complex').replace('bugfix', 'feature')
+                                .replace('effect: restore', 'effect: add'))
+        project = self.repo / '.aisoft/project.json'
+        project.parent.mkdir()
+        project.write_text(json.dumps({'repository': 'admin/fixture', 'change_control': 'development'}))
+        self.assertIn('D3', self.query())
+        self.summary.write_text(self.summary.read_text().replace('approved', 'spec-drafting'))
+        self.query(code=2)
+
+    def test_summary_results_and_pr_backfill(self):
+        self.omit('verification', self.verification)
+        self.append(self.summary, TABLE)
+        self.assertRegex(self.query('--ac', 'AC-1'), r'M\d+ PASS')
+        self.summary.write_text(self.summary.read_text().replace('status: approved',
+                                'status: pr-open\npr_url: http://fixture.invalid/admin/fixture/pulls/75'))
+        out = self.query('--ac', 'AC-2')
+        self.assertIn('PENDING', out)
+        self.assertNotIn('pulls', out)
+        self.assertNotIn('现场通过', out)
+
+    def test_legacy_requires_git_evidence(self):
+        self.summary.write_text(self.summary.read_text().split('documents:')[0] + '---\n')
+        for i, path in enumerate([self.summary, self.spec, self.plan, self.verification]):
+            name = path.name.split('-')[0]
+            (self.directory / f'0{i}-{name}.md').write_text(path.read_text().replace('change/57-ticket-adapter', 'change/57'))
+            path.unlink()
+        self.directory.rename(self.directory.with_name('57'))
+        self.query(code=2)
+        self.run_git('add', 'docs')
+        self.commit()
+        self.assertIn('2项', self.query())
+        (self.directory.with_name('57') / '02-plan.md').unlink()
+        self.query(code=2)
+
+    def test_safety_and_output_minimization(self):
+        self.append(self.spec, '- AC-3：联系 person@example.invalid\n')
+        self.verification.write_text(self.verification.read_text().replace(
+            '部分 | 远端未运行', '有条件通过 | 地址 person@example.invalid /Users/user/secret'))
+        self.plan.write_text(self.plan.read_text().replace('python3 -m unittest first',
+                            'touch unsafe-file'))
+        with patch('socket.socket', side_effect=AssertionError('network')):
+            for query in ((), ('--ac', 'AC-2'), ('--ac', 'AC-3')):
+                out = self.query(*query, code=1 if 'AC-2' not in query else 0)
+                for secret in ('person', 'secret', 'unsafe-file', 'fixture-owner', '/Users/'):
+                    self.assertNotIn(secret, out)
+        self.assertFalse((self.repo / 'unsafe-file').exists())
+        bad = self.repo / 'outside'
+        self.spec.rename(bad)
+        self.spec.symlink_to(bad)
+        self.query(code=2)
+        self.spec.unlink()
+        self.spec.hardlink_to(bad)
+        self.query(code=2)
+        self.spec.unlink()
+        bad.rename(self.spec)
+        self.summary.write_text(self.summary.read_text().replace(self.spec.name, '../outside'))
+        self.query(code=2)
+
+    def test_summary_is_bounded_and_numbered(self):
+        self.append(self.spec, ''.join(f'- AC-{n}：附加条件\n' for n in range(3, 72)))
+        out = self.query(code=1)
+        self.assertLess(len(out), 1300)
+        self.assertIn('--ac AC-n', out)
+        self.assertLess(out.index('AC-3 '), out.index('AC-9 '))
+        self.assertIn('AC-71', self.query('--ac', 'AC-71', code=1))
+
+    def test_canonical_numeric_order_and_no_hidden_task_gap(self):
+        self.append(self.spec, ''.join(f'- AC-{n}：检查\n' for n in (10, 9, 3)))
+        out = self.query(code=1)
+        self.assertLess(out.index('AC-3 '), out.index('AC-9 '))
+        self.assertLess(out.index('AC-9 '), out.index('AC-10 '))
+        self.plan.write_text(PLAN.replace('AC-1', 'AC-1、AC-4') + MAPPING)
+        self.assertIn('未知任务引用', self.query(code=1))
+        self.assertNotIn('AC-4', self.query('--ac', 'AC-2'))
+
+    def test_clean_bytes_and_unrelated_checkout(self):
+        self.run_git('add', 'docs')
+        self.commit()
+        index = self.repo / '.git/index'
+        before = index.read_bytes()
+        out = self.query()
+        self.assertIn('本票=HEAD', out)
+        self.assertEqual(index.read_bytes(), before)
+        self.append(self.plan, '\n')
+        self.assertIn('工作区', self.query())
+        self.assertEqual(index.read_bytes(), before)
+        self.summary.write_text(self.summary.read_text().replace('issue: 57', 'issue: 58'))
+        self.query(code=2)
+
+    def test_ambiguous_directory_and_linked_ancestors(self):
+        other = self.directory.parent / '57-also-mine'
+        other.mkdir()
+        self.query(code=2)
+        other.rmdir()
+        docs = self.repo / 'docs'
+        docs.rename(self.repo / 'other')
+        docs.symlink_to(self.repo / 'other', target_is_directory=True)
+        self.query(code=2)
+
+    def test_no_numbering_and_unsupported_format(self):
+        self.spec.write_text(self.spec.read_text().replace('AC-1：', '').replace('AC-2：', ''))
+        self.assertIn('未覆盖', self.query())
+        self.query('--ac', 'AC-1', code=2)
+
+    def test_shell_and_python_query_agree(self):
+        command = ['bash', str(Path(__file__).resolve().parents[2] / 'tools/aisoft'),
+                   'check-change-documents', '--repo', str(self.repo), '--issue', '57', '--evidence']
+        for options, code in [((), 0), (('--ac', 'AC-1'), 0), (('--porcelain',), 2)]:
+            result = subprocess.run([*command, *options], capture_output=True, text=True)
+            self.assertEqual(result.returncode, code)
+            if not code:
+                self.assertEqual(result.stdout, self.query(*options))
+                self.assertEqual(result.stderr, '')

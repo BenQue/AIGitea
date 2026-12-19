@@ -141,6 +141,77 @@ updated: 2026-12-19
           "evidence": "A0 与 A 复算摘要一致。治理提交仅两份技能，按 Plan 第 4 项暂不出包。T01 代码-1 两轴通过，见逐票双轴与原件。"
         }
       ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 474,
+          "branch": "change/474-acceptance-evidence-check",
+          "owner": "01a28e55-2bea-7be1-a597-4aef106a124a",
+          "worktree": "/private/tmp/issue-474-acceptance-evidence-check",
+          "provider": "codex",
+          "plan_path": "docs/changes/474-acceptance-evidence-check/plan-acceptance-evidence-check-261219.md",
+          "semantic_hash": "b4c29bf74c7b566fb4c9a2be42f94d759db3765bb070638c1d2e4d7d0b032c38"
+        },
+        "ticket": "T02",
+        "ticket_base": "d85f350c56cb95269dc8b271d91aa8f1e9f80e46",
+        "raw_plan_sha256": "e2a8f1ebe0dc91d7033e6b7b40c736cf907d74a2c3c73096f83ed5a4dca08302",
+        "scope": [
+          "skills/aisoft-matt-workflow/SKILL.md",
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "codex/runtime/aisoft_loop/change_audit.py",
+          "codex/runtime/aisoft_loop/cli.py",
+          "codex/tools/aisoft",
+          "codex/runtime/tests/test_change_audit.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "usage/bundle.json",
+          "codex/runtime/aisoft_loop/contract.py",
+          "codex/runtime/aisoft_loop/ticket_execution.py",
+          "codex/runtime/aisoft_loop/acceptance_evidence.py",
+          "codex/runtime/tests/test_acceptance_evidence.py",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/474-acceptance-evidence-check/summary-acceptance-evidence-check-261219.md",
+          "docs/changes/474-acceptance-evidence-check/spec-acceptance-evidence-check-261219.md",
+          "docs/changes/474-acceptance-evidence-check/plan-acceptance-evidence-check-261219.md",
+          "docs/changes/474-acceptance-evidence-check/verification-acceptance-evidence-check-261219.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/474/issue-474-01e7758d97995655-b4c29bf74c7b566f.md",
+        "scratch": ".superpowers/sdd/issue-474-01e7758d97995655-b4c29bf74c7b566f",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "grill-me, to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
     }
   }
 }
@@ -151,7 +222,7 @@ updated: 2026-12-19
 | Command / check | Result | Evidence |
 |---|---|---|
 | T01 技能与样本 | PASS | 两项 AC、本票适用验证、固定基线复算及治理 HEAD 双轴审核均通过，见下文 |
-| T02 实施与反证 | NOT RUN | 依赖 T01 完成及调度核收 |
+| T02 实施与反证 | 进行中 | 已换写者，原始开始回执见上，后置义务按时点核实 |
 | 新诊断回放、A/B 比较、新包、整批代码审查及完整回归 | NOT RUN | 方案审核不证明实现 |
 | PR、CI、合并、重装、送达及归档 | NOT RUN | 按交付时点另核 |
 

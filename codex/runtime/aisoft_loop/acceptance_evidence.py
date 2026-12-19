@@ -1,0 +1,625 @@
+"""Single-change snapshot. No owner, live Issue, task cache or completion side effects."""
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+import hashlib
+import json
+from pathlib import Path
+import re
+import stat
+import subprocess
+from urllib.parse import urlsplit
+
+from aisoft_change_name import ChangeName
+from .change_audit import NUMBERED_DIRECTORY_RE
+from .contract import (ContractError, LEGACY_DOCUMENTS, NEW_DOCUMENT_RE,
+                       _classification_from_front_matter, parse_front_matter, resolve_summary)
+from .route_policy import declared_documents, document_obligations, repository_context
+from .ticket_execution import (_acceptance_ids, _pre_444_d3, digest, parse_plan,
+                               records, scope_matches, visible_lines)
+
+
+class InputError(ValueError):
+    """Safe, bounded diagnostics only. Never propagate raw parser messages."""
+
+
+def _regular(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise InputError("拒绝链接或非常规文件")
+
+
+def _version(repo, inputs):
+    # Compare only the bytes we actually read. No status/diff filters, index
+    # refresh, lazy object fetch, or scan of unrelated working files.
+    stamp = "快照@" + digest(b"".join(inputs.values()))[:10]
+    if not (repo / ".git").exists():
+        return stamp
+
+    def git(*args):
+        return subprocess.run(["git", "-c", "core.fsmonitor=false", *args],
+                              cwd=repo, env={"GIT_ALLOW_PROTOCOL": "", "GIT_OPTIONAL_LOCKS": "0",
+                                             "GIT_NO_LAZY_FETCH": "1"},
+                              capture_output=True, check=True).stdout.decode().strip()
+
+    try:
+        head = git("rev-parse", "--verify", "HEAD")
+        files = git("ls-tree", head, "--", *inputs)
+    except subprocess.CalledProcessError:
+        return stamp + " HEAD不可核"
+    blobs = {}
+    for line in files.splitlines():
+        meta, name = line.split("\t")
+        blobs[name] = meta.split()[-1]
+    for path, data in inputs.items():
+        blob = b"blob %d\0" % len(data) + data
+        if blobs.get(path) != hashlib.sha1(blob).hexdigest():
+            return f"{stamp} 工作区≠{head[:10]}"
+    return f"{stamp} 本票=HEAD:{head[:10]}"
+
+
+@dataclass
+class Snapshot:
+    path: str
+    version: str
+    summary: dict
+    names: dict
+    texts: dict
+    evidence: str
+    exempt: str
+
+
+def _snapshot(repo, number):
+    # Check links (including hard links) before the shared resolver opens
+    # any document. Only enumerate names of sibling Issues.
+    repo = repo.resolve()
+    root = repo / "docs/changes"
+    if root.parent.is_symlink() or root.is_symlink() or not root.is_dir():
+        raise InputError("docs/changes 不可读取")
+    matches = [p for p in root.iterdir()
+               if (m := NUMBERED_DIRECTORY_RE.match(p.name)) and int(m[1]) == number]
+    if len(matches) != 1 or matches[0].is_symlink() or not matches[0].is_dir():
+        raise InputError("docs/changes 单票目录缺失、链接或歧义")
+    directory = matches[0]
+    change = ChangeName.parse_directory(directory.name, issue_number=number)
+    for path in directory.iterdir():
+        if NEW_DOCUMENT_RE.fullmatch(path.name) or path.name in LEGACY_DOCUMENTS.values():
+            _regular(path)
+    project = repo / ".aisoft/project.json"
+    if project.parent.is_symlink() or project.is_symlink():
+        raise InputError(".aisoft 项目声明越界")
+    if project.exists():
+        _regular(project)
+    try:
+        summary_path, summary = resolve_summary(repo, number)
+    except ContractError as exc:
+        role = re.search(r"documents\.(summary|spec|plan|verification)\b", str(exc))
+        location = role[1] if role else "summary"
+        raise InputError(f"#{number} {location} 映射、文件或合同无效") from exc
+    names = declared_documents(summary, summary.get("documents") or LEGACY_DOCUMENTS)
+    if "spec" not in names:
+        raise InputError("缺少 spec")
+    inputs, texts = {}, {}
+    for role in LEGACY_DOCUMENTS:
+        if role not in names:
+            continue
+        path = directory / names[role]
+        _regular(path)
+        data = path.read_bytes()
+        inputs[path.relative_to(repo).as_posix()] = data
+        text = texts[role] = data.decode("utf-8").replace("\r\n", "\n")
+        info = parse_front_matter(text)
+        if (info.get("issue") != str(number) or info.get("branch") != change.branch
+                or info.get("gitea_url", summary.get("gitea_url")) != summary.get("gitea_url")
+                or (role == "summary" and (info != summary or path != summary_path))):
+            raise InputError(f"#{number} {role} 身份不符")
+    url = urlsplit(str(summary.get("gitea_url", "")))
+    if url.path and not url.path.rstrip("/").endswith(f"/issues/{number}"):
+        raise InputError("summary Issue 地址不符")
+    exempt = ""
+    if "plan" not in names:
+        if "effective_complexity" not in summary and not summary.get("route"):
+            exempt = "旧合同"
+        else:
+            phase, _ = repository_context(summary, repo)
+            obligations = document_obligations(_classification_from_front_matter(summary), change_control=phase)
+            if obligations["plan"] == "required" and not _pre_444_d3(summary, obligations):
+                raise InputError("缺少必需 plan")
+            exempt = obligations["row"]
+    relative = str(number) + ("/" if change.is_legacy else "-*/")
+    return Snapshot(relative, _version(repo, inputs), summary, names, texts,
+                    "V" if "verification" in names else "M", exempt)
+
+
+
+def _quote(text):
+    """Short excerpts only, from explicitly selected public fields. Fall back to location."""
+    if (len(text) > 48 or re.search(r"地址|账号|密钥|口令|密码|凭据|邮箱|电话|姓名|路径|日志|令牌|私有|住址|联系人|手机|个人", text)
+            or not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9_ 、，。；（）、()/]+", text)
+            or re.search(r"(?<! )/|/(?! )|\d{4}", text)):
+        return ""
+    words = re.findall(r"[A-Za-z_0-9]+", text)
+    if any(not re.fullmatch(r"(?:PR|CI|NOT|RUN|PASS|FAIL|head|required|verify|pull_request|[A-Z]?\d{1,3})", w)
+           for w in words):
+        return ""
+    return text
+
+
+def _outcome(status, evidence, detail):
+    # A short quote never substitutes for the rest of the source. Include
+    # only the final sentence for a partial result, where it describes the gap.
+    parts = [_quote(status)]
+    if status in ("部分", "部分通过"):
+        sentences = re.split("[。；]", evidence.rstrip("。；"))
+        parts.append(_quote(sentences[-1].strip()))
+    elif detail and status not in ("PASS", "通过"):
+        parts.append(_quote(evidence))
+    return " ".join(filter(None, parts))
+
+
+def _stage_header(cells):
+    layers = {"合同测试与核对", "受控反例或历史样本", "真实通信", "完整现场交付"}
+    return {"验收", "当前结论", "完整现场交付"} <= set(cells) and len(layers.intersection(cells)) >= 2
+
+
+def _result_table(sections):
+    matches = []
+    for s in sections:
+        if s.title.lower() in ("acceptance criteria 结果", "验收标准结果", "验收结果"):
+            matches.append(_table(s, lambda h: set(h) == {"AC", "结论", "证据"}))
+        elif re.fullmatch(r"T[0-9]+[ ·]*分阶段验收", s.title):
+            matches.append(_table(s, _stage_header))
+    if not matches:
+        return {}, False
+    if len(matches) != 1 or not matches[0]:
+        return {}, True
+    columns, rows = matches[0]
+    keys = ("AC", "结论", "证据") if "AC" in columns else ("验收", "当前结论", "完整现场交付")
+    results = {}
+    for n, cells in rows:
+        ac, status, evidence = (cells[columns.index(key)] for key in keys)
+        if ac in results or not re.fullmatch(r"AC-[1-9][0-9]{0,5}", ac):
+            return {}, True
+        results[ac] = (n, status, evidence)
+    return results, False
+
+def _receipt_index(text):
+    """Use the execution reader for semantics. Index only keys of that same JSON."""
+    data = records(text)
+    if not data:
+        return {}, {}
+    match = re.search(r"^```aisoft-execution\n(.*?)\n```\s*$", text, re.M | re.S)
+    raw = match[1]
+    first = text.count("\n", 0, match.start(1)) + 1
+    decoder = json.JSONDecoder()
+    positions = {}
+
+    def visit(pos, path):
+        # JSON is already validated. Descend only into objects whose keys
+        # are useful for locating tasks and AC verdicts, never logs or arrays.
+        pos += 1
+        while True:
+            pos = re.compile(r"[\s,]*").match(raw, pos).end()
+            if raw[pos] == "}":
+                return
+            key, end = decoder.raw_decode(raw, pos)
+            here = (*path, key)
+            if here in positions:
+                raise ContractError("duplicate receipt key")
+            positions[here] = first + raw.count("\n", 0, pos)
+            pos = re.compile(r"\s*:\s*").match(raw, end).end()
+            if raw[pos] == "{" and len(path) < 3:
+                visit(pos, here)
+            _, pos = decoder.raw_decode(raw, pos)
+
+    visit(len(raw) - len(raw.lstrip()), ())
+    return data, positions
+
+
+def _mapping(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _check_claim(snapshot, plan, data, tid, entry):
+    """Offline subset of completed(). A different checkout/HEAD proves nothing."""
+    task = plan["tickets"][tid]
+    start = _mapping(entry.get("start"))
+    identity = _mapping(start.get("identity"))
+    summary = snapshot.summary
+    expected = {"issue": int(summary["issue"]), "branch": summary["branch"],
+                "plan_path": f"docs/changes/{summary['branch'].split('/')[1]}/{snapshot.names['plan']}"}
+    if "route_provider" in summary:
+        expected["provider"] = summary["route_provider"]
+    if start.get("ticket") != tid or any(identity.get(k) != v for k, v in expected.items()):
+        return "回执身份冲突"
+    base, head = entry.get("base"), entry.get("head")
+    if not base or not head or base != start.get("ticket_base") or base == head:
+        return "回执范围冲突"
+    scope = parse_front_matter(snapshot.texts["spec"]).get("git_scope")
+    if isinstance(scope, list) and not scope_matches({"scope": scope, "evidence": data}, start):
+        return "回执范围冲突"
+    if identity.get("semantic_hash") != entry.get("semantic_hash"):
+        return "回执语义冲突"
+    checks = entry.get("checks")
+    if not isinstance(checks, list) or not checks:
+        return "缺验证记录"
+    for item in checks:
+        check = _mapping(item)
+        if (check.get("result") != "PASS" or not isinstance(check.get("command"), str)
+                or not check["command"].strip() or not check.get("evidence")):
+            return "验证缺失或失败"
+    if (entry.get("semantic_hash") != plan["semantic_hash"]
+            or entry.get("validation_sha256") != digest(task["validation"])):
+        return None  # applicability across revisions must be checked separately
+    if set(task["commands"]) - {c["command"] for c in checks}:
+        return "缺必测"
+    return ""
+
+
+def _number(ac):
+    return int(ac[3:])
+
+
+def _span(values):
+    """Lossless, ordered ranges of source lines or AC numbers."""
+    groups = []
+    for n in sorted(set(values)):
+        if groups and n == groups[-1][1] + 1:
+            groups[-1][1] = n
+        else:
+            groups.append([n, n])
+    return ",".join(str(a) if a == b else f"{a}-{b}" for a, b in groups)
+
+
+@dataclass
+class Section:
+    title: str
+    line: int
+    rows: list = field(default_factory=list)
+
+
+def _sections(text):
+    # Markdown headings and rows outside fences, blockquotes, HTML comments
+    # and indented code. Preserve source line numbers, including front matter.
+    lines = visible_lines(text)
+    end = next((i for i, line in enumerate(lines[1:], 1) if line.rstrip() == "---"), -1)
+    comment = False
+    section = Section("", 0)
+    for n, line in enumerate(lines, 1):
+        if n <= end + 1 or re.match(r"^(\s*>|    |\t)", line):
+            continue
+        if comment or "<!--" in line:
+            comment = "-->" not in line.split("<!--", 1)[-1]
+            continue
+        title = re.match(r"^(#{1,6})\s+(.+)", line)
+        if title:
+            section = Section(title[2].strip(), n)
+            if len(title[1]) in (2, 3):
+                yield section
+        elif line.strip():
+            section.rows.append((n, line.rstrip()))
+
+
+def _table(section, columns):
+    """Only interpret a single contiguous table with a real header and rule."""
+    rows = [(n, [cell.strip() for cell in re.split(r"(?<!\\)\|", line[1:-1])])
+            for n, line in section.rows if line.startswith("|") and line.endswith("|")]
+    if len(rows) < 2:
+        return None
+    header = rows[0][1]
+    if (len(set(header)) != len(header) or not columns(header)
+            or not all(re.fullmatch(r":?-{2,}:?", cell) for cell in rows[1][1])
+            or any(n != rows[0][0] + i or len(cells) != len(header)
+                   for i, (n, cells) in enumerate(rows))):
+        return None
+    return header, rows[2:]
+
+
+def _task_lines(sections, tid):
+    graph = next(s for s in sections if s.title == "Ticket graph")
+    task = next(s for s in sections if re.match(tid + r"(?=[:：\s]|$)", s.title))
+    row = next(n for n, line in graph.rows if re.match(r"\|\s*" + tid + r"\s*\|", line))
+    ac = next(n for n, line in task.rows if re.match(r"^- \*\*AC\*\*[:：]", line))
+    check = next(n for n, line in task.rows if re.match(r"^- \*\*(验证|validation)\*\*[:：]", line))
+    return row, ac, check
+
+
+class Report:
+    def __init__(self, snapshot, selected):
+        self.source = snapshot
+        self.selected = selected
+        self.lines = [f"{snapshot.path} {snapshot.version}"]
+        self.problems = []
+        self.spec = {}
+        self.tasks = {}
+        self.locations = {}
+        self.methods = defaultdict(list)
+        self.plan = {}
+        self.results = {}
+        self.complete = False
+        self.blocked = False
+
+    def applies(self, ac):
+        return not self.selected or ac == self.selected
+
+    def note(self, severity, reason, ac=None):
+        if ac is not None and not self.applies(ac):
+            return
+        self.blocked |= severity == "BLOCK"
+        self.problems.append((ac, severity, reason))
+
+    def requirements(self):
+        sections = [s for s in list(_sections(self.source.texts["spec"]))
+                    if s.title.lower() in ("acceptance criteria", "验收标准", "验收条件")]
+        if len(sections) != 1:
+            self.note("REVIEW", "S验收区缺失或歧义")
+            return False
+        unknown = []
+        for line, raw in sections[0].rows:
+            bullet = re.match(r"^\s*[-*]\s+(?:\[[ xX]\]\s*)?(.+)", raw)
+            if not bullet:
+                continue
+            m = re.fullmatch(r"(AC-[1-9][0-9]{0,5})(?:\s*[:：.、-]\s*|\s+)(.+)", bullet[1])
+            if not m:
+                unknown.append(line)
+                continue
+            if m[1] in self.spec:
+                self.note("BLOCK", f"S{self.spec[m[1]][0]},{line}重复定义", m[1])
+            else:
+                self.spec[m[1]] = (line, m[2])
+        if unknown or not self.spec:
+            self.note("REVIEW", f"S{_span(unknown) or sections[0].line}未覆盖无编号或未知格式")
+        return bool(self.spec) and not unknown
+
+    def coverage(self, known):
+        if self.source.exempt:
+            self.note("REVIEW", self.source.exempt + "免Plan，按S核对")
+            return
+        raw = self.source.texts["plan"]
+        sections = list(_sections(raw))
+        try:
+            self.plan = parse_plan(raw)
+            self.tasks = self.plan["tickets"]
+            self.locations = {tid: _task_lines(sections, tid) for tid in self.tasks}
+        except (ContractError, StopIteration):
+            self.tasks = {}
+            self.note("REVIEW", "P任务格式未覆盖")
+        if self.tasks:
+            self.complete = all(t["status"] == "done" for t in self.tasks.values())
+            assigned = set()
+            for tid, task in self.tasks.items():
+                assigned.update(task["ac"])
+                if known:
+                    for ac in set(task["ac"]) - self.spec.keys():
+                        self.note("BLOCK", f"P{self.locations[tid][1]}未知任务引用", ac)
+            for ac in self.spec.keys() - assigned:
+                self.note("BLOCK", f"S{self.spec[ac][0]}缺任务", ac)
+
+        maps = [s for s in sections if s.title == "测试与验收映射"]
+        table = _table(maps[0], lambda h: len(h) == 2 and h[0] in
+                       {"Acceptance criterion", "AC", "验收", "验收标准", "验收条件"}) if len(maps) == 1 else None
+        if not table:
+            self.note("REVIEW", "P方法表缺失或歧义")
+            return
+        uncertain = False
+        for n, (ids, method) in table[1]:
+            try:
+                refs = _acceptance_ids(ids)
+            except ContractError:
+                uncertain = True
+                self.note("REVIEW", f"P{n}映射格式未覆盖")
+                continue
+            for ac in refs:
+                if known and ac not in self.spec:
+                    self.note("BLOCK", f"P{n}未知映射", ac)
+                if not method or method in ("-", "—", "待填写"):
+                    self.note("BLOCK", f"P{n}空方法", ac)
+                self.methods[ac].append((n, method))
+        if not uncertain:
+            for ac in self.spec.keys() - self.methods.keys():
+                self.note("BLOCK", f"S{self.spec[ac][0]}缺方法", ac)
+
+    def owners(self, ac):
+        return [tid for tid, task in self.tasks.items() if ac in task["ac"]]
+
+    def task_line(self, tid):
+        row, ac_line, _ = self.locations[tid]
+        return f"P{row} {tid} {self.tasks[tid]['status']} P{ac_line}"
+
+    def summary(self):
+        count = len(self.spec)
+        assigned = {ac for t in self.tasks.values() for ac in t["ac"]}
+        if not self.results and self.tasks and self.spec:
+            ids = sorted(self.spec, key=_number)
+            refs = _span(_number(ac) for ac in ids)
+            if refs == f"1-{count}":
+                refs = f"{ids[0]}…{ids[-1]}"
+            self.lines.append(f"{count}项 S{_span(n for n, _ in self.spec.values())} {refs}")
+            for tid, task in list(self.tasks.items())[:12]:
+                self.lines.append(f"{self.task_line(tid)} AC-{_span(map(_number, task['ac']))}")
+            if len(self.tasks) > 12:
+                self.lines.append(f"另{len(self.tasks) - 12}票，用 --ac AC-n 查询")
+            rows = {n for items in self.methods.values() for n, _ in items}
+            coverage = "全" if self.methods.keys() == self.spec.keys() and not self.blocked else "待核"
+            self.lines.append(f"方法{len(rows)}行P{_span(rows)}{coverage}")
+        elif (count and not self.blocked and all(row[1] for row in self.results.values())
+              and self.spec.keys() == assigned == self.methods.keys() == self.results.keys()):
+            self.lines.append(f"{count}项 任务方法结论齐")
+        else:
+            self.lines.append(f"{count}项 任务{len(assigned)} 方法{len(self.methods)} 结论{len(self.results)}")
+
+    def dense_results(self):
+        # In a dense, consecutive table the line and ID both advance by one.
+        # Keep every original verdict in order; never compress a sparse table.
+        if (self.selected or self.blocked or self.results.keys() != self.spec.keys()
+                or not 1 <= len(self.results) <= 16):
+            return False
+        if list(self.results) != [f"AC-{n + 1}" for n in range(len(self.results))]:
+            return False
+        first = next(iter(self.results.values()))[0]
+        if any(row[0] != first + i for i, row in enumerate(self.results.values())):
+            return False
+        quotes, pending = [], set()
+        restricted = 0
+        for ac, (_, status, evidence) in self.results.items():
+            if not _quote(status) or status in ("NOT RUN", "FAIL", "未通过", "失败", "未运行"):
+                return False
+            if status in ("部分", "部分通过"):
+                if len(self.owners(ac)) != 1 or not _quote(evidence):
+                    return False
+                tid = self.owners(ac)[0]
+                if self.tasks[tid]["status"] != "in-progress" or set(_mapping(self.entries.get(tid))) != {"start"}:
+                    return False
+                pending.add(tid)
+                restricted += 1
+            elif status not in ("通过", "PASS"):
+                restricted += 1
+            quotes.append(_outcome(status, evidence, False))
+        if restricted * 2 < len(self.results) or not pending:
+            return False
+        for tid in sorted(pending):
+            self.lines.append(f"{self.task_line(tid)} {self.receipt_location(tid)}仅start")
+        last = first + len(quotes) - 1
+        self.lines.append(f"{self.source.evidence}{first}-{last} 按AC\n" + "\n".join(quotes))
+        self.note("PENDING", "部分")
+        self.note("REVIEW", "限定结论")
+        return True
+
+    def receipts(self):
+        self.entries, self.positions = {}, {}
+        if not self.tasks:
+            return
+        raw = self.source.texts.get("verification", self.source.texts["summary"])
+        try:
+            data, self.positions = _receipt_index(raw)
+        except ContractError:
+            self.note("REVIEW", self.source.evidence + "回执歧义")
+            return
+        self.entries = data.get("tickets", {})
+        if self.entries.keys() - self.tasks.keys():
+            self.note("BLOCK", self.source.evidence + "回执任务未知")
+        unmarked = []
+        review = False
+        for tid, task in self.tasks.items():
+            if self.selected and tid not in self.owners(self.selected):
+                continue
+            if not task["commands"]:
+                unmarked.append(self.locations[tid][2])
+            entry = _mapping(self.entries.get(tid))
+            anchor = self.receipt_location(tid)
+            if entry:
+                review = True
+            if task["status"] != "done":
+                if entry.keys() & {"base", "head", "ac", "checks"}:
+                    self.note("BLOCK", f"{self.task_line(tid)} {anchor}提前完成")
+                elif tid in self.entries and (not _mapping(entry.get("start")) or task["status"] != "in-progress"):
+                    self.note("REVIEW", f"{tid} {anchor}开始回执待核")
+                continue
+            problem = _check_claim(self.source, self.plan, data, tid, entry)
+            if problem:
+                self.note("BLOCK", f"{tid} {anchor}{problem}")
+            elif problem is None:
+                self.note("REVIEW", f"{tid} {anchor}适用版本未定")
+            else:
+                acs = _mapping(entry.get("ac"))
+                if acs.keys() - set(task["ac"]):
+                    self.note("BLOCK", f"{tid} {anchor}回执错项")
+                for ac in task["ac"]:
+                    if acs.get(ac) != "PASS":
+                        self.note("BLOCK", f"{tid} {self.receipt_location(tid, ac)}缺通过回执", ac)
+        warnings = []
+        if review:
+            warnings.append("回执版本")
+        if unmarked:
+            where = "全票" if not self.selected and len(unmarked) == len(self.tasks) else "P" + _span(unmarked)
+            warnings.append(where + "观察或无标记")
+        if warnings:
+            self.note("REVIEW", " ".join(warnings))
+
+    def receipt_location(self, tid, ac=None):
+        key = ("tickets", tid)
+        line = self.positions.get(key, "")
+        result = self.positions.get((*key, "ac", ac))
+        return f"{self.source.evidence}{line}" + (f"/{result}" if result else "")
+
+    def conclusions(self):
+        source = self.source
+        label = source.evidence
+        raw = source.texts.get("verification", source.texts["summary"])
+        self.results, ambiguous = _result_table(list(_sections(raw)))
+        if ambiguous:
+            self.note("REVIEW", label + "结果区歧义")
+            return
+        missing = [ac for ac in self.spec if self.applies(ac)
+                   and (ac not in self.results or not self.results[ac][1])]
+        if missing:
+            ids = _span(_number(a) for a in missing)
+            self.note("BLOCK" if self.complete else "REVIEW",
+                      f"{label}1-{len(raw.splitlines())}缺正式结论{ids}，候选前补")
+        if not missing and self.dense_results():
+            return
+        for ac, (line, status, evidence) in self.results.items():
+            if not self.applies(ac):
+                continue
+            owners = self.owners(ac)
+            pending = any(self.tasks[t]["status"] != "done" for t in owners)
+            prefix = f"{label}{line}"
+            quote = _outcome(status, evidence, self.selected is not None)
+            message = f"{prefix} {quote}".rstrip()
+            if ac not in self.spec:
+                self.note("REVIEW", f"{prefix}未知结果", ac)
+            elif status in ("部分", "部分通过", "NOT RUN", "FAIL", "未运行", "失败", "未通过"):
+                severity = "PENDING" if pending else "REVIEW"
+                if len(owners) == 1:
+                    tid = owners[0]
+                    entry = _mapping(self.entries.get(tid))
+                    if not pending and _mapping(entry.get("ac")).get(ac) == "PASS":
+                        severity = "BLOCK"
+                        message += f" ↔ {self.receipt_location(tid, ac)} PASS"
+                    elif set(entry) == {"start"}:
+                        message += f" {self.receipt_location(tid)}仅start"
+                    if not self.selected:
+                        message += " " + self.task_line(tid)
+                self.note(severity, message, ac)
+            elif status not in ("通过", "PASS"):
+                if status:
+                    self.note("REVIEW", message, ac)
+            elif self.selected:
+                self.lines.append(message)
+
+    def render(self):
+        if self.selected:
+            ac = self.selected
+            line, requirement = self.spec[ac]
+            # Prefer a self-contained obligation when the whole field is long.
+            clauses = re.split("[，。；]", requirement)
+            obligation = next((c for c in clauses if re.search(r"必须|应当|\brequired\b", c)), requirement)
+            self.lines.insert(1, f"{ac} S{line} {_quote(obligation)}".rstrip())
+            self.lines.extend(self.task_line(tid) for tid in self.owners(ac))
+            if self.methods[ac]:
+                self.lines.append("方法P" + _span(n for n, _ in self.methods[ac]))
+        else:
+            self.summary()
+        problems = sorted(self.problems, key=lambda x: _number(x[0]) if x[0] else 0)
+        previous = None
+        for ac, severity, message in problems[:16]:
+            self.lines.append(" ".join(filter(None, (severity if previous != severity else "",
+                                                      ac if not self.selected else "", message))))
+            previous = severity
+        if len(problems) > 16:
+            self.lines.append(f"另{len(problems) - 16}条，用 --ac AC-n 查询")
+        return "\n".join(self.lines), self.blocked
+
+
+def diagnose(repo: Path, issue: str, ac: str | None) -> tuple[str, bool]:
+    if not re.fullmatch(r"[1-9][0-9]*", issue):
+        raise InputError("需要规范正整数 Issue")
+    report = Report(_snapshot(repo, int(issue)), ac)
+    known = report.requirements()
+    if ac is not None and ac not in report.spec:
+        raise InputError("AC 编号无效或不存在")
+    report.coverage(known)
+    report.receipts()
+    report.conclusions()
+    return report.render()
