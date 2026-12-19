@@ -1,10 +1,10 @@
 # 软件开发与自动化部署运维平台 · 总纲
 
-> 一句话：**Issue 定义工作，AI 会话把明确合同做到最终 PR；人确认提交，人合并；部署始终独立授权。** 平台没有无人值守的执行引擎（[ADR 0002](docs/adr/0002-deterministic-development-flow.md)）。
+AISoft 把项目接入、Issue 判级、开发、审核、CI 和交付收尾串成一条可核验的流程。AI 在获批范围内实现和验证，人决定启动并审核合并唯一 PR。部署独立授权。
 
-本文件是全貌与导航；细节在各主题分册，每册开头一段「现行合同」、文末一张「来历」表。原始设计文档在 [archive/](archive/)，仅作历史参考。平台边界见 [ADR 0001](docs/adr/0001-platform-boundary.md)，整改进度见 [整改路线](docs/governance/remediation-roadmap.md)。
+**[提交第一张 Issue](usage/USER-GUIDE.md#第一张-issue-怎么走)** · [准备工具与接入项目](usage/USER-GUIDE.md) · [按功能找规则](#52-功能地图) · [查进度与验收](#53-路线进度与证据)
 
----
+先看项目采用的版本和交付阶段。平台维护及生产项目在启动、提交 PR 前各确认一次。明确声明 `development` 的未投产项目只确认启动。阶段未声明或读取失败按生产处理。具体合同、审查、检查和合并后动作见上面的第一张 Issue。
 
 ## 1. 状态怎么读
 
@@ -97,37 +97,35 @@ sequenceDiagram
     actor U as 你(人)
     participant G as Gitea
     participant A as AI 会话（Claude / Codex）
-    participant M as 人 + Mac 会话
     participant R as act_runner(自动)
 
-    U->>G: 提 Issue + needs-analysis
-    A->>A: 判断 type 与 contract_effect，执行强制风险规则，查路由表得路由卡
-    alt 信息不足、冲突或风险边界不明
-        A->>G: 写 summary → awaiting-triage（不写 complexity 标签）
-        break 合同未明确，本次不开始实现
-            U->>G: 澄清 Issue 合同 → 重新分析
-        end
-    else effective_complexity=small
-        A->>G: 写 summary + type/* + complexity/small；合同完整则 approved
-    else effective_complexity=complex
-        A->>G: 写 summary + type/* + complexity/complex + spec-drafting
-        U->>M: 用 to-spec/to-tickets 收敛映射的 spec-* + plan-*
-        M->>G: 文档提交到同一 change/N-short-description；合同完整则 approved
+    U->>G: 建 Issue 时写验收条件，带 needs-analysis 或 triage/needs-triage
+    A->>A: 核对版本与阶段，判定合同影响、强制风险与路由
+    break 信息不足或冲突
+        A->>G: 写 summary，进入 awaiting-triage，不投影复杂度，交人澄清
     end
-    A->>A: 按 Txx 实现 → 本地原子 commit → 测试与 smoke
-    A->>A: 平台仓 complex 交叉审查 → AWAITING_PR_CONFIRMATION
-    U->>A: 【提交确认】绑定 Issue/branch
-    A->>G: broker 推 change/N-short-description → 最终 PR(Closes #N) → pr-open
-    R->>G: PR CI 必须绿；失败由同一会话修复
-    U->>G: 人审核并合并最终 PR
-    G->>U: 📬 邮件通知(Mailpit)；issue 被 Closes 自动关闭
-    alt 变更需要部署
-        R->>R: 构建→制品→测试部署→健康检查；生产仅运行已验收脚本
-        R->>G: 生命周期改为 deployed
-    else 变更明确无需部署
-        M->>G: 生命周期改为 completed
+    alt small
+        A->>A: summary 和简版 Spec
+    else complex
+        A->>A: summary、spec-drafting、按路由写 Spec 和 Plan，完成适用的方案审查
     end
+    A->>U: 文档预检通过，提交合同
+    U->>A: 确认点 1，批准启动（approved）
+    A->>A: 按合同实现、本地提交与验证，完成适用审查，核实 projected
+    opt 平台维护或生产阶段
+        U->>A: AWAITING_PR_CONFIRMATION，确认点 2 绑定 Issue 和分支
+    end
+    A->>G: 受控推送并开唯一最终 PR，Closes #N，进入 pr-open
+    R->>G: 最终 PR head 必需检查全绿，失败由原会话修复后重验
+    U->>G: 人审核并合并
+    G->>U: Closes 自动关票，通知见 Mailpit
+    G->>A: 核对关闭与实际合并提交
+    A->>A: 按生命周期核对终态与清理，部署另行授权
 ```
+
+[03](03-Issue-Spec-Plan与单闸门开发流程.md) §1–7 说明标签投影、同分支合同、逐票验证及平台 complex 跨提供方审查，§11 说明 `completed` 和 `deployed` 的分工。部署另查 [02](02-CI与自动部署流水线.md) 和项目脚本。
+
+平台 PR 的必需检查是 `CI / verify (pull_request)`，见[治理配置](codex/config/gitea-governance.json)与[工作流](.gitea/workflows/ci.yml)。`CI / verify (push)` 检查合并后的主线。技能与 Linux 专题中的旧 test 示例不适用于平台。项目查自己的保护规则和工作流，缺现场读回时标待核。
 
 路由卡查 [路由表](skills/aisoft-platform/references/route-policy.md) 得出，它也给出各工具的默认技能入口。执行引擎今后只在 Mac 上按 ADR 0002 D3 分阶段重建，产出止于 PR 候选（[迁出说明](archive/automation-engine-exit-261020.md)）。PR merge 不能推导测试/生产部署授权或 `deployed` 终态。
 
@@ -137,9 +135,13 @@ sequenceDiagram
 
 ## 5. 文档导航
 
+### 5.1 按任务查分册
+
+第一次提交请从[手册的操作步骤](usage/USER-GUIDE.md#第一张-issue-怎么走)进入。分册开头说明现行合同，文末列来历。平台使用合同随项目版本生效，平台源码更新不会自动升级项目。
+
 | 分册 | 内容 | 读者场景 |
 |------|------|----------|
-| [新用户使用手册](usage/USER-GUIDE.md) | 三种 AI 工具各要准备什么、两个确认点怎么回、第一张 Issue 怎么走；详细步骤由 AI 按技能内的上手指南带着走 | 第一次用平台开发项目 |
+| [新用户使用手册](usage/USER-GUIDE.md) | 三种 AI 工具各要准备什么、按阶段怎么确认、第一张 Issue 怎么走；详细步骤由 AI 按技能内的上手指南带着走 | 第一次用平台开发项目 |
 | [01-基础设施-VM-Gitea-Runner](01-基础设施-VM-Gitea-Runner.md) | VM/Gitea/runner/Verdaccio/Mailpit 搭建与账号体系、端口总表 | 重建环境、内网平移 |
 | [02-CI与自动部署流水线](02-CI与自动部署流水线.md) | Linux 交付形态参考；环境级部署原则以 onboarding-runbook §4 为准 | 改流水线、排部署问题 |
 | [03-Issue/Spec/Plan 与单闸门流程](03-Issue-Spec-Plan与单闸门开发流程.md) | small/complex 双路径、路由卡、文档绑定、标签语义、最终 PR、终态 | 日常使用平台 |
@@ -162,6 +164,38 @@ sequenceDiagram
 | [PAT model helper](codex/tools/gitea-pat-helper/README.md) | 固定 Gitea/Go 源码与构建 provenance、隔离测试、exact token model binding | PAT 轮换的撤销后台 |
 | [独立公司平台 bootstrap](platform-bootstrap/README.md) | 不依赖应用 release/matrix 的确定性 handoff、脱敏采用与动作请求/回读协议 | source/local 工具，现场执行见 §8 |
 | [历史资料索引](archive/README.md) | 已被当前合同替代的方案、实施计划与 v2 一页 PDF | 追溯历史，不作为当前操作入口 |
+
+### 5.2 功能地图
+
+先按功能定位知识入口，再在相关目录按规则名查实现和测试。改名沿用 ID，拆分或合并记录前后关系，退役编号不复用。
+
+| ID | 功能 | 主要知识入口 |
+|---|---|---|
+| F-PRJ-001 | 项目接入与初始化 | [上手指南](skills/aisoft-platform/references/getting-started.md) |
+| F-PRJ-002 | 项目升级与对齐 | [对齐检查](skills/aisoft-platform/references/project-align.md) |
+| F-PRJ-003 | 项目规划与阶段管理 | [滚动规划](skills/aisoft-platform/references/greenfield-planning.md) |
+| F-DEV-001 | Issue 分析与判级 | [路由表](skills/aisoft-platform/references/route-policy.md) |
+| F-DEV-002 | Spec 与 Plan | [03 §3 文档合同](03-Issue-Spec-Plan与单闸门开发流程.md#3-文档合同) |
+| F-DEV-003 | 开发执行 | [执行与恢复](skills/aisoft-platform/references/execution-adapter.md) |
+| F-DEV-004 | 审核与纠错 | [03 §7 交叉审核](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy)、[§8 升级](03-Issue-Spec-Plan与单闸门开发流程.md#8-升级给人的条件) |
+| F-DEV-005 | PR 与合并 | [03 §7 提交与合并](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy) |
+| F-DEV-006 | 交付收尾 | [03 §11 终态](03-Issue-Spec-Plan与单闸门开发流程.md#11-合批关闭与交付终态) |
+| F-OPS-001 | 基础设施与 Runner 及通知 | [01 基础设施](01-基础设施-VM-Gitea-Runner.md)、[05 通知](05-通知与多人协作.md) |
+| F-OPS-002 | CI 与制品 | [02 流水线](02-CI与自动部署流水线.md) |
+| F-OPS-003 | 身份与受控访问 | [06 §1.0–1.3 受控访问](06-运维手册与踩坑集.md#10-host-access-broker-正常路径) |
+| F-OPS-004 | 部署与回滚 | [§4 CI 与部署](skills/aisoft-platform/references/onboarding-runbook.md#4-ci-与部署)、[§9 安全回滚](skills/aisoft-platform/references/onboarding-runbook.md#9-安全回滚) |
+| F-OPS-005 | 技能安装与漂移 | [06 六个 installer 的只读漂移核对合同](06-运维手册与踩坑集.md#六个-installer-的只读漂移核对合同踩坑-2030) |
+| F-GOV-001 | 平台治理与验收 | [平台级 E2E 验收](docs/governance/platform-e2e-acceptance.md) |
+| F-GOV-002 | 架构与边界 | [ADR 0001](docs/adr/0001-platform-boundary.md) |
+
+例如核对某类需求的文档义务，先查判级、文档义务和执行入口，再用 `document_obligations`、`ticket_execution` 在 `codex/runtime/aisoft_loop/` 与 `codex/runtime/tests/` 对照规则、执行和测试。回到[手册](usage/USER-GUIDE.md)检查用户看到的步骤。需要了解旧约定时，再循分册来历和对应变更记录追溯。
+
+### 5.3 路线、进度与证据
+
+- [整改路线](docs/governance/remediation-roadmap.md)列已确定批次、进度与退出条件。[交叉审查索引](docs/governance/review-evidence-index.md)记录候选审查，[平台级 E2E 验收表](docs/governance/platform-e2e-acceptance.md)记录实际演练。查单项进展时对照该 Issue、映射的验证记录、PR 与合并提交。
+- [§8](#8-未实施清单)列未实施及待验证项。待确认提案以相应 Issue 和负责人决定为准。仓内没有统一待确认看板。个人管理视图不作为平台演进或交付证据。
+- [平台技能](skills/aisoft-platform/SKILL.md)查接入与授权，[Matt 适配](skills/aisoft-matt-workflow/SKILL.md)查编排，[会话流程](skills/issue-session-flow/SKILL.md)查确认和收尾，[运维技能](skills/gitea-platform-ops/SKILL.md)查诊断与回滚规划。无人值守执行引擎已迁出，重建条件见 [ADR 0002](docs/adr/0002-deterministic-development-flow.md)。
+- 兼容入口用于标签投影、文档解析与发布、旧调用方。可查[分析判级](skills/gitea-analyze-change/SKILL.md)、[整理合同](skills/gitea-spec-plan/SKILL.md)、[开发循环](skills/gitea-development-loop/SKILL.md)和[单票实现](skills/gitea-implement-change/SKILL.md)。当前执行入口按路由表选择。
 
 ### 技能安装与漂移核对
 
@@ -243,7 +277,7 @@ fresh-session typed canary；不得把静态 file metadata 或单层 `PASS` 写�
 
 - **Issue 合同**：Issue、有效评论、summary、spec，以及路由要求的 plan 共同定义的执行边界
 - **Development Loop**：确认点 1 之后会话在合同内反复实现、验证、自修复和处理 CI 反馈，直到完成或升级给人；没有无人值守的版本
-- **`approved`**：合同已明确、允许开始实现；不授权合并或部署
+- **`approved`**：获准按合同实现。开发阶段另含本票 exact 分支推送与唯一 PR 授权，须先完成本地验证、判级读回与适用审查。合并和部署另行处理
 - **`change/N-short-description`**：Issue N 从分析到最终 PR 共用的单一 readable 分支；`short-description` 是锁定的 2–4 段 lowercase ASCII kebab-case slug
 - **`docs/changes/N-short-description/`**：与分支使用相同 `N + slug` 的文档目录；`change/N` 与 `docs/changes/N/` 仅在远端/历史证据存在时作为 legacy 维护入口
 - **Host profile**：无 Secret 的主机身份与 capability 合同；live 文件固定为 root-owned `/etc/aisoft/host-profile.json`

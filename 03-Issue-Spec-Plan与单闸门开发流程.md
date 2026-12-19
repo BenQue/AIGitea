@@ -169,7 +169,7 @@ routine 的 manifest 字段与凭据种类已删除，合同拒绝仍声明它�
 按显式 provider 展开具体技能，得到路由卡，写进 summary front matter 的 `route:` 块和顶层 `route_provider`
 及判级评论，在确认点 1 候选中显示为「路由」行
 （[ADR 0002](docs/adr/0002-deterministic-development-flow.md) D1）。路由卡决定 process、模型档位 tier 与推理强度 effort、
-必用技能、method、verify、review，`confirm` 恒为 2。复杂度仍由本节上面的规则判定，路由表只做映射；路由表
+必用技能、method、verify、review 和确认次数 `confirm`。平台仓及生产项目为 2。只有明确声明 `change_control: development` 的开发阶段按 C1 取 1，未声明或读取失败按生产处理。复杂度仍由本节上面的规则判定，路由表只做映射；路由表
 是唯一来源，取值、细化规则、必用与禁用都以它为准，本节不复述。
 
 人可以在确认点 1 覆盖任何一格，覆盖写进 `override_reason`；覆盖不能把强制 complex 降成 small。合同只写档位，
@@ -353,46 +353,19 @@ Matt triage 另有两个正交维度：category 使用 `triage/bug` 或 `triage/
 
 ## 5. 小变更路径
 
-```text
-Issue + needs-analysis
-  → analyzer identifies type and contract_effect
-  → forced-risk and explicit-label checks
-  → complexity/small + 简版 spec（含 git_scope）+ 文档预检 OK + approved
-  → 会话实现与验证
-  → AWAITING_PR_CONFIRMATION
-  → 人确认提交唯一最终 PR
-  → final PR + CI repair
-  → READY_FOR_REVIEW → 人工合并
-  → 部署另行授权
-```
+Issue 按 §1 选入口标签后进入判级。先查 type、contract_effect、强制风险及显式标签。符合 small 条件才投影 `complexity/small`。
+按 D5 写 summary 和简版 Spec（含 `git_scope`），免 Plan。文档预检 OK 后，由人确认合同与启动，复核 `approved` 后实现和验证。
+提交、检查与人工合并按 §7，部署另行授权。
 
 ## 6. 复杂变更路径
 
-```text
-Issue + needs-analysis
-  → analyzer identifies type and contract_effect
-  → forced-risk and explicit-label checks
-  → complexity/complex + spec-drafting
-  → 人与 AI 完成映射的 spec，plan 按路由表「文档义务」，文档预检 OK
-  → spec-review（标签可选；绑定角色的 complex 必做方案审查，最多两轮，见 §7）
-  → approved（合同完整）
-  → 会话按 Txx 实现与验证
-  → AWAITING_PR_CONFIRMATION
-  → 人确认提交唯一最终 PR
-  → final PR + CI → READY_FOR_REVIEW
-  → 人工合并
-  → 部署另行授权
-```
+同样先判级。复杂需求投影 `complexity/complex`，进入 `spec-drafting`。无论规模，只要信息不足或有冲突，先停在 `awaiting-triage`，不投影复杂度。
 
-统一路由合同：
-
-```text
-Issue + needs-analysis
-  → analyzer identifies type and contract_effect
-  → forced-risk and explicit-label checks
-  → complexity/small + approved, or complexity/complex + spec-drafting
-  → unresolved input: awaiting-triage with no complexity label
-```
+1. 人与 AI 完成映射的 summary、Spec 和 Plan。生产 D4 用完整版 Spec。开发阶段普通 D3 用简版，高风险 D2 用完整版，二者都要 Plan。
+   只有 #444 前已批准且 `required_docs` 未声明 Plan 的 D3 旧合同才可按 Spec 合成 `T01`。已声明 Plan 的不能回退。
+2. 文档预检须为 OK。可用 `spec-review` 标签标示待审。绑定角色的 complex 在确认点 1 前必做方案审查，最多两轮，见 §7。
+3. 人确认合同和启动后，复核 `approved`，按 Txx 实现与验证。按 §7 完成适用审查与提交，PR CI 失败在合同内修复重验。
+   人工合并后按 §11 收尾。部署另行授权。
 
 ### 6.1 服务账号 PAT 轮换
 
@@ -413,18 +386,24 @@ agent 与 manager PAT。缺授权、身份/版本/marker/路径不符或未知 s
 
 ## 7. 最终 PR、提交确认与 merge policy
 
-PR 必须：
+两条路径都要完成本地验证、文档检查及适用审查，按本 Issue 编号执行 `aisoft classify --verify N` 读回 `projected`。提交前看 `confirm`。
+
+- 平台仓和生产项目在 `AWAITING_PR_CONFIRMATION` 等人确认 Issue 和分支。确认点 2 后才可推送并开唯一最终 PR。
+- 明确处于开发阶段的项目按 §1 的 C1 执行。确认点 1 的 `approved` 已授权本 Issue 确切分支的推送与唯一 PR。满足上述条件后直接提交，无需第二次确认。默认阶段审查，已绑定的逐票审查不能省。
+
+最终 PR 要满足下列条件。
 
 - body 恰有一行 `Closes #N`，不能额外关闭其他 Issue。
 - head 精确为 `change/N-short-description`，并链接 `docs/changes/N-short-description/` 中同 slug 的 summary 与要求文档。
 - 说明验收标准与测试证据。
 - 说明迁移、部署和回滚影响（若适用）。
-- 通过受保护 `main` 要求的 `CI / test (pull_request)`。
+- 最终 head 通过受保护分支要求的检查。平台仓由[治理配置](codex/config/gitea-governance.json)的 `status_check_contexts` 和[工作流](.gitea/workflows/ci.yml)核定为 `CI / verify (pull_request)`。主线 `CI / verify (push)` 是合并后检查。技能与 Linux 专题中的旧 test 示例不适用。
+- 项目仓查自身分支保护和工作流。只有配置而没有现场读回时，标明依据及待核项。
 
 PR 合并是唯一交付硬闸门，只由人合并；会话、协调者和 CI 都不得合并 PR。
 
 提交前 handoff 固定包含 Issue、branch、真实验证、判级读回和未执行项（route 卡 `confirm: 1` 时写进 PR 通知，不等确认，见 §1「开发阶段」）。确认允许合同内 CI 修复，
-required CI 全绿后停在 `READY_FOR_REVIEW`；不授权部署。确认绑定 Issue/branch，不绑定当时 SHA。
+required CI 全绿后停在 `READY_FOR_REVIEW`。试用反馈、提交确认或合并均不授权部署。确认绑定 Issue/branch，不绑定当时 SHA。
 
 ### 交叉审核（平台仓 complex，ADR 0001 D6）
 
