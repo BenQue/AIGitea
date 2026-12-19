@@ -36,8 +36,8 @@ route:
   confirm: 2
 confidence: high
 override_reason: ''
-status: approved
-pr_url:
+status: pr-open
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/471
 depends_on: []
 branch: change/470-platform-doc-center
 created: 2026-12-18
