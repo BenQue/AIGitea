@@ -268,6 +268,7 @@ graph   P  rg -n '^\| T[0-9]+ \|.*\| (done|pending|in-progress) \|$|^- \*\*AC\*\
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
 | 代码-1 | Codex gpt-6.3-astra max | Claude Opus 5.5 high | e1a993377b50f8c2ab212c7e126712f5b74c5f2f | PASS | Standards 和 Spec 均无阻断。逐轴建议和处置见下。 |
+| 代码-2 | Codex gpt-6.3-astra max | Claude Opus 5.5 high | 9e005120243b82df92620d3660c7c80d36fe2184 | PASS | Standards 与 Spec 分别核实完成记录，均无阻断。增量复审建议与处置见下。 |
 
 #### 代码-1 证据
 
@@ -278,6 +279,32 @@ graph   P  rg -n '^\| T[0-9]+ \|.*\| (done|pending|in-progress) \|$|^- \*\*AC\*\
 **Standards** 的四条非阻断建议均保留。纯观察完成仍须提交非空 checks，每条含 command、result 和 evidence，见 ticket_execution.py 557–561 行。多票共享按适配文档 51–57、89–92 行逐项验证，不得以部分冒充 PASS。Matt 交接核对沿用同一证据规则。graph 只识别三种状态，仅适用于上述固定样本。两处重复提示和前瞻入口符合 Spec 且保留回退，未判违规。
 
 **Spec** 的三条非阻断建议中，两份成员摘要已补。按 Spec 正式结果规则，Q4 的 H03 V100–102 是 T01 对 AC-3、AC-4 的回执，不能代替本票正式结论。此说明仅供评分复核，不扩大五题检索或改变 A。复用仍须满足分支、owner 和身份不变，按适配文档 143–151 行核实。现有规则已覆盖，多处互引和措辞统一留作建议，本轮未再改技能。
+
+#### 代码-2 证据与意见归属
+
+- 同一 BASE 至 `9e005120243b82df92620d3660c7c80d36fe2184` 共三笔。相对代码-1 只增加 T01 完成记录和 Plan 的一处状态。涉及 Plan，按新 HEAD 复验、复审。T01 的完成回执仍指受审治理 HEAD。原 owner 的 `prepare-ticket 474 T01 --provider codex --resume` 返回 `done-evidence-verified`，原始 start 未变，Plan 语义不变。T02 pending，无 T02 回执。
+- 重跑三条必测，差异检查退出 0、217 份文档和 PR URL 检查 gap=0、36 项 OK。技能 front matter、项目泄漏、观察及反证通过。旧帮助仍只列 --porcelain。A0、A 两组摘要重现，97 个包成员仍只差两项。原方案结论与基线未变。
+- `review-candidate` 机械项 PASS，包摘要 `f23b3d6b08185ce3848efecdf033bb44bcbd125f258397e64014caa1c5080cb8`，三点差异摘要 `195072edd997c92c489f647783aaf6d5c4aaf21d1613d376facfe8f7a2bcc091`。两轴沿用各自原任务，材料见 `fixed/R2`。独立原件均已读回，`validate_reviews` 再次重建候选并校验通过。
+- **Standards** PASS，`Standards-R2.md` SHA256 `d82550bca74f17a10167f99001373a093450f7842a4446b317ec32cfb217748c`。范围、顺序、完成回执、验证与本轴原记录无阻断，回执与核对表重复列结果符合证据要求。按三项建议补记本轮、附件摘要和处置。首轮前三条关于纯观察 checks、共享 AC 互引及交接措辞的建议作为非阻断遗留保留。现有守卫和分工仍适用，T02 不改治理文件。
+- **Spec** PASS，`Spec-R2.md` SHA256 `7c2aa7ecc326e05f0ac17b6bd8c9360bba7f3a5a25b609e124dcee481c1a2664`。核实 AC-1、AC-2、完成记录、基线、包差异与原文回退。依三条建议补记本轮并澄清上段归属。Spec 首轮原判是适配文档 144–151 行仅部分覆盖身份条件，该段针对审查复用。上文「现有规则已覆盖」是实施方结合 Plan 29 行与适配文档 89、144–151 行对本票身份核实的判断，不能扩作通用证据复用已明列身份。建议以后补明身份条件，作为非阻断遗留。互引和统一措辞来自 Standards。
+- 两轴均静态核对了补充的范围正则，未互审对方报告。命令、摘要、Git 对象、停止交接、broker 与执行附件为实施方证据。H03 V100–102 由实施方回查，未在 Spec 本轮摘录内。未测 Claude 实际加载、新诊断、B、完整回归及发布。
+
+以下为附件文件本身的 SHA256，区别于上文的 stdout 拼接摘要。执行方已从 `474-T01/originals` 读回。取件位置随交接报告传递，下一写者尚未核收。
+
+| 附件 | SHA256 |
+|---|---|
+| `checks1.log` | `9bdb4b4efaa1ea2eb166c99698cdc022a5ae1916ad42f9f8156bb0cdc62adff7` |
+| `ob1.log` | `909d8fa710b78a957d7d007adf5f8f33d279e7f6324a5fb0e276830305a2b097` |
+| `ob2.log` | `e87a3dcfedbda4a5d951c79e328359580ee75bc88a418aaa04bcb8a524c1e6ca` |
+| `replay1.log` | `988fc30253481cd60715565110dcd96ceb1f4fa963cd6cb15d11b8dddf657a22` |
+| `A0.json` | `5332d1cb7adad17faec9045808c4a52008cc10c2cb35f287afc14e1470bf1b09` |
+| `A.json` | `952ac4e7c34a2d93d9b3756a46401074f38635818122e002f5af7378628825da` |
+| `checks2.log` | `5ffe62437c30e4acf8fa2d0426145ad690b846077dd591626b858136e09c817b` |
+| `observe-2.log` | `e87a3dcfedbda4a5d951c79e328359580ee75bc88a418aaa04bcb8a524c1e6ca` |
+| `replay2.log` | `a8e92512c16873225b4c65c2fb44716837491fdb9e2c3ee98ca7d4111831a25a` |
+| `done-2.json` | `4e970e58183c1a5fbaa7301a92c8e6c6e40312bd2522d34d6dea1161fbf0f181` |
+| `review-candidate-2.json` | `bea78a37f506c06630a14fbe059329cebba0a7607c6767f0c29a1649912fe4e8` |
+| `validate-R2.log` | `c5692e15c5415d5a8eec16a5eeed44ed4bbf8e746415854fe956a8f738dde4e3` |
 
 ## 确认点 1 前的合同核对
 
