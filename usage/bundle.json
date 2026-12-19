@@ -20115,7 +20115,7 @@
     {
       "version": "1.30.0",
       "released": "2026-12-19",
-      "bundle_digest": "sha256:32202b9b4c1974c205522d82806db3a85d6c26c75e967c3d69b9fe863c02965f",
+      "bundle_digest": "sha256:2121a7a8871a29fe19f4c012d9906648ca81bba006e301ccd6ebb5552363a703",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -20295,7 +20295,7 @@
           "mode": "exact",
           "target": ".aisoft/bin/aisoft",
           "check": "tool-provenance",
-          "sha256": "a6c4de1505c0c3362cce1b25ae1b18bd7e4830ca9d678e563cd7e1b255af67fa"
+          "sha256": "473896a9c87a3c0937ed13a8852a8ecf15ee509c7e48cd957df03e877f17bd5d"
         },
         {
           "source": "codex/tools/aisoft-access",
@@ -20379,7 +20379,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_loop/acceptance_evidence.py",
           "check": "tool-provenance",
-          "sha256": "33dbcb054d1b75db71f124b6b9f908fed249c21e7581aab42ca20401e8d0b08f"
+          "sha256": "b9e84fb93c00f87c077837f67cbe7bf49ea3b3b449541c27b6ecd32abe0f562c"
         },
         {
           "source": "codex/runtime/aisoft_loop/analysis.py",
@@ -20765,7 +20765,7 @@
           "sha256": "6001c042af2ac739b830cba797733620dca88d03f8c5defcf8800ade8a158e16"
         }
       ],
-      "notes": "会话工具可显式核对单票或单个 AC 的验收证据，保留原全仓检查与任务守卫。",
+      "notes": "补充必测标识、原文复核与旧工具回退规则。会话工具可显式核对单票或单个 AC 的验收证据，保留原全仓检查与任务守卫。",
       "compatibility": "minor"
     }
   ]

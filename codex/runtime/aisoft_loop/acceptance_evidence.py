@@ -46,7 +46,7 @@ def _version(repo, inputs):
     try:
         head = git("rev-parse", "--verify", "HEAD")
         files = git("ls-tree", head, "--", *inputs)
-    except subprocess.CalledProcessError:
+    except (subprocess.CalledProcessError, OSError):
         return stamp + " HEAD不可核"
     blobs = {}
     for line in files.splitlines():
@@ -145,14 +145,29 @@ def _quote(text):
     return text
 
 
+PASSED = {"PASS", "通过"}
+PARTIAL = {"部分", "部分通过"}
+INCOMPLETE = PARTIAL | {"NOT RUN", "FAIL", "未运行", "失败", "未通过"}
+
+
+def _verdict(status):
+    # Strip presentation, not qualifiers such as 有条件通过 or 部分条件满足.
+    value = re.sub(r"^\*\*(.+)\*\*$", r"\1", status).strip()
+    lead = re.split("[，,；。]", value, maxsplit=1)[0].strip()
+    return lead if lead in INCOMPLETE else value
+
+
 def _outcome(status, evidence, detail):
     # A short quote never substitutes for the rest of the source. Include
     # only the final sentence for a partial result, where it describes the gap.
-    parts = [_quote(status)]
-    if status in ("部分", "部分通过"):
+    value = _verdict(status)
+    parts = [_quote(status) or _quote(value)]
+    if value in PARTIAL:
         sentences = re.split("[。；]", evidence.rstrip("。；"))
-        parts.append(_quote(sentences[-1].strip()))
-    elif detail and status not in ("PASS", "通过"):
+        last = _quote(sentences[-1].strip())
+        if last:
+            parts.append(("…" if len(sentences) > 1 else "") + last)
+    elif detail and value not in PASSED:
         parts.append(_quote(evidence))
     return " ".join(filter(None, parts))
 
@@ -182,6 +197,19 @@ def _result_table(sections):
             return {}, True
         results[ac] = (n, status, evidence)
     return results, False
+
+
+def _custom_results(sections):
+    # A plausible but noncanonical result table is unknown, not proof of
+    # missing evidence. Do not consume its cells as current conclusions.
+    for section in sections:
+        if not section.title:
+            continue
+        for _, line in section.rows:
+            cells = {c.strip() for c in line.split("|")}
+            if {"AC", "结论", "证据"} <= cells or _stage_header(cells):
+                return True
+    return False
 
 
 def _excluded_headers(sections):
@@ -239,6 +267,8 @@ def _check_claim(snapshot, plan, data, tid, entry):
     """Offline subset of completed(). A different checkout/HEAD proves nothing."""
     task = plan["tickets"][tid]
     start = _mapping(entry.get("start"))
+    if not start:
+        return "缺回执"
     identity = _mapping(start.get("identity"))
     summary = snapshot.summary
     expected = {"issue": int(summary["issue"]), "branch": summary["branch"],
@@ -299,6 +329,18 @@ class Section:
     rows: list = field(default_factory=list)
 
 
+def _strip_comments(line, inside):
+    """Preserve visible text on either side, including after a multiline comment."""
+    pieces = []
+    while line:
+        before, sep, line = line.partition("-->" if inside else "<!--")
+        if not inside:
+            pieces.append(before)
+        if sep:
+            inside = not inside
+    return "".join(pieces), inside
+
+
 def _markup(text):
     # Markdown headings and rows outside fences, blockquotes, HTML comments
     # and indented code. Preserve source line numbers, including front matter.
@@ -311,10 +353,10 @@ def _markup(text):
     typed = ["\n"] * len(lines)
     excluded = 0
     for n, line in enumerate(lines, 1):
-        if n <= end + 1 or re.match(r"^(\s*>|    |\t)", line):
+        if n <= end + 1 or (not comment and re.match(r"^(\s*>|    |\t)", line)):
             continue
-        if comment or "<!--" in line:
-            comment = "-->" not in line.split("<!--", 1)[-1]
+        line, comment = _strip_comments(line, comment)
+        if comment and not line.strip():
             continue
         title = re.match(r"^(#{1,6})\s+(.+)", line)
         if title:
@@ -322,8 +364,8 @@ def _markup(text):
             if excluded and depth <= excluded:
                 excluded = 0
             section = Section(title[2].strip(), n)
-            if not excluded and re.match(r"(?:T\d+\s+)?(?:示例|反例|历史|审核原文|审查原文|Example\b)",
-                                         section.title, re.I):
+            if not excluded and re.search(r"示例|(?:^|[ ·])反例|历史|审核原文|审查原文|\bExamples?\b",
+                                          section.title, re.I):
                 excluded = depth
                 excluded_line = n
             if not excluded and depth in (2, 3):
@@ -335,7 +377,7 @@ def _markup(text):
                 if excluded:
                     section.line = excluded_line
                 sections.append(section)
-        elif not excluded and n in fences and raw[n - 1].rstrip() == "```aisoft-execution":
+        elif not excluded and not comment and n in fences and raw[n - 1].rstrip() == "```aisoft-execution":
             typed[n - 1:fences[n]] = raw[n - 1:fences[n]]
         elif line.strip():
             section.rows.append((n, line.rstrip()))
@@ -376,8 +418,12 @@ class Report:
         self.tasks = {}
         self.locations = {}
         self.methods = defaultdict(list)
+        self.method_rows = []
         self.plan = {}
         self.results = {}
+        self.entries = {}
+        self.positions = {}
+        self.dense = False
         self.complete = False
         self.blocked = False
 
@@ -445,6 +491,7 @@ class Report:
             return
         uncertain = False
         for n, (ids, method) in table[1]:
+            self.method_rows.append((n, ids, method))
             try:
                 refs = _acceptance_ids(ids)
             except ContractError:
@@ -464,14 +511,33 @@ class Report:
     def owners(self, ac):
         return [tid for tid, task in self.tasks.items() if ac in task["ac"]]
 
-    def task_line(self, tid):
+    def task_line(self, tid, ac=None):
         row, ac_line, _ = self.locations[tid]
-        return f"P{row} {tid} {self.tasks[tid]['status']} P{ac_line}"
+        return f"P{row} {tid} {self.tasks[tid]['status']} P{ac_line}" + (f" {ac}" if ac else "")
+
+    def method_groups(self):
+        # One line per original cell, preserving numeric suffixes and grouping
+        # exactly. Only expose plain, nonempty lists, never notes or methods.
+        rows = self.method_rows
+        if not 1 <= len(rows) <= 16:
+            return False
+        ids_only = re.compile(r"AC-[1-9]\d{0,5}(?:\s*[、，,；;/]\s*AC-[1-9]\d{0,5})*")
+        if any(n != rows[0][0] + i or not ids_only.fullmatch(ids)
+               or not method or method in ("-", "—", "待填写") for i, (n, ids, method) in enumerate(rows)):
+            return False
+        cells = [ids.replace("AC-", "") for _, ids, _ in rows]
+        if sum(map(len, cells)) > 160:
+            return False
+        self.lines.append(f"P{_span(n for n, _, _ in rows)} 非空方法{len(rows)}行 AC-后缀")
+        self.lines.extend(cells)
+        return True
 
     def summary(self):
         count = len(self.spec)
         assigned = {ac for t in self.tasks.values() for ac in t["ac"]}
-        if not self.results and self.tasks and self.spec:
+        if self.dense:
+            self.lines.append(f"{count}项")
+        elif not self.results and self.tasks and self.spec:
             ids = sorted(self.spec, key=_number)
             refs = _span(map(_number, ids), "AC-")
             self.lines.append(f"{count}项 S{_span(n for n, _ in self.spec.values())} {refs}")
@@ -479,6 +545,8 @@ class Report:
                 self.lines.append(f"{self.task_line(tid)} {_span(map(_number, task['ac']), 'AC-')}")
             if len(self.tasks) > 12:
                 self.lines.append(f"另{len(self.tasks) - 12}票，用 --ac AC-n 查询")
+            if self.method_groups():
+                return
             rows = {n for items in self.methods.values() for n, _ in items}
             coverage = "全" if self.methods.keys() == self.spec.keys() and not self.blocked else "待核"
             self.lines.append(f"方法{len(rows)}行P{_span(rows)}{coverage}")
@@ -490,7 +558,9 @@ class Report:
 
     def dense_results(self):
         # In a dense, consecutive table the line and ID both advance by one.
-        # Keep every original verdict in order; never compress a sparse table.
+        # Keep every verdict in order within the normal 16-row display cap.
+        # Only switch when at least half the rows would need separate notices
+        # and a pending owner's start needs to be shown alongside them.
         if (self.selected or self.blocked or self.results.keys() != self.spec.keys()
                 or not 1 <= len(self.results) <= 16):
             return False
@@ -499,20 +569,21 @@ class Report:
         first = next(iter(self.results.values()))[0]
         if any(row[0] != first + i for i, row in enumerate(self.results.values())):
             return False
-        quotes, pending = [], set()
+        quotes, pending, partial = [], set(), []
         restricted = 0
         for ac, (_, status, evidence) in self.results.items():
-            if not _quote(status) or status in ("NOT RUN", "FAIL", "未通过", "失败", "未运行"):
+            if not _quote(status) or _verdict(status) in INCOMPLETE - PARTIAL:
                 return False
-            if status in ("部分", "部分通过"):
+            if _verdict(status) in PARTIAL:
                 if len(self.owners(ac)) != 1 or not _quote(evidence):
                     return False
                 tid = self.owners(ac)[0]
                 if self.tasks[tid]["status"] != "in-progress" or set(_mapping(self.entries.get(tid))) != {"start"}:
                     return False
                 pending.add(tid)
+                partial.append(_number(ac))
                 restricted += 1
-            elif status not in ("通过", "PASS"):
+            elif status not in PASSED:
                 restricted += 1
             quotes.append(_outcome(status, evidence, False))
         if restricted * 2 < len(self.results) or not pending:
@@ -521,12 +592,13 @@ class Report:
             self.lines.append(f"{self.task_line(tid)} {self.receipt_location(tid)}仅start")
         last = first + len(quotes) - 1
         self.lines.append(f"{self.source.evidence}{first}-{last} 按AC\n" + "\n".join(quotes))
-        self.note("PENDING", "部分")
-        self.note("REVIEW", "限定结论")
+        self.dense = True
+        if restricted > len(partial):
+            self.note("REVIEW", "限定")
+        self.note("PENDING", ",".join(map(str, partial)))
         return True
 
     def receipts(self, typed):
-        self.entries, self.positions = {}, {}
         if not self.tasks:
             return
         try:
@@ -556,21 +628,24 @@ class Report:
                 continue
             problem = _check_claim(self.source, self.plan, data, tid, entry)
             if problem:
+                if tid not in self.entries:
+                    anchor = f"P{self.locations[tid][0]}"
                 self.note("BLOCK", f"{tid} {anchor}{problem}")
-            elif problem is None:
+                continue
+            acs = _mapping(entry.get("ac"))
+            if problem is None:
                 self.note("REVIEW", f"{tid} {anchor}适用版本未定")
-            else:
-                acs = _mapping(entry.get("ac"))
-                if acs.keys() - set(task["ac"]):
-                    self.note("BLOCK", f"{tid} {anchor}回执错项")
-                for ac in task["ac"]:
-                    if acs.get(ac) != "PASS":
-                        self.note("BLOCK", f"{tid} {self.receipt_location(tid, ac)}缺通过回执", ac)
+            elif acs.keys() - set(task["ac"]):
+                self.note("BLOCK", f"{tid} {anchor}回执错项")
+            for ac in task["ac"]:
+                # Drift cannot make an explicit failure in the receipt pass.
+                if acs.get(ac) != "PASS" and (problem is not None or ac in acs):
+                    self.note("BLOCK", f"{tid} {self.receipt_location(tid, ac)}缺通过回执", ac)
         warnings = []
         if review:
-            warnings.append("回执版本")
+            warnings.append("版本")
         if unmarked:
-            where = "全票" if not self.selected and len(unmarked) == len(self.tasks) else "P" + _span(unmarked)
+            where = "" if len(unmarked) == len(self.tasks) else "P" + _span(unmarked)
             warnings.append(where + "观察?")
         if warnings:
             self.note("REVIEW", " ".join(warnings))
@@ -604,8 +679,13 @@ class Report:
                 headers = list(_excluded_headers(sections))[:3]
                 if headers:
                     excluded = " 排除" + " ".join(headers)
-            self.note("BLOCK" if self.complete else "REVIEW",
-                      f"{label}1-{len(raw.splitlines())}缺正式结论{ids}，候选前补{excluded}")
+            unknown = not self.results and _custom_results(sections)
+            required = self.complete and label == "V" and not unknown
+            if len(missing) == len(self.spec) and not self.selected:
+                ids = ""
+            note = "，自定义表待核" if unknown else "，免Verification" if label == "M" else ""
+            self.note("BLOCK" if required else "REVIEW",
+                      f"{label}1-{len(raw.splitlines())}缺正式结论{ids}{excluded}{note}")
         if not missing and self.dense_results():
             return
         for ac, (line, status, evidence) in self.results.items():
@@ -618,7 +698,7 @@ class Report:
             message = f"{prefix} {quote}".rstrip()
             if ac not in self.spec:
                 self.note("REVIEW", f"{prefix}未知结果", ac)
-            elif status in ("部分", "部分通过", "NOT RUN", "FAIL", "未运行", "失败", "未通过"):
+            elif _verdict(status) in INCOMPLETE:
                 severity = "PENDING" if pending else "REVIEW"
                 if len(owners) == 1:
                     tid = owners[0]
@@ -629,9 +709,9 @@ class Report:
                     elif set(entry) == {"start"}:
                         message += f" {self.receipt_location(tid)}仅start"
                     if not self.selected:
-                        message += " " + self.task_line(tid)
+                        message += " " + self.task_line(tid, ac if pending else None)
                 self.note(severity, message, ac)
-            elif status not in ("通过", "PASS"):
+            elif _verdict(status) not in PASSED:
                 if status:
                     self.note("REVIEW", message, ac)
             elif self.selected:
@@ -644,8 +724,9 @@ class Report:
             # Prefer a self-contained obligation when the whole field is long.
             clauses = re.split("[，。；及]", requirement)
             obligation = next((c for c in clauses if re.search(r"必须|应当|\brequired\b", c)), requirement)
-            self.lines.insert(1, f"{ac} S{line} {_quote(obligation)}".rstrip())
-            self.lines.extend(self.task_line(tid) for tid in self.owners(ac))
+            owners = self.owners(ac)
+            self.lines.insert(1, ("" if owners else ac + " ") + f"S{line} {_quote(obligation)}".rstrip())
+            self.lines.extend(self.task_line(tid, ac) for tid in owners)
             if self.methods[ac]:
                 self.lines.append("方法P" + _span(n for n, _ in self.methods[ac]))
         else:
@@ -654,7 +735,7 @@ class Report:
         previous = None
         for ac, severity, message in problems[:16]:
             self.lines.append(" ".join(filter(None, (severity if previous != severity else "",
-                                                      ac if not self.selected else "", message))))
+                                                      ac if not self.selected and ac and not message.endswith(" " + ac) else "", message))))
             previous = severity
         if len(problems) > 16:
             self.lines.append(f"另{len(problems) - 16}条，用 --ac AC-n 查询")

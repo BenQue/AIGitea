@@ -386,3 +386,61 @@ class EvidenceTests(GitFixture):
         self.verification.write_text(self.verification.read_text().replace(
             '# Verification', '## 观察与反例\n### 本轮结果\n~~~~\n模拟\n~~~~'))
         self.assertRegex(self.query(code=1), r'BLOCK AC-1 .*PASS')
+
+    def test_inline_comments_preserve_visible_content_and_lines(self):
+        self.append(self.spec, '\n<!-- first\n- AC-3：不属于本票\n-->\n')
+        self.spec.write_text(self.spec.read_text().replace('总计正确', '总计正确 <!-- 说明 -->'))
+        self.assertIn('S13', self.query('--ac', 'AC-2'))
+        self.assertNotIn('说明', self.query())
+
+    def test_partial_with_markup_still_conflicts(self):
+        entry = self.finish_first()
+        for outcome in ('部分', '**部分**', '部分，待复核'):
+            row = TABLE.replace('PASS | 已核对 |', outcome + ' | 已核对 <!-- 说明 --> |')
+            self.install(entry, row)
+            with self.subTest(outcome=outcome):
+                self.assertIn('BLOCK', self.query('--ac', 'AC-1', code=1))
+
+    def test_foreign_nested_results_are_not_local(self):
+        original = self.verification.read_text().replace(TABLE, '')
+        for heading in ('#123 历史回放', 'T02 · 历史映射', '外部审核原文', '引用示例'):
+            self.verification.write_text(original + '\n## ' + heading + '\n' + TABLE.replace('## ', '### '))
+            with self.subTest(heading=heading):
+                self.assertNotIn('PASS', self.query('--ac', 'AC-1'))
+
+    def test_done_unknown_result_section_and_exempt_verification(self):
+        first = self.finish_first()
+        self.prepare('T02')
+        self.commit('finish second')
+        self.plan.write_text(self.plan.read_text().replace('pending', 'done'))
+        start = json.loads((self.repo / '.superpowers/aisoft/57/T02.json').read_text())
+        records = {'tickets': {'T01': first, 'T02': self.completion('T02', base=start['ticket_base'])}}
+        block = '\n```aisoft-execution\n' + json.dumps(records) + '\n```\n'
+        self.verification.write_text(self.verification.read_text().split('```')[0] + block)
+        self.assertIn('缺正式结论', self.query(code=1))
+        self.append(self.verification, TABLE.replace('Acceptance criteria 结果', '自定结论'))
+        with self.subTest(case='custom'):
+            self.assertIn('REVIEW', self.query())
+        self.omit('verification', self.verification)
+        self.append(self.summary, block)
+        with self.subTest(case='exempt'):
+            self.assertIn('REVIEW', self.query())
+
+    def test_missing_receipt_and_explicit_failure_across_drift(self):
+        first = self.finish_first()
+        self.install({})
+        with self.subTest(case='missing'):
+            self.assertIn('缺回执', self.query(code=1))
+        first['semantic_hash'] = first['start']['identity']['semantic_hash'] = 'e' * 64
+        self.install(first)
+        self.assertIn('适用版本未定', self.query())
+        first['ac']['AC-1'] = 'FAIL'
+        self.install(first)
+        self.assertIn('BLOCK', self.query('--ac', 'AC-1', code=1))
+
+    def test_mapping_keeps_literal_groups_when_results_are_missing(self):
+        self.verification.write_text(self.verification.read_text().replace(TABLE, ''))
+        self.plan.write_text(PLAN + MAPPING.split('| AC-1 |')[0] + '| AC-1、AC-2 | 合并核对 |\n')
+        out = self.query()
+        self.assertRegex(out, r'非空方法1行 AC-后缀\n1、2\n')
+        self.assertNotIn('合并核对', out)
