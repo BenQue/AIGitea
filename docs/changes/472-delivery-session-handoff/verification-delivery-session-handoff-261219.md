@@ -208,8 +208,11 @@ updated: 2026-12-19
 |---|---|---|
 | T01 交付与复验 | PASS | 仅 AC-3、AC-4。原回执见上，历史比对、复验与双轴原文见下。 |
 | T02、全量 AC 与反证 | 进行中 | 新写者从 T02 独立回执开始，未写完成回执 |
-| S01 通信演练、S02 至 S07 反例与历史复核 | 已核 | 实发、补查、真实交接与受控反例分别见下表，不能替代 S08 |
-| 最终候选审核、PR CI、合并及安装读回、S08 真实回报 | NOT RUN | 分阶段核实，不提前登记 |
+| S01、必要阻塞、S07 换写者 | 实测 | 演练与阻塞均核实送达，T01 已完成后交接，S07 另有隔离反例 |
+| S02–S04、S06 | 受控验证 | 内存比对或规则推演，未对真实宿主注入故障 |
+| S05 | 历史补查 | 调度原文见下，不能推断从未发送 |
+| T02 双轴 | R1 PASS | 采纳测试与记录建议，新候选须重新核对 |
+| 整批审核、PR CI、合并及安装读回、S08 真实回报 | NOT RUN | 分阶段核实，不提前登记 |
 
 ### T01 启动与基线
 
@@ -594,3 +597,100 @@ AC-14 对照路线表 C1、03 §1、§7、会话技能两处确认和收尾段�
 - `git diff --check` 和相对两个起点的差异检查均无输出，`bash codex/tools/aisoft check-change-documents` 输出 `PASS: change-documents`、`PASS: change-pr-url`、`result: changes=216 pass=2 gap=0`。Plan 原文现在为 `01659839a2c1c9e7e896c95c457b3ca29daa196f28f6dab7795f6f921749a34b`，语义 SHA256 与原批复及开始回执一致。
 - T02 目前只含测试、Plan 状态与证据区、Verification。相对 change_base 含本票四文档、三份技能、一份包和测试。按 03 §7 复查无适用的路线图或 E2E 行。收到整批结论后仅在现有交叉审核索引增加本票一行。核实原 T01 对象与历史审查原文不变，忽略目录只有本票执行缓存，开始回执已保存，无未跟踪交付文件。
 - 复查 `git.fetch.main`、#469、#472 及 `classify --verify 472`，主线、并行 PR 和授权未漂移。保留 T01 的章节层级、重复提示、验收时点措辞和 #469 并行风险。首票回执后若需换基线，按 Plan 暂停，不回写旧发布历史。记录本身不授予推送、合并或部署权限。
+
+### T02 分阶段验收
+
+下表只判当前阶段。“—”表示该项不以此类证据判定。完整现场交付仍需 PR、人工合并、重装与 S08。
+
+| 验收 | 合同测试与核对 | 受控反例或历史样本 | 真实通信 | 完整现场交付 | 当前结论 |
+|---|---|---|---|---|---|
+| AC-1 | 拆票与规划引用 | #470 三组映射覆盖 17 项，缺项能检出 | — | — | 通过 |
+| AC-2 | 功能入口、路由和执行测试 | #444 旧 D3 边界，保留 H1 首答和补证 | — | — | 复核通过，非新盲测 |
+| AC-3 | 同版、范围、职责与合同 | #470 同版异责反例 | — | — | 通过 |
+| AC-4 | 旧 PASS 失效与纯记录条件 | #470 改 Plan、只改记录及回填三类 | — | — | 通过 |
+| AC-5 | AC 解析、必测与证据 | #451、#454、#470 T06，三个 T01 副本 | — | — | 通过 |
+| AC-6 | 末票主动回报与六项内容 | 未收尾禁止最终报告 | S01、必要阻塞 | S08 NOT RUN | 部分 |
+| AC-7 | 送达后方可归档 | S03 八项不匹配 | S01 双方核实 | S08 与归档顺序 NOT RUN | 部分 |
+| AC-8 | 失败先查、有限补发 | S02、S04 | — | — | 受控验证通过 |
+| AC-9 | 查重与中断恢复 | S04 两个 ID 只核收一次 | — | — | 受控验证通过 |
+| AC-10 | 补查与主动送达分开 | S05，#470 终态与遗留 | 调度交回原文 | — | 历史复核通过 |
+| AC-11 | 明确独立与地址遗失分开 | S06 双例 | — | — | 规则核对通过 |
+| AC-12 | 交接、次数继承与拒绝跨写者恢复 | S07 隔离测试 | 实际换写者后 S01 | — | 通过 |
+| AC-13 | 回归、候选审核与新包导出分阶段另记 | 旧技能与内存变体 | — | PR CI、合并、重装读回 NOT RUN | 部分 |
+| AC-14 | C1、平台两次确认与权限检查 | 无授权只判读，归档无需批准 | S01 按原入站判定 | — | 规则核对通过 |
+
+### T02 逐票双轴审查 · R1
+
+| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
+|---|---|---|---|---|---|
+| T02 Standards R1 | Codex gpt-6.3-astra max | Claude Opus 5.5 high，t1gk | e3d4ab9f3fde4e779af69cc91374d9a53d73bd5f | PASS | 无阻断，建议 1–5 见下 |
+| T02 Spec R1 | Codex gpt-6.3-astra max | Claude Opus 5.5 high，t1gm | e3d4ab9f3fde4e779af69cc91374d9a53d73bd5f | PASS | 无阻断，建议 1–4 见下 |
+
+使用本工作树的执行适配与 Matt v1.3.1，先由本票 owner 执行 `bash codex/tools/aisoft review-candidate 472 T02 --head e3d4ab9f3fde4e779af69cc91374d9a53d73bd5f --repo /private/tmp/issue-472-delivery-session-handoff`。机械检查 PASS，语义归属与结论为 NOT REVIEWED。包摘要 `e50cceadc0232ec304676f85f91072c951a9fb4f0dc2d64912739b6d3f2e174f`。BASE 为 T02 交接起点，唯一提交即本轮 HEAD，三点差异 SHA256 `7d9b0b5627b50768c1930b10417735ff8ab13f2fe81c65972c021b48f25bca98` 与候选包相符。起始、提交后均无脏项，忽略的回执另核。
+
+Herdr「AISoftPlatform · 跨模型审核」新建两个可见只读会话，均为 Claude Code v2.1.353，启动参数 `claude-opus-5-5 --effort high`，界面实读 Opus 5.5 with high effort，状态栏 high。逐端确认同一工作树、分支、任务、固定范围、提交清单、规范来源与四份合同，空闲 0 回合 → working → done，turn 1。仅开放 Read、Grep、Glob。下列原文保留屏幕断行，去掉界面缩进。
+
+~~~~text
+BEGIN-Standards-R1
+AISoft-472-T02-Standards-R1
+BASE a2c442d84f9a52a318a26b4701029fc711c5b98a
+HEAD e3d4ab9f3fde4e779af69cc91374d9a53d73bd5f
+Standards：PASS
+
+阻断：无。
+
+非阻断（均为建议）：
+1. test_session_contract.py:228–330 仍逐字钉大量文档短语，与 ADR 0001 D9 有张力。Plan 已明定此做法，不判违反。
+2. Verification 新增约 220 行，多于测试约 109 行，超出 D9 篇幅目标，后续宜精简。
+3. Duplicated Code：同文件 :224 新增 EXECUTION_ADAPTER，:459、:534 仍重复该路径，宜复用并移至类首。
+4. 执行结果表把 S01–S07 合记「已核」，宜分列实测、补查与推演。场景表已如实区分。
+5. 确认点 2 前须补固定 HEAD 全套 smoke、整批「代码-N」记录及索引行。
+
+依据：
+- 差异仅测试、Plan、Verification 三文件，在 git_scope 与 T02 范围内。分支引用等于 HEAD。
+- 新断言与三份技能对应章节相符，变体按代码计为 61 个，与记录一致。
+- #444、#451、#454、#470 的抽查引文、行号及 17 项 AC 映射相符。包内三份成员摘要与记录一致。
+- T02 保持 in-progress，仅有开始回执。S08、PR CI、合并、安装均记 NOT RUN，符合 execution-adapter 与 03 §7。
+- 未写入个人会话地址，符合 issue-session-flow:105。
+
+未独立核实：未运行 git、测试、smoke、反证或发布包工具，未自行计算 SHA256。差异生成、导出字节、Gitea 与 CI
+状态、实际通信及会话记录、旧版正则均仅据记录。Spec 轴与整批不在本轮。
+END-Standards-R1
+~~~~
+
+~~~~text
+BEGIN-Spec-R1
+任务：AISoft-472-T02-Spec-R1
+BASE：a2c442d84f9a52a318a26b4701029fc711c5b98a
+HEAD：e3d4ab9f3fde4e779af69cc91374d9a53d73bd5f
+Spec：PASS
+
+阻断：无
+
+非阻断：
+1. Spec:62 要求按验收时点判定，并将合同测试、受控反例、真实通信、现场交付分栏。Verification 仅有场景表，缺 AC-1 至
+   AC-14 逐项结论，确认点 2 前应补。
+2. 完整 smoke 跑的是修订前的测试文件（Verification:592–593），固定 HEAD 须按 Plan:54 重跑，现不能算通过。
+3. Verification:211 把 S02 至 S07 概写为「已核」，但 S02–S04、S06 仅为推演或判读，建议在该行注明。
+4. 新测试未钉住 issue-session-flow:234–235 的及时报阻塞和收尾未完不得发最终报告（Spec 方案 2）。
+
+依据：
+- AC-1 的 17 项映射与 #470 Plan 一致；AC-2 至 AC-5 的抽查引文、行号与原文相符。
+- Plan:88 所列七类反证均有对应断言，61 个变体计数相符。
+- S01、S05 原文已留存，演练未冒充 S08。
+- AC-6、7、13 的后置部分仍为 NOT RUN，T02 保持 in-progress，无完成回执。
+- 仅改测试、Plan 状态与证据区、Verification，未见扩围。
+
+未独立核实：git 差异与提交、各 SHA256、测试与 smoke、内存反证、导出、Gitea、授权原话、真实消息及会话配置。
+END-Spec-R1
+~~~~
+
+#### R1 处置
+
+- Standards 1、2 保留限制。按 Plan 检查指定章节、步骤与关键短语，不能识别任意改写。按 ADR 0001 D9 控制增量，仅保留合同要求的原文、依据、结论和复核位置，大型过程日志留在现场。
+- Standards 4、Spec 1、3 已分列验收与场景证据。Standards 5、Spec 2 先核 R1 固定提交，最终复验、整批审核、索引按时点另记。
+- Standards 3、Spec 4 采纳。R1 对两份独立副本均为 34 tests、0 failures、0 errors，漏检「等调度提醒后再报阻塞」和「收尾未完成时就可以发最终报告」。在原报告测试增加暂停章节的三处约束，将重复的执行适配路径提至类首共用。仅测试与本票记录变化，未改治理。旧结论仅适用于 R1。
+
+固定 R1 `e3d4ab9f3fde4e779af69cc91374d9a53d73bd5f`。五组 `Ran 120 tests in 18.167s`、`OK`。按上方同一命令运行 `bash codex/tests/smoke.sh`，12 项 0.621s、46 项 136.731s、882 项 228.685s、1 项 0.000s，四组 OK，`Codex platform static smoke checks passed.`，退出 0。原日志 r1 的 SHA256 为 `002ec90c69cfdc3981b8653e759d1abeaeaedddd4c072a3b1dfd47bff0448613`。文档 216 份、两项 PASS、gap=0，两个起点的差异检查无输出。相对 change_base 复核使用包并重新导出到独立空目录 build-r1，摘要不变，7 个落点与源一致，2 个未声明落点不存在，历史前缀与 94 个未改成员相符。
+
+增量提交前复验。测试文件 SHA256 `15f56f2c620c02fd4280d1675a82596af3b8fee65e1263d08687e4934ed7f5ad`，上方单文件命令 34 tests、OK，五组 `Ran 120 tests in 16.839s`、`OK`。旧技能 5 failures、0 errors，报告用例先在暂停章节失败。候选 5 项通过，64 个变体与原七项反例均被拒绝。对上面两个漏检样本各独立重跑 34 项，各只在 `test_report_delivery_precedes_archive_even_on_the_last_ticket` 触发 1 failure、0 errors。历史回放、三个完成反例及 S02–S04 内存判读结果未变。没有真实补发。

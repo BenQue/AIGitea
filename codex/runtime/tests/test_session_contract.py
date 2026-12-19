@@ -18,6 +18,7 @@ class SessionContractTests(unittest.TestCase):
     SESSION_FLOW = "skills/issue-session-flow/SKILL.md"
     PLATFORM = "skills/aisoft-platform/SKILL.md"
     ROUTE_POLICY = "skills/aisoft-platform/references/route-policy.md"
+    EXECUTION_ADAPTER = "skills/aisoft-platform/references/execution-adapter.md"
     ISSUE_FLOW = "03-Issue-Spec-Plan与单闸门开发流程.md"
     CONFIRM_1 = "## 确认点 1：合同/启动"
     CONFIRM_2 = "## 确认点 2：准备提交最终 PR"
@@ -221,8 +222,6 @@ class SessionContractTests(unittest.TestCase):
             with self.subTest(path=path):
                 self._check_role_contract(path, heading, mutations)
 
-    EXECUTION_ADAPTER = "skills/aisoft-platform/references/execution-adapter.md"
-
     # #472: scope the checks to the instruction the reader will actually use.
     # These are contract tests, not evidence of a live message or archive.
     def test_planning_slices_by_deliverable_before_implementation(self):
@@ -287,6 +286,11 @@ class SessionContractTests(unittest.TestCase):
         ))
 
     def test_report_delivery_precedes_archive_even_on_the_last_ticket(self):
+        self._check_role_contract(self.SESSION_FLOW, "## 只在这些情况暂停", (
+            ("及时按下文「送达与归档」", "等调度提醒后再按下文「送达与归档」"),
+            ("收尾未完成时只能报告进展或阻塞", "收尾前任意回报"),
+            ("不能发最终报告", "可以发最终报告"),
+        ))
         closeout = self._section(self._source(self.SESSION_FLOW), self.COMPLETION)
         delivery = self._section(closeout, "### 送达与归档").split("\n### ", 1)[0]
         steps = (
@@ -456,12 +460,11 @@ class SessionContractTests(unittest.TestCase):
         ))
 
     def test_development_stage_skips_skill_reviews(self):
-        adapter = "skills/aisoft-platform/references/execution-adapter.md"
-        self._check_role_contract(adapter, "## Matt 候选与双轴审查", (
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## Matt 候选与双轴审查", (
             ("开发阶段（路由 `process` 为 `complex-development`）只做第 1–4 步，不做第 5–6 步的两轴审查",
              "开发阶段照常做两轴审查"),
         ))
-        self._check_role_contract(adapter, "## 逐票与整批审查", (
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## 逐票与整批审查", (
             ("开发阶段不做逐票与整批代码审查", "开发阶段照常做逐票与整批代码审查"),
         ))
         self._check_file_phrases("skills/aisoft-matt-workflow/SKILL.md", (
@@ -531,7 +534,7 @@ class SessionContractTests(unittest.TestCase):
                 self._check_file_phrases(path, (
                     (bound, "an Issue that binds `roles.code_reviewer` skips that review too"),
                 ))
-        self._check_role_contract("skills/aisoft-platform/references/execution-adapter.md", "## 逐票与整批审查", (
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## 逐票与整批审查", (
             ("绑定了 `roles.code_reviewer` 的 Issue 仍在 `aisoft open-pr` 之前完成那次审查",
              "绑定了 `roles.code_reviewer` 的 Issue 同样不审"),
         ))
