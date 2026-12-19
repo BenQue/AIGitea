@@ -297,3 +297,76 @@ END-Spec-R1
 - Standards N2 保留能力表、操作步骤与易错提示三个入口，逐段确认与「送达与归档」一致。重复提示存在后续同步风险。
 - Spec 1、3 已补充推演与历史事实的界线、三处基线点查、测试和包复验证据。Spec 2 的「当前阶段」在本票按 Plan 所列验收时点理解，保留措辞建议。Spec 4 的并行版本风险见上。本轮只核验、审查和留证，未改技能。
 - T01 仅就 AC-3、AC-4 和约定交付检查判定。后续实际通信、完整回归、整批审查及合并后证据仍未取得。
+
+### T01 完成记录的双轴增量复审
+
+| T01 审核任务 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
+|---|---|---|---|---|---|
+| Standards R2 | Codex gpt-6.3-astra max | Claude Opus 5.5 high，t1gb | 663cf1d989159048938e8d3c50a7e919e34b5493 | PASS | 无阻断。N1、N2 保留，N3 见下。 |
+| Spec R2 | Codex gpt-6.3-astra max | Claude Opus 5.5 high，t1gc | 663cf1d989159048938e8d3c50a7e919e34b5493 | PASS | 无阻断。1、3 已解决，2、4 保留。 |
+
+#### T01 R2 的对象与复验
+
+- T01 BASE 仍为 `a965131f4464d61245b7231c1c3dba87f8069d53`。在 R1 的两笔提交后追加 `663cf1d989159048938e8d3c50a7e919e34b5493`，只改本票 Plan 状态、执行证据和 Verification。因涉及 Plan，按新 HEAD 复验和增量复审。完成回执仍指向实际治理提交。
+- 分支、工作树、写者与原回执一致。`bash codex/tools/aisoft prepare-ticket 472 T01 --provider codex --resume --repo /private/tmp/issue-472-delivery-session-handoff` 返回 `done-evidence-verified`。Plan 原文 SHA256 现为 `a401b2ffb994ae2d8c6ad2d1d6dd4bed91338e006199c9e8455e51f4a0663c14`，语义 SHA256 没变。T02 为 pending，无开始回执。
+- 实施方在本轮 HEAD 原样复跑 R1 三条必测，差异检查均无输出，`Ran 113 tests in 15.884s`、`OK`，`VERIFIED 1.29.0 sha256:469868cfb3f132bccfbfad5503765e2757f60e5971eba552a8a9a1bc9973a669`。文档检查仍为 `result: changes=216 pass=2 gap=0`。复核 #472 仍为 open / approved，#469 仍开放且未合并，origin/main 仍等于 change_base。
+- `bash codex/tools/aisoft review-candidate 472 T01 --head 663cf1d989159048938e8d3c50a7e919e34b5493 --repo /private/tmp/issue-472-delivery-session-handoff` 机械项 PASS，未给出审查结论。候选包 SHA256 为 `6119ea68bdf41f189c20ca9917a03d10978675117c49e3fbe75b78464c95a9a5`。两轴共用完整范围差异 `4e1d28db2ad14bb2cd766045be654d1c2e75be31484710b8e58619a4f9df9421`、相对 `1424d4c76846626726158741706512fa55491feb` 的增量差异 `c7bc0adac0ccc2954a883921eb97c95b5ef86d1d9d989b4145ce4b7b7a43f941`（均为 SHA256）、三笔提交清单及 R1 合同与规范。
+- Herdr 复核原两端可见、任务、目录、Opus 5.5 和 high。首次请求 `hc send --if done` 返回 `invalid value 'done' for '--if <STATUS>' [possible values: idle, working]`，客户端在提交任务前退出，复核两端仍为 turn 1、done。正常提交后两端均进入 working，至 turn 2、done。按 R1 方法保留下列原文。
+
+#### Standards R2
+
+~~~~text
+BEGIN-Standards-R2
+任务：AISoft-472-T01-Standards-R2
+BASE：a965131f4464d61245b7231c1c3dba87f8069d53
+HEAD：663cf1d989159048938e8d3c50a7e919e34b5493
+Standards：PASS
+
+阻断：无
+
+上轮：R1 原文保真。N1、N2 未改技能，作为非阻断残余保留，处置理由成立。
+
+新问题（非阻断）：
+- N3 Verification:227–228 轮次写「T01 Standards R1」，03 §7 规定绑定角色时写「代码-N」。已注明仅限
+  T01，不致混淆；整批轮次须用「代码-N」。
+
+核对：Plan 仅改状态和证据区；原 start 未变，完成回执只记 AC-3、AC-4，三条必测命令齐全；T02 及后置项仍为 NOT RUN。
+
+未独立验证：git、测试、发布包、SHA256、--resume、Gitea 与终端记录。
+END-Standards-R2
+~~~~
+
+#### Spec R2
+
+~~~~text
+BEGIN-Spec-R2
+任务：AISoft-472-T01-Spec-R2
+BASE：a965131f4464d61245b7231c1c3dba87f8069d53
+HEAD：663cf1d989159048938e8d3c50a7e919e34b5493
+Spec 轴：PASS
+
+阻断：无
+
+上轮处置：
+- 1、3 已解决：推演已标明，三处点查、113 项测试和包复验已入档。
+- 2 残余：措辞建议保留，不阻断。
+- 4 残余：#469 先合并时须重核，已记录。
+
+复核：
+- Plan 仅改状态与执行证据，合同未变。
+- 完成回执只记 AC-3、AC-4，三条必测齐全，HEAD 指向治理提交，字段符合 ticket_execution.py:527–562。
+- R1 Spec 原文保真。
+- 37 个旧版、97 个成员、三项摘要变化属实。
+- T02 及后置项仍为 NOT RUN。
+
+新问题：无
+
+未独立验证：git、SHA256、测试与工具输出、Gitea、会话配置、Standards 终端原文。
+END-Spec-R2
+~~~~
+
+#### R2 处置与证据边界
+
+- Standards N3 采纳区分编号的建议。R1、R2 是本票两轴的任务标识，保留原报告与表格。03 §7 规定的 Issue 级交叉审查在上方主表按「代码-N」记录，整批审核与索引尚待 T02。
+- 两轴均无阻断。保留 R1 所述跨仓核收章节位置、提示同步、验收时点表述及并行版本风险。T01 已完成，T02 和各场景尚未启动。
+- 本次只追加映射 Verification。提交后由原两个审核会话核对最终记录，结论及对应 HEAD 留在交接材料，随确认点 2 按原合同处理。
