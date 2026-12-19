@@ -16,8 +16,8 @@ from .change_audit import NUMBERED_DIRECTORY_RE
 from .contract import (ContractError, LEGACY_DOCUMENTS, NEW_DOCUMENT_RE,
                        _classification_from_front_matter, parse_front_matter, resolve_summary)
 from .route_policy import declared_documents, document_obligations, repository_context
-from .ticket_execution import (_acceptance_ids, _pre_444_d3, digest, parse_plan,
-                               records, scope_matches, visible_lines)
+from .ticket_execution import (_acceptance_ids, _pre_444_d3, digest, markdown_lines,
+                               parse_plan, records, scope_matches)
 
 
 class InputError(ValueError):
@@ -33,7 +33,7 @@ def _regular(path):
 def _version(repo, inputs):
     # Compare only the bytes we actually read. No status/diff filters, index
     # refresh, lazy object fetch, or scan of unrelated working files.
-    stamp = "快照@" + digest(b"".join(inputs.values()))[:10]
+    stamp = "快照@" + digest(b"".join(inputs.values()))[:8]
     if not (repo / ".git").exists():
         return stamp
 
@@ -132,15 +132,14 @@ def _snapshot(repo, number):
                     "V" if "verification" in names else "M", exempt)
 
 
-
 def _quote(text):
     """Short excerpts only, from explicitly selected public fields. Fall back to location."""
     if (len(text) > 48 or re.search(r"地址|账号|密钥|口令|密码|凭据|邮箱|电话|姓名|路径|日志|令牌|私有|住址|联系人|手机|个人", text)
-            or not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9_ 、，。；（）、()/]+", text)
+            or not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9_ 、，。；（）()/]+", text)
             or re.search(r"(?<! )/|/(?! )|\d{4}", text)):
         return ""
     words = re.findall(r"[A-Za-z_0-9]+", text)
-    if any(not re.fullmatch(r"(?:PR|CI|NOT|RUN|PASS|FAIL|head|required|verify|pull_request|[A-Z]?\d{1,3})", w)
+    if any(not re.fullmatch(r"(?:PR|CI|NOT|RUN|PASS|FAIL|head|required|verify|pull_request|Txx|[A-Z]?\d{1,3})", w)
            for w in words):
         return ""
     return text
@@ -184,6 +183,19 @@ def _result_table(sections):
         results[ac] = (n, status, evidence)
     return results, False
 
+
+def _excluded_headers(sections):
+    """Show where to check excluded AC comparisons and scenario tables."""
+    for section in sections:
+        for n, raw in section.rows:
+            cells = [c.strip() for c in raw.split("|")]
+            if len(cells) < 4 or cells[0] or cells[-1]:
+                continue
+            if cells[1] == "AC" or cells[1].startswith("场景"):
+                name = cells[2] if cells[1] == "AC" else cells[1]
+                yield f"{section.line}/{n}{_quote(name)}"
+
+
 def _receipt_index(text):
     """Use the execution reader for semantics. Index only keys of that same JSON."""
     data = records(text)
@@ -202,6 +214,8 @@ def _receipt_index(text):
         while True:
             pos = re.compile(r"[\s,]*").match(raw, pos).end()
             if raw[pos] == "}":
+                if len(path) == 2:
+                    positions[(*path, None)] = first + raw.count("\n", 0, pos)
                 return
             key, end = decoder.raw_decode(raw, pos)
             here = (*path, key)
@@ -279,13 +293,17 @@ class Section:
     rows: list = field(default_factory=list)
 
 
-def _sections(text):
+def _markup(text):
     # Markdown headings and rows outside fences, blockquotes, HTML comments
     # and indented code. Preserve source line numbers, including front matter.
-    lines = visible_lines(text)
+    lines, fences = markdown_lines(text)
+    raw = text.splitlines(keepends=True)
     end = next((i for i, line in enumerate(lines[1:], 1) if line.rstrip() == "---"), -1)
     comment = False
     section = Section("", 0)
+    sections = []
+    typed = ["\n"] * len(lines)
+    excluded = 0
     for n, line in enumerate(lines, 1):
         if n <= end + 1 or re.match(r"^(\s*>|    |\t)", line):
             continue
@@ -294,11 +312,25 @@ def _sections(text):
             continue
         title = re.match(r"^(#{1,6})\s+(.+)", line)
         if title:
+            depth = len(title[1])
+            if excluded and depth <= excluded:
+                excluded = 0
             section = Section(title[2].strip(), n)
-            if len(title[1]) in (2, 3):
-                yield section
+            if not excluded and re.match(r"(?:T\d+\s+)?(?:示例|反例|历史回放|审核原文|审查原文|Example\b)",
+                                         section.title, re.I):
+                excluded = depth
+            if not excluded and depth in (2, 3):
+                sections.append(section)
+            elif depth >= 2:
+                # Index the location of excluded tables without treating
+                # any of these headings as formal section names.
+                section.title = ""
+                sections.append(section)
+        elif not excluded and n in fences and raw[n - 1].rstrip() == "```aisoft-execution":
+            typed[n - 1:fences[n]] = raw[n - 1:fences[n]]
         elif line.strip():
             section.rows.append((n, line.rstrip()))
+    return sections, "".join(typed)
 
 
 def _table(section, columns):
@@ -350,7 +382,7 @@ class Report:
         self.problems.append((ac, severity, reason))
 
     def requirements(self):
-        sections = [s for s in list(_sections(self.source.texts["spec"]))
+        sections = [s for s in _markup(self.source.texts["spec"])[0]
                     if s.title.lower() in ("acceptance criteria", "验收标准", "验收条件")]
         if len(sections) != 1:
             self.note("REVIEW", "S验收区缺失或歧义")
@@ -377,7 +409,7 @@ class Report:
             self.note("REVIEW", self.source.exempt + "免Plan，按S核对")
             return
         raw = self.source.texts["plan"]
-        sections = list(_sections(raw))
+        sections, _ = _markup(raw)
         try:
             self.plan = parse_plan(raw)
             self.tasks = self.plan["tickets"]
@@ -486,13 +518,12 @@ class Report:
         self.note("REVIEW", "限定结论")
         return True
 
-    def receipts(self):
+    def receipts(self, typed):
         self.entries, self.positions = {}, {}
         if not self.tasks:
             return
-        raw = self.source.texts.get("verification", self.source.texts["summary"])
         try:
-            data, self.positions = _receipt_index(raw)
+            data, self.positions = _receipt_index(typed)
         except ContractError:
             self.note("REVIEW", self.source.evidence + "回执歧义")
             return
@@ -501,7 +532,7 @@ class Report:
             self.note("BLOCK", self.source.evidence + "回执任务未知")
         unmarked = []
         review = False
-        for tid, task in self.tasks.items():
+        for tid, task in sorted(self.tasks.items()):
             if self.selected and tid not in self.owners(self.selected):
                 continue
             if not task["commands"]:
@@ -533,13 +564,17 @@ class Report:
             warnings.append("回执版本")
         if unmarked:
             where = "全票" if not self.selected and len(unmarked) == len(self.tasks) else "P" + _span(unmarked)
-            warnings.append(where + "观察或无标记")
+            warnings.append(where + "观察?")
         if warnings:
             self.note("REVIEW", " ".join(warnings))
 
     def receipt_location(self, tid, ac=None):
         key = ("tickets", tid)
         line = self.positions.get(key, "")
+        if ac is None and set(_mapping(self.entries.get(tid))) == {"start"}:
+            end = self.positions.get((*key, None))
+            if end and end != line:
+                line = f"{line}-{end}"
         result = self.positions.get((*key, "ac", ac))
         return f"{self.source.evidence}{line}" + (f"/{result}" if result else "")
 
@@ -547,7 +582,9 @@ class Report:
         source = self.source
         label = source.evidence
         raw = source.texts.get("verification", source.texts["summary"])
-        self.results, ambiguous = _result_table(list(_sections(raw)))
+        sections, typed = _markup(raw)
+        self.receipts(typed)
+        self.results, ambiguous = _result_table(sections)
         if ambiguous:
             self.note("REVIEW", label + "结果区歧义")
             return
@@ -555,8 +592,13 @@ class Report:
                    and (ac not in self.results or not self.results[ac][1])]
         if missing:
             ids = _span(_number(a) for a in missing)
+            excluded = ""
+            if not self.results and not self.selected:
+                headers = list(_excluded_headers(sections))[:3]
+                if headers:
+                    excluded = " 排除" + " ".join(headers)
             self.note("BLOCK" if self.complete else "REVIEW",
-                      f"{label}1-{len(raw.splitlines())}缺正式结论{ids}，候选前补")
+                      f"{label}1-{len(raw.splitlines())}缺正式结论{ids}，候选前补{excluded}")
         if not missing and self.dense_results():
             return
         for ac, (line, status, evidence) in self.results.items():
@@ -593,7 +635,7 @@ class Report:
             ac = self.selected
             line, requirement = self.spec[ac]
             # Prefer a self-contained obligation when the whole field is long.
-            clauses = re.split("[，。；]", requirement)
+            clauses = re.split("[，。；及]", requirement)
             obligation = next((c for c in clauses if re.search(r"必须|应当|\brequired\b", c)), requirement)
             self.lines.insert(1, f"{ac} S{line} {_quote(obligation)}".rstrip())
             self.lines.extend(self.task_line(tid) for tid in self.owners(ac))
@@ -620,6 +662,5 @@ def diagnose(repo: Path, issue: str, ac: str | None) -> tuple[str, bool]:
     if ac is not None and ac not in report.spec:
         raise InputError("AC 编号无效或不存在")
     report.coverage(known)
-    report.receipts()
     report.conclusions()
     return report.render()

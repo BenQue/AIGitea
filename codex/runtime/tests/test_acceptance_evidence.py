@@ -355,3 +355,34 @@ class EvidenceTests(GitFixture):
             if not code:
                 self.assertEqual(result.stdout, self.query(*options))
                 self.assertEqual(result.stderr, '')
+
+    def test_embedded_receipts_cannot_create_completion_claims(self):
+        fake = '```aisoft-execution\n{"tickets":{"T01":{"head":"bad"}}}\n```\n'
+        for left, right in [('<!--\n', '-->\n'), ('~~~~\n', '~~~~\n'), ('## 反例\n', '')]:
+            original = self.verification.read_text()
+            self.append(self.verification, '\n' + left + fake + right)
+            with self.subTest(left=left):
+                self.assertNotIn('提前完成', self.query())
+            self.verification.write_text(original)
+
+    def test_unknown_and_repeated_headings_are_not_completions(self):
+        self.verification.write_text(self.verification.read_text().replace(TABLE, '')
+                                     + '\n## 示例\n' + TABLE.replace('## ', '### '))
+        self.assertNotIn('PASS', self.query('--ac', 'AC-1'))
+        self.verification.write_text(self.verification.read_text().split('## 示例')[0]
+                                     + TABLE.replace('PASS', '通过') + TABLE)
+        self.assertIn('歧义', self.query())
+
+    def test_obvious_receipt_conflicts_do_not_disappear_with_version_drift(self):
+        entry = self.finish_first()
+        entry['head'] = 'd' * 40
+        entry['checks'][0]['result'] = 'NOT RUN'
+        self.install(entry)
+        self.assertIn('BLOCK', self.query(code=1))
+
+    def test_typed_fence_in_mixed_section_after_subheading(self):
+        entry = self.finish_first()
+        self.install(entry, TABLE.replace('PASS', '部分'))
+        self.verification.write_text(self.verification.read_text().replace(
+            '# Verification', '## 观察与反例\n### 本轮结果\n~~~~\n模拟\n~~~~'))
+        self.assertRegex(self.query(code=1), r'BLOCK AC-1 .*PASS')
