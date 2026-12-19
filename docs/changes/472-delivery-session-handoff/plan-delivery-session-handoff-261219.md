@@ -22,8 +22,9 @@ updated: 2026-12-19
 ## 全局约束与接口
 
 - 只在批准后由一名合法写者在 change/472-delivery-session-handoff 工作树执行。原调度仅跟踪、核收和按授权安排后续，Claude 方案审核与实现审核分开，均在可见独立会话内。按 03 §1 完成交接，先核对干净树、完整 HEAD、合法 owner 与授权，票前记录 change_base、ticket_base 和 prepare-ticket 开始回执，固定候选后走现行双轴与整批交叉审核。分支未推送前按 06 §1.0 处理上游变化，重检基线与并行 #468 是否冲突。
-- 确认点 1 同时核对实施角色、R3 max 及指定目标的明确通信许可。演练仅一条逻辑消息，真实收尾单独一条，必要的阻塞另报。发送端须能核实负责人的直接授权。没有授权或目标、读取能力不足，保留缺口停止对应步骤，不自动调用其他通道。
-- 批准前仅编合同和独立方案审核。实施中的治理修改独立提交后立即停止。fresh run 先重读批准合同、治理差异、规则、当前分支、HEAD 与归属。未完成的 T01 只能由原合法 owner 恢复核验，不跨会话冒用原身份。需换写者时只能首票前或已完成回执入档的票间按三步交接。不能同时满足停止与身份规则时暂停裁决，不跳过 T01 证据或启动 T02。
+- 确认点 1 明确四角色、R3 max、合法接手者范围和原 P0 调度地址。请求授权本票合法执行方仅向原调度发送 S01、必要阻塞与 S08，调度仅向当前执行会话交回 S01、S05 核对原文，双方只读核对对应消息。S01 同一逻辑演练一条，正式收尾单独一条。发送端必须能核实负责人直接授权，派单及继承地址本身不能授予权限。缺授权或能力立即停止相关动作。
+- 批准前仅编合同和审方案。批准后调度方将干净分支、完整 HEAD 和待办交给合法 T01 写者。治理修改独立提交后立即 STOP。下一次独立运行由原 T01 owner 先重读批准合同、治理 diff 和现行规则，核对 HEAD、分支、工作树、owner、原回执及语义摘要，通过 prepare-ticket 原票 --resume 后仅核验、审查、保全证据，不改 runtime。完成记录落盘、T01 为 done 且工作树干净后才交接。全新 Codex 会话从 T02 开始，重读批准合同与规则，核对交出方分支、完整 HEAD 和干净状态，按 03 §1 执行 claim-worktree --takeover，核验 taken-over 和新 owner，再准备 T02。旧写者停止。任何未完成票禁止跨写者续跑。
+- 首次回执前若集成上游，按 06 §1.0 核对并同步唯一 aisoft-execution 整批基线，复核差异与授权。首次回执后若需更换基线、合同语义或写者，暂停裁决。T02 如发现已授权三份技能须修正，由现任写者在独立治理步骤仅改必要技能和包，原 T02 回执保留。只在确认版本未发布且受保护历史未变时以已发布前缀和同一成员清单重新生成本票未发布版本，复核旧前缀，绝不回写已发布历史。提交后立即 STOP，原 owner 新一轮重读核对、按原回执恢复，仅核验和审查。复查 T01 受影响项、导出、全部受影响验收及新 HEAD；如还需改测试或需跨写者恢复未完票，停下交负责人按治理边界裁决。不得静默扩大 T02 范围。
 - 每票及修复后核对范围和证据，执行 review-candidate，Standards 与 Spec 两轴读取同一固定范围。证据、命令、实际角色、来源、漏项与处置写在本票现有记录。每次治理返修仍遵守停止要求。普通失败在授权内纠正，合同冲突、范围或权限变化、不可信验证、同因连续失败三次按 03 §8 停止。方案审查最多两轮，代码审查第三轮仍 FAIL 交负责人。
 - 不提前登记完成。验收跨阶段时记录每阶段的实际义务，后置证据未发生保持部分或 NOT RUN，不能用演练填最终 PASS。收尾结果以实际 PR、CI、Issue 与会话读回为准，不为补写远端结果循环改 HEAD。
 
@@ -38,20 +39,20 @@ updated: 2026-12-19
 
 - **交付/范围**：仅修改 Spec 所列三份技能源、usage/bundle.json 及本票必要记录。保留已有结构和硬门，按下表核对变更前后，提交受控步骤。
 - **blocked_by**：无
-- **AC**：AC-1、AC-2、AC-3、AC-4、AC-5、AC-6、AC-7、AC-8、AC-9、AC-11、AC-12、AC-13、AC-14
-- **接口/约束**：遵循全局约束。本票仅验规则、发布包及既有守卫，后续行为由 T02 逐项验证。技能只使用能力名和目标参数，不写个人会话 ID。发布工具以受保护主线完整 SHA 锚定既有历史，基线 1.27.1 时拟发 1.28.0 minor，同期占用则以最新 minor 顺延、重审实际差异，禁止改旧版。
-- **验证**：按 Spec 各项对照旧版，确认 Matt 规划阶段引用可达，检查派单、无后续任务、换写者、两处归档描述及错误示例没有冲突。运行 `git diff --check`、`PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract tests.test_route_policy tests.test_ticket_execution tests.test_review_candidate`。以 bash codex/tools/usage-bundle.sh --release 配合版本、实施日期、minor 和发布说明追加版本。执行 `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main`，记录对应完整 SHA，复核旧版本前缀、成员集合与变化摘要。
-- **Expected**：旧规则中无条件直接归档只适用于明确独立场景。受调度末票有报告和送达条件，实际能力不足时有恢复办法。接口与原测试正常，成员摘要变化只来自三份预期文件。这里只核实规则，不称为实际送达。
+- **AC**：AC-3、AC-4
+- **接口/约束**：遵循全局约束。本票完整验收 AC-3、AC-4，其他规则文字、发布包及既有守卫属于交付检查，不为后置 AC 填 PASS。技能只使用能力名和目标参数，不写个人会话 ID。发布工具以受保护主线完整 SHA 锚定既有历史，基线 1.27.1 时拟发 1.28.0 minor，同期占用则以最新 minor 顺延、重审实际差异，禁止改旧版。
+- **验证**：按 Spec 各项对照旧版，确认 Matt 规划阶段引用可达，先按映射 AC-3、AC-4 对照 #470 的同范围复用、不同职责及变更版本，留输入、原判、独立结论和处置。点查 issue-session-flow 基线第 17 行能力表、第 302 行直接归档、第 346 行易错提示，评论可承载获准事实，不得代替送达或触发归档；同步查派单、无后续任务和换写者。运行 `git diff --check`、`PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract tests.test_route_policy tests.test_ticket_execution tests.test_review_candidate`。以 bash codex/tools/usage-bundle.sh --release 配合版本、实施日期、minor 和发布说明追加版本。执行 `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main`，记录对应完整 SHA，复核旧版本前缀、成员集合与变化摘要。
+- **Expected**：旧规则中无条件直接归档只适用于明确独立场景。受调度末票有报告和送达条件，实际能力不足时有恢复办法。接口与原测试正常，成员摘要变化只来自三份预期文件。AC-3、AC-4 正反例、必测命令和适用审查均有据才能写 T01 完成回执。不称为实际送达。
 - **停止条件**：受控提交后 STOP，按全局约束 fresh run 复核并完成 T01 适用审核和证据后才能推进。发布历史漂移、旧技能冲突需改范围、身份不符时停止。
 
 ## T02：验收、候选与交接
 
-- **交付/范围**：在现有 test_session_contract.py 补正反例。完成下列回放、通信演练、最终回归、审核记录与本票交付。仅改测试、本票记录和规定的交叉审核索引。无运行时实现。
+- **交付/范围**：在现有 test_session_contract.py 补正反例。完成下列回放、通信演练、最终回归、审核记录与本票交付。常规步骤仅改测试、本票记录和规定的交叉审核索引。技能返修仅按全局独立治理步骤处理。无运行时实现。
 - **blocked_by**：T01
 - **AC**：AC-1、AC-2、AC-3、AC-4、AC-5、AC-6、AC-7、AC-8、AC-9、AC-10、AC-11、AC-12、AC-13、AC-14
 - **接口/约束**：遵循全局约束。按当前合法会话能力执行 S01，S02 至 S07 不向真实环境注入故障。S08 在实际合并后验证。仅执行本次涉及的承诺，不触发后续派单。
 - **验证**：按下列映射和场景逐项核实。运行 `PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract tests.test_architecture_governance tests.test_route_policy tests.test_ticket_execution tests.test_review_candidate`、`git diff --check`、`bash codex/tools/aisoft check-change-documents`、`bash codex/tests/smoke.sh`。使用 usage-bundle.sh --build 向独立空临时目录导出并比较各声明落点的受影响成员。核对起始与最终文件范围，完成确认点 2 前整批审查和必要复验。远端与合并后按下文核实。
-- **Expected**：测试在正确文本通过，删改关键义务的独立副本失败。完整 smoke、导出、回放及获准的通信演练有依据。到提交候选时真实合并结果仍待核；最终证据齐备前不填整票 done。
+- **Expected**：测试在正确文本通过，删改关键义务的独立副本失败。完整 smoke、导出、回放及获准的通信演练有依据。到提交候选时真实合并结果仍待核；T02 是末票，提交候选及合并时保持 in-progress，不伪填完成回执。
 - **停止条件**：按全局条件。若缺目标授权、回读无法区分实际来源、前置回执不可信或测试需要修改运行时，不得报过，记录准确阻塞和已取得的证据。禁止代合并及静默安装。
 
 ## Expected touch points
@@ -59,7 +60,7 @@ updated: 2026-12-19
 | 任务 | 文件与核对位置 |
 |---|---|
 | T01 | execution-adapter.md 的 Txx、恢复、审查、持久证据；aisoft-matt-workflow/SKILL.md 第 4 步；issue-session-flow/SKILL.md 能力表、交接、派单、调度清扫、收尾及错误示例；usage/bundle.json |
-| T02 | codex/runtime/tests/test_session_contract.py，docs/governance/review-evidence-index.md 本票一行 |
+| T02 | codex/runtime/tests/test_session_contract.py，docs/governance/review-evidence-index.md 本票一行。必要治理返修仅限上述 T01 文件和全局约束 |
 | 共用 | 本票四份映射文档按阶段维护，合同语义不得静默改变。正式履行时根据 summary 解析，具体路径以 Spec 为准 |
 
 ## 数据库迁移
@@ -81,6 +82,8 @@ updated: 2026-12-19
 | AC-13、AC-14 | 前述命令、现行 C1 与平台两次确认、未授权发送、归档不需人确认、实际安装读回及 S08。核对历史前缀、旧 pin 和项目不自动采用 |
 
 ### 证据与场景
+
+T01 完整执行 AC-3、AC-4 证据比对，T02 覆盖全部十四项并复用仍有效的 T01 历史依据。S01、S05 由调度交回实际核对原文，执行写者在 Verification 保留原文和出处。S08 由原调度在本调度会话核对送达与归档，另依确认点 1 明确授权在本 Issue 留一条结果评论，记录实际结论或缺口，评论不代替送达，不再写仓。
 
 在现有合同测试中限定目标章节，沿用正例和内存变体检查，分别删除或反转规划引用、同范围限制、回报目标继承、末票主动报告、送达前禁止归档、补发上限和恢复去重。对旧版或反向变体确认新增断言能失败。禁止改用户检出制造故障。文本存在与真实行为分别记。反例回放逐项记录输入、期望、实际判断、来源和未覆盖项，独立审核方复核。
 
