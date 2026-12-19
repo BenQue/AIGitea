@@ -39,7 +39,7 @@ updated: 2026-12-19
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 规范、固定样本和计量口径 | - | in-progress |
+| T01 | 规范、固定样本和计量口径 | - | done |
 | T02 | 诊断、准确性回放、成本对照和完整交付 | T01 | pending |
 
 ## T01：治理规则和固定判据

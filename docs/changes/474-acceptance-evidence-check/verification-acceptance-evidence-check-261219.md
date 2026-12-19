@@ -100,7 +100,47 @@ updated: 2026-12-19
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      }
+      },
+      "base": "b3c325f6102cf5d48e418f3ef50469d45ffc09ac",
+      "head": "e1a993377b50f8c2ab212c7e126712f5b74c5f2f",
+      "semantic_hash": "b4c29bf74c7b566fb4c9a2be42f94d759db3765bb070638c1d2e4d7d0b032c38",
+      "validation_sha256": "9454beabaede8582bbb74dcd20dfcfbce59f47d7b373db21c93c1be402d0c89b",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-2": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "工作树及本票、整批至治理 HEAD 的差异检查均退出 0。"
+        },
+        {
+          "command": "bash codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "217 个变更目录，change-documents、change-pr-url 通过，gap=0。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract tests.test_architecture_governance",
+          "result": "PASS",
+          "evidence": "36 项 OK。原始输出见 checks1.log。"
+        },
+        {
+          "command": "对照 #470、#472 的必测标识、分组与观察型验收",
+          "result": "PASS",
+          "evidence": "见 T01 治理停止与恢复验证。H01/H02 取到 0 条仍回查四条原文，H03/H04 取到 3、4 条，9 行覆盖 14 项。"
+        },
+        {
+          "command": "核实技能入口、触发、旧版兼容与停止条件",
+          "result": "PASS",
+          "evidence": "Matt 第 4、5 步、两处锚点、错链反例、旧入口帮助和原文回退均已核实，见 ob1.log、ob2.log、checks1.log。"
+        },
+        {
+          "command": "复核固定判据、实际变更、治理提交、适用包与双轴审查",
+          "result": "PASS",
+          "evidence": "A0 与 A 复算摘要一致。治理提交仅两份技能，按 Plan 第 4 项暂不出包。T01 代码-1 两轴通过，见逐票双轴与原件。"
+        }
+      ]
     }
   }
 }
@@ -110,16 +150,16 @@ updated: 2026-12-19
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| T01 技能与样本 | 进行中 | 原对象及检索基线已封存，技能改后验证和独立审核待执行 |
+| T01 技能与样本 | PASS | 两项 AC、本票适用验证、固定基线复算及治理 HEAD 双轴审核均通过，见下文 |
 | T02 实施与反证 | NOT RUN | 依赖 T01 完成及调度核收 |
-| 新诊断回放、A/B 比较、新包、代码审查及完整回归 | NOT RUN | 方案审核不证明实现 |
+| 新诊断回放、A/B 比较、新包、整批代码审查及完整回归 | NOT RUN | 方案审核不证明实现 |
 | PR、CI、合并、重装、送达及归档 | NOT RUN | 按交付时点另核 |
 
 ### T01 启动与边界
 
 - 在 SF-P0-DESIGN-261217 核实负责人对正式 Spec、Plan、四角色、Max 及限定通信的直接批准和前一确认候选。Spec、Plan 与方案-2 一致。#474 正文和评论 25524、25525 均早于批准。broker 读回 open、approved、type/platform、complexity/complex。沙箱内首次读取报 TRANSPORT_ERROR，受控重读成功，`aisoft classify --verify 474` 为 projected，未改标签。
 - 按 03 §1 在干净的交接 HEAD `b3c325f6102cf5d48e418f3ef50469d45ffc09ac` 接手，`claim-worktree --takeover` 返回 taken-over，标记与本轮会话匹配。Codex 实际 `gpt-6.3-astra` / `max`。本机 Matt `implement` v1.3.1 以仓内 manifest 校验 37 项。平台、Matt 适配、会话技能和路由、执行适配与起点源码逐字节相同。平台源入口 `bash codex/tools/aisoft`，`resolve-route 474 --provider codex` 命中 R3、G1、D4，无差异。
-- `prepare-ticket 474 T01 --provider codex` 为 prepared，上方仅存原始 start 对象，文件 `.superpowers/aisoft/474/T01.json` SHA256 `9c7eedd0614fc30762884ebb6e371de5a5dc454be630bfe7542d033a35843942`。下文只冻结输入、旧检索和判据。治理提交后 STOP，原 owner 新一轮重读并以原回执恢复后再验收。
+- `prepare-ticket 474 T01 --provider codex` 为 prepared，启动时仅存原始 start 对象，文件 `.superpowers/aisoft/474/T01.json` SHA256 `9c7eedd0614fc30762884ebb6e371de5a5dc454be630bfe7542d033a35843942`。下文只冻结输入、旧检索和判据。治理提交后 STOP，原 owner 新一轮重读并以原回执恢复后再验收。
 - `git.fetch.main` 读回 origin/main 等于 change_base。`bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` 改前为 VERIFIED 1.29.0，摘要 `469868cfb3f132bccfbfad5503765e2757f60e5971eba552a8a9a1bc9973a669`。开放 PR 仅 #469（#468，`59e5ccecf44d73385b1eac72551316ea8a228c39`，分支末版 1.28.0），同涉包，未并入。03 §3 要求同一变更发版，检查在 smoke.sh 246–253 行。未发现适用提交钩子或 T01 准备、审核、定向测试的独立发版硬门。按 Plan 第 4 项，T01 两技能暂不出包，T02 重读主线、保留历史并汇齐追加 minor，验证前不宣称可分发。
 - 改前按 T01 单测命令实际运行 36 项 OK，仅作基线。未运行新诊断。以下原始查询和输入均在改技能前固定，独立方还须核对 A 的效率、取材和计数。
 
@@ -173,12 +213,34 @@ graph   P  rg -n '^\| T[0-9]+ \|.*\| (done|pending|in-progress) \|$|^- \*\*AC\*\
 - B 从同一隔离输入以 `aisoft check-change-documents --repo <检出> --issue N --evidence` 开始，单项加 `--ac AC-n`。按上表各题所需事实与原文位置逐项核实，足够即停。允许有位置的安全逐字短引，包括任务状态、单项回执结果和限定语。仅有推断或位置、截断、来源不明或矛盾依据不足时，仅补查相应原行或缺项，计入每次查询和输出。缺失要有覆盖适用区域的检查依据。已取得足够原文的冲突无需重读。不得用整份回执或后来的评论填空。
 - 两组逐题按 Plan 134 行计量，实际查询输出（含 stderr）、摘要、失败和重试照计，输入命令与单列的计时和评分元数据不计。Unicode 非空白按 Python `not c.isspace()`。逐字片段用版本、文件、原行与字符偏移，路径及行号前缀、分隔和推断等其余输出用输入、规范化参数、完整输出行与行内偏移。A 的路径在命令中，输出前缀仅行号和冒号。逐题输出已回查无重合，跨题不去重。独立评分另列，按原件复核编号、状态、限制和定位。B 五题须全对、阅读 ≤725、重复为 0（降幅不适用）、查询 ≤15。不得放慢 A 或择优换轮。未达到或不可比按 AC-12 处置。固定回放不代表盲测、全角色 Token 或费用改善。
 
+### T01 治理停止与恢复验证
+
+- 在 `aec7b5c7861f9a29f26f787e01a720f8d8d76318` 封存原件后，`e1a993377b50f8c2ab212c7e126712f5b74c5f2f` 仅改两份技能，提交后停止。停止交接已核实原调度实际入站并获核收。同一 owner 新一轮实核 `gpt-6.3-astra` / `max`，重读获批合同、现行规则和治理差异。分支、工作树、停止 HEAD、干净树、归属、原回执和基线祖先均匹配。
+- `bash codex/tools/aisoft prepare-ticket 474 T01 --provider codex --resume --repo "$PWD"` 返回 prepared。原 start 与缓存对象相等，原件 SHA256 不变。Plan 由获批原文 `17b436f2234772a66bfb9ccd33f8fd9c1e2180bd1bc7606d207ba8a1f59eb689` 只推进状态，进行中摘要 `69dfb66cf02f5a7df164909c4dfe9eb4cc24316b981c85ef9c704cbef39edeb0`，语义和策略摘要均与 start 一致。
+- 在治理 HEAD 实跑下表。原始命令与输出见会话附件 `474-T01/originals` 的 `checks1.log`、`ob1.log`、`ob2.log`、`replay1.log`。A0 与 A 原件分别为 `A0.json` 和 `A.json`。首轮复核未计入五题成本。
+
+| T01 核对项 | 实测与边界 |
+|---|---|
+| 三条必测 | 完成回执列出原命令。工作树、ticket_base 和 change_base 至治理 HEAD 的差异检查均退出 0。文档及 PR URL 检查 217 份、gap=0，两个定向模块共 36 项 OK。技能 front matter 与项目泄漏检查也通过。 |
+| AC-1 命令与观察 | #470 H01/H02 T06 P105 解析出 0 条，回原文确认四条旧格式必测及链接、图示等观察。#472 H03/H04 P44、54 分别取到 3、4 条，另有逐项观察。P74–82 的 9 行非空方法与任务并集都覆盖 14 项。未执行历史文档命令。 |
+| AC-1 反证 | 适配文档 54–69 行示例只取到 `git diff --check`。在内存移除标识取到 0 条，给观察词另加反引号误增至 2 条。按 ticket_execution.py 101–102 行及现有解析验证列举与连续范围。 |
+| AC-2 入口与回退 | 首次探针误取初始化的第 4 步而报 ValueError。改查 Matt 的 Per-Issue flow 第 4、5 步，实际链接分别到适配文档 54、94 行，错路径、错锚点均被拒。旧版 `bash codex/tools/aisoft check-change-documents --help` 只列 --porcelain。本轮按映射回查 Spec、Plan、正式结果与回执，未依赖新诊断。 |
+| AC-2 触发与停止 | 对照 Matt 41–53、适配文档 73–76、89–110、143–151 行。启动和恢复、登记完成、送审与交接均核对来源及变动。命令识别为空、推断、截断或冲突需回原文。仅复用适用结果，合同冲突暂停，现场义务留待实际核实。 |
+| 冻结与复算 | Git 四组源文件摘要、N01–16 原始行摘要与预期核对一致。逐字核对命令后重跑 A0、A 各 15 查，stdout 摘要均与上表一致。两轴独立复核 A 为 1450 / 0 / 15，合理高效。B 必须全对且不超过 725 / 0 / 15。未做 T02 的候选样本实测、A/B 评分或费用推断。 |
+
+再次通过 broker 核实 origin/main 与并行 PR 未变。对照 1.29.0 的全部 97 个成员，起点均匹配，治理 HEAD 仅下列两项变化。03 §3 的同一变更发版与 smoke 硬门仍有效。当前包未同步，预计校验不通过。T02 汇齐后按最新受保护前缀追加 minor 并验证。未运行完整 smoke、未发布或安装，未查 Claude 侧实际加载。
+
+| 成员 | 1.29.0 及 ticket_base SHA256 | 治理 HEAD SHA256 |
+|---|---|---|
+| `skills/aisoft-matt-workflow/SKILL.md` | `0e1447cae5445ced1a53b9ada04311982f5f8a70e0de03035a81ee3f3c179878` | `073cb561fa44754f12b67df185cd7e443b903f89189f1f9590831314b9a6f409` |
+| `skills/aisoft-platform/references/execution-adapter.md` | `eac7754374350603dd04a8f7183af361606dc900eb7ec9886e7d45736df6a3f4` | `c8f09569c70d1fc2e71d5dd8c2b862d17035186e8851696520bf9243387062e1` |
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | T01 改后待核 |
-| AC-2 | NOT RUN | T01 改后待核 |
+| AC-1 | PASS | Matt 41–44、适配 54–69 行，命令、观察、分组与反证见 T01 治理停止与恢复验证。 |
+| AC-2 | PASS | Matt 51–53、适配 94–110、143–151 行，已核实原文回退、复用和后置边界，见 T01 逐票双轴。 |
 | AC-3 | NOT RUN | T02 待启动 |
 | AC-4 | NOT RUN | T02 待启动 |
 | AC-5 | NOT RUN | T02 待启动 |
@@ -198,6 +260,24 @@ graph   P  rg -n '^\| T[0-9]+ \|.*\| (done|pending|in-progress) \|$|^- \*\*AC\*\
 |---|---|---|---|---|---|
 | 方案-1 | Codex | Claude Opus 5.5 high | 319e2a5860482dec214c3f00fb9640375fb8a77d | FAIL | B1 以唯一任务 done、回执 PASS 和正式部分结论识别冲突，正文分段不免。B2 明确逐字引文与推断计数、零基线、必要补查和未达标处置。修订交原审核方复核。 |
 | 方案-2 | Codex | Claude Opus 5.5 high | 7e765f699a1aaef1ccc4222c05bd89b614870a26 | PASS | 增量复核确认 B1、B2 与六项建议已解决，无新增阻断。三项非阻断建议按下文在既有任务中处理。 |
+
+### T01 逐票双轴
+
+本节代码轮次仅计 T01，整批代码审查和索引由 T02 处理。固定 BASE 为 `b3c325f6102cf5d48e418f3ef50469d45ffc09ac`。实施方在可见 Herdr 以独立只读任务发起，审查方均未参与实现。各轮按任务和轮次核实实际模型、强度、请求摘要和原报告。报告原件保留于审核登记及会话附件 `474-T01/originals`，按表中任务名取件。
+
+| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
+|---|---|---|---|---|---|
+| 代码-1 | Codex gpt-6.3-astra max | Claude Opus 5.5 high | e1a993377b50f8c2ab212c7e126712f5b74c5f2f | PASS | Standards 和 Spec 均无阻断。逐轴建议和处置见下。 |
+
+#### 代码-1 证据
+
+- `review-candidate 474 T01` 机械项 PASS，候选包 SHA256 `c06634511725b1133be95f35bbfb25b3a5d90ff9ff228301e35cdbdffe683084`。两轴同审两笔提交，三点差异 SHA256 `c13095e6ee3de8e2dedc11cb804d157865265ae3a2da0e6ba3542c0898b22158`。固定材料见 `fixed/R1`。仅 Plan、Verification 与两份技能，无 runtime。起止暂存、未暂存、未跟踪均空，忽略项为本票回执、派生视图和 scratch 两文件。工具不知编辑器状态，本轮无未保存编辑。两份原件与范围经 `validate_reviews` 重建候选校验通过。
+- Standards，任务 `2f754d4a-43a1-4e0a-8b29-9af96f0a9afc`，`Standards-R1.md` SHA256 `0b799f852c6baaf6db6b89464112a13b0a8795aabbbe175c5901c15ddba7335e`。Spec，任务 `26f4b4bf-b02b-4e3d-8f8a-7216efa5d235`，`Spec-R1.md` SHA256 `af865b6fff6c07abd93c5dddebaee1f7f69bb5acdd85dacdaf3a2f9abaa5ff2a`。
+- 两轴静态核对 AC-1、AC-2、治理边界、未出包条件、H01–04 与 N01–16，分别点算 A 的 15 次输出。未见预置答案、影响判断的漏读或故意多读。Standards 未点算 A0 的 450 字。两轴未直接读取 Git 对象、复算摘要、运行命令或验证现场。正则未在首轮源码选段内，解析、恢复、重放与本地检查均为执行方实测。
+
+**Standards** 的四条非阻断建议均保留。纯观察完成仍须提交非空 checks，每条含 command、result 和 evidence，见 ticket_execution.py 557–561 行。多票共享按适配文档 51–57、89–92 行逐项验证，不得以部分冒充 PASS。Matt 交接核对沿用同一证据规则。graph 只识别三种状态，仅适用于上述固定样本。两处重复提示和前瞻入口符合 Spec 且保留回退，未判违规。
+
+**Spec** 的三条非阻断建议中，两份成员摘要已补。按 Spec 正式结果规则，Q4 的 H03 V100–102 是 T01 对 AC-3、AC-4 的回执，不能代替本票正式结论。此说明仅供评分复核，不扩大五题检索或改变 A。复用仍须满足分支、owner 和身份不变，按适配文档 143–151 行核实。现有规则已覆盖，多处互引和措辞统一留作建议，本轮未再改技能。
 
 ## 确认点 1 前的合同核对
 
