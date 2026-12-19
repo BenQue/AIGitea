@@ -275,7 +275,7 @@ def _number(ac):
     return int(ac[3:])
 
 
-def _span(values):
+def _span(values, prefix=""):
     """Lossless, ordered ranges of source lines or AC numbers."""
     groups = []
     for n in sorted(set(values)):
@@ -283,7 +283,13 @@ def _span(values):
             groups[-1][1] = n
         else:
             groups.append([n, n])
-    return ",".join(str(a) if a == b else f"{a}-{b}" for a, b in groups)
+    def interval(a, b):
+        if a == b:
+            return f"{prefix}{a}"
+        separator = ("、" if b == a + 1 else "–") if prefix else "-"
+        return f"{prefix}{a}{separator}{prefix}{b}"
+
+    return ",".join(interval(a, b) for a, b in groups)
 
 
 @dataclass
@@ -316,15 +322,18 @@ def _markup(text):
             if excluded and depth <= excluded:
                 excluded = 0
             section = Section(title[2].strip(), n)
-            if not excluded and re.match(r"(?:T\d+\s+)?(?:示例|反例|历史回放|审核原文|审查原文|Example\b)",
+            if not excluded and re.match(r"(?:T\d+\s+)?(?:示例|反例|历史|审核原文|审查原文|Example\b)",
                                          section.title, re.I):
                 excluded = depth
+                excluded_line = n
             if not excluded and depth in (2, 3):
                 sections.append(section)
             elif depth >= 2:
                 # Index the location of excluded tables without treating
                 # any of these headings as formal section names.
                 section.title = ""
+                if excluded:
+                    section.line = excluded_line
                 sections.append(section)
         elif not excluded and n in fences and raw[n - 1].rstrip() == "```aisoft-execution":
             typed[n - 1:fences[n]] = raw[n - 1:fences[n]]
@@ -464,12 +473,10 @@ class Report:
         assigned = {ac for t in self.tasks.values() for ac in t["ac"]}
         if not self.results and self.tasks and self.spec:
             ids = sorted(self.spec, key=_number)
-            refs = _span(_number(ac) for ac in ids)
-            if refs == f"1-{count}":
-                refs = f"{ids[0]}…{ids[-1]}"
+            refs = _span(map(_number, ids), "AC-")
             self.lines.append(f"{count}项 S{_span(n for n, _ in self.spec.values())} {refs}")
-            for tid, task in list(self.tasks.items())[:12]:
-                self.lines.append(f"{self.task_line(tid)} AC-{_span(map(_number, task['ac']))}")
+            for tid, task in sorted(self.tasks.items())[:12]:
+                self.lines.append(f"{self.task_line(tid)} {_span(map(_number, task['ac']), 'AC-')}")
             if len(self.tasks) > 12:
                 self.lines.append(f"另{len(self.tasks) - 12}票，用 --ac AC-n 查询")
             rows = {n for items in self.methods.values() for n, _ in items}
@@ -651,6 +658,8 @@ class Report:
             previous = severity
         if len(problems) > 16:
             self.lines.append(f"另{len(problems) - 16}条，用 --ac AC-n 查询")
+        if self.blocked and not any(p[1] == "BLOCK" for p in problems[:16]):
+            self.lines.append("BLOCK 详见单项")
         return "\n".join(self.lines), self.blocked
 
 
