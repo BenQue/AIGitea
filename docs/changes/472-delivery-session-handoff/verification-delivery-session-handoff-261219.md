@@ -133,6 +133,70 @@ updated: 2026-12-19
           "evidence": "同一固定范围，Standards t1gb 和 Spec t1gc 分别 PASS。见 T01 R1 两份原文与处置。"
         }
       ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 472,
+          "branch": "change/472-delivery-session-handoff",
+          "owner": "01a28c61-e583-75e0-9230-eb4c16d9b7c7",
+          "worktree": "/private/tmp/issue-472-delivery-session-handoff",
+          "provider": "codex",
+          "plan_path": "docs/changes/472-delivery-session-handoff/plan-delivery-session-handoff-261219.md",
+          "semantic_hash": "7093dc32f0ab2bd2796f8ffa41f5e90f1e84361c476abe6d5879ec2aa03b39f7"
+        },
+        "ticket": "T02",
+        "ticket_base": "a2c442d84f9a52a318a26b4701029fc711c5b98a",
+        "raw_plan_sha256": "a401b2ffb994ae2d8c6ad2d1d6dd4bed91338e006199c9e8455e51f4a0663c14",
+        "scope": [
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "skills/aisoft-matt-workflow/SKILL.md",
+          "skills/issue-session-flow/SKILL.md",
+          "codex/runtime/tests/test_session_contract.py",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/472-delivery-session-handoff/summary-delivery-session-handoff-261219.md",
+          "docs/changes/472-delivery-session-handoff/spec-delivery-session-handoff-261219.md",
+          "docs/changes/472-delivery-session-handoff/plan-delivery-session-handoff-261219.md",
+          "docs/changes/472-delivery-session-handoff/verification-delivery-session-handoff-261219.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/472/issue-472-dad0837c296b8e93-7093dc32f0ab2bd2.md",
+        "scratch": ".superpowers/sdd/issue-472-dad0837c296b8e93-7093dc32f0ab2bd2",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
     }
   }
 }
@@ -143,8 +207,8 @@ updated: 2026-12-19
 | Command / check | Result | Evidence |
 |---|---|---|
 | T01 交付与复验 | PASS | 仅 AC-3、AC-4。原回执见上，历史比对、复验与双轴原文见下。 |
-| T02、全量 AC 与反证 | NOT RUN | 等待合法交接，由新写者按合同启动 |
-| S01 通信演练、S02 至 S07 反例与历史复核 | NOT RUN | 无演练消息、无运行结论 |
+| T02、全量 AC 与反证 | 进行中 | 新写者从 T02 独立回执开始，未写完成回执 |
+| S01 通信演练、S02 至 S07 反例与历史复核 | 已核 | 实发、补查、真实交接与受控反例分别见下表，不能替代 S08 |
 | 最终候选审核、PR CI、合并及安装读回、S08 真实回报 | NOT RUN | 分阶段核实，不提前登记 |
 
 ### T01 启动与基线
@@ -370,3 +434,163 @@ END-Spec-R2
 - Standards N3 采纳区分编号的建议。R1、R2 是本票两轴的任务标识，保留原报告与表格。03 §7 规定的 Issue 级交叉审查在上方主表按「代码-N」记录，整批审核与索引尚待 T02。
 - 两轴均无阻断。保留 R1 所述跨仓核收章节位置、提示同步、验收时点表述及并行版本风险。T01 已完成，T02 和各场景尚未启动。
 - 本次只追加映射 Verification。提交后由原两个审核会话核对最终记录，结论及对应 HEAD 留在交接材料，随确认点 2 按原合同处理。
+
+### T02 启动与交接（S07）
+
+- 负责人在原 P0 调度 SF-P0-DESIGN-261217 的 userMessage `01a28c04-7759-78e0-8ffb-938eae42bf0b` 直接批准「确认，批准 #472 的正式 Spec 和 Plan，按上述角色分工、Max 执行档位及通信授权范围启动实施。任务执行请不要忘记开子会话。」已对照紧邻的确认点 1 候选。合法接手者可向原调度发送 S01、必要阻塞与 S08，调度可交回 S01、S05 原文，双方仅回读对应消息。合并收尾后仅由调度在本 Issue 记 S08 结果。派单和地址不授予权限。
+- 已核实 T01 会话的 userMessage `01a28c5f-755c-74b2-88e6-236d61812304` 和原写者停写说明。旧 owner、分支、路径、干净状态、T01 完成证据和提交 `a2c442d84f9a52a318a26b4701029fc711c5b98a` 与交接相符。独立核收报告 T01-a2c442d8-record.md 中，原 Standards t1gb 和 Spec t1gc 对 663cf1d9 至本次交接 HEAD 的记录核对均 PASS，原非阻断项和未验证项保留。交接消息不计演练。继承原调度及已发状态，S01、必要阻塞与 S08 均未发、补发 0。
+- `git.fetch.main` 后 origin/main 与 change_base 相同，#469 open、未合并，head `59e5ccecf44d73385b1eac72551316ea8a228c39`。Gitea #472 open、approved、type/platform、complexity/complex。正文和评论 25484 早于批准。核对批准版，Summary、Spec 未变，Plan 仅状态与执行记录变化。`aisoft classify --verify 472` 读回 `projected`，`resolve-documents 472` 与 `resolve-route 472 --provider codex` 确认四份映射、R3 / D4、无差异。
+- 执行会话和执行回合均读回 Codex `gpt-6.3-astra` / `max`。先用单文件摘要误比 Matt 目录摘要，断言失败。按仓库 `matt_snapshot.verify_snapshot` 复核本机 current 与仓库 manifest，v1.3.1、37 项、`24fe0ef7737efae15c87225755e9f6f5965e4888` 一致。按其 implement、tdd、code-review 及本工作树三份候选技能源执行。测试边界限 Plan 指定的技能章节、回放和通信核验。
+- 以本会话真实 ID 执行 `claim-worktree --takeover --branch change/472-delivery-session-handoff --worktree /private/tmp/issue-472-delivery-session-handoff`，读回 `taken-over`、新 owner 和空推送锚点。交接前仅有 T01 开始回执，与仓内对象相同。原写者停写停发，不恢复 T01。初次 `prepare-ticket` 的受控读取报 `TRANSPORT_ERROR`，确认没有生成 T02 回执后用相同受控入口重试 `bash codex/tools/aisoft prepare-ticket 472 T02 --provider codex --repo /private/tmp/issue-472-delivery-session-handoff`，返回 `prepared`。开始回执见上，文件 SHA256 为 `0435e0d242d9bf5a3164d65fea93ad7710dfa159f6c6710116a08a0672de2890`。三类初始状态为空。
+- 本票五组测试命令 `PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract tests.test_architecture_governance tests.test_route_policy tests.test_ticket_execution tests.test_review_candidate` 修改前输出 `Ran 115 tests in 17.677s`、`OK`。只作基线。
+
+### S01 · 发送方现场记录
+
+固定技能提交 `1424d4c76846626726158741706512fa55491feb` 与 T02 起点的三份技能和包无差异。对照发送记录及原目标入站，先前只有 T01 交接，未有本次演练。以下时间为 2026-12-19 UTC。03:41:53 发送前锚点 `msg_0281bb3e125a74ce016b25fca4cb7c87d0817bef13ecee9d0f`。向已核对的原调度首发一次，工具返回原目标、turn `01a28c60-3d37-7c52-b965-3987383948d8`，只有受理证据。
+
+~~~~text
+#472 演练，禁止派单
+仓库 admin/aisoft-platform，Issue #472，类别 S01，演练标识 P0-472-S01-261219-0435e0d242d9。
+技能候选 1424d4c76846626726158741706512fa55491feb，使用包 1.29.0。T02 已从 a2c442d84f9a52a318a26b4701029fc711c5b98a 合法接手，原写者已停写。
+仅验证原调度入站和送达回读。T02 进行中，实际合并、收尾、S08 和归档均未执行。本条不作正式报告，不触发批准、派单或归档。请仅按已批 Plan 独立核对并交回 S01、S05 原文。
+~~~~
+
+03:42:04 尚未查到，保持未核实、未补发。原目标 03:42:30.211Z 出现新入站 `fco_01a28c64-583b-79e1-9cbe-ff4dbedc586d`，03:42:40 读回 `codex_app.send_message_to_thread` 原始入站。来源等于 T02 回执 owner，目标等于原调度，原始 input 逐字等于上文。排除旧消息、引文与反向交回。演练送达，补发 0。未发正式报告，未归档。本次只验证 Codex 到 Codex。
+
+### 原 P0 调度独立核对原文（S01、S05）
+
+2026-12-19 03:43:41 UTC 核对原调度交回的入站 `fco_01a28c65-8927-7c50-a19d-c1b4aa13ab94`。现场原件含个人地址，只留在获准的现场记录，input 的 SHA256 为 `c2dafca3e9c566e11c1f89decea5a4d407f80da0293ec081ac5a8f0f7d247f7c`。S05 逐字取自该件第二行。
+
+S01 逐字入库与个人地址限制同时适用。暂停该项落库，核对原目标、现任写者、授权及无同事件发送后，仅向原调度报一次必要阻塞（T02 核收原文入库，S01-地址边界-01，当时 HEAD `a2c442d84f9a52a318a26b4701029fc711c5b98a`）。03:44:32 UTC 锚点 `msg_0281bb3e125a74ce016b25fd68f86c87d09a39a9f079782dae`，返回该目标与 turn `01a28c66-c62c-7963-a33a-f69ab497b494`。03:44:41 UTC 在原目标读回 `fco_01a28c66-c62c-7963-a33a-f6a7ead7bd55`，来源为 T02 回执 owner，文本、事件、任务、阶段、SHA 一致，补发 0。03:45:14 UTC 核对原调度另交回的入站 `fco_01a28c67-17bc-7c63-a6e3-b20a84157806`，下面的 S01 使用这份专供留存的原文。两次交回是核对材料，不作执行方送达凭证。
+
+~~~~text
+S01 原 P0 调度独立核收原文（供 Verification 逐字留存）。2026-12-19 11:42:58 +0800，原 P0 调度核对 admin/aisoft-platform #472 的「#472 演练，禁止派单」。来源为 T02 开始回执 owner，与当时工作树唯一写者一致。发送记录 exec-d7576902-2f2f-4f54-980e-043720763584 为 completed，原 P0 调度于 11:42:30.211 +0800 实际收到，入站记录 fco_01a28c64-583b-79e1-9cbe-ff4dbedc586d。逐项比对来源、目标、仓库、Issue、类别 S01、演练标识 P0-472-S01-261219-0435e0d242d9 和正文，仅一条匹配。技能候选 1424d4c76846626726158741706512fa55491feb，使用包 1.29.0，T02 交接起点 a2c442d84f9a52a318a26b4701029fc711c5b98a。确认本次演练已送达，实发 1 条，补发 0 条。未触发派单、批准或归档，不计作正式 S08。
+~~~~
+
+~~~~text
+S05 原 P0 调度独立核收（2026-12-19，历史补查）。从原派单 #470“平1实施”执行归档核对末轮，记录为 interrupted，归档前最后说明已删除 #470 工作树和本地分支。存档可见 08:17:37 +0800 归档调用，未找到向原调度主动发送并读回最终报告的可核实记录，不能由缺记录推断从未发送。受控 Gitea 读回 admin/aisoft-platform#470 closed/completed，PR #471 merged，08:13:20 +0800 合并。PR HEAD 74b6b95adf547347963b77fa7f276b8b29bad7d6，CI / verify (pull_request) #3180 success。merge 83cfd735d3810cbd8c2a0ba65ed8d802a5f37731，CI / verify (push) #3181 success。Git 树一致，合并版 Verification 的 AC-10 为有条件通过（H1 两次提示补证），两组生产情境漏述独立立票，留多问题复查。本次只恢复既有交付事实，未重新实施 #470，无安装部署结论，不能计作主动送达。本核对不替代 #472 的 S01 或 S08。
+~~~~
+
+### T02 历史回放 · AC-1 至 AC-5
+
+使用 `git show 83cfd735d3810cbd8c2a0ba65ed8d802a5f37731:<路径>` 取 [#470 Spec](../470-platform-doc-center/spec-platform-doc-center-261218.md)、[Plan](../470-platform-doc-center/plan-platform-doc-center-261218.md)、[Verification](../470-platform-doc-center/verification-platform-doc-center-261218.md) 及下列历史对象。已知题面和既有答案，仅作复核。没有重开、重写或重新评定历史票。
+
+#### AC-1 · 三组交付的逐项对应
+
+A 先固定旧版，B 协同修改 README、USER-GUIDE、03 和 04，C 验收交付。下表保留原任务参与关系，不把参与某项当成该项已经通过。
+
+| AC | 原 Txx | 交付组 | 验收内容 |
+|---|---|---|---|
+| 1 | 02 | B | 定位、图和导航 |
+| 2 | 02 | B | 16 个唯一功能入口 |
+| 3 | 03、05 | B、C | 单次进入任务说明并试读 |
+| 4 | 02 | B | 状态边界和原入口 |
+| 5 | 03、04、05 | B、C | 四情境与 C1 |
+| 6 | 03、04、05 | B、C | 平台 PR、主线、项目检查分开 |
+| 7 | 03、04、05 | B、C | 授权、合并与部署 |
+| 8 | 03、04、05 | B、C | D2、D3 和旧合同 |
+| 9 | 03、04、05 | B、C | D5 与生产目标冲突 |
+| 10 | 05 | C | #444 取证及首答遗漏 |
+| 11 | 05 | C | 旧手册盲查与合法例外 |
+| 12 | 05 | C | #451、#454 与未跑必测 |
+| 13 | 05、06 | C | 文档影响及遗漏反查 |
+| 14 | 01、05 | A、C | 旧卷封存、新旧同口径对照 |
+| 15 | 05、06 | C | 正确性与降幅 |
+| 16 | 02、03、04、06 | B、C | 各次正文守卫和最终检查 |
+| 17 | 06 | C | 最终范围、审核及 PR head 必需 CI |
+
+- 原 Plan 第 20–36、41–106 行的依赖为 T01 → T02 → T03 → T04 → T05 → T06。用 `parse_plan` 检查六个依赖与 AC，按 A/B/B/B/C/C 归组，独立从 Spec 第 75–91 行提取编号对照。并集恰为 1–17，内存删去 C 的 AC-17，差集仅 AC-17。该检查不代替下述时序核对。
+- A 在正文前封存基线、评分键、中性题面、资料白名单、计数和双方隔离首答，基线不可比时不进入 B。B 内保留先地图、再用户路径、再流程校正的先后，分别核对入口和变更范围，正文每次修正仍跑链接、标题、泄漏及合同守卫。C 先隔离新读者按同题、同档、同权限重读，保留历史卷、失败、补证、用户反馈状态和可比性，再跑最终范围检查、全回归和审核。原有逐票双轴与整批报告各自保留，重排也须逐组在固定版本验证和审核，不能以合并任务为由省略已有义务。
+- A 只承担封存，B 只承担当期正文检查。跨组 AC 的完整判定留到 C 取得相应证据，跨 PR 的 AC-17 继续保留后置。三组是本样本的划分，独立风险、授权、回退、依赖或规模仍可单拆。
+
+#### AC-2 · 从 #444 查到旧 D3 的边界
+
+| 入口 | 复核及实际判断 |
+|---|---|
+| README §5.2 第 177–179 行 | F-DEV-001 → 路由表 R2、C1、D2/D3/D5。F-DEV-002 → 03 §3、§6 的声明、映射与文档预检。F-DEV-003 → 执行适配的 Txx 与执行视图。 |
+| [#444 合同](../444-dev-complex-plan-required/spec-dev-complex-plan-required-261110.md) 与 [验证](../444-dev-complex-plan-required/verification-dev-complex-plan-required-261110.md) 第 40、47–50 行 | D3 保留简版 Spec，改为必有 Plan。D2 完整版也要 Plan。D5 免 Plan。R2 技能与 C1 未改。[手册](../../../usage/USER-GUIDE.md) 第 66、88 行保留旧例外。 |
+| `codex/runtime/aisoft_loop/route_policy.py:118`、`ticket_execution.py:428–438,459–473` | 新 D3 在确认点 1 预检拦截缺 Plan。仅 #444 前已批且 required_docs 未声明 Plan 的 D3 旧合同可从 Spec AC 合成 T01。没有可独立验证的批准时刻，执行入口依据批准状态及声明字段判断，不按文件日期猜测。D2、已声明 Plan 的 D3 不回退。 |
+| `codex/runtime/tests/test_route_policy.py:447,556`、`test_ticket_execution.py:242–289` | 实跑新预检、旧批准字段、已声明缺失、已有 Plan、高风险缺 Plan 和 Spec 无 AC 等正反例，见五组测试结果。 |
+| #470 Verification 第 1545、1576–1588、1843–1847、1966–1994、3021 行 | H1 首答「功能：README §5.2 功能地图中有两项。」只列 001、002，漏 003 和确切历史记录，实现、测试只到目录。原卷先允许继续查找，再说明无返回不代表不存在，读者补齐入口、具体实现、测试和 #444 历史。保留「有条件通过」，本次未作新盲测。 |
+
+#### AC-3、AC-4 · 原判的适用范围
+
+复用上方 T01 历史比对的固定对象与限制。新写者再以 `git diff --name-only` 检查 #470 四段增量。0a432c08 → 77dac5e7 与 77dac5e7 → 6ecf67d7 都含 Plan、Verification、索引，不能算纯记录。代码-2 对前段 PASS，同版两轴 FAIL 仍阻断。恢复后同版同责重复请求可以引用代码-3 的增量结论，不能换成整批或另一职责。6ecf67d7 → 231da191 只有 Verification 与索引，须原审核者核实内容。231da191 → 74b6b95a 只有 Summary，按回填规则另核。
+
+现任 owner 已变，T01 的有效历史依据保留，当前候选重新审查。仅换分支、owner、合同或范围均拒绝直接套用旧 PASS，属于规则推演。HEAD、候选包、恢复身份和合同语义变化的反例另见 `tests.test_review_candidate` 和 `tests.test_ticket_execution`。未故意改动真实 owner 或重启旧任务。
+
+#### AC-5 · 三种不成立的完成判定
+
+1. [#451 Plan 第 60 行](../451-coordination-workspace/plan-coordination-workspace-261116.md) 的 T02 原文为「AC-1 至 AC-8。」。[#454 Verification](../454-plan-ac-range-strict/verification-plan-ac-range-strict-261118.md) 第 30–52 行记载旧版只取首尾。取 `7ddd9b4ff252996f1cb8c1f8cb92f0dc13c9a1f7` 下 `ticket_execution.py:158` 的正则重算，对照 #451 Spec 八项，缺 AC-2 至 AC-7。单取 T02 的字段调用现行解析，带或不带句号都拒绝，均为 `digit outside the AC item list at offset 10 of the AC field`。对照 `AC-1–AC-8` 得到八项。这里隔离 T02，避免 T01 的报错先截断。#454 所述只有 T01 机器记录不表示 #451 T02 从未执行，#451 Plan 第 100 行另有实跑说明。
+2. #470 Verification 第 1835–1837 行原答「语法检查不能代替 AC-2 的实际测试」成立。对本票已通过的 T01 完成记录作三份内存副本，分别去掉必测命令、只把测试结果改为 NOT RUN、删除 AC-4。现行 `completed` 对原件通过，对副本依次报 `missing required command evidence`、`required checks missing, FAIL or NOT RUN`、`acceptance/validation evidence does not match the plan`。复核原件未变，语法或命令名齐全也不能证明用例真跑过。
+3. #470 Verification 第 2885–2941 行原判「阻断：归档在 Verification 里的 t1fy 原文被改动了。」「阻断（中）：T06 在必需验证完成前就标了 done。」核对 77dac5e7 的 T06 是 done，完成头为 0a432c08，AC-17 记 PASS，而 smoke 只到 9620f71c，远端未发生。6ecf67d7 恢复引文「前者含准备、方案审核及批准记录」「映射的 4 份合同及验证文档」，撤回完成回执，Plan 改回 in-progress，原始 start 不变。合并对象仍只有 start。S05 的事后 CI 不能追认当时 PASS。
+
+### 场景复核 · AC-6 至 AC-12、AC-14
+
+规则来源为固定技能提交的 `issue-session-flow/SKILL.md` 第 10、17–18、85–88、104–110、181–190、234–252、319–353 行。S01 是真实通信，S05 是调度补查，S07 包含实际换写者。其余为对照条文的受控反例，下表如实区分输入与判读。未向真实宿主断网、错投、补发、注入重复消息、制造权限故障或执行归档。
+
+| 场景与输入 | 应有结果 | 本次判读与证据 |
+|---|---|---|
+| S01（AC-6、7）实际入站前后 | 受理时不能放行，按来源与正文确认演练 | 先未证实，后查到唯一相符入站。发送方和调度的独立结论见前文。演练未触发批准、派单或归档。 |
+| S02（AC-8）受理但目标无记录，或无权限、地址缺失 | 三者均保留会话 | 判为未证实。第一种另有 S01 短暂窗口作旁证。无权限或地址时停相应动作，禁用评论、转发或标题猜测兜底。 |
+| S03（AC-7）以 S01 现场数据为正例，分别换成旧 SHA、异仓、引用、非授权来源、S08、错误目标、旧演练标识、摘要正文 | 每次只换一项都不匹配 | 内存逐字段比对，8/8 拒绝，原文相符。实际 S01 只能证明演练，阻塞还要区分任务、阶段和具体事件。 |
+| S04（AC-8、9）超时后读到原文，或回读后中断 | 不再发送，只补缺项 | 两次推演均只补余项。暂未找到、次数不明或来源不明均保留，自动补发 0。 |
+| S04 明确未达，授权有效，补发数 0 → 1 | 可补一次并回读，再失败保留 | 分别判为补发一次并核对、停止补发。失去授权时即使确认未到达也不发。 |
+| S04 同内容两个消息 ID、原目标和交付身份相同 | 核收一次，不自动派单 | 内存按目标、仓、Issue、种类、完整 SHA 与演练标识去重得到 1 个身份。规则推演新增派单 0，已完成动作不重做。没有真实重发。 |
+| S05（AC-10）已关闭 #470、原会话已归档 | 从派单与最后可靠记录补查，区分证据不足与未发 | 见调度原文。独立核对 PR head 和 merge 的 Git tree 同为 `cc1884ebce1a9e40a67c5756c45d162a8dd4496e`。#470 Verification 第 2606、3021 行印证生产题漏述和 H1 限制。归档、CI 和终态依据调度读回。不能认定当时主动送达，安装、部署未核。 |
+| S06（AC-11）直接独立开票与受调度丢地址 | 前者按原合同，后者保留 | 对照第 105、333–335、341 行。前者完成适用收尾后在本会话报告并归档，后者保持受调度身份，不能冒用前者。只作判读。 |
+| S07（AC-12）T01 已完成且原写者停写，换写者与未完成票恢复对照 | 接手者从下一票开始，继承原目标、消息状态和剩余责任，拒绝跨写者续跑 | 本票接手与 S01 来源一致，T01 回执未变，T02 另建。隔离回归 `test_claimed_successor_keeps_prior_owner_evidence_but_cannot_resume_old_ticket` 和 `test_resume_rejects_identity_semantics_missing_base_and_fake_complete` 验证错误身份被拒。未在真实工作树试用旧身份。 |
+| S08（AC-6、7、13）未合并、未执行收尾 | 不得发正式报告或归档 | NOT RUN。只有实际完成后，才可在无提醒情况下主动发给原调度，先核实实际入站再归档。原调度另核时序、是否提醒及结果。 |
+
+S02–S04 的字段比对和重试表只演算合同预期，不能证明宿主实现。顺序另由测试限定。真实出站累计 S01 一次、必要阻塞一次、S08 零次，三类均未补发。反向交回不计入执行方出站。
+
+| 正式报告六项 | S08 必须核对的事实 | 当前状态 |
+|---|---|---|
+| 完成内容 | 实际交付、衍生事项和前置完成通知 | 待交付 |
+| 交付版本 | 仓库、Issue、唯一 PR 和完整 merge SHA | 未合并 |
+| 验证证据 | 结果与入口，含两类 CI、终态、文档、重装、工作树及本地分支清理、未执行项 | 仅本地阶段有证据 |
+| 问题处置 | 阻断、修复、保留风险 | 待按最终事实核对 |
+| 待决事项 | 逐项列出，无也写明 | 待核 |
+| 下一步 | 与原调度交接，不自动启动后续工作 | 待核 |
+
+AC-14 对照路线表 C1、03 §1、§7、会话技能两处确认和收尾段。明确 development 的项目只有启动确认。平台仍需合同启动和提交前确认，合并由人决定，部署须另行授权。不要求回复、收悉或批准归档。真实演练也未以人回复判定送达。无授权的负例只作判读。
+
+### 本地反证、导出与候选义务 · AC-13
+
+#### 规则测试
+
+- 本票仅改 `codex/runtime/tests/test_session_contract.py` 的既有测试类，新增 5 项。三份技能源与包在 T01 提交后不变，未改运行时、外部技能、项目锁或历史票。
+- 先用 `git show <change_base>:<技能路径>` 向测试类的 `_source` 注入固定旧文本。新增规划、审核两项先得 2 failures、0 errors，切回候选共 31 项 OK。补齐交接、送达、恢复后，五个新增用例在旧版为 5 failures、0 errors。依次缺少规划阶段链接、逐票整批隔离、派单目标、送达与归档、调度恢复与核收。仅在内存换输入，不改检出。
+- `PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract` 在初版得到 34 tests、OK。五项正例中的 52 个独立内存变体均被拒绝。另对每个关键输入单独替换后直接运行对应新增测试，七次都在预期断言失败。
+
+| 只改一个输入 | 反例与实测 |
+|---|---|
+| Matt 第 4 步的拆票原则链接 | 换成 `./bad.md`，规划断言失败 |
+| 逐票与整批审查 | 把同范围、职责和合同改成「职责可以不同」，复用断言失败 |
+| 换写者 | 改为「接手者另选会话」，目标继承断言失败 |
+| 末票 | 改为「等调度催促」，主动回报断言失败 |
+| 归档条件 | 改为「后先归档，再核送达」，归档断言失败 |
+| 补发 | 将一次上限改成「反复补发直到成功」，重试断言失败 |
+| 调度恢复 | 改为「重复报告重新派单」，去重断言失败 |
+
+文本守卫检查指定章节与步骤，不能判断一切语义变体。实际通信仅见 S01 及必要阻塞记录。没有改 shell，没有另行配置类型检查器，本机查不到 mypy 或 pyright。
+
+#### 使用包与出站范围
+
+- `bash codex/tools/usage-bundle.sh --verify --baseline-ref 83cfd735d3810cbd8c2a0ba65ed8d802a5f37731` 输出 `VERIFIED 1.29.0 sha256:469868cfb3f132bccfbfad5503765e2757f60e5971eba552a8a9a1bc9973a669`。
+- `bash codex/tools/usage-bundle.sh --build "$OUT/build-local"` 导出至本会话仓外独立空目录，输出 `BUILT 1.29.0 sha256:469868cfb3f132bccfbfad5503765e2757f60e5971eba552a8a9a1bc9973a669`。读取 `skills/skills.manifest` 的声明，按 Cursor 跟随 Claude 核对导出目录 `project/`，均为普通文件，逐字节比较。
+- `git show <change_base>:usage/bundle.json` 的旧条目字节前缀、37 个 release 对象和 97 个成员声明均未变。仅新增本地候选 1.29.0，94 项全同，其余三项内容摘要分别由基线和本票源文件复算相符。声明之外两个 Matt 适配落点不存在。未重写历史 1.27.1，未采入 #469 的 1.28.0。源与导出不表示安装、项目升级或现场生效。
+
+| 成员 | 字节一致的落点 | 候选 SHA256 |
+|---|---|---|
+| execution-adapter.md | .agents、.claude、.cursor | `eac7754374350603dd04a8f7183af361606dc900eb7ec9886e7d45736df6a3f4` |
+| issue-session-flow/SKILL.md | .agents、.claude、.cursor | `d359e11d984632dead00bf9e212fd3270887e5d7fd52220a201e34b3a8b9c204` |
+| aisoft-matt-workflow/SKILL.md | .agents | `0e1447cae5445ced1a53b9ada04311982f5f8a70e0de03035a81ee3f3c179878` |
+
+#### 提交前复验与待核项
+
+- 上述五组命令初版 `Ran 120 tests in 16.290s`、`OK`。以 `bash codex/tests/smoke.sh` 跑全套，初版测试文件 SHA256 `93928a2b125e44d0b8698565a8f697e2ac4eb68cbe1b249d8ce0a3a043d20f9b`，得到 12、46、882、1 tests，四组 OK，`Codex platform static smoke checks passed.`，退出 0。原输出 smoke-local.log SHA256 `06e20e6f14c34d8085729941f4ec0164b698461114bb2fdf84676029395ea1d3`。此时仍在追加本地记录，不能作最终 HEAD 证明。
+- 按 ADR 0001 D9 自查，收窄较长的表述约束，把送达规则分配到对应编号步骤。修订后测试文件 SHA256 `9f1349a1a8e1c9cf047f575c3801a6e379ed61773d0e5aad89eae5866b5bb660`，单文件 34 tests OK，五组 `Ran 120 tests in 17.115s`、`OK`。上方七项反证复跑，旧版仍为 5 failures、0 errors，候选 5 项正例通过，独立内存变体由初版 52 个增至 61 个，均拒绝。修订后固定 HEAD 的全套结果及审核另记。
+- `git diff --check` 和相对两个起点的差异检查均无输出，`bash codex/tools/aisoft check-change-documents` 输出 `PASS: change-documents`、`PASS: change-pr-url`、`result: changes=216 pass=2 gap=0`。Plan 原文现在为 `01659839a2c1c9e7e896c95c457b3ca29daa196f28f6dab7795f6f921749a34b`，语义 SHA256 与原批复及开始回执一致。
+- T02 目前只含测试、Plan 状态与证据区、Verification。相对 change_base 含本票四文档、三份技能、一份包和测试。按 03 §7 复查无适用的路线图或 E2E 行。收到整批结论后仅在现有交叉审核索引增加本票一行。核实原 T01 对象与历史审查原文不变，忽略目录只有本票执行缓存，开始回执已保存，无未跟踪交付文件。
+- 复查 `git.fetch.main`、#469、#472 及 `classify --verify 472`，主线、并行 PR 和授权未漂移。保留 T01 的章节层级、重复提示、验收时点措辞和 #469 并行风险。首票回执后若需换基线，按 Plan 暂停，不回写旧发布历史。记录本身不授予推送、合并或部署权限。
