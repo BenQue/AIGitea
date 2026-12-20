@@ -334,9 +334,16 @@ def _span(values, prefix=""):
 
 
 TASK_HEADING = re.compile(r"^(T[0-9]+)(?=[:：\s]|$)")
-REFERENCE_HEADING = re.compile(
-    r"(?:历史(?:映射|回放|示例|对照|记录|样本|结果|结论|原文)?|示例(?:结果|表)?)(?=$|[ ·:：])|"
-    r"审核原文|审查原文|(?:^|[ ·])反例|引用示例|\bExamples?\b", re.I)
+# Only a complete reference label (possibly followed by a caption) declares
+# a quotation. Words in a group name or in a task description do not.
+REFERENCE_LABELS = frozenset({
+    "示例", "引用示例", "反例", "example", "examples", "历史示例", "历史回放", "历史映射",
+    "审核原文", "审查原文", "外部审核原文", "外部审查原文",
+})
+
+
+def _caption(title: str) -> str:
+    return TASK_HEADING.sub("", title).lstrip(" \t·:：")
 
 
 @dataclass
@@ -347,45 +354,66 @@ class Section:
     rows: list = field(default_factory=list)
     excluded_by: int = 0
     ambiguous: bool = False
-    receipt_uncertain: bool = False
 
     @property
-    def task(self):
+    def task(self) -> str | None:
         match = TASK_HEADING.match(self.title)
         return match[1] if match else None
 
-    def body(self, sections, *, include_references=False):
-        """Keep line numbers through subheadings until the next peer."""
+    def subtree(self, sections):
+        """The same hierarchical boundaries used by the contract readers."""
         for part in sections:
             if part.line < self.line:
                 continue
             if part is not self and part.depth <= self.depth:
                 break
-            if include_references or not part.excluded_by:
-                yield from part.rows
+            yield part
+
+    def body(self, sections):
+        for part in self.subtree(sections):
+            yield from part.rows
 
 
-def _heading(title, line, depth, parent, plan, issue, tasks):
-    section = Section(title, line, depth)
-    if depth < 2:
-        return section
-    section.excluded_by = parent.excluded_by
-    # A Plan task is a structural delimiter even if its name cites an example.
-    if plan and depth == 2 and section.task:
-        return section
-    foreign = issue is not None and any(n != str(issue) for n in re.findall(r"#([1-9][0-9]*)", title))
-    if foreign or REFERENCE_HEADING.search(title):
-        section.excluded_by = section.excluded_by or line
-    # A task name can describe a real deliverable, e.g. historical migration.
-    # Only accept the nested formal result in a known local task context.
-    if issue is not None:
-        hint = "历史" in title or "示例" in title
-        local_task = section.task in tasks
-        section.ambiguous = parent.ambiguous or (hint and not local_task)
-        # Only a level-two task can establish scope for a bare receipt.
-        # A deeper historical note by itself does not establish ownership.
-        section.receipt_uncertain = parent.receipt_uncertain or (hint and not (local_task and depth == 2))
-    return section
+@dataclass(frozen=True)
+class Outline:
+    role: str
+    issue: int
+    task_titles: dict[str, str] = field(default_factory=dict)
+
+    def classify(self, section: Section, parent: Section) -> None:
+        if section.depth < 2:
+            return
+        # A nested heading cannot escape the scope of a quoted example.
+        if parent.excluded_by or parent.ambiguous:
+            section.excluded_by = parent.excluded_by
+            section.ambiguous = parent.ambiguous
+            return
+        tid = section.task
+        title = _caption(section.title)
+        if tid and section.depth == 2 and self.role == "plan":
+            return
+        # The parsed Plan owns the task's name. Even an exact reference
+        # label or another Issue number can be part of that name.
+        if tid and self.task_titles.get(tid) == title:
+            return
+        label = re.split(r"\s*[·:：（(【\[]|\s+(?=[#0-9])", title, maxsplit=1)[0].casefold()
+        leading = re.match(r"#([1-9][0-9]*)", title)
+        # In the Spec only the formal section defines the set of requirements.
+        # A group naming a dependency still describes this Issue's obligations.
+        foreign = self.role == "verification" and leading and leading[1] != str(self.issue)
+        if label in REFERENCE_LABELS or foreign:
+            section.excluded_by = section.line
+            return
+        if self.role != "verification":
+            return
+        # An inline cross-reference is not a claim of foreign ownership.
+        # An unbound comparison or unmatched task is insufficient evidence.
+        local = section.depth == 2 and tid in self.task_titles
+        section.ambiguous = (
+            any(n != str(self.issue) for n in re.findall(r"#([1-9][0-9]*)", title))
+            or bool(tid and self.task_titles and tid not in self.task_titles)
+            or (not local and ("历史" in title or "示例" in title))
+        )
 
 
 def _strip_comments(line: str, inside: bool) -> tuple[str, bool]:
@@ -410,8 +438,7 @@ def _strip_comments(line: str, inside: bool) -> tuple[str, bool]:
     return "".join(pieces) + line[pos:], False
 
 
-def _markup(text: str, *, plan: bool = False, issue: int | None = None,
-            tasks=()) -> tuple[list[Section], str, dict[str, int]]:
+def _markup(text: str, outline: Outline) -> tuple[list[Section], str, dict[str, int]]:
     # Markdown headings and rows outside fences, blockquotes, HTML comments
     # and indented code. Preserve source line numbers, including front matter.
     lines, fences = markdown_lines(text)
@@ -434,19 +461,20 @@ def _markup(text: str, *, plan: bool = False, issue: int | None = None,
             depth = len(title[1])
             while parents[-1].depth >= depth:
                 parents.pop()
-            section = _heading(title[2].strip(), n, depth, parents[-1], plan, issue, tasks)
+            section = Section(title[2].strip(), n, depth)
+            outline.classify(section, parents[-1])
             parents.append(section)
             if depth >= 2:
                 sections.append(section)
         elif not comment and n in fences and raw[n - 1].rstrip() == "```aisoft-execution":
             block = raw[n - 1:fences[n]]
-            if section.excluded_by or section.receipt_uncertain:
+            if section.excluded_by or section.ambiguous:
                 # Never promote an example to an active claim. A typed fence
                 # under an ambiguous heading is also not proof of absence.
                 try:
                     for tid, entry in records("".join(block)).get("tickets", {}).items():
                         start = _mapping(_mapping(entry).get("start"))
-                        if _mapping(start.get("identity")).get("issue") == issue:
+                        if _mapping(start.get("identity")).get("issue") == outline.issue:
                             uncertain.setdefault(tid, n)
                 except ContractError:
                     pass  # Malformed example, no reliable ticket attribution.
@@ -477,8 +505,8 @@ def _task_lines(sections, tid):
     task = next(s for s in sections if s.depth == 2 and s.task == tid)
     # parse_plan has already validated these fields. Match its level-two
     # boundaries even if an intermediate group happens to be named 示例.
-    rows = graph.body(sections, include_references=True)
-    fields = list(task.body(sections, include_references=True))
+    rows = graph.body(sections)
+    fields = list(task.body(sections))
     row = next(n for n, line in rows if re.match(r"\|\s*" + tid + r"\s*\|", line))
     ac = next(n for n, line in fields if re.match(r"^- \*\*AC\*\*[:：]", line))
     check = next(n for n, line in fields if re.match(r"^- \*\*(验证|validation)\*\*[:：]", line))
@@ -495,6 +523,8 @@ class Report:
         self.lines = [f"{snapshot.path} {snapshot.version}"]
         self.problems = []
         self.spec = {}
+        self.reference_lines = {}
+        self.issue = int(snapshot.summary["issue"])
         self.tasks = {}
         self.locations = {}
         self.methods = defaultdict(list)
@@ -517,18 +547,24 @@ class Report:
         self.problems.append((ac, severity, reason))
 
     def requirements(self):
-        sections, _, _ = _markup(self.source.texts["spec"])
+        sections, _, _ = _markup(self.source.texts["spec"], Outline("spec", self.issue))
         criteria = [s for s in sections if not s.excluded_by and s.depth in (2, 3)
                     and s.title.lower() in ("acceptance criteria", "验收标准", "验收条件")]
         if len(criteria) != 1:
             self.note("REVIEW", "S验收区缺失或歧义")
             return False
         unknown = []
-        for line, raw in criteria[0].body(sections):
+        rows = ((part.excluded_by, n, text) for part in criteria[0].subtree(sections)
+                for n, text in part.rows)
+        for reference, line, raw in rows:
             bullet = re.match(r"^\s*[-*]\s+(?:\[[ xX]\]\s*)?(.+)", raw)
             if not bullet:
                 continue
             m = re.fullmatch(r"(AC-[1-9][0-9]{0,5})(?:\s*[:：.、-]\s*|\s+)(.+)", bullet[1])
+            if reference:
+                if m:
+                    self.reference_lines.setdefault(m[1], line)
+                continue
             if not m:
                 unknown.append(line)
                 continue
@@ -536,6 +572,13 @@ class Report:
                 self.note("BLOCK", f"S{self.spec[m[1]][0]},{line}重复定义", m[1])
             else:
                 self.spec[m[1]] = (line, m[2])
+        # Keep an excluded identifier's location without treating a quotation
+        # as a live requirement or suppressing unrelated unknown references.
+        for ac in self.spec:
+            self.reference_lines.pop(ac, None)
+        refs = [line for ac, line in self.reference_lines.items() if self.applies(ac)]
+        if refs:
+            self.note("REVIEW", f"S{_span(refs)}引用区编号待核")
         if unknown or not self.spec:
             self.note("REVIEW", f"S{_span(unknown) or criteria[0].line}未覆盖无编号或未知格式")
         return bool(self.spec) and not unknown
@@ -545,7 +588,7 @@ class Report:
             self.note("REVIEW", self.source.exempt + "免Plan，按S核对")
             return
         raw = self.source.texts["plan"]
-        sections, _, _ = _markup(raw, plan=True)
+        sections, _, _ = _markup(raw, Outline("plan", self.issue))
         try:
             self.plan = parse_plan(raw)
             self.tasks = self.plan["tickets"]
@@ -559,7 +602,7 @@ class Report:
             for tid, task in self.tasks.items():
                 assigned.update(task["ac"])
                 if known:
-                    for ac in set(task["ac"]) - self.spec.keys():
+                    for ac in set(task["ac"]) - self.spec.keys() - self.reference_lines.keys():
                         self.note("BLOCK", f"P{self.locations[tid][1]}未知任务引用", ac)
             for ac in self.spec.keys() - assigned:
                 self.note("BLOCK", f"S{self.spec[ac][0]}缺任务", ac)
@@ -580,7 +623,7 @@ class Report:
                 self.note("REVIEW", f"P{n}映射格式未覆盖")
                 continue
             for ac in refs:
-                if known and ac not in self.spec:
+                if known and ac not in self.spec and ac not in self.reference_lines:
                     self.note("BLOCK", f"P{n}未知映射", ac)
                 if method in EMPTY_METHODS:
                     self.note("BLOCK", f"P{n}空方法", ac)
@@ -750,7 +793,9 @@ class Report:
         source = self.source
         label = source.evidence
         raw = source.texts.get("verification", source.texts["summary"])
-        sections, typed, uncertain = _markup(raw, issue=int(source.summary["issue"]), tasks=self.tasks)
+        titles = {tid: _caption(task["body"].splitlines()[0].removeprefix("## ").strip())
+                  for tid, task in self.tasks.items()}
+        sections, typed, uncertain = _markup(raw, Outline("verification", self.issue, titles))
         self.receipts(typed, uncertain)
         self.results, ambiguous = _result_table(sections)
         if ambiguous:
@@ -806,7 +851,10 @@ class Report:
     def render(self):
         if self.selected:
             ac = self.selected
-            line, requirement = self.spec[ac]
+            if ac in self.spec:
+                line, requirement = self.spec[ac]
+            else:
+                line, requirement = self.reference_lines[ac], ""
             # Prefer a self-contained obligation when the whole field is long.
             clauses = re.split("[，。；及]", requirement)
             obligation = next((c for c in clauses if re.search(r"必须|应当|\brequired\b", c)), requirement)
@@ -835,8 +883,9 @@ def diagnose(repo: Path, issue: str, ac: str | None) -> tuple[str, bool]:
         raise InputError("需要规范正整数 Issue")
     report = Report(_snapshot(repo, int(issue)), ac)
     known = report.requirements()
-    if ac is not None and ac not in report.spec:
-        raise InputError("AC 编号无效或不存在")
     report.coverage(known)
+    if ac is not None and ac not in report.spec:
+        if ac not in report.reference_lines or not (report.owners(ac) or ac in report.methods):
+            raise InputError("AC 编号无效或不存在")
     report.conclusions()
     return report.render()

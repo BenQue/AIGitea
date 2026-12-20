@@ -478,6 +478,98 @@ class EvidenceTests(GitFixture):
         self.plan.write_text(self.plan.read_text().replace('## T01: First', '## T01: First\n### 说明'))
         self.assertIn('T01 pending P23 AC-1', self.query('--ac', 'AC-1'))
 
+    def test_acceptance_groups_are_not_classified_by_words_in_the_name(self):
+        original = self.spec.read_text()
+        for title in ('反例与边界', '历史记录', '导出历史结果', '修复 #99 回归', '#99 兼容性', '保存审核原文'):
+            with self.subTest(title=title):
+                self.spec.write_text(original.replace('- AC-2', '### ' + title + '\n- AC-2'))
+                self.plan.write_text(PLAN + MAPPING)
+                self.assertIn('2项 任务方法结论齐', self.query())
+                self.assertIn('S14 总计正确', self.query('--ac', 'AC-2'))
+                self.plan.write_text(PLAN.replace('**AC**: AC-2', '**AC**: AC-1')
+                                     + MAPPING.replace('| AC-2 | 校对总计 |', ''))
+                self.assertIn('S14缺任务', self.query(code=1))
+                self.assertIn('S14缺方法', self.query('--ac', 'AC-2', code=1))
+
+    def test_reference_only_requirement_is_neither_confirmed_nor_an_unknown_reference(self):
+        text = self.spec.read_text().replace('- AC-2', '### 示例\n- AC-2')
+        self.spec.write_text(text + '\n- AC-8：仅示例\n')
+        for args in ((), ('--ac', 'AC-2')):
+            with self.subTest(args=args):
+                out = self.query(*args)
+                self.assertIn('REVIEW', out)
+                self.assertIn('S14', out)
+                self.assertNotIn('总计正确', out)
+                self.assertNotIn('未知任务引用', out)
+        self.query('--ac', 'AC-8', code=2)
+        self.plan.write_text(PLAN.replace('**AC**: AC-2', '**AC**: AC-2、AC-9') + MAPPING)
+        self.assertIn('未知任务引用', self.query(code=1))
+        self.assertNotIn('未知任务引用', self.query('--ac', 'AC-2'))
+
+    def test_actual_task_titles_take_precedence_over_reference_labels(self):
+        self.finish_first()
+        text = self.verification.read_text()
+        plan = self.plan.read_text()
+        nested = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分')
+        for title in ('T01 反例覆盖', 'T01：导出历史记录', 'T01：修复 #99 回归', 'T01 · 历史映射',
+                      'T01: 示例', 'T01: #123 升级', 'T01: 审核原文'):
+            with self.subTest(title=title):
+                self.plan.write_text(plan.replace('T01: First', title))
+                self.verification.write_text(text.replace(TABLE, '\n## ' + title + '\n' + nested))
+                self.assertIn('BLOCK AC-1', self.query(code=1))
+                self.assertRegex(self.query('--ac', 'AC-1', code=1), r'BLOCK V\d+ 部分 .*PASS')
+                self.assertNotIn('BLOCK', self.query('--ac', 'AC-2'))
+
+    def test_explicit_example_sections_keep_their_scope_until_the_next_peer(self):
+        claim = self.finish_first()
+        example = TABLE.replace('## ', '### ').replace('PASS', '部分')
+        for title in ('反例 1', '示例（外部）', '历史映射 · 仅回放', '示例：条件', 'Examples: original'):
+            with self.subTest(title=title):
+                self.install(claim, '\n## ' + title + '\n' + example + TABLE)
+                out = self.query('--ac', 'AC-1')
+                self.assertIn('PASS', out)
+                self.assertNotIn('歧义', out)
+
+    def test_real_plan_and_receipt_precede_matching_reference_like_task(self):
+        title = 'T01：反例 1'
+        self.plan.write_text(self.plan.read_text().replace('T01: First', title))
+        entry = self.finish_first()
+        row = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分')
+        self.install(entry, '\n## ' + title + '\n' + row)
+        self.assertRegex(self.query('--ac', 'AC-1', code=1), r'BLOCK V\d+ 部分 .*PASS')
+
+    def test_reference_ancestors_are_not_cancelled_by_a_matching_child_name(self):
+        claim = self.finish_first()
+        self.install(claim, '\n## 示例\n### T01: First\n' + TABLE.replace('## ', '#### '))
+        self.assertIn('缺正式结论', self.query())
+        self.assertNotIn('PASS', self.query('--ac', 'AC-1'))
+        for title in ('#123 反例与边界', 'T01 · 历史映射', '审核原文', '示例：反例覆盖'):
+            with self.subTest(title=title):
+                nested = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分')
+                self.install(claim, TABLE + '\n## ' + title + '\n' + nested)
+                self.assertIn('PASS', self.query('--ac', 'AC-1'))
+
+    def test_unmatched_external_reference_in_task_name_is_not_proof_of_absence(self):
+        self.finish_first()
+        self.prepare('T02')
+        self.commit('finish second')
+        self.plan.write_text(self.plan.read_text().replace('pending', 'done'))
+        base = self.verification.read_text().split('```')[0]
+        records = {'tickets': {t: self.completion(t, base=json.loads(
+            (self.repo / f'.superpowers/aisoft/57/{t}.json').read_text())['ticket_base'])
+            for t in ('T01', 'T02')}}
+        block = '\n```aisoft-execution\n' + json.dumps(records) + '\n```\n'
+        row = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('部分', 'PASS')
+        original = self.plan.read_text()
+        for title in ('T01 反例覆盖', 'T01：导出历史记录', 'T01 集成 #99 后复验'):
+            with self.subTest(title=title):
+                self.plan.write_text(original.replace('T01: First', title))
+                self.verification.write_text(base + block + '## ' + title + '\n' + row)
+                self.assertIn('2项 任务方法结论齐', self.query())
+        self.plan.write_text(original)
+        self.assertIn('结果区歧义', self.query())
+        self.assertNotIn('PASS', self.query('--ac', 'AC-1'))
+
     def test_requirements_under_subheadings_keep_original_locations(self):
         text = self.spec.read_text()
         grouped = text.replace('- AC-2', '### 兼容性\n- AC-2')
