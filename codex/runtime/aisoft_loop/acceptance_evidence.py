@@ -188,11 +188,12 @@ def _method_header(cells):
 
 def _select_table(candidates):
     """Keep unbound material visible without letting it vote on local rows."""
-    local = [(section, columns) for section, columns in candidates if not section.ambiguous]
+    local = [(s, columns) for s, columns, source in candidates if source.kind == "local"]
     table = _table(*local[0]) if len(local) == 1 else None
     # A malformed or repeated formal table needs review too. Keep only
     # bounded source positions, never untrusted heading text.
-    lines = [s.line for s, _ in candidates if table is None or s.ambiguous]
+    lines = [s.line for s, _, source in candidates if source.kind == "unbound"
+             or (table is None and source.kind == "local")]
     return table, lines
 
 
@@ -205,8 +206,8 @@ def _sites(label, lines):
 
 def _result_table(sections):
     matches = []
-    for s in sections:
-        if s.excluded_by or s.depth not in (2, 3):
+    for s, source in sections:
+        if not s.table_level():
             continue
         if s.title.lower() in RESULT_HEADINGS:
             columns = _result_header
@@ -214,7 +215,7 @@ def _result_table(sections):
             columns = _stage_header
         else:
             continue
-        matches.append((s, columns))
+        matches.append((s, columns, source))
     table, uncertain = _select_table(matches)
     if table is None:
         return None, uncertain
@@ -232,8 +233,8 @@ def _result_table(sections):
 def _custom_results(sections):
     # A plausible but noncanonical result table is unknown, not proof of
     # missing evidence. Do not consume its cells as current conclusions.
-    for section in sections:
-        if section.excluded_by:
+    for section, source in sections:
+        if source.kind == "reference":
             continue
         for _, line in section.rows:
             cells = {c.strip() for c in line.split("|")}
@@ -245,14 +246,15 @@ def _custom_results(sections):
 
 def _excluded_headers(sections):
     """Show where to check excluded AC comparisons and scenario tables."""
-    for section in sections:
+    for section, source in sections:
         for n, raw in section.rows:
             cells = [c.strip() for c in raw.split("|")]
             if len(cells) < 4 or cells[0] or cells[-1]:
                 continue
             if cells[1] == "AC" or cells[1].startswith("场景"):
                 name = cells[2] if cells[1] == "AC" else cells[1]
-                yield f"{section.excluded_by or section.line}/{n}{_quote(name)}"
+                line = source.line if source.kind == "reference" else section.line
+                yield f"{line}/{n}{_quote(name)}"
 
 
 def _receipt_index(text):
@@ -358,32 +360,41 @@ TASK_HEADING = re.compile(r"^(T[0-9]+)(?=[:：\s]|$)")
 RESULT_HEADINGS = {"acceptance criteria 结果", "验收标准结果", "验收结果"}
 STAGE_HEADING = re.compile(r"(T[0-9]+)[ ·]*分阶段验收")
 MAPPING_HEADING = "测试与验收映射"
-# A material designation is a separate noun phrase. Match the whole field,
-# including an optional round/source and record suffix, never a word fragment.
-REFERENCE_NAME = re.compile(
-    r"(?:(?:第?[一二三四五六七八九十百零〇两0-9]+|首|末|上|本|前|下)(?:轮|次)|[^\d]+-\d+)?"
-    r"(?:(?:外部)?审[核查]原文|历史(?:回放|映射|示例)|(?:引用|受控)?[示反]例|引文|引用|examples?)"
-    r"(?:记录)?(?:[0-9]+)?", re.I
-)
 ISSUE_NUMBER = re.compile(r"#([1-9][0-9]*)")
-Material = Literal["local", "reference", "unbound", "mixed"]
+
+# Read the legacy source fields as a whole. An edition, the review scope
+# (03 §7), and the record type may be combined. Spaces within a field do
+# not give e.g. an isolated English word authority over the surrounding text.
+EDITION = re.compile(r"(?:(?:第?[一二三四五六七八九十百零〇两0-9]+|首|末|上|本|前|下)(?:轮|次)|[^\d]+-\d+)")
+REVIEW_SCOPE = re.compile(r"(?:整批|逐票|方案|代码|独立|交叉|外部)+")
+EXCERPT = re.compile(r"(?:审[核查]|复审)(?:原文(?:[节摘]录)?|[节摘]录)")
+EXAMPLE = re.compile(r"(?:引用|受控|隔离|历史)?(?:[示反]例|examples?)(?:结果)?", re.I)
+ANNOTATION = re.compile(r"（[^（）]*）|\([^()]*\)|【[^【】]*】|\[[^\[\]]*\]")
 
 
 def _caption(title: str) -> str:
     return TASK_HEADING.sub("", title).lstrip(" \t·:：")
 
 
-def _designation(caption: str) -> Material:
-    # Treat parallel subjects symmetrically. A table in a mixed section is
-    # not proof of either presence or absence of an authoritative result.
-    # Separate captions and parenthetical annotations before looking for
-    # coordination. "A and B" inside a source note cannot change its role.
-    for field in re.split(r"[·:：（）()【】\[\]]+", caption):
-        quoted = [any(REFERENCE_NAME.fullmatch(word) for word in subject.split())
-                  for subject in re.split(r"[与及和、]", field) if subject.strip()]
-        if any(quoted):
-            return "reference" if all(quoted) else "mixed"
-    return "local"
+def _compact(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def _source_label(field: str) -> bool:
+    label = field.rstrip("0123456789").removesuffix("记录")
+    edition = EDITION.match(label)
+    if edition:
+        label = label[edition.end():]
+    if label in {"历史映射", "历史回放", "引用", "引文"} or EXAMPLE.fullmatch(label):
+        return True
+    scope = REVIEW_SCOPE.match(label)
+    start = scope.end() if scope else 0
+    if scope and not edition:
+        # The scope and edition are independent fields in a review heading.
+        after = EDITION.match(label, start)
+        if after:
+            start = after.end()
+    return bool(EXCERPT.fullmatch(label, start))
 
 
 @dataclass
@@ -392,14 +403,21 @@ class Section:
     line: int
     depth: int = 0
     rows: list = field(default_factory=list)
-    excluded_by: int = 0
-    origin: Material = "local"
-    ambiguous: bool = False
+    parents: tuple[Section, ...] = ()
 
     @property
     def task(self) -> str | None:
         match = TASK_HEADING.match(self.title)
         return match[1] if match else None
+
+    def path(self):
+        return (*self.parents, self)
+
+    def table_level(self) -> bool:
+        """Below the normal H2/H3 levels require a connected subsection."""
+        return self.depth in (2, 3) or bool(
+            self.parents and self.parents[-1].depth == self.depth - 1
+            and self.parents[-1].table_level())
 
     def subtree(self, sections):
         """The same hierarchical boundaries used by the contract readers."""
@@ -415,59 +433,110 @@ class Section:
             yield from part.rows
 
 
+def _spec_reference(section: Section) -> bool:
+    # An AC group is part of the declared set unless its principal heading
+    # is itself a source. Topic names, annotations and issue numbers are free.
+    for group in section.path():
+        caption = group.title
+        number = ISSUE_NUMBER.match(caption)
+        if number:
+            caption = caption[number.end():].lstrip(" \t·:：")
+        primary = re.split(r"[·:：]", ANNOTATION.sub("", caption), maxsplit=1)[0]
+        if _source_label(_compact(primary)):
+            return True
+    return False
+
+
+def _criterion_rows(section, sections):
+    for part in section.subtree(sections):
+        quoted = _spec_reference(part)
+        for line, text in part.rows:
+            yield quoted, line, text
+
+
 @dataclass(frozen=True)
-class Outline:
-    role: Literal["spec", "plan", "verification"]
-    issue: int
-    task_titles: dict[str, str] = field(default_factory=dict)
+class Source:
+    kind: Literal["local", "reference", "unbound"]
+    line: int
 
-    def material(self, section: Section) -> Material:
-        if self.role == "plan" and section.depth == 2 and section.task:
-            return "local"  # parse_plan owns the declaration, including its name
 
-        stage = STAGE_HEADING.fullmatch(section.title)
-        tid = stage[1] if stage else section.task
-        name = self.task_titles.get(tid) if tid else None
-        title = _caption(section.title)
-        # A declared subject is opaque, even when it is itself a quotation
-        # label. An independent role in the remainder still changes scope.
-        bound = bool(name and title.startswith(name))
-        if bound:
-            title = title[len(name):].lstrip(" \t·:：")
+def _task_context(caption: str, name: str) -> str:
+    """Remove only the declared field, never part of another source label."""
+    if not name:
+        return caption
+    declared = _compact(name)
+    label = _compact(caption)
+    if label == declared:
+        return ""
+    # Check the full designation before accepting a shorter task name.
+    # E.g. "审核" is not the subject of "审核 原文".
+    if _source_label(label) or not label.startswith(declared):
+        return caption
+    # Locate the end in the original text, retaining the field separator.
+    remaining = len(declared)
+    for offset, char in enumerate(caption, 1):
+        if not char.isspace():
+            remaining -= 1
+        if not remaining:
+            break
+    rest = caption[offset:]
+    if not re.match(r"[\s·:：（(【\[#]", rest) and label != declared + "结果":
+        return caption
+    tail = rest.lstrip(" \t·:：")
+    note = ANNOTATION.match(tail)
+    if note:
+        # A separate parenthesized purpose after the declared name.
+        return note[0][1:-1] + "·" + tail[note.end():]
+    return tail
+
+
+def _field_source(field: str) -> Literal["reference", "mixed", "unbound", "local"]:
+    # A coordinated caption cannot identify either subject on its own.
+    subjects = [part for part in re.split(r"[与及和、]", field) if part]
+    citations = [_source_label(part) for part in subjects]
+    if any(citations):
+        return "reference" if all(citations) else "mixed"
+    if any(part.startswith("附录") or (part.startswith("历史") and
+           part.endswith(("对照", "核对", "复核", "结果"))) for part in subjects):
+        return "unbound"
+    return "local"
+
+
+def _evidence_source(path: tuple[Section, ...], issue: int, tasks: dict[str, str],
+                     *, receipt: bool = False) -> Source:
+    """Keep separate evidence containers independent across peer headings."""
+    source = Source("local", 0)
+    for group in path:
+        stage = STAGE_HEADING.fullmatch(group.title)
+        tid = stage[1] if stage else group.task
+        name = tasks.get(tid, "") if tid else ""
+        title = _task_context(_caption(group.title), name)
         leading = ISSUE_NUMBER.match(title)
-        caption = title[leading.end():].lstrip(" \t·:：") if leading else title
-        if section.depth == 1 and leading and leading[1] == str(self.issue):
-            return "local"
-        role = _designation(caption)
-        if self.role == "spec":
-            # Requirement groups can discuss historical issues and examples.
-            return "reference" if role == "reference" else "local"
-        if leading and leading[1] != str(self.issue):
-            return "reference"
-        if role != "local":
-            return role
-        if any(number != str(self.issue) for number in ISSUE_NUMBER.findall(title)):
-            return "unbound"
-        if tid and self.task_titles and name is None:
-            return "unbound"
-        if not bound:
-            if caption.startswith("附录"):
-                return "unbound"
-            if caption.startswith("历史") and (not name or section.depth != 2 or caption.endswith(("对照", "结果"))):
-                return "unbound"
-        return "local"
+        if leading:
+            if leading[1] != str(issue):
+                return Source("reference", group.line)
+            if group.depth == 1:
+                continue
+            title = title[leading.end():].lstrip(" \t·:：")
+        if ((tid and tasks and tid not in tasks)
+                or any(n != str(issue) for n in ISSUE_NUMBER.findall(title))):
+            source = Source("unbound", group.line)
 
-    def classify(self, section: Section, parent: Section) -> None:
-        scope = "reference" if parent.excluded_by else self.material(section)
-        if scope == "reference":
-            section.origin = scope
-            section.excluded_by = parent.excluded_by or section.line
-            return
-        section.origin = "unbound" if parent.origin == "unbound" else scope
-        # A mixed container does not confer authority on a nested formal
-        # table. Typed records have their own identity and direct enclosing
-        # section, and do not acquire a sibling table's provenance.
-        section.ambiguous = parent.ambiguous or section.origin != "local"
+        # Parse independent fields outside annotations. A typed record has
+        # its own identity in a child of a mixed section. A table does not.
+        for part in re.split(r"[·:：]", _compact(ANNOTATION.sub("", title))):
+            role = _field_source(part)
+            if role == "reference":
+                return Source("reference", group.line)
+            if role == "unbound" or (role == "mixed" and (not receipt or group is path[-1])):
+                source = Source("unbound", group.line)
+    return source
+
+
+def _method_source(section: Section, issue: int) -> Source:
+    # parse_plan owns the task declarations regardless of their captions.
+    parents = tuple(p for p in section.parents if not (p.depth == 2 and p.task))
+    return _evidence_source(parents, issue, {})
 
 
 def _strip_comments(line: str, inside: bool) -> tuple[str, bool]:
@@ -492,7 +561,7 @@ def _strip_comments(line: str, inside: bool) -> tuple[str, bool]:
     return "".join(pieces) + line[pos:], False
 
 
-def _markup(text: str, outline: Outline) -> tuple[list[Section], list[tuple[Material, int, list[str]]]]:
+def _markup(text: str) -> tuple[list[Section], list[tuple[Section, int, list[str]]]]:
     # Markdown headings and rows outside fences, blockquotes, HTML comments
     # and indented code. Preserve source line numbers, including front matter.
     lines, fences = markdown_lines(text)
@@ -517,16 +586,17 @@ def _markup(text: str, outline: Outline) -> tuple[list[Section], list[tuple[Mate
             depth = len(title[1])
             while parents[-1].depth >= depth:
                 parents.pop()
-            section = Section(title[2].strip(), n, depth)
+            section = Section(title[2].strip(), n, depth, parents=tuple(parents[1:]))
             # Summary already identified the document. Its opening title
             # names it. Later H1s (even the first H1 after a body) open scopes.
             if not (opening and depth == 1):
-                outline.classify(section, parents[-1])
-            parents.append(section)
+                parents.append(section)
+            else:
+                section = parents[0]
             if depth >= 2:
                 sections.append(section)
         elif not comment and n in fences and raw[n - 1].rstrip() == "```aisoft-execution":
-            claims.append((section.origin, n, raw[n - 1:fences[n]]))
+            claims.append((section, n, raw[n - 1:fences[n]]))
         elif line.strip():
             section.rows.append((n, line.rstrip()))
         if line.strip() or n in fences:
@@ -534,12 +604,12 @@ def _markup(text: str, outline: Outline) -> tuple[list[Section], list[tuple[Mate
     return sections, claims
 
 
-def _execution_text(claims, issue):
+def _execution_text(claims, issue, titles):
     """Preserve the original rows and leave uniqueness and typing to records()."""
     typed = []
     uncertain = {}
-    for origin, line, block in claims:
-        if origin == "local":
+    for group, line, block in claims:
+        if _evidence_source(group.path(), issue, titles, receipt=True).kind == "local":
             typed.extend(["\n"] * (line - 1 - len(typed)))
             typed.extend(block)
             continue
@@ -617,16 +687,15 @@ class Report:
         self.problems.append((ac, severity, reason))
 
     def requirements(self):
-        sections, _ = _markup(self.source.texts["spec"], Outline("spec", self.issue))
-        criteria = [s for s in sections if not s.excluded_by and s.depth in (2, 3)
-                    and s.title.lower() in ("acceptance criteria", "验收标准", "验收条件")]
+        sections, _ = _markup(self.source.texts["spec"])
+        criteria = [s for s in sections if s.depth in (2, 3)
+                    and s.title.lower() in ("acceptance criteria", "验收标准", "验收条件")
+                    and not _spec_reference(s)]
         if len(criteria) != 1:
             self.note("REVIEW", "S验收区缺失或歧义")
             return False
         unknown = []
-        rows = ((part.excluded_by, n, text) for part in criteria[0].subtree(sections)
-                for n, text in part.rows)
-        for reference, line, raw in rows:
+        for reference, line, raw in _criterion_rows(criteria[0], sections):
             bullet = re.match(r"^\s*[-*]\s+(?:\[[ xX]\]\s*)?(.+)", raw)
             if not bullet:
                 continue
@@ -658,7 +727,7 @@ class Report:
             self.note("REVIEW", self.source.exempt + "免Plan，按S核对")
             return
         raw = self.source.texts["plan"]
-        sections, _ = _markup(raw, Outline("plan", self.issue))
+        sections, _ = _markup(raw)
         try:
             self.plan = parse_plan(raw)
             self.tasks = self.plan["tickets"]
@@ -685,8 +754,8 @@ class Report:
             for ac in self.spec.keys() - assigned:
                 self.note("BLOCK", f"S{self.spec[ac][0]}缺任务", ac)
 
-        maps = [(s, _method_header) for s in sections if not s.excluded_by
-                and s.depth in (2, 3) and s.title == MAPPING_HEADING]
+        maps = [(s, _method_header, _method_source(s, self.issue)) for s in sections
+                if s.table_level() and s.title == MAPPING_HEADING]
         table, unbound = _select_table(maps)
         if table is None:
             self.note("REVIEW", "P方法表缺失或歧义" + _sites("P", unbound))
@@ -873,8 +942,9 @@ class Report:
         source = self.source
         label = source.evidence
         raw = source.texts.get("verification", source.texts["summary"])
-        sections, claims = _markup(raw, Outline("verification", self.issue, self.titles))
-        self.receipts(*_execution_text(claims, self.issue))
+        groups, claims = _markup(raw)
+        self.receipts(*_execution_text(claims, self.issue, self.titles))
+        sections = [(g, _evidence_source(g.path(), self.issue, self.titles)) for g in groups]
         formal, ambiguous = _result_table(sections)
         if ambiguous:
             self.note("REVIEW", label + "结果区歧义" + _sites(label, ambiguous))

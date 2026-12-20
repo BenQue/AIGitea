@@ -455,6 +455,31 @@ class EvidenceTests(GitFixture):
         for label in ('审核原文', '代码-2 审核原文', '反例记录'):
             self.check_quoted_results(base, label, quoted)
 
+    def test_source_fields_are_independent_of_spacing_and_table_layout(self):
+        base, _ = self.finish_both()
+        nested = TABLE.replace('## ', '### ').replace('部分', 'PASS')
+        for label in ('第 5 轮审核原文', '整批审核原文', '审查摘录', '代码审查原文',
+                      '交叉审核原文', '首轮审核原文节录', '隔离反例', '示例结果',
+                      '整批第 5 轮审核原文', '第 5 轮整批审核原文'):
+            for table in (nested, STAGED):
+                self.check_quoted_results(base, label, table)
+
+    def test_task_prefix_and_independent_source_apply_separately(self):
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01: 审核'))
+        base, _ = self.finish_both()
+        nested = TABLE.replace('## ', '### ').replace('部分', 'PASS')
+        self.check_quoted_results(base, 'T01 审核原文', nested)
+        for separator in (' · ', '：', ' '):
+            data = base + '## T01 审核' + separator + '历史对照\n' + nested
+            for args in ((), ('--ac', 'AC-1')):
+                with self.subTest(separator=separator, args=args):
+                    self.verification.write_text(data)
+                    out = self.query(*args)
+                    self.assertIn('结果区歧义', out)
+                    self.assertNotIn('PASS', out)
+                    self.verification.write_text(data + TABLE.replace('PASS', '部分'))
+                    self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+
     def test_compound_references_do_not_count_as_current_results(self):
         base, _ = self.finish_both()
         nested = TABLE.replace('部分', 'PASS').replace('## Acceptance criteria 结果', '### 验收结果')
@@ -479,6 +504,9 @@ class EvidenceTests(GitFixture):
                 ('Verification', 'First', '索引文件核对'),
                 ('Verification', 'First', '违反例外核对'),
                 ('Verification', 'First', '更新文档引用'),
+                ('Verification', 'First', '更新 API 引用'),
+                ('Verification', 'First', '更新 examples 目录'),
+                ('Verification', 'First', '核对 Plan 引用'),
                 ('Verification', '历史映射兼容', 'T01 历史映射兼容验证'),
                 ('Verification', '导出示例数据', 'T01 导出示例数据验证'),
                 ('Verification', '补充受控反例', 'T01 补充受控反例（复验）'),
@@ -542,7 +570,7 @@ class EvidenceTests(GitFixture):
     def test_foreign_mapping_does_not_fill_a_local_method_under_a_business_caption(self):
         mapping = MAPPING.replace('## ', '### ')
         foreign = '\n## 上次审查原文（节录）\n' + mapping
-        for name in ('索引文件核对', '导出示例数据', '更新文档引用'):
+        for name in ('索引文件核对', '导出示例数据', '更新文档引用', '更新 README 示例', '更新 API 引用'):
             self.plan.write_text(PLAN + foreign + '\n## ' + name + '\n' + mapping.replace('校对总计', ''))
             for args in ((), ('--ac', 'AC-2')):
                 with self.subTest(name=name, args=args):
@@ -588,6 +616,31 @@ class EvidenceTests(GitFixture):
         for title in ('核对 · 代码-2审核原文', '核对（受控反例）', '核对 #123 历史回放'):
             self.check_quoted_results(base, 'T01 ' + title, table)
 
+    def test_an_annotation_does_not_swallow_the_next_source_or_subject(self):
+        base, _ = self.finish_both()
+        table = TABLE.replace('## ', '### ').replace('部分', 'PASS')
+        for name in ('T01 First（复核） · 历史回放', '审核原文记录', '第 3 轮（节录）· 审查原文'):
+            self.check_quoted_results(base, name, table)
+        data = base + '## 审核原文（甲与乙）及本次结果\n' + table
+        self.verification.write_text(data)
+        for args in ((), ('--ac', 'AC-1')):
+            self.assertIn('结果区歧义', self.query(*args))
+
+    def test_formatting_a_declared_name_cannot_rebind_its_subsections(self):
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01: 第 5 轮审核原文'))
+        base, _ = self.finish_both()
+        row = TABLE.replace('## ', '#### ').replace('PASS', '部分')
+        for title in ('第5轮审核原文', '第 5 轮审核原文'):
+            self.verification.write_text(base + '## T01 ' + title + '\n### 核对\n' + row)
+            for args in ((), ('--ac', 'AC-1')):
+                with self.subTest(title=title, args=args):
+                    self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+            self.check_quoted_results(base, 'T01 ' + title + ' · 首轮审核原文', STAGED)
+        self.verification.write_text(base + '## 核对\n' + row)
+        self.assertIn('自定义表待核', self.query())
+        self.verification.write_text(base + '## 核对\n' + row + TABLE.replace('PASS', '部分'))
+        self.assertRegex(self.query(code=1), r'BLOCK .*部分 .*PASS')
+
     def test_reference_annotations_cannot_change_a_sections_purpose(self):
         base, _ = self.finish_both()
         passing = TABLE.replace('## ', '### ').replace('部分', 'PASS')
@@ -601,7 +654,7 @@ class EvidenceTests(GitFixture):
     def test_explicit_results_and_methods_need_no_parent_title_whitelist(self):
         entry = self.finish_first()
         ordinary = TABLE.replace('## Acceptance criteria 结果', '### 验收结果')
-        for parent in ('验证结果', '验收', '本次执行与核对'):
+        for parent in ('验证结果', '验收', '本次执行与核对', '历史数据迁移'):
             for table in (ordinary, STAGED):
                 self.install(entry, '\n## ' + parent + '\n' + table.replace('PASS', '部分', 1))
                 for args in ((), ('--ac', 'AC-1')):
@@ -748,7 +801,8 @@ class EvidenceTests(GitFixture):
 
     def test_acceptance_groups_are_not_classified_by_words_in_the_name(self):
         original = self.spec.read_text()
-        for title in ('反例与边界', '历史记录', '导出历史结果', '修复 #99 回归', '#99 兼容性', '保存审核原文'):
+        for title in ('反例与边界', '历史记录', '导出历史结果', '修复 #99 回归', '#99 兼容性', '保存审核原文',
+                      '兼容性（历史映射）', '更新 API 引用', '更新 README 示例', '更新 examples 目录'):
             with self.subTest(title=title):
                 self.spec.write_text(original.replace('- AC-2', '### ' + title + '\n- AC-2'))
                 self.plan.write_text(PLAN + MAPPING)
