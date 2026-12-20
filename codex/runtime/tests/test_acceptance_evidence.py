@@ -418,9 +418,15 @@ class EvidenceTests(GitFixture):
         block = '\n```aisoft-execution\n' + json.dumps(records) + '\n```\n'
         self.verification.write_text(self.verification.read_text().split('```')[0] + block)
         self.assertIn('缺正式结论', self.query(code=1))
-        self.append(self.verification, TABLE.replace('Acceptance criteria 结果', '自定结论'))
-        with self.subTest(case='custom'):
-            self.assertIn('REVIEW', self.query())
+        base = self.verification.read_text()
+        custom = TABLE.replace('Acceptance criteria 结果', '自定结论')
+        for case in (custom, custom.replace('结论 | 证据', '状态 | 依据'),
+                     custom.replace('## 自定', '#### 自定'), TABLE.replace('## ', '#### ')):
+            with self.subTest(case=case):
+                self.verification.write_text(base + case)
+                self.assertIn('自定义表待核', self.query())
+        self.verification.write_text(base + '## 历史示例\n' + custom.replace('## ', '#### '))
+        self.assertIn('缺正式结论', self.query(code=1))
         self.omit('verification', self.verification)
         self.append(self.summary, block)
         with self.subTest(case='exempt'):
@@ -444,3 +450,55 @@ class EvidenceTests(GitFixture):
         out = self.query()
         self.assertRegex(out, r'非空方法1行 AC-后缀\n1、2\n')
         self.assertNotIn('合并核对', out)
+
+    def test_task_titles_never_hide_coverage_or_a_done_conflict(self):
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01：历史数据迁移')
+                             .replace('T02: Second', 'T02: 示例导出'))
+        original = self.plan.read_text()
+        for ac, expected in [('AC-1', '缺任务'), ('AC-2、AC-3', '未知任务引用')]:
+            with self.subTest(ac=ac):
+                self.plan.write_text(original.replace('**AC**: AC-2', '**AC**: ' + ac))
+                self.assertIn(expected, self.query(code=1))
+        self.plan.write_text(original)
+        claim = self.finish_first()
+        self.install(claim, TABLE.replace('PASS', '部分'))
+        out = self.query('--ac', 'AC-1', code=1)
+        self.assertIn('T01 done', out)
+        self.assertRegex(out, r'BLOCK V\d+ 部分 .*PASS')
+        self.assertIn('T02 pending', self.query('--ac', 'AC-2'))
+
+    def test_task_fields_below_subheadings_keep_their_locations(self):
+        self.plan.write_text(self.plan.read_text().replace('## T01: First', '## T01: First\n### 说明'))
+        self.assertIn('T01 pending P23 AC-1', self.query('--ac', 'AC-1'))
+
+    def test_example_mappings_do_not_replace_plan_methods(self):
+        self.append(self.plan, '\n## 历史示例\n' + MAPPING.replace('## ', '### '))
+        self.assertIn('方法P40', self.query('--ac', 'AC-1'))
+
+    def test_excluded_receipt_is_ambiguous_not_missing_or_proof(self):
+        self.finish_first()
+        original = self.verification.read_text()
+        label = '```aisoft-execution'
+        self.verification.write_text(original.replace(label, '### T01 历史兼容复核\n' + label))
+        out = self.query('--ac', 'AC-1')
+        self.assertRegex(out, r'REVIEW V\d+.*回执')
+        self.assertNotIn('缺回执', out)
+        # An excluded example cannot suppress a real, independently located conflict.
+        extra = '\n## 历史示例\n```aisoft-execution\n{"tickets":{}}\n```\n'
+        self.verification.write_text(original.replace('| PASS |', '| 部分 |') + extra)
+        self.assertIn('BLOCK', self.query('--ac', 'AC-1', code=1))
+        # No active T01 receipt. An old example alongside an unambiguous
+        # current record must not turn a current omission into a warning.
+        current = '```aisoft-execution\n{"tickets":{}}\n```\n'
+        self.verification.write_text(original.split(label)[0] + current + TABLE
+                                     + '\n## 历史回放\n' + label + original.split(label)[1].split(TABLE)[0])
+        self.assertIn('缺回执', self.query(code=1))
+
+    def test_literal_comment_markers_do_not_swallow_later_evidence(self):
+        claim = self.finish_first()
+        self.install(claim, TABLE.replace('PASS', '部分'))
+        original = self.verification.read_text()
+        for marker in ('`<!--`', '``包含 ` <!-- 符号``', '`<!--` <!-- 注释 -->'):
+            with self.subTest(marker=marker):
+                self.verification.write_text(original.replace('# Verification', '# Verification\n示意 ' + marker))
+                self.assertRegex(self.query('--ac', 'AC-1', code=1), r'BLOCK V\d+ 部分 .*PASS')

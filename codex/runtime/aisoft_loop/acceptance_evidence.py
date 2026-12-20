@@ -180,6 +180,8 @@ def _stage_header(cells):
 def _result_table(sections):
     matches = []
     for s in sections:
+        if s.depth not in (2, 3):
+            continue
         if s.title.lower() in ("acceptance criteria 结果", "验收标准结果", "验收结果"):
             matches.append(_table(s, lambda h: set(h) == {"AC", "结论", "证据"}))
         elif re.fullmatch(r"T[0-9]+[ ·]*分阶段验收", s.title):
@@ -207,7 +209,8 @@ def _custom_results(sections):
             continue
         for _, line in section.rows:
             cells = {c.strip() for c in line.split("|")}
-            if {"AC", "结论", "证据"} <= cells or _stage_header(cells):
+            if (("AC" in cells and cells & {"结论", "状态"} and cells & {"证据", "依据"})
+                    or _stage_header(cells)):
                 return True
     return False
 
@@ -326,22 +329,33 @@ def _span(values, prefix=""):
 class Section:
     title: str
     line: int
+    depth: int = 0
     rows: list = field(default_factory=list)
 
 
-def _strip_comments(line, inside):
-    """Preserve visible text on either side, including after a multiline comment."""
-    pieces = []
-    while line:
-        before, sep, line = line.partition("-->" if inside else "<!--")
-        if not inside:
-            pieces.append(before)
-        if sep:
-            inside = not inside
-    return "".join(pieces), inside
+def _strip_comments(line: str, inside: bool) -> tuple[str, bool]:
+    """A comment marker in an inline code span is literal Markdown."""
+    if inside:
+        _, end, line = line.partition("-->")
+        if not end:
+            return "", True
+    if "<!--" not in line:
+        return line, False
+    # Respect paired backtick runs of the same length. An unclosed comment
+    # extends to the following line, without consuming text before it.
+    pieces, pos = [], 0
+    for token in re.finditer(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--", line):
+        if token.start() < pos or token[1]:
+            continue
+        pieces.append(line[pos:token.start()])
+        end = line.find("-->", token.end())
+        if end == -1:
+            return "".join(pieces), True
+        pos = end + 3
+    return "".join(pieces) + line[pos:], False
 
 
-def _markup(text):
+def _markup(text: str, *, plan: bool = False) -> tuple[list[Section], str, dict[str, int]]:
     # Markdown headings and rows outside fences, blockquotes, HTML comments
     # and indented code. Preserve source line numbers, including front matter.
     lines, fences = markdown_lines(text)
@@ -351,6 +365,7 @@ def _markup(text):
     section = Section("", 0)
     sections = []
     typed = ["\n"] * len(lines)
+    uncertain = {}
     excluded = 0
     for n, line in enumerate(lines, 1):
         if n <= end + 1 or (not comment and re.match(r"^(\s*>|    |\t)", line)):
@@ -361,27 +376,40 @@ def _markup(text):
         title = re.match(r"^(#{1,6})\s+(.+)", line)
         if title:
             depth = len(title[1])
+            # parse_plan delimits tasks with level-two headings. Neither a
+            # task's name nor its internal subheadings change that boundary.
+            if plan and depth > 2 and re.match(r"T\d+(?=[:：\s]|$)", section.title):
+                continue
             if excluded and depth <= excluded:
                 excluded = 0
-            section = Section(title[2].strip(), n)
-            if not excluded and re.search(r"示例|(?:^|[ ·])反例|历史|审核原文|审查原文|\bExamples?\b",
-                                          section.title, re.I):
+            section = Section(title[2].strip(), n, depth)
+            task_heading = plan and depth == 2 and re.match(r"T\d+(?=[:：\s]|$)", section.title)
+            if (not task_heading and depth >= 2 and not excluded
+                    and re.search(r"示例|(?:^|[ ·])反例|历史|审核原文|审查原文|\bExamples?\b",
+                                  section.title, re.I)):
                 excluded = depth
                 excluded_line = n
-            if not excluded and depth in (2, 3):
-                sections.append(section)
-            elif depth >= 2:
-                # Index the location of excluded tables without treating
-                # any of these headings as formal section names.
-                section.title = ""
+            if depth >= 2:
+                # Keep deeper custom tables for REVIEW, not formal evidence.
                 if excluded:
+                    section.title = ""
                     section.line = excluded_line
                 sections.append(section)
-        elif not excluded and not comment and n in fences and raw[n - 1].rstrip() == "```aisoft-execution":
-            typed[n - 1:fences[n]] = raw[n - 1:fences[n]]
+        elif not comment and n in fences and raw[n - 1].rstrip() == "```aisoft-execution":
+            block = raw[n - 1:fences[n]]
+            if excluded:
+                # Never promote an example to an active claim. A typed fence
+                # under an ambiguous heading is also not proof of absence.
+                try:
+                    for tid in records("".join(block)).get("tickets", {}):
+                        uncertain.setdefault(tid, n)
+                except ContractError:
+                    pass  # Malformed example, no reliable ticket attribution.
+            else:
+                typed[n - 1:fences[n]] = block
         elif line.strip():
             section.rows.append((n, line.rstrip()))
-    return sections, "".join(typed)
+    return sections, "".join(typed), uncertain
 
 
 def _table(section, columns):
@@ -400,12 +428,15 @@ def _table(section, columns):
 
 
 def _task_lines(sections, tid):
-    graph = next(s for s in sections if s.title == "Ticket graph")
-    task = next(s for s in sections if re.match(tid + r"(?=[:：\s]|$)", s.title))
+    graph = next(s for s in sections if s.depth == 2 and s.title == "Ticket graph")
+    task = next(s for s in sections if s.depth == 2 and re.match(tid + r"(?=[:：\s]|$)", s.title))
     row = next(n for n, line in graph.rows if re.match(r"\|\s*" + tid + r"\s*\|", line))
     ac = next(n for n, line in task.rows if re.match(r"^- \*\*AC\*\*[:：]", line))
     check = next(n for n, line in task.rows if re.match(r"^- \*\*(验证|validation)\*\*[:：]", line))
     return row, ac, check
+
+
+EMPTY_METHODS = {"", "-", "—", "待填写"}
 
 
 class Report:
@@ -438,7 +469,7 @@ class Report:
 
     def requirements(self):
         sections = [s for s in _markup(self.source.texts["spec"])[0]
-                    if s.title.lower() in ("acceptance criteria", "验收标准", "验收条件")]
+                    if s.depth in (2, 3) and s.title.lower() in ("acceptance criteria", "验收标准", "验收条件")]
         if len(sections) != 1:
             self.note("REVIEW", "S验收区缺失或歧义")
             return False
@@ -464,7 +495,7 @@ class Report:
             self.note("REVIEW", self.source.exempt + "免Plan，按S核对")
             return
         raw = self.source.texts["plan"]
-        sections, _ = _markup(raw)
+        sections, _, _ = _markup(raw, plan=True)
         try:
             self.plan = parse_plan(raw)
             self.tasks = self.plan["tickets"]
@@ -483,7 +514,7 @@ class Report:
             for ac in self.spec.keys() - assigned:
                 self.note("BLOCK", f"S{self.spec[ac][0]}缺任务", ac)
 
-        maps = [s for s in sections if s.title == "测试与验收映射"]
+        maps = [s for s in sections if s.depth in (2, 3) and s.title == "测试与验收映射"]
         table = _table(maps[0], lambda h: len(h) == 2 and h[0] in
                        {"Acceptance criterion", "AC", "验收", "验收标准", "验收条件"}) if len(maps) == 1 else None
         if not table:
@@ -501,7 +532,7 @@ class Report:
             for ac in refs:
                 if known and ac not in self.spec:
                     self.note("BLOCK", f"P{n}未知映射", ac)
-                if not method or method in ("-", "—", "待填写"):
+                if method in EMPTY_METHODS:
                     self.note("BLOCK", f"P{n}空方法", ac)
                 self.methods[ac].append((n, method))
         if not uncertain:
@@ -523,10 +554,12 @@ class Report:
             return False
         ids_only = re.compile(r"AC-[1-9]\d{0,5}(?:\s*[、，,；;/]\s*AC-[1-9]\d{0,5})*")
         if any(n != rows[0][0] + i or not ids_only.fullmatch(ids)
-               or not method or method in ("-", "—", "待填写") for i, (n, ids, method) in enumerate(rows)):
+               or method in EMPTY_METHODS for i, (n, ids, method) in enumerate(rows)):
             return False
         cells = [ids.replace("AC-", "") for _, ids, _ in rows]
-        if sum(map(len, cells)) > 160:
+        # Limit this optional excerpt to ten characters per display slot
+        # on average, falling back to the indexed overview for longer lists.
+        if sum(map(len, cells)) > 16 * 10:
             return False
         self.lines.append(f"P{_span(n for n, _, _ in rows)} 非空方法{len(rows)}行 AC-后缀")
         self.lines.extend(cells)
@@ -598,7 +631,7 @@ class Report:
         self.note("PENDING", ",".join(map(str, partial)))
         return True
 
-    def receipts(self, typed):
+    def receipts(self, typed, uncertain):
         if not self.tasks:
             return
         try:
@@ -618,6 +651,9 @@ class Report:
                 unmarked.append(self.locations[tid][2])
             entry = _mapping(self.entries.get(tid))
             anchor = self.receipt_location(tid)
+            if not typed.strip() and tid in uncertain:
+                self.note("REVIEW", f"{self.source.evidence}{uncertain[tid]} {tid} 回执范围待核")
+                continue
             if entry:
                 review = True
             if task["status"] != "done":
@@ -664,8 +700,8 @@ class Report:
         source = self.source
         label = source.evidence
         raw = source.texts.get("verification", source.texts["summary"])
-        sections, typed = _markup(raw)
-        self.receipts(typed)
+        sections, typed, uncertain = _markup(raw)
+        self.receipts(typed, uncertain)
         self.results, ambiguous = _result_table(sections)
         if ambiguous:
             self.note("REVIEW", label + "结果区歧义")
