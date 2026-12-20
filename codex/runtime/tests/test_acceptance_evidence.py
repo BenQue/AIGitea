@@ -176,7 +176,7 @@ class EvidenceTests(GitFixture):
     def test_done_checks_bind_exact_scope(self):
         original = self.finish_first()
         self.assertIn('REVIEW', self.query('--ac', 'AC-1'))
-        for key in ('missing', 'FAIL', 'NOT RUN', 'identity', 'scope', 'base', 'ac', 'tid'):
+        for key in ('missing', 'FAIL', 'NOT RUN', 'identity', 'scope', 'base', 'head', 'ac', 'tid'):
             entry = json.loads(json.dumps(original))
             if key == 'missing':
                 entry['checks'][0]['command'] = 'other'
@@ -188,6 +188,8 @@ class EvidenceTests(GitFixture):
                 entry['start']['scope'] = ['elsewhere']
             elif key == 'base':
                 entry['base'] = entry['head']
+            elif key == 'head':
+                entry['head'] = 'bad'
             elif key == 'ac':
                 entry['ac'] = {'AC-2': 'PASS'}
             else:
@@ -419,6 +421,11 @@ class EvidenceTests(GitFixture):
         self.verification.write_text(self.verification.read_text().split('```')[0] + block)
         self.assertIn('缺正式结论', self.query(code=1))
         base = self.verification.read_text()
+        local = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('部分', 'PASS')
+        self.verification.write_text(base + '## T01 历史数据迁移\n' + local)
+        self.assertIn('任务方法结论齐', self.query())
+        self.verification.write_text(base + '## #123 历史数据迁移\n' + local)
+        self.assertIn('缺正式结论', self.query(code=1))
         custom = TABLE.replace('Acceptance criteria 结果', '自定结论')
         for case in (custom, custom.replace('结论 | 证据', '状态 | 依据'),
                      custom.replace('## 自定', '#### 自定'), TABLE.replace('## ', '#### ')):
@@ -470,6 +477,69 @@ class EvidenceTests(GitFixture):
     def test_task_fields_below_subheadings_keep_their_locations(self):
         self.plan.write_text(self.plan.read_text().replace('## T01: First', '## T01: First\n### 说明'))
         self.assertIn('T01 pending P23 AC-1', self.query('--ac', 'AC-1'))
+
+    def test_requirements_under_subheadings_keep_original_locations(self):
+        text = self.spec.read_text()
+        grouped = text.replace('- AC-2', '### 兼容性\n- AC-2')
+        for variant in (grouped, grouped.replace('- [ ] AC-1', '### 基础\n- [ ] AC-1'),
+                        text.replace('- AC-2', '### 历史兼容\n#### 分组\n- AC-2')):
+            with self.subTest(variant=variant):
+                self.spec.write_text(variant + '\n### 示例\n#### 子例\n- AC-3：忽略\n## 其他\n- AC-4：忽略\n')
+                line = variant.splitlines().index('- AC-2：总计正确') + 1
+                self.assertIn('2项', self.query())
+                self.assertIn(f'S{line} 总计正确', self.query('--ac', 'AC-2'))
+                self.assertNotIn('AC-3', self.query())
+
+    def test_grouped_spec_still_detects_missing_and_unknown_tasks(self):
+        self.spec.write_text(self.spec.read_text().replace('- [ ] AC-1', '### 分组\n- [ ] AC-1'))
+        for ac, reason in (('AC-1', '缺任务'), ('AC-2、AC-3', '未知任务引用')):
+            with self.subTest(ac=ac):
+                self.plan.write_text(PLAN.replace('**AC**: AC-2', '**AC**: ' + ac) + MAPPING)
+                self.assertIn(reason, self.query(code=1))
+
+    def test_graph_and_mapping_below_subheadings(self):
+        self.plan.write_text(PLAN.replace('## Ticket graph', '## Ticket graph\n### 分工') + MAPPING)
+        with self.subTest(area='graph'):
+            self.assertIn('P16 T01 pending', self.query('--ac', 'AC-1'))
+        nested = MAPPING.replace('## 测试', '### 测试')
+        self.plan.write_text(PLAN + nested.replace('校对总计', ''))
+        self.assertIn('空方法', self.query(code=1))
+
+    def test_task_results_do_not_depend_on_words_in_the_task_name(self):
+        first = self.finish_first()
+        row = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分')
+        for title in ('T01 历史数据迁移', 'T01：示例导出', 'T01 历史记录导出', 'T01 示例表格导出'):
+            with self.subTest(title=title):
+                self.install(first, '\n## ' + title + '\n' + row)
+                self.assertRegex(self.query('--ac', 'AC-1', code=1), r'BLOCK V\d+ 部分 .*PASS')
+        for title in ('#123 T01 历史数据迁移', 'T01 #123历史数据迁移', 'T01 历史回放', 'T01 · 历史映射', '引用示例'):
+            with self.subTest(title=title):
+                self.install(first, '\n## ' + title + '\n' + row)
+                self.assertIn('缺正式结论', self.query('--ac', 'AC-1'))
+
+    def test_receipt_and_result_both_belong_to_the_same_local_task(self):
+        entry = self.finish_first()
+        self.install(entry, TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分'))
+        fence = '```aisoft-execution'
+        self.verification.write_text(self.verification.read_text().replace(fence, '## T01 历史数据迁移\n' + fence))
+        self.assertRegex(self.query('--ac', 'AC-1', code=1), r'BLOCK V\d+ 部分 .*PASS')
+
+    def test_unattributed_historical_section_is_not_promoted_to_a_local_claim(self):
+        wrapper = '\n## 历史数据核对\n' + TABLE.replace('## ', '### ')
+        self.verification.write_text(self.verification.read_text().replace(TABLE, wrapper))
+        self.assertIn('结果区歧义', self.query('--ac', 'AC-1'))
+
+    def test_task_locations_follow_the_authoritative_plan_even_in_named_groups(self):
+        self.plan.write_text(PLAN.replace('## T01: First', '## T01: First\n### 示例') + MAPPING)
+        self.assertIn('P15 T01 pending P23', self.query('--ac', 'AC-1'))
+
+    def test_excluded_foreign_receipt_cannot_hide_a_missing_local_receipt(self):
+        entry = self.finish_first()
+        entry['start']['identity']['issue'] = 99
+        self.install(entry)
+        fence = '```aisoft-execution'
+        self.verification.write_text(self.verification.read_text().replace(fence, '## 历史回放\n' + fence))
+        self.assertIn('缺回执', self.query('--ac', 'AC-1', code=1))
 
     def test_example_mappings_do_not_replace_plan_methods(self):
         self.append(self.plan, '\n## 历史示例\n' + MAPPING.replace('## ', '### '))
