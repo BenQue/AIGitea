@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+from typing import Literal
 from urllib.parse import urlsplit
 
 from aisoft_change_name import ChangeName
@@ -181,31 +182,46 @@ def _result_header(cells):
     return set(cells) == {"AC", "结论", "证据"}
 
 
+def _method_header(cells):
+    return len(cells) == 2 and cells[0] in {"Acceptance criterion", "AC", "验收", "验收标准", "验收条件"}
+
+
+RESULT_HEADINGS = {"acceptance criteria 结果", "验收标准结果", "验收结果"}
+
+
+def _select_table(candidates):
+    """Keep unbound material visible without letting it vote on local rows."""
+    local = [(section, columns) for section, columns in candidates if not section.ambiguous]
+    if len(local) != 1:
+        return None, bool(candidates)
+    table = _table(*local[0])
+    return table, table is None or len(candidates) != 1
+
+
 def _result_table(sections):
     matches = []
     for s in sections:
         if s.excluded_by or s.depth not in (2, 3):
             continue
-        if s.title.lower() in ("acceptance criteria 结果", "验收标准结果", "验收结果"):
+        if s.title.lower() in RESULT_HEADINGS:
             columns = _result_header
         elif re.fullmatch(r"T[0-9]+[ ·]*分阶段验收", s.title):
             columns = _stage_header
         else:
             continue
-        matches.append(None if s.ambiguous else _table(s, columns))
-    if not matches:
-        return {}, False
-    if len(matches) != 1 or not matches[0]:
-        return {}, True
-    columns, rows = matches[0]
+        matches.append((s, columns))
+    table, uncertain = _select_table(matches)
+    if table is None:
+        return None, uncertain
+    columns, rows = table
     keys = ("AC", "结论", "证据") if "AC" in columns else ("验收", "当前结论", "完整现场交付")
     results = {}
     for n, cells in rows:
         ac, status, evidence = (cells[columns.index(key)] for key in keys)
         if ac in results or not re.fullmatch(r"AC-[1-9][0-9]{0,5}", ac):
-            return {}, True
+            return None, True
         results[ac] = (n, status, evidence)
-    return results, False
+    return results, uncertain
 
 
 def _custom_results(sections):
@@ -346,6 +362,21 @@ def _caption(title: str) -> str:
     return TASK_HEADING.sub("", title).lstrip(" \t·:：")
 
 
+def _reference_heading(title: str, *, group: bool) -> bool:
+    """Recognize the role of a heading, without searching arbitrary substrings."""
+    label = re.split(r"\s*[·:：（(【\[]|\s+(?=[#0-9])", title, maxsplit=1)[0].casefold()
+    if label in REFERENCE_LABELS:
+        return True
+    if group:
+        # A Spec group describes obligations. Do not infer its role from the
+        # object of a verb (e.g. 保存审核原文) or from a word in its name.
+        return False
+    # In supporting documents a role can follow a round, or introduce a
+    # caption. Keep compound task names such as 示例导出 and 反例覆盖 intact.
+    parts = re.split(r"[\s·:：（）()【】\[\]]+", title.casefold())
+    return any(part.removesuffix("记录") in REFERENCE_LABELS for part in parts)
+
+
 @dataclass
 class Section:
     title: str
@@ -376,7 +407,7 @@ class Section:
 
 @dataclass(frozen=True)
 class Outline:
-    role: str
+    role: Literal["spec", "plan", "verification"]
     issue: int
     task_titles: dict[str, str] = field(default_factory=dict)
 
@@ -396,15 +427,25 @@ class Outline:
         # label or another Issue number can be part of that name.
         if tid and self.task_titles.get(tid) == title:
             return
-        label = re.split(r"\s*[·:：（(【\[]|\s+(?=[#0-9])", title, maxsplit=1)[0].casefold()
         leading = re.match(r"#([1-9][0-9]*)", title)
+        caption = title[leading.end():].lstrip(" \t·:：") if leading else title
         # In the Spec only the formal section defines the set of requirements.
         # A group naming a dependency still describes this Issue's obligations.
         foreign = self.role == "verification" and leading and leading[1] != str(self.issue)
-        if label in REFERENCE_LABELS or foreign:
+        if foreign or _reference_heading(caption, group=self.role == "spec"):
             section.excluded_by = section.line
             return
+        nested = section.depth == 3 and parent.depth == 2 and not parent.task
+        if self.role == "plan" and section.title == "测试与验收映射":
+            section.ambiguous = nested and parent.title not in ("测试", "验证", "测试与验收")
+            return
         if self.role != "verification":
+            return
+        # A generic nested result has no task ID of its own. A task section
+        # or the execution section can bind it, an arbitrary appendix cannot.
+        if (nested and section.title.lower() in RESULT_HEADINGS
+                and parent.title not in ("执行结果", "执行证据")):
+            section.ambiguous = True
             return
         # An inline cross-reference is not a claim of foreign ownership.
         # An unbound comparison or unmatched task is insufficient evidence.
@@ -412,7 +453,8 @@ class Outline:
         section.ambiguous = (
             any(n != str(self.issue) for n in re.findall(r"#([1-9][0-9]*)", title))
             or bool(tid and self.task_titles and tid not in self.task_titles)
-            or (not local and ("历史" in title or "示例" in title))
+            or (("历史" in title or "示例" in title)
+                and (not local or title.endswith(("对照", "结果"))))
         )
 
 
@@ -607,12 +649,14 @@ class Report:
             for ac in self.spec.keys() - assigned:
                 self.note("BLOCK", f"S{self.spec[ac][0]}缺任务", ac)
 
-        maps = [s for s in sections if not s.excluded_by and s.depth in (2, 3) and s.title == "测试与验收映射"]
-        table = _table(maps[0], lambda h: len(h) == 2 and h[0] in
-                       {"Acceptance criterion", "AC", "验收", "验收标准", "验收条件"}) if len(maps) == 1 else None
-        if not table:
+        maps = [(s, _method_header) for s in sections if not s.excluded_by
+                and s.depth in (2, 3) and s.title == "测试与验收映射"]
+        table, unbound = _select_table(maps)
+        if table is None:
             self.note("REVIEW", "P方法表缺失或歧义")
             return
+        if unbound:
+            self.note("REVIEW", "P另有归属歧义的方法表")
         uncertain = False
         for n, (ids, method) in table[1]:
             self.method_rows.append((n, ids, method))
@@ -797,10 +841,12 @@ class Report:
                   for tid, task in self.tasks.items()}
         sections, typed, uncertain = _markup(raw, Outline("verification", self.issue, titles))
         self.receipts(typed, uncertain)
-        self.results, ambiguous = _result_table(sections)
+        formal, ambiguous = _result_table(sections)
         if ambiguous:
             self.note("REVIEW", label + "结果区歧义")
-            return
+            if formal is None:
+                return
+        self.results = formal or {}
         missing = [ac for ac in self.spec if self.applies(ac)
                    and (ac not in self.results or not self.results[ac][1])]
         if missing:
@@ -810,7 +856,7 @@ class Report:
                 headers = list(_excluded_headers(sections))[:3]
                 if headers:
                     excluded = " 排除" + " ".join(headers)
-            unknown = not self.results and _custom_results(sections)
+            unknown = formal is None and _custom_results(sections)
             required = self.complete and label == "V" and not unknown
             if len(missing) == len(self.spec) and not self.selected:
                 ids = ""
