@@ -463,6 +463,141 @@ class EvidenceTests(GitFixture):
                              ('复审·受控反例记录', nested), ('T01 代码-2审核原文', STAGED)):
             self.check_quoted_results(base, title, table)
 
+    def check_business_titles(self, base, *, conflict):
+        """Names may change, but the table and the typed record must still participate."""
+        plan = self.plan.read_text()
+        table = TABLE.replace('部分', 'PASS')
+        if conflict:
+            table = table.replace('PASS', '部分', 1)
+        nested = table.replace('## Acceptance criteria 结果', '### 验收结果')
+        for document, task, parent in (
+                ('Verification', 'First', ''),
+                ('Verification', '历史映射兼容', 'T01 历史映射兼容'),
+                ('历史数据迁移 · 验证记录', 'First', ''),
+                ('承接 #451 的修正', 'First', ''),
+                ('示例数据导出 · 验证记录', 'First', ''),
+                ('Verification', 'First', '索引文件核对'),
+                ('Verification', 'First', '违反例外核对'),
+                ('Verification', 'First', '更新文档引用'),
+                ('Verification', '历史映射兼容', 'T01 历史映射兼容验证'),
+                ('Verification', '导出示例数据', 'T01 导出示例数据验证'),
+                ('Verification', '补充受控反例', 'T01 补充受控反例（复验）'),
+                ('Verification', 'First', '保存审核原文'),
+                ('Verification', '#77 历史对照', 'T01：#77 历史对照 · 再核'),
+                ('Verification', '示例', 'T01 示例验收')):
+            self.plan.write_text(plan.replace('T01: First', 'T01：' + task))
+            header = '# ' + document + ('\n## ' + parent if parent else '')
+            doc = base.replace('# Verification', header) + (nested if parent else table)
+            self.verification.write_text(doc)
+            line = next(i for i, row in enumerate(doc.splitlines(), 1) if row.startswith('| AC-1 |'))
+            for args in ((), ('--ac', 'AC-1')):
+                with self.subTest(document=document, parent=parent, args=args):
+                    out = self.query(*args, code=int(conflict))
+                    if conflict:
+                        self.assertRegex(out, rf'BLOCK .*V{line} 部分 .*PASS')
+                    else:
+                        self.assertIn(f'V{line} PASS' if args else '任务方法结论齐', out)
+                    self.assertNotRegex(out, '范围待核|缺回执|缺正式结论|歧义')
+
+    def test_renaming_does_not_hide_a_single_owner_conflict(self):
+        self.finish_first()
+        self.check_business_titles(self.verification.read_text().split(TABLE)[0], conflict=True)
+
+    def test_renaming_does_not_block_or_drop_complete_evidence(self):
+        base, _ = self.finish_both()
+        self.check_business_titles(base, conflict=False)
+
+    def test_declared_task_does_not_own_its_quoted_appendix(self):
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01：补充受控反例'))
+        base, block = self.finish_both()
+        name = 'T01 补充受控反例'
+        nested = TABLE.replace('## ', '### ').replace('部分', 'PASS')
+        for suffix in (' · 审核原文', '：首轮审查原文（节录）', ' · 受控反例记录'):
+            with self.subTest(suffix=suffix):
+                self.check_quoted_results(base, name + suffix, nested)
+                self.verification.write_text(base + TABLE.replace('PASS', '部分')
+                                             + '## ' + name + suffix + '\n' + block)
+                self.assertIn('BLOCK AC-1', self.query(code=1))
+
+    def test_mixed_material_cannot_establish_absence_or_override_a_known_conflict(self):
+        base, _ = self.finish_both()
+        for title in ('受控反例与本票验收', '本票验收与受控反例', '审核原文及本轮结果'):
+            for table in (STAGED, TABLE.replace('## ', '### ').replace('部分', 'PASS')):
+                mixed = '\n## ' + title + '\n' + table
+                for args in ((), ('--ac', 'AC-1')):
+                    with self.subTest(title=title, args=args, stage=table == STAGED):
+                        self.verification.write_text(base + mixed)
+                        out = self.query(*args)
+                        self.assertIn('结果区歧义', out)
+                        self.assertNotRegex(out, '缺正式结论|PASS|任务方法结论齐')
+                        self.verification.write_text(base + mixed + TABLE.replace('PASS', '部分'))
+                        self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+
+    def test_first_heading_after_body_is_not_the_document_title(self):
+        base, _ = self.finish_both()
+        base = base.replace('# Verification\n', '')
+        self.verification.write_text(base + '# 代码-3 审核原文\n' + TABLE.replace('部分', 'PASS'))
+        self.assertIn('缺正式结论', self.query(code=1))
+
+    def test_foreign_mapping_does_not_fill_a_local_method_under_a_business_caption(self):
+        mapping = MAPPING.replace('## ', '### ')
+        foreign = '\n## 上次审查原文（节录）\n' + mapping
+        for name in ('索引文件核对', '导出示例数据', '更新文档引用'):
+            self.plan.write_text(PLAN + foreign + '\n## ' + name + '\n' + mapping.replace('校对总计', ''))
+            for args in ((), ('--ac', 'AC-2')):
+                with self.subTest(name=name, args=args):
+                    self.assertIn('空方法', self.query(*args, code=1))
+
+    def test_plan_locations_cannot_erase_an_independent_completion_claim(self):
+        first = self.finish_first()
+        self.install(first, TABLE.replace('PASS', '部分'))
+        plan = self.plan.read_text()
+        # Only the heading can be indented in the canonical graph.
+        self.plan.write_text(plan.replace('| T02 |', '  | T02 |'))
+        self.assertIn('P任务格式未覆盖', self.query())
+        self.plan.write_text(plan.replace('## Ticket graph', '  ## Ticket graph'))
+        self.assertIn('P16 T02 pending', self.query('--ac', 'AC-2'))
+        # parse_plan reads through to the next H2, while the outline may
+        # lose a position at an intervening H1. Keep the validated facts.
+        self.plan.write_text(plan.replace('| T02 |', '# Notes\n| T02 |'))
+        for args in ((), ('--ac', 'AC-1')):
+            with self.subTest(args=args):
+                self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+
+    def test_declared_name_uses_the_same_visible_text_as_the_evidence(self):
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01: 受控反例 <!-- 说明 -->'))
+        first = self.finish_first()
+        nested = TABLE.replace('## ', '### ').replace('PASS', '部分')
+        self.install(first, '\n## T01 受控反例\n' + nested)
+        self.assertIn('BLOCK AC-1', self.query(code=1))
+
+    def test_mixed_section_does_not_create_a_typed_claim(self):
+        base, block = self.finish_both()
+        for name in ('本票验收与受控反例', '首轮审核原文及验收'):
+            with self.subTest(name=name):
+                self.verification.write_text(base.replace(block, '') + '## ' + name + '\n' + block
+                                             + TABLE.replace('部分', 'PASS'))
+                out = self.query('--ac', 'AC-1')
+                self.assertIn('回执范围待核', out)
+                self.assertNotIn('缺回执', out)
+
+    def test_shared_task_prefix_cannot_swallow_a_reference(self):
+        base, _ = self.finish_both()
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01: 核对'))
+        table = TABLE.replace('## ', '### ').replace('部分', 'PASS')
+        for title in ('核对 · 代码-2审核原文', '核对（受控反例）', '核对 #123 历史回放'):
+            self.check_quoted_results(base, 'T01 ' + title, table)
+
+    def test_reference_annotations_cannot_change_a_sections_purpose(self):
+        base, _ = self.finish_both()
+        passing = TABLE.replace('## ', '### ').replace('部分', 'PASS')
+        # Neither annotations nor the requested table layout change the
+        # scope of an explicit source. Check both orders with a real peer.
+        for label in ('代码-2 审核原文（规范与验收）', '引用：甲及乙', '反例1', '示例：正例和边界'):
+            for table in (passing, STAGED):
+                with self.subTest(label=label, stage=table == STAGED):
+                    self.check_quoted_results(base, label, table)
+
     def test_explicit_results_and_methods_need_no_parent_title_whitelist(self):
         entry = self.finish_first()
         ordinary = TABLE.replace('## Acceptance criteria 结果', '### 验收结果')
