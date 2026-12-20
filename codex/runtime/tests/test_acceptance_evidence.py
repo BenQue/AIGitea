@@ -476,6 +476,32 @@ class EvidenceTests(GitFixture):
             for table in (nested, STAGED):
                 self.check_quoted_results(base, label, table)
 
+    def test_record_purpose_survives_attribution_and_parentheses(self):
+        base, _ = self.finish_both()
+        plan = self.plan.read_text().split('## 测试与验收映射')[0]
+        mapping = MAPPING.replace('## ', '### ')
+        for parent in ('历史对照表', '阶段审查原文', '历史审核原文', '甲方 审核原文',
+                       'QA-Team 审查摘录', '复核（审核原文）', '核对 (受控反例)', '方案-3【审核原文】'):
+            with self.subTest(parent=parent):
+                self.plan.write_text(plan + '## ' + parent + '\n' + mapping + MAPPING.replace('校对总计', ''))
+                self.assertIn('空方法', self.query('--ac', 'AC-2', code=1))
+                self.plan.write_text(plan + MAPPING)
+                for table in (TABLE.replace('## ', '### ').replace('部分', 'PASS'), STAGED):
+                    self.check_quoted_results(base, parent, table)
+
+    def test_cross_review_does_not_authorize_arbitrary_child_tables(self):
+        base, _ = self.finish_both()
+        for child in ('审阅甲组', '验收', 'T02 First'):
+            extra = '## 交叉审查\n### ' + child + '\n' + TABLE.replace('## ', '#### ').replace('部分', 'PASS')
+            self.verification.write_text(base + extra)
+            out = self.query()
+            self.assertIn('结果区歧义', out)
+            self.assertNotIn('任务方法结论齐', out)
+            self.verification.write_text(base + TABLE.replace('PASS', '部分') + extra)
+            self.assertIn('BLOCK AC-1', self.query(code=1))
+        self.verification.write_text(base + '## 交叉审查\n' + STAGED)
+        self.assertIn('任务方法结论齐', self.query())
+
     def test_task_prefix_and_independent_source_apply_separately(self):
         self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01: 审核'))
         base, _ = self.finish_both()
@@ -501,7 +527,7 @@ class EvidenceTests(GitFixture):
             self.check_quoted_results(base, title, table)
 
     def check_business_titles(self, base, *, conflict):
-        """Names may change, but the table and the typed record must still participate."""
+        """Only the opening title and a bound task name are neutral to attribution."""
         plan = self.plan.read_text()
         table = TABLE.replace('部分', 'PASS')
         if conflict:
@@ -532,6 +558,17 @@ class EvidenceTests(GitFixture):
             line = next(i for i, row in enumerate(doc.splitlines(), 1) if row.startswith('| AC-1 |'))
             for args in ((), ('--ac', 'AC-1')):
                 with self.subTest(document=document, parent=parent, args=args):
+                    if parent and not parent.startswith(('T01 ', 'T01：')):
+                        out = self.query(*args)
+                        self.assertIn('结果区歧义', out)
+                        self.assertIn('来源', out)
+                        self.assertIn(f'V{line}', out)
+                        self.assertNotRegex(out, '缺回执|缺正式结论|任务方法结论齐|BLOCK')
+                        if conflict:
+                            self.assertRegex(out, r'可能.*冲突')
+                        else:
+                            self.assertNotIn('PASS', out)
+                        continue
                     out = self.query(*args, code=int(conflict))
                     if conflict:
                         self.assertRegex(out, rf'BLOCK .*V{line} 部分 .*PASS')
@@ -572,6 +609,21 @@ class EvidenceTests(GitFixture):
                         self.assertNotRegex(out, '缺正式结论|PASS|任务方法结论齐')
                         self.verification.write_text(base + mixed + TABLE.replace('PASS', '部分'))
                         self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+
+    def test_mixed_purpose_cannot_prove_an_exclusive_pair_of_readings(self):
+        table = TABLE.replace('## ', '### ').replace('PASS', '部分')
+        base = self.finish_first()
+        for args in ((), ('--ac', 'AC-1')):
+            self.install(base, '\n## 受控反例与本票验收\n' + table)
+            out = self.query(*args)
+            self.assertIn('混合', out)
+            self.assertNotIn('PASS', out)
+
+    def test_mixed_purpose_is_not_exhaustive_even_when_all_done(self):
+        complete, _ = self.finish_both()
+        table = TABLE.replace('## ', '### ').replace('PASS', '部分')
+        self.verification.write_text(complete + '## 本票验收及受控反例\n' + table)
+        self.assertIn('混合', self.query('--ac', 'AC-1'))
 
     def test_first_heading_after_body_is_not_the_document_title(self):
         base, _ = self.finish_both()
@@ -663,15 +715,24 @@ class EvidenceTests(GitFixture):
                 with self.subTest(label=label, stage=table == STAGED):
                     self.check_quoted_results(base, label, table)
 
-    def test_explicit_results_and_methods_need_no_parent_title_whitelist(self):
+    def test_named_evidence_containers_and_method_maps(self):
         entry = self.finish_first()
         ordinary = TABLE.replace('## Acceptance criteria 结果', '### 验收结果')
-        for parent in ('验证结果', '验收', '本次执行与核对', '历史数据迁移'):
+        for parent in ('验证结果', '验收', '本次执行与核对', '执行证据', '执行结果'):
             for table in (ordinary, STAGED):
                 self.install(entry, '\n## ' + parent + '\n' + table.replace('PASS', '部分', 1))
                 for args in ((), ('--ac', 'AC-1')):
                     with self.subTest(parent=parent, args=args, stage=table == STAGED):
                         self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+        # Keep the original business parent as a negative control. The
+        # same nested layout alone does not establish a formal source.
+        for table in (ordinary, STAGED):
+            self.install(entry, '\n## 历史数据迁移\n' + table.replace('PASS', '部分', 1))
+            for args in ((), ('--ac', 'AC-1')):
+                with self.subTest(args=args, stage=table == STAGED):
+                    out = self.query(*args)
+                    self.assertIn('来源待核', out)
+                    self.assertIn('可能与', out)
         self.install(entry)
         plan = self.plan.read_text().split('## 测试与验收映射')[0]
         nested = MAPPING.replace('## 测试', '### 测试')
@@ -745,6 +806,7 @@ class EvidenceTests(GitFixture):
 
     def test_foreign_quotation_does_not_make_a_requirement_duplicate(self):
         self.append(self.spec, '\n### #123 首轮审核原文\n- AC-1：旧值\n')
+        self.append(self.spec, '\n### QA 团队 审核 原文\n- AC-1：旧值\n')
         self.append(self.spec, '\n### 首轮审核原文 #123\n- AC-1：旧值\n')
         for args in ((), ('--ac', 'AC-1')):
             with self.subTest(args=args):
@@ -757,7 +819,8 @@ class EvidenceTests(GitFixture):
         self.assertIn('缺正式结论', self.query(code=1))
         local = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('部分', 'PASS')
         self.verification.write_text(base + '## T01 历史数据迁移\n' + local)
-        self.assertIn('任务方法结论齐', self.query())
+        self.assertIn('结果区歧义', self.query())
+        self.assertNotIn('任务方法结论齐', self.query())
         self.verification.write_text(base + '## #123 历史数据迁移\n' + local)
         self.assertIn('缺正式结论', self.query(code=1))
         custom = TABLE.replace('Acceptance criteria 结果', '自定结论')
@@ -815,7 +878,8 @@ class EvidenceTests(GitFixture):
     def test_acceptance_groups_are_not_classified_by_words_in_the_name(self):
         original = self.spec.read_text()
         for title in ('反例与边界', '历史记录', '导出历史结果', '修复 #99 回归', '#99 兼容性', '保存审核原文',
-                      '兼容性（历史映射）', '更新 API 引用', '更新 README 示例', '更新 examples 目录'):
+                      '兼容性（历史映射）', '更新 API 引用', '更新 README 示例', '更新 examples 目录',
+                      '更新 UTF-8 示例', '补充 AC-3 反例', '修订 X-21 受控反例'):
             with self.subTest(title=title):
                 self.spec.write_text(original.replace('- AC-2', '### ' + title + '\n- AC-2'))
                 self.plan.write_text(PLAN + MAPPING)
@@ -824,7 +888,9 @@ class EvidenceTests(GitFixture):
                 self.plan.write_text(PLAN.replace('**AC**: AC-2', '**AC**: AC-1')
                                      + MAPPING.replace('| AC-2 | 校对总计 |', ''))
                 self.assertIn('S14缺任务', self.query(code=1))
-                self.assertIn('S14缺方法', self.query('--ac', 'AC-2', code=1))
+                out = self.query('--ac', 'AC-2', code=1)
+                self.assertIn('S14缺任务', out)
+                self.assertIn('S14缺方法', out)
 
     def test_reference_only_requirement_is_neither_confirmed_nor_an_unknown_reference(self):
         text = self.spec.read_text().replace('- AC-2', '### 示例\n- AC-2')
@@ -934,24 +1000,30 @@ class EvidenceTests(GitFixture):
         self.plan.write_text(PLAN + nested.replace('校对总计', ''))
         self.assertIn('空方法', self.query(code=1))
 
-    def test_task_results_do_not_depend_on_words_in_the_task_name(self):
+    def test_unmatched_task_captions_are_not_proof_of_a_conflict(self):
         first = self.finish_first()
         row = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分')
         for title in ('T01 历史数据迁移', 'T01：示例导出', 'T01 历史记录导出', 'T01 示例表格导出'):
             with self.subTest(title=title):
                 self.install(first, '\n## ' + title + '\n' + row)
-                self.assertRegex(self.query('--ac', 'AC-1', code=1), r'BLOCK V\d+ 部分 .*PASS')
+                out = self.query('--ac', 'AC-1')
+                self.assertRegex(out, r'可能.*冲突')
+                self.assertIn('来源', out)
+                self.assertNotIn('缺正式结论', out)
         for title in ('#123 T01 历史数据迁移', 'T01 #123历史数据迁移', 'T01 历史回放', 'T01 · 历史映射', '引用示例'):
             with self.subTest(title=title):
                 self.install(first, '\n## ' + title + '\n' + row)
                 self.assertIn('缺正式结论', self.query('--ac', 'AC-1'))
 
-    def test_receipt_and_result_both_belong_to_the_same_local_task(self):
+    def test_typed_receipt_does_not_bind_a_nonstandard_result(self):
         entry = self.finish_first()
         self.install(entry, TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分'))
         fence = '```aisoft-execution'
         self.verification.write_text(self.verification.read_text().replace(fence, '## T01 历史数据迁移\n' + fence))
-        self.assertRegex(self.query('--ac', 'AC-1', code=1), r'BLOCK V\d+ 部分 .*PASS')
+        out = self.query('--ac', 'AC-1')
+        self.assertIn('T01 done', out)
+        self.assertRegex(out, r'V\d+.*部分.*V\d+/\d+ PASS')
+        self.assertNotIn('缺回执', out)
 
     def test_unattributed_historical_section_is_not_promoted_to_a_local_claim(self):
         wrapper = '\n## 历史数据核对\n' + TABLE.replace('## ', '### ')
@@ -979,6 +1051,63 @@ class EvidenceTests(GitFixture):
                         self.assertIn('结果区歧义', out)
                         self.assertIn('BLOCK', out)
                         self.assertIn(reason, out)
+
+    def test_unbound_partial_needs_two_independent_proofs(self):
+        base, _ = self.finish_both()
+        candidate = '\n## 业务分组\n' + TABLE.replace('## ', '### ').replace('PASS', '部分')
+        self.verification.write_text(base + candidate)
+        for args in ((), ('--ac', 'AC-1')):
+            out = self.query(*args, code=1)
+            self.assertIn('来源', out)
+            self.assertRegex(out, 'BLOCK .*若.*冲突.*若.*缺')
+            self.assertNotIn('任务方法结论齐', out)
+        # A second possible source could supply a valid conclusion.
+        self.verification.write_text(base + candidate + candidate.replace('部分', 'PASS'))
+        self.assertIn('结果区歧义', self.query('--ac', 'AC-1'))
+        self.verification.write_text(base + candidate + TABLE.replace('部分', 'PASS'))
+        self.assertIn('PASS', self.query('--ac', 'AC-1'))
+        self.verification.write_text(base + candidate + TABLE.replace('PASS', '部分'))
+        self.assertIn('BLOCK AC-1', self.query(code=1))
+
+    def test_unknown_parent_cannot_supply_an_absent_row_in_either_reading(self):
+        base, _ = self.finish_both()
+        rows = TABLE.replace('## ', '### ').replace('部分', 'PASS')
+        for gap in (rows.replace('| AC-1 | PASS | 已核对 |\n', ''),
+                    rows.replace('| AC-1 | PASS', '| AC-1 | ')):
+            self.verification.write_text(base + '## 业务分组\n' + gap)
+            for args in ((), ('--ac', 'AC-1')):
+                out = self.query(*args, code=1)
+                self.assertRegex(out, '来源待核')
+                self.assertRegex(out, 'BLOCK .*若.*缺.*若.*缺')
+            self.assertNotIn('BLOCK', self.query('--ac', 'AC-2'))
+            # Another plausible table prevents the proof. A known formal
+            # conflict is independently decisive in either case.
+            custom = TABLE.replace('Acceptance criteria 结果', '自定义').replace('证据', '备注')
+            self.append(self.verification, custom)
+            self.assertIn('自定义表待核', self.query('--ac', 'AC-1'))
+            self.append(self.verification, TABLE.replace('PASS', '部分'))
+            self.assertRegex(self.query('--ac', 'AC-1', code=1), r'部分 .*PASS')
+
+    def test_only_start_and_the_candidate_source_are_separate_questions(self):
+        entry = self.finish_first()
+        self.plan.write_text(self.plan.read_text().replace('done', 'in-progress'))
+        data = '## 新的业务分组\n' + TABLE.replace('## ', '### ').replace('PASS', '部分')
+        self.install({'start': entry['start']}, data)
+        for args in ((), ('--ac', 'AC-1')):
+            out = self.query(*args)
+            self.assertIn('来源', out)
+            self.assertIn('仅start', out)
+            self.assertIn('PENDING', out)
+            self.assertNotIn('缺正式结论', out)
+
+    def test_task_name_and_source_interpretations_can_overlap(self):
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01: 示例'))
+        base, _ = self.finish_both()
+        row = TABLE.replace('## ', '### ').replace('部分', 'PASS')
+        for name in ('T01 示例结果', 'T01 示例 结果'):
+            self.verification.write_text(base + '## ' + name + '\n' + row)
+            self.assertIn('结果区歧义', self.query())
+            self.assertNotIn('PASS', self.query('--ac', 'AC-1'))
 
     def test_two_formal_results_remain_ambiguous_even_alongside_an_example(self):
         entry = self.finish_first()

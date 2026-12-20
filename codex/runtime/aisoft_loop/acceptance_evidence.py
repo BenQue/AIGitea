@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 import hashlib
+from itertools import accumulate
 import json
 from pathlib import Path
 import re
@@ -204,44 +205,68 @@ def _sites(label, lines):
     return f" {label}{_span(lines[:3])}{rest}"
 
 
-def _result_table(sections):
-    matches = []
-    for s, source in sections:
-        if not s.table_level():
-            continue
-        if s.title.lower() in RESULT_HEADINGS:
-            columns = _result_header
-        elif STAGE_HEADING.fullmatch(s.title):
-            columns = _stage_header
-        else:
-            continue
-        matches.append((s, columns, source))
-    table, uncertain = _select_table(matches)
+@dataclass
+class ResultTables:
+    formal: dict | None = None
+    ambiguous: list[int] = field(default_factory=list)
+    custom: list[int] = field(default_factory=list)
+    origins: list[int] = field(default_factory=list)
+    mixed: bool = False
+    candidate: dict | None = None
+
+
+def _rows_by_ac(table):
     if table is None:
-        return None, uncertain
+        return None
     columns, rows = table
     keys = ("AC", "结论", "证据") if "AC" in columns else ("验收", "当前结论", "完整现场交付")
     results = {}
     for n, cells in rows:
         ac, status, evidence = (cells[columns.index(key)] for key in keys)
         if ac in results or not re.fullmatch(r"AC-[1-9][0-9]{0,5}", ac):
-            return None, [n]
+            return None
         results[ac] = (n, status, evidence)
-    return results, uncertain
+    return results
 
 
-def _custom_results(sections):
-    # A plausible but noncanonical result table is unknown, not proof of
-    # missing evidence. Do not consume its cells as current conclusions.
+def _result_table(sections):
+    """Never merge ambiguous material into coverage, even for a single AC."""
+    area = ResultTables()
+    formal = []
+    candidates = []
     for section, source in sections:
         if source.kind == "reference":
             continue
-        for _, line in section.rows:
-            cells = {c.strip() for c in line.split("|")}
-            if (("AC" in cells and cells & {"结论", "状态"} and cells & {"证据", "依据"})
-                    or _stage_header(cells)):
-                return True
-    return False
+        columns = None
+        if section.table_level():
+            if section.title.lower() in RESULT_HEADINGS:
+                columns = _result_header
+            elif STAGE_HEADING.fullmatch(section.title):
+                columns = _stage_header
+        if columns is None:
+            for n, line in section.rows:
+                cells = {c.strip() for c in line.split("|")}
+                if ({"AC", "结论"} <= cells or {"验收", "当前结论"} <= cells
+                        or ({"AC", "状态"} <= cells and cells & {"证据", "依据"})):
+                    area.custom.append(n)
+            continue
+        if source.kind == "local":
+            formal.append((section, columns))
+        else:
+            area.ambiguous.append(section.line)
+            area.origins.append(source.line)
+            area.mixed |= source.kind == "mixed"
+            candidates.append((section, columns))
+
+    if len(formal) == 1:
+        area.formal = _rows_by_ac(_table(*formal[0]))
+    if area.formal is None:
+        area.ambiguous.extend(s.line for s, _ in formal)
+    # Inspect a sole intact candidate only for conditional evidence. Any
+    # other plausible table prevents an exhaustive two-branch argument.
+    if not formal and not area.custom and len(candidates) == 1:
+        area.candidate = _rows_by_ac(_table(*candidates[0]))
+    return area
 
 
 def _excluded_headers(sections):
@@ -362,12 +387,11 @@ STAGE_HEADING = re.compile(r"(T[0-9]+)[ ·]*分阶段验收")
 MAPPING_HEADING = "测试与验收映射"
 ISSUE_NUMBER = re.compile(r"#([1-9][0-9]*)")
 
-# Read the legacy source fields as a whole. An edition, the review scope
-# (03 §7), and the record type may be combined. Spaces within a field do
-# not give e.g. an isolated English word authority over the surrounding text.
-EDITION = re.compile(r"(?:(?:第?[一二三四五六七八九十百零〇两0-9]+|首|末|上|本|前|下)(?:轮|次)|[^\d]+-\d+)")
-REVIEW_SCOPE = re.compile(r"(?:整批|逐票|方案|代码|独立|交叉|外部)+")
-EXCERPT = re.compile(r"(?:审[核查]|复审)(?:原文(?:[节摘]录)?|[节摘]录)")
+# Editions qualify a source designation. A dash and digits in an arbitrary
+# subject (a technical name, for example) do not designate a review round.
+EDITION = re.compile(r"(?:(?:第?[一二三四五六七八九十百零〇两0-9]+|首|末|上|本|前|下)(?:轮|次)|(?:代码|方案)-\d+)")
+REVIEW_SCOPE = re.compile(r"(?:整批|逐票|方案|代码|独立|交叉|外部|阶段|历史)+")
+EXCERPT = re.compile(r"(?:审[核查]|复审)(?:原文(?:[节摘]录)?|[节摘]录)\Z")
 EXAMPLE = re.compile(r"(?:引用|受控|隔离|历史)?(?:[示反]例|examples?)(?:结果)?", re.I)
 ANNOTATION = re.compile(r"（[^（）]*）|\([^()]*\)|【[^【】]*】|\[[^\[\]]*\]")
 
@@ -393,7 +417,7 @@ def _source_label(field: str) -> bool:
     edition = EDITION.match(label)
     if edition:
         label = label[edition.end():]
-    if label in {"历史映射", "历史回放", "引用", "引文"} or EXAMPLE.fullmatch(label):
+    if label in {"历史映射", "历史回放", "历史对照表", "引用", "引文"} or EXAMPLE.fullmatch(label):
         return True
     scope = REVIEW_SCOPE.match(label)
     start = scope.end() if scope else 0
@@ -450,7 +474,7 @@ def _spec_reference(section: Section) -> bool:
         if number:
             caption = caption[number.end():].lstrip(" \t·:：")
         primary = re.split(r"[·:：]", ANNOTATION.sub("", caption), maxsplit=1)[0]
-        if _source_label(_compact(primary)):
+        if _designation(primary):
             return True
     return False
 
@@ -464,87 +488,140 @@ def _criterion_rows(section, sections):
 
 @dataclass(frozen=True)
 class Source:
-    kind: Literal["local", "reference", "unbound"]
+    kind: Literal["local", "reference", "unbound", "mixed"]
     line: int
 
 
-def _task_context(caption: str, name: str) -> str:
-    """Remove only the declared field, never part of another source label."""
-    if not name:
-        return caption
-    declared = _compact(name)
-    label = _compact(caption)
-    if label == declared:
+# Closed structural anchors. Only result tables need an affirmative
+# container. A Spec group, a Plan method and a typed claim each have their
+# own source of authority; a business heading cannot confer theirs on a table.
+RESULT_CONTAINER = re.compile(r"(?:本票|本次|本轮)?(?:执行|验证|验收|核对)(?:结果|记录|证据|与核对)?")
+TASK_RESULT = re.compile(r"(?:结果|验证|验收|校验|复验|[复再]核)")
+
+
+def _designation(text: str) -> bool:
+    """A record type can have a separately attributed author or role."""
+    words = text.split()
+    label = "".join(words)
+    if _source_label(label):
+        return True
+    # Only a separate field may introduce an attributed excerpt. Locate
+    # that boundary once, even on a long title with many spaces.
+    kind = EXCERPT.search(label)
+    return bool(kind and kind.start() in accumulate(map(len, words)))
+
+
+def _purpose(title: str) -> str:
+    # A parenthesis is a separate field. Retain the principal designation
+    # too: a comment on a source does not turn it into a business heading.
+    primary = ANNOTATION.sub("", title)
+    fields = [primary, *(m[0][1:-1] for m in ANNOTATION.finditer(title))]
+    for field in fields:
+        for part in re.split(r"[·:：]", field):
+            roles = [_designation(x.strip()) for x in re.split(r"[与及和、]", part) if x.strip()]
+            if any(roles):
+                return "reference" if all(roles) else "mixed"
+    return "ordinary"
+
+
+def _task_role(caption: str, name: str) -> str:
+    """Bind the complete Plan name, then check any independent purpose."""
+    declared, label = _compact(name), _compact(caption)
+    if not declared or not label.startswith(declared):
         return ""
-    # Check the full designation before accepting a shorter task name.
-    # E.g. "审核" is not the subject of "审核 原文".
-    if _source_label(label) or not label.startswith(declared):
-        return caption
-    # Locate the end in the original text, retaining the field separator.
+    if label == declared:
+        return "bound"
+    # "name + 结果" can itself be an example designation. In that case
+    # neither the short task prefix nor the designation wins.
+    suffix = label[len(declared):]
+    if TASK_RESULT.fullmatch(suffix):
+        return "unbound" if _designation(caption) else "bound"
     remaining = len(declared)
     for offset, char in enumerate(caption, 1):
-        if not char.isspace():
-            remaining -= 1
+        remaining -= not char.isspace()
         if not remaining:
             break
     rest = caption[offset:]
-    if not re.match(r"[\s·:：（(【\[#]", rest) and label != declared + "结果":
-        return caption
+    if not re.match(r"[\s·:：（(【\[#]", rest):
+        return ""
     tail = rest.lstrip(" \t·:：")
-    note = ANNOTATION.match(tail)
-    if note:
-        # A separate parenthesized purpose after the declared name.
-        return note[0][1:-1] + "·" + tail[note.end():]
-    return tail
+    note = ANNOTATION.fullmatch(tail)
+    action = note[0][1:-1] if note else tail
+    if TASK_RESULT.fullmatch(_compact(action)):
+        return "bound"
+    purpose = _purpose(tail)
+    if purpose != "ordinary":
+        return purpose
+    return "reference" if _designation(caption) else "unbound"
 
 
-def _field_source(field: str) -> Literal["reference", "mixed", "unbound", "local"]:
-    # A coordinated caption cannot identify either subject on its own.
-    subjects = [part for part in re.split(r"[与及和、]", field) if part]
-    citations = [_source_label(part) for part in subjects]
-    if any(citations):
-        return "reference" if all(citations) else "mixed"
-    if any(part.startswith("附录") or (part.startswith("历史") and
-           part.endswith(("对照", "核对", "复核", "结果"))) for part in subjects):
+def _container(section: Section, issue: int, tasks: dict[str, str]) -> str:
+    title = _caption(section.title)
+    if section.task:
+        role = _task_role(title, tasks.get(section.task, ""))
+        if role:
+            return role
+    leading = ISSUE_NUMBER.match(title)
+    if leading:
+        if leading[1] != str(issue):
+            return "reference"
+        if section.depth == 1:
+            return "bound"
+        title = title[leading.end():].lstrip(" \t·:：")
+    purpose = _purpose(title)
+    if purpose != "ordinary":
+        return purpose
+    if ((section.task and tasks and section.task not in tasks)
+            or any(n != str(issue) for n in ISSUE_NUMBER.findall(title))
+            or title.startswith("附录")
+            or re.fullmatch(r"历史.*(?:对照|核对|复核|结果)", _compact(title))):
         return "unbound"
-    return "local"
+    return "ordinary"
 
 
 def _evidence_source(path: tuple[Section, ...], issue: int, tasks: dict[str, str],
                      *, receipt: bool = False) -> Source:
-    """Keep separate evidence containers independent across peer headings."""
+    """Resolve ancestors, never siblings. A nonlocal ancestor dominates."""
+    leaf = path[-1]
+    stage = STAGE_HEADING.fullmatch(leaf.title)
+    result = not receipt and (stage or leaf.title.lower() in RESULT_HEADINGS)
     source = Source("local", 0)
-    for group in path:
-        stage = STAGE_HEADING.fullmatch(group.title)
-        tid = stage[1] if stage else group.task
-        name = tasks.get(tid, "") if tid else ""
-        title = _task_context(_caption(group.title), name)
-        leading = ISSUE_NUMBER.match(title)
-        if leading:
-            if leading[1] != str(issue):
-                return Source("reference", group.line)
-            if group.depth == 1:
-                continue
-            title = title[leading.end():].lstrip(" \t·:：")
-        if ((tid and tasks and tid not in tasks)
-                or any(n != str(issue) for n in ISSUE_NUMBER.findall(title))):
+    if result and stage and stage[1] not in tasks:
+        source = Source("unbound", leaf.line)
+    for group in path[:-1] if result else path:
+        role = _container(group, issue, tasks)
+        if role == "reference":
+            return Source("reference", group.line)
+        if role == "bound":
+            continue
+        if receipt:
+            # A typed claim is self-identifying under an ordinary heading,
+            # including a dedicated child of a mixed discussion.
+            uncertain = role == "unbound" or (role == "mixed" and group is leaf)
+        else:
+            stage_parent = stage and group is leaf.parents[-1] and group.title == "交叉审查"
+            uncertain = (role != "ordinary" or not (stage_parent or
+                         (not group.task and RESULT_CONTAINER.fullmatch(_compact(group.title)))))
+        if uncertain and role == "mixed":
+            source = Source("mixed", group.line)
+        elif uncertain and source.kind == "local":
             source = Source("unbound", group.line)
-
-        # Parse independent fields outside annotations. A typed record has
-        # its own identity in a child of a mixed section. A table does not.
-        for part in re.split(r"[·:：]", _compact(ANNOTATION.sub("", title))):
-            role = _field_source(part)
-            if role == "reference":
-                return Source("reference", group.line)
-            if role == "unbound" or (role == "mixed" and (not receipt or group is path[-1])):
-                source = Source("unbound", group.line)
     return source
 
 
 def _method_source(section: Section, issue: int) -> Source:
-    # parse_plan owns the task declarations regardless of their captions.
-    parents = tuple(p for p in section.parents if not (p.depth == 2 and p.task))
-    return _evidence_source(parents, issue, {})
+    # The explicit mapping heading is authoritative below ordinary Plan
+    # groups. parse_plan owns the task declarations regardless of caption.
+    source = Source("local", 0)
+    for parent in section.parents:
+        if parent.depth == 2 and parent.task:
+            continue
+        role = _container(parent, issue, {})
+        if role == "reference":
+            return Source("reference", parent.line)
+        if role in ("mixed", "unbound"):
+            source = Source("unbound", parent.line)
+    return source
 
 
 def _strip_comments(line: str, inside: bool) -> tuple[str, bool]:
@@ -680,6 +757,7 @@ class Report:
         self.plan = {}
         self.results = {}
         self.entries = {}
+        self.valid_claims = set()
         self.positions = {}
         self.dense = False
         self.complete = False
@@ -919,6 +997,8 @@ class Report:
                 self.note("BLOCK", f"{tid} {anchor}{problem}")
                 continue
             acs = _mapping(entry.get("ac"))
+            if problem == "" and set(acs) == set(task["ac"]):
+                self.valid_claims.add(tid)
             if problem is None:
                 self.note("REVIEW", f"{tid} {anchor}适用版本未定")
             elif acs.keys() - set(task["ac"]):
@@ -946,6 +1026,50 @@ class Report:
         result = self.positions.get((*key, "ac", ac))
         return f"{self.source.evidence}{line}" + (f"/{result}" if result else "")
 
+    def candidate_rows(self, tables, groups):
+        """Check conditional implications without adopting an unbound table."""
+        label = self.source.evidence
+        if tables.candidate is None:
+            return
+        external = any(str(self.issue) != key for g in groups if g.line in tables.origins
+                       for key in ISSUE_NUMBER.findall(g.title))
+        required = self.complete and label == "V" and not tables.mixed
+        for ac in self.spec:
+            if not self.applies(ac):
+                continue
+            row = tables.candidate.get(ac)
+            if not row or not row[1]:
+                if required:
+                    line = row[0] if row else tables.ambiguous[0]
+                    self.note("BLOCK", f"{label}{line} 若正式则缺该项结论，若为引用则缺必需正式结论", ac)
+                continue
+            line, status, _ = row
+            where = f"{label}{line} 候选行"
+            owners = self.owners(ac)
+            # A mixed discussion can contain local and illustrative rows
+            # in the very same table. Neither whole-table reading is safe.
+            if tables.mixed or len(owners) != 1 or _verdict(status) not in INCOMPLETE:
+                self.note("REVIEW", where, ac)
+                continue
+            tid = owners[0]
+            task = self.tasks[tid]
+            entry = _mapping(self.entries.get(tid))
+            if task["status"] != "done":
+                if set(entry) == {"start"} and task["status"] == "in-progress":
+                    where += f" {self.receipt_location(tid)}仅start"
+                self.note("PENDING", f"{where} {self.task_line(tid, ac)}", ac)
+                continue
+            if _mapping(entry.get("ac")).get(ac) != "PASS":
+                self.note("REVIEW", where, ac)
+                continue
+            # Never quote possible third-party text.
+            outcome = "" if external else _quote(_verdict(status))
+            claim = f"{self.receipt_location(tid, ac)} PASS {self.task_line(tid)}"
+            if required and tid in self.valid_claims:
+                self.note("BLOCK", f"{where}若正式，{outcome}与 {claim} 冲突，若为引用则缺必需正式结论", ac)
+            else:
+                self.note("REVIEW", f"{where} {outcome}可能与 {claim} 冲突", ac)
+
     def conclusions(self):
         source = self.source
         label = source.evidence
@@ -953,12 +1077,23 @@ class Report:
         groups, claims = _markup(raw)
         self.receipts(*_execution_text(claims, self.issue, self.titles))
         sections = [(g, _evidence_source(g.path(), self.issue, self.titles)) for g in groups]
-        formal, ambiguous = _result_table(sections)
-        if ambiguous:
-            self.note("REVIEW", label + "结果区歧义" + _sites(label, ambiguous))
-            if formal is None:
-                return
-        self.results = formal or {}
+        tables = _result_table(sections)
+        if tables.ambiguous:
+            reason = "结果区歧义" + _sites(label, tables.ambiguous)
+            if tables.origins:
+                reason += "，来源待核" + _sites(label, tables.origins)
+            else:
+                reason += "，重复或格式不明"
+            if tables.mixed:
+                reason += "，用途混合"
+            self.note("REVIEW", reason + "，影响" + (self.selected or "本票结果核对"))
+        if tables.custom:
+            self.note("REVIEW", "自定义表待核" + _sites(label, tables.custom)
+                      + ("，不能判定是否缺正式结论" if tables.formal is None else ""))
+        if tables.formal is None and (tables.ambiguous or tables.custom):
+            self.candidate_rows(tables, groups)
+            return
+        self.results = tables.formal or {}
         missing = [ac for ac in self.spec if self.applies(ac)
                    and (ac not in self.results or not self.results[ac][1])]
         if missing:
@@ -968,11 +1103,10 @@ class Report:
                 headers = list(_excluded_headers(sections))[:3]
                 if headers:
                     excluded = " 排除" + " ".join(headers)
-            unknown = formal is None and _custom_results(sections)
-            required = self.complete and label == "V" and not unknown
+            required = self.complete and label == "V"
             if len(missing) == len(self.spec) and not self.selected:
                 ids = ""
-            note = "，自定义表待核" if unknown else "，免Verification" if label == "M" else ""
+            note = "，免Verification" if label == "M" else ""
             self.note("BLOCK" if required else "REVIEW",
                       f"{label}1-{len(raw.splitlines())}缺正式结论{ids}{excluded}{note}")
         if not missing and self.dense_results():
