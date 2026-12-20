@@ -186,16 +186,21 @@ def _method_header(cells):
     return len(cells) == 2 and cells[0] in {"Acceptance criterion", "AC", "验收", "验收标准", "验收条件"}
 
 
-RESULT_HEADINGS = {"acceptance criteria 结果", "验收标准结果", "验收结果"}
-
-
 def _select_table(candidates):
     """Keep unbound material visible without letting it vote on local rows."""
     local = [(section, columns) for section, columns in candidates if not section.ambiguous]
-    if len(local) != 1:
-        return None, bool(candidates)
-    table = _table(*local[0])
-    return table, table is None or len(candidates) != 1
+    table = _table(*local[0]) if len(local) == 1 else None
+    # A malformed or repeated formal table needs review too. Keep only
+    # bounded source positions, never untrusted heading text.
+    lines = [s.line for s, _ in candidates if table is None or s.ambiguous]
+    return table, lines
+
+
+def _sites(label, lines):
+    if not lines:
+        return ""
+    rest = f" 另{len(lines) - 3}处" if len(lines) > 3 else ""
+    return f" {label}{_span(lines[:3])}{rest}"
 
 
 def _result_table(sections):
@@ -205,7 +210,7 @@ def _result_table(sections):
             continue
         if s.title.lower() in RESULT_HEADINGS:
             columns = _result_header
-        elif re.fullmatch(r"T[0-9]+[ ·]*分阶段验收", s.title):
+        elif STAGE_HEADING.fullmatch(s.title):
             columns = _stage_header
         else:
             continue
@@ -219,7 +224,7 @@ def _result_table(sections):
     for n, cells in rows:
         ac, status, evidence = (cells[columns.index(key)] for key in keys)
         if ac in results or not re.fullmatch(r"AC-[1-9][0-9]{0,5}", ac):
-            return None, True
+            return None, [n]
         results[ac] = (n, status, evidence)
     return results, uncertain
 
@@ -350,31 +355,40 @@ def _span(values, prefix=""):
 
 
 TASK_HEADING = re.compile(r"^(T[0-9]+)(?=[:：\s]|$)")
-# Only a complete reference label (possibly followed by a caption) declares
-# a quotation. Words in a group name or in a task description do not.
+RESULT_HEADINGS = {"acceptance criteria 结果", "验收标准结果", "验收结果"}
+STAGE_HEADING = re.compile(r"(T[0-9]+)[ ·]*分阶段验收")
+MAPPING_HEADING = "测试与验收映射"
+# A Spec group names requirements, so only a standalone label introduces
+# a quotation. Supporting material may have a source or round before the
+# role, without a word boundary (首轮审核原文, 受控反例).
 REFERENCE_LABELS = frozenset({
-    "示例", "引用示例", "反例", "example", "examples", "历史示例", "历史回放", "历史映射",
+    "示例", "引用示例", "反例", "example", "examples", "历史示例", "历史回放", "历史映射", "引文", "引用",
     "审核原文", "审查原文", "外部审核原文", "外部审查原文",
 })
+MATERIAL_ROLE = re.compile(
+    r"审[核查]原文|历史(?:回放|映射)|[示反]例|引文|引用(?=$|[\s·:：（(])|(?<![a-z])examples?(?![a-z])", re.I
+)
+ISSUE_NUMBER = re.compile(r"#([1-9][0-9]*)")
 
 
 def _caption(title: str) -> str:
     return TASK_HEADING.sub("", title).lstrip(" \t·:：")
 
 
-def _reference_heading(title: str, *, group: bool) -> bool:
-    """Recognize the role of a heading, without searching arbitrary substrings."""
-    label = re.split(r"\s*[·:：（(【\[]|\s+(?=[#0-9])", title, maxsplit=1)[0].casefold()
-    if label in REFERENCE_LABELS:
+def _reference_heading(title: str, *, task: bool) -> bool:
+    """Assess the purpose of an unowned caption, not its table contents."""
+    for role in MATERIAL_ROLE.finditer(title):
+        if role[0] in ("示例", "反例") and role.start() and title[role.start() - 1] in "与及和、":
+            # A mixed section (观察与反例) does not quote its entire subtree.
+            continue
+        if task and not role.start() and role[0] in ("示例", "反例"):
+            # A known task can use the example as its subject (示例导出,
+            # 反例覆盖). A bare label or captioned record is material.
+            after = title[role.end():]
+            if re.match(r"[\u4e00-\u9fff]", after) and not after.startswith("记录"):
+                continue
         return True
-    if group:
-        # A Spec group describes obligations. Do not infer its role from the
-        # object of a verb (e.g. 保存审核原文) or from a word in its name.
-        return False
-    # In supporting documents a role can follow a round, or introduce a
-    # caption. Keep compound task names such as 示例导出 and 反例覆盖 intact.
-    parts = re.split(r"[\s·:：（）()【】\[\]]+", title.casefold())
-    return any(part.removesuffix("记录") in REFERENCE_LABELS for part in parts)
+    return False
 
 
 @dataclass
@@ -411,51 +425,53 @@ class Outline:
     issue: int
     task_titles: dict[str, str] = field(default_factory=dict)
 
-    def classify(self, section: Section, parent: Section) -> None:
-        if section.depth < 2:
-            return
-        # A nested heading cannot escape the scope of a quoted example.
-        if parent.excluded_by or parent.ambiguous:
-            section.excluded_by = parent.excluded_by
-            section.ambiguous = parent.ambiguous
-            return
-        tid = section.task
+    def material(self, section: Section) -> Literal["local", "reference", "unbound"]:
+        """Resolve provenance once, before inspecting a table or a receipt."""
+        stage = STAGE_HEADING.fullmatch(section.title)
+        tid = stage[1] if stage else section.task
         title = _caption(section.title)
-        if tid and section.depth == 2 and self.role == "plan":
-            return
-        # The parsed Plan owns the task's name. Even an exact reference
-        # label or another Issue number can be part of that name.
-        if tid and self.task_titles.get(tid) == title:
-            return
-        leading = re.match(r"#([1-9][0-9]*)", title)
+        if self.role == "plan" and section.depth == 2 and section.task:
+            return "local"  # the actual task declaration
+        name = self.task_titles.get(tid) if tid else None
+        if name is not None and (title == name or (name and title == name + "结果")):
+            return "local"  # even if the declared name itself is a reference label
+
+        leading = ISSUE_NUMBER.match(title)
         caption = title[leading.end():].lstrip(" \t·:：") if leading else title
-        # In the Spec only the formal section defines the set of requirements.
-        # A group naming a dependency still describes this Issue's obligations.
-        foreign = self.role == "verification" and leading and leading[1] != str(self.issue)
-        if foreign or _reference_heading(caption, group=self.role == "spec"):
+        if section.depth == 1 and (self.role != "verification" or (leading and leading[1] == str(self.issue))):
+            return "local"
+        if self.role == "spec":
+            label = re.split(r"\s*[·:：（(【\[]|\s+(?=[#0-9])", caption, maxsplit=1)[0]
+            if label.casefold() in REFERENCE_LABELS or (leading and label.endswith(("审核原文", "审查原文"))):
+                return "reference"
+            return "local"
+
+        if leading and leading[1] != str(self.issue):
+            return "reference"
+        known_task = name is not None and section.depth == 2
+        if _reference_heading(caption, task=known_task):
+            return "reference"
+        if any(number != str(self.issue) for number in ISSUE_NUMBER.findall(title)):
+            return "unbound"
+        if tid and self.task_titles and name is None:
+            return "unbound"
+        if caption.startswith("附录"):
+            return "unbound"
+        if "历史" in caption and (not known_task or caption.endswith(("对照", "结果"))):
+            return "unbound"
+        # The formal section and column schema identify the table. A neutral
+        # enclosing heading does not require a second, prescribed title.
+        return "local"
+
+    def classify(self, section: Section, parent: Section) -> None:
+        if parent.excluded_by:
+            section.excluded_by = parent.excluded_by
+            return
+        scope = self.material(section)
+        if scope == "reference":
             section.excluded_by = section.line
-            return
-        nested = section.depth == 3 and parent.depth == 2 and not parent.task
-        if self.role == "plan" and section.title == "测试与验收映射":
-            section.ambiguous = nested and parent.title not in ("测试", "验证", "测试与验收")
-            return
-        if self.role != "verification":
-            return
-        # A generic nested result has no task ID of its own. A task section
-        # or the execution section can bind it, an arbitrary appendix cannot.
-        if (nested and section.title.lower() in RESULT_HEADINGS
-                and parent.title not in ("执行结果", "执行证据")):
-            section.ambiguous = True
-            return
-        # An inline cross-reference is not a claim of foreign ownership.
-        # An unbound comparison or unmatched task is insufficient evidence.
-        local = section.depth == 2 and tid in self.task_titles
-        section.ambiguous = (
-            any(n != str(self.issue) for n in re.findall(r"#([1-9][0-9]*)", title))
-            or bool(tid and self.task_titles and tid not in self.task_titles)
-            or (("历史" in title or "示例" in title)
-                and (not local or title.endswith(("对照", "结果"))))
-        )
+        else:
+            section.ambiguous = parent.ambiguous or scope == "unbound"
 
 
 def _strip_comments(line: str, inside: bool) -> tuple[str, bool]:
@@ -650,13 +666,13 @@ class Report:
                 self.note("BLOCK", f"S{self.spec[ac][0]}缺任务", ac)
 
         maps = [(s, _method_header) for s in sections if not s.excluded_by
-                and s.depth in (2, 3) and s.title == "测试与验收映射"]
+                and s.depth in (2, 3) and s.title == MAPPING_HEADING]
         table, unbound = _select_table(maps)
         if table is None:
-            self.note("REVIEW", "P方法表缺失或歧义")
+            self.note("REVIEW", "P方法表缺失或歧义" + _sites("P", unbound))
             return
         if unbound:
-            self.note("REVIEW", "P另有归属歧义的方法表")
+            self.note("REVIEW", "P另有归属歧义的方法表" + _sites("P", unbound))
         uncertain = False
         for n, (ids, method) in table[1]:
             self.method_rows.append((n, ids, method))
@@ -843,7 +859,7 @@ class Report:
         self.receipts(typed, uncertain)
         formal, ambiguous = _result_table(sections)
         if ambiguous:
-            self.note("REVIEW", label + "结果区歧义")
+            self.note("REVIEW", label + "结果区歧义" + _sites(label, ambiguous))
             if formal is None:
                 return
         self.results = formal or {}

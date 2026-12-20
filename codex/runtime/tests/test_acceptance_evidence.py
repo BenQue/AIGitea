@@ -27,6 +27,14 @@ TABLE = """
 | AC-2 | 部分 | 远端未运行 |
 """
 
+STAGED = """
+### T02 分阶段验收
+| 真实通信 | 完整现场交付 | 当前结论 | 验收 | 合同测试与核对 |
+|---|---|---|---|---|
+| 已验 | — | PASS | AC-1 | 有 |
+| 已验 | — | PASS | AC-2 | 有 |
+"""
+
 
 class EvidenceTests(GitFixture):
     def setUp(self):
@@ -421,27 +429,127 @@ class EvidenceTests(GitFixture):
         self.verification.write_text(self.verification.read_text().split('```')[0] + block)
         return self.verification.read_text(), block
 
+    def check_quoted_results(self, base, label, quoted):
+        passing = TABLE.replace('部分', 'PASS')
+        partial = passing.replace('PASS', '部分', 1)
+        ref = '## ' + label + '\n' + quoted
+        for args in ((), ('--ac', 'AC-1')):
+            for local, reason in (('', '缺正式结论'), (partial, '部分')):
+                with self.subTest(label=label, args=args, reason=reason):
+                    self.verification.write_text(base + local + ref)
+                    out = self.query(*args, code=1)
+                    self.assertIn('BLOCK', out)
+                    self.assertIn(reason, out)
+                    self.assertNotIn('歧义', out)
+                    if local:
+                        self.assertRegex(out, r'部分 .*PASS')
+        with self.subTest(label=label, next_peer=True):
+            self.verification.write_text(base + ref + passing)
+            self.assertIn('任务方法结论齐', self.query())
+            for ac in ('AC-1', 'AC-2'):
+                self.assertNotIn('歧义', self.query('--ac', ac))
+
     def test_quoted_results_cannot_fill_a_gap_or_mask_a_done_conflict(self):
         base, _ = self.finish_both()
-        passing = TABLE.replace('部分', 'PASS')
-        quoted = passing.replace('## Acceptance criteria 结果', '### 验收结果')
-        partial = passing.replace('PASS', '部分', 1)
+        quoted = TABLE.replace('部分', 'PASS').replace('## Acceptance criteria 结果', '### 验收结果')
         for label in ('审核原文', '代码-2 审核原文', '反例记录'):
-            ref = '## ' + label + '\n' + quoted
+            self.check_quoted_results(base, label, quoted)
+
+    def test_compound_references_do_not_count_as_current_results(self):
+        base, _ = self.finish_both()
+        nested = TABLE.replace('部分', 'PASS').replace('## Acceptance criteria 结果', '### 验收结果')
+        for title, table in (('T02 首轮审核原文', nested), ('T01 受控反例', nested),
+                             ('首轮审核原文', STAGED), ('T02：上次审查原文（节录）', STAGED),
+                             ('复审·受控反例记录', nested), ('T01 代码-2审核原文', STAGED)):
+            self.check_quoted_results(base, title, table)
+
+    def test_explicit_results_and_methods_need_no_parent_title_whitelist(self):
+        entry = self.finish_first()
+        ordinary = TABLE.replace('## Acceptance criteria 结果', '### 验收结果')
+        for parent in ('验证结果', '验收', '本次执行与核对'):
+            for table in (ordinary, STAGED):
+                self.install(entry, '\n## ' + parent + '\n' + table.replace('PASS', '部分', 1))
+                for args in ((), ('--ac', 'AC-1')):
+                    with self.subTest(parent=parent, args=args, stage=table == STAGED):
+                        self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+        self.install(entry)
+        plan = self.plan.read_text().split('## 测试与验收映射')[0]
+        nested = MAPPING.replace('## 测试', '### 测试')
+        for parent in ('验证方案', '本次执行与核对'):
+            self.plan.write_text(plan + '## ' + parent + '\n' + nested.replace('校对总计', ''))
+            for args in ((), ('--ac', 'AC-2')):
+                with self.subTest(parent=parent, args=args):
+                    self.assertIn('空方法', self.query(*args, code=1))
+
+    def test_only_local_method_tables_can_cover_a_gap(self):
+        nested = MAPPING.replace('## 测试', '### 测试')
+        for title in ('首轮审核原文', '受控反例', '#123 其他任务'):
+            ref = '\n## ' + title + '\n' + nested
+            for args in ((), ('--ac', 'AC-2')):
+                with self.subTest(title=title, args=args):
+                    self.plan.write_text(PLAN + ref)
+                    self.assertIn('P方法表缺失或歧义', self.query(*args))
+                    self.plan.write_text(PLAN + ref + '\n## 验证方案\n' + nested.split('| AC-2')[0])
+                    out = self.query(*args, code=1)
+                    self.assertIn('缺方法', out)
+                    self.assertNotIn('歧义', out)
+
+    def test_bound_task_result_caption_and_peer_have_separate_scopes(self):
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01：历史数据迁移'))
+        entry = self.finish_first()
+        nested = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分')
+        self.install(entry, '\n## 受控反例\n### T01：历史数据迁移\n' + nested.replace('### ', '#### ')
+                     + '\n## T01 历史数据迁移结果\n' + nested)
+        for args in ((), ('--ac', 'AC-1')):
+            with self.subTest(args=args):
+                self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+
+    def test_unbound_staged_table_does_not_vote_against_a_formal_conflict(self):
+        first = self.finish_first()
+        for title in ('附录', '历史对照', '另外的 #123 资料'):
             for args in ((), ('--ac', 'AC-1')):
-                for local, reason in (('', '缺正式结论'), (partial, '部分')):
-                    with self.subTest(label=label, args=args, reason=reason):
-                        self.verification.write_text(base + local + ref)
-                        out = self.query(*args, code=1)
-                        self.assertIn('BLOCK', out)
-                        self.assertIn(reason, out)
-                        self.assertNotIn('歧义', out)
-                        if local:
-                            self.assertRegex(out, r'部分 .*PASS')
-            with self.subTest(label=label, next_peer=True):
-                self.verification.write_text(base + ref + passing)
-                self.assertIn('任务方法结论齐', self.query())
-                self.assertNotIn('歧义', self.query('--ac', 'AC-2'))
+                with self.subTest(title=title, args=args):
+                    extra = '\n## ' + title + '\n' + STAGED
+                    self.install(first, extra)
+                    out = self.query(*args)
+                    self.assertIn('结果区歧义', out)
+                    self.assertNotIn('PASS', out)
+                    self.install(first, extra + TABLE.replace('PASS', '部分', 1))
+                    self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
+
+    def test_ambiguous_tables_locate_headings_without_copying_their_text(self):
+        base, _ = self.finish_both()
+        plan = self.plan.read_text()
+        v = base + '## 附录\n' + STAGED
+        p = plan + '\n## 附录\n' + MAPPING.replace('## ', '### ')
+        self.verification.write_text(v)
+        self.plan.write_text(p)
+        for args in ((), ('--ac', 'AC-1')):
+            with self.subTest(args=args):
+                out = self.query(*args)
+                self.assertIn('结果区歧义 V' + str(v.splitlines().index('### T02 分阶段验收') + 1), out)
+                self.assertIn('归属歧义的方法表 P' + str(p.splitlines().index('### 测试与验收映射') + 1), out)
+                self.assertNotIn('附录', out)
+
+    def test_quotation_ancestors_are_distinct_from_task_and_document_titles(self):
+        base, _ = self.finish_both()
+        for wrapper in ('## 引文', '## 引用：旧版', '# 首轮审核原文', '## 附录\n### 首轮审核原文'):
+            level = len(wrapper.splitlines()[-1].split()[0]) + 1
+            row = TABLE.replace('## ', '#' * level + ' ').replace('部分', 'PASS')
+            self.verification.write_text(base + wrapper + '\n' + row)
+            for args in ((), ('--ac', 'AC-1')):
+                with self.subTest(wrapper=wrapper, args=args):
+                    self.assertIn('缺正式结论', self.query(*args, code=1))
+        self.verification.write_text(base + '# #57 · 受控反例\n' + TABLE.replace('PASS', '部分'))
+        self.assertRegex(self.query(code=1), r'BLOCK .*部分 .*PASS')
+
+    def test_foreign_quotation_does_not_make_a_requirement_duplicate(self):
+        self.append(self.spec, '\n### #123 首轮审核原文\n- AC-1：旧值\n')
+        for args in ((), ('--ac', 'AC-1')):
+            with self.subTest(args=args):
+                self.assertNotIn('旧值', self.query(*args))
+        self.append(self.spec, '\n### #123 兼容性\n- AC-1：重复\n')
+        self.assertIn('重复定义', self.query('--ac', 'AC-1', code=1))
 
     def test_done_unknown_result_section_and_exempt_verification(self):
         base, block = self.finish_both()
@@ -538,7 +646,8 @@ class EvidenceTests(GitFixture):
         nested = TABLE.replace('## Acceptance criteria 结果', '### 验收结果').replace('PASS', '部分')
         for title in ('T01 反例覆盖', 'T01：导出历史记录', 'T01：修复 #99 回归', 'T01 · 历史映射',
                       'T01: 示例', 'T01: #123 升级', 'T01: 审核原文', 'T01：代码-2 审核原文',
-                      'T01：反例记录', 'T01：历史对照', 'T01：#123 历史映射'):
+                      'T01：反例记录', 'T01：历史对照', 'T01：#123 历史映射',
+                      'T01: 受控反例', 'T01：首轮审核原文', 'T01：附录'):
             with self.subTest(title=title):
                 self.plan.write_text(plan.replace('T01: First', title))
                 self.verification.write_text(text.replace(TABLE, '\n## ' + title + '\n' + nested))
@@ -681,15 +790,8 @@ class EvidenceTests(GitFixture):
 
     def test_review_scope_includes_staged_and_deeply_nested_material_only_until_a_peer(self):
         base, _ = self.finish_both()
-        stage = """
-### T02 分阶段验收
-| 真实通信 | 完整现场交付 | 当前结论 | 验收 | 合同测试与核对 |
-|---|---|---|---|---|
-| 已验 | — | PASS | AC-1 | 有 |
-| 已验 | — | PASS | AC-2 | 有 |
-"""
         nested = '\n## 执行结果\n' + TABLE.replace('## ', '### ').replace('PASS', '部分')
-        for ref in ('## 代码-2 审核原文\n' + stage,
+        for ref in ('## 代码-2 审核原文\n' + STAGED,
                     '## 反例记录\n### T01: First\n' + TABLE.replace('## ', '#### '),
                     '## 交叉审查\n### 作者 · 审查原文\n' + TABLE.replace('## ', '#### ')):
             for args in ((), ('--ac', 'AC-1')):
@@ -698,7 +800,7 @@ class EvidenceTests(GitFixture):
                     self.assertIn('缺正式结论', self.query(*args, code=1))
                     self.verification.write_text(base + ref + nested)
                     self.assertRegex(self.query(*args, code=1), r'BLOCK .*部分 .*PASS')
-                    self.verification.write_text(base + ref + '\n## 交叉审查\n' + stage)
+                    self.verification.write_text(base + ref + '\n## 交叉审查\n' + STAGED)
                     self.assertNotIn('歧义', self.query(*args))
 
     def test_task_locations_follow_the_authoritative_plan_even_in_named_groups(self):
