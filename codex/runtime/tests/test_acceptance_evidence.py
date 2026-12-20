@@ -504,6 +504,37 @@ class EvidenceTests(GitFixture):
                 for table in (TABLE.replace('## ', '### ').replace('部分', 'PASS'), STAGED):
                     self.check_quoted_results(base, parent, table)
 
+    def test_round_and_excerpt_remain_a_reference_across_documents(self):
+        base, block = self.finish_both()
+        passing = TABLE.replace('部分', 'PASS')
+        original = self.spec.read_text()
+        plan = self.plan.read_text()
+        for caption in ('代码-2 审核原文', '代码-2 甲方 审核原文', '甲方 代码-2 审核原文',
+                        '甲方 · 代码-2 审核原文', '代码-2 审核原文 甲方', '甲方 代码-2审核原文',
+                        '甲方 第 5 轮 审核原文', '方案-3 · 乙方 审查摘录', '方案-3（乙方 审查摘录）',
+                        '整批第 5 轮 乙方 审查摘录', '代码-2\n### 甲方 审核原文'):
+            section = '## ' + caption + '\n'
+            depth = '#### ' if '\n' in caption else '### '
+            with self.subTest(caption=caption):
+                self.spec.write_text(original + '#' + section.replace('\n### ', '\n#### ') + '- AC-3：旧值\n')
+                self.verification.write_text(base + passing)
+                self.assertIn('引用区编号', self.query())
+                self.assertIn('不存在', self.query('--ac', 'AC-3', code=2))
+                self.spec.write_text(original)
+                mapping = section + MAPPING.replace('## ', depth)
+                self.plan.write_text(plan.replace(MAPPING, mapping))
+                for args in ((), ('--ac', 'AC-1')):
+                    self.assertIn('方法表缺失', self.query(*args))
+                self.plan.write_text(plan.replace(MAPPING, mapping + MAPPING.replace('校对总计', '')))
+                self.assertIn('空方法', self.query('--ac', 'AC-2', code=1))
+                self.plan.write_text(plan)
+                self.verification.write_text(base + section + passing.replace('## ', depth))
+                self.assertIn('缺正式结论', self.query('--ac', 'AC-1', code=1))
+                self.verification.write_text(base + passing.replace('PASS', '部分', 1) + section + block)
+                out = self.query(code=1)
+                self.assertIn('V9/9 PASS', out)
+                self.assertNotIn('回执范围待核', out)
+
     def test_attribution_alone_does_not_decide_which_results_are_formal(self):
         base, _ = self.finish_both()
         plan = self.plan.read_text()
@@ -732,6 +763,66 @@ class EvidenceTests(GitFixture):
                         self.assertIn('T01 V9验证缺失或失败' if failed else 'V9/9 PASS', out)
                         if not failed:
                             self.assertIn('V16 部分', out)
+
+    def test_receipt_copy_cannot_prove_completion_or_hide_local_defects(self):
+        base, block = self.finish_both()
+        passing = TABLE.replace('部分', 'PASS')
+        partial = passing.replace('PASS', '部分', 1)
+        root = base.removesuffix(block)
+        copy = '## 甲组 审查摘录\n' + block
+        failed = block.replace('"result": "PASS"', '"result": "FAIL"', 1)
+        for args in ((), ('--ac', 'AC-1')):
+            self.verification.write_text(root + passing + copy)
+            out = self.query(*args)
+            self.assertIn('V14', out)
+            self.assertIn('V16 T01 回执范围待核', out)
+            self.assertNotIn('缺回执', out)
+            for local, table, reason in ((block, partial, '部分'), (failed, passing, '验证缺失或失败'),
+                                         (block, passing, '版本')):
+                for first in (True, False):
+                    prefix = root + (copy + '## 执行\n' if first else '')
+                    doc = prefix + local + table + ('' if first else copy)
+                    with self.subTest(args=args, reason=reason, first=first):
+                        self.verification.write_text(doc)
+                        out = self.query(*args, code=int(reason != '版本'))
+                        self.assertIn('回执范围待核', out)
+                        self.assertNotIn('回执歧义', out)
+                        self.assertIn(reason, out)
+                        line = len(prefix.splitlines()) + 3
+                        if reason == '部分':
+                            self.assertIn(f'V{line}/{line} PASS', out)
+                        if reason == '验证缺失或失败':
+                            self.assertIn(f'T01 V{line}验证缺失或失败', out)
+            # Both records have local authority. Neither can win by order or content.
+            self.verification.write_text(base + '## 执行\n' + block + passing)
+            self.assertIn('回执歧义', self.query(*args))
+
+    def test_unverified_record_and_result_can_only_suggest_a_conflict(self):
+        base, block = self.finish_both()
+        caption = '## 甲组 审核原文\n'
+        result = TABLE.replace('## ', '### ').replace('PASS', '部分')
+        for ac_pass in (True, False):
+            claim = block if ac_pass else block.replace('"AC-1": "PASS"', '"AC-1": "FAIL"')
+            self.verification.write_text(base.removesuffix(block) + caption + claim + result)
+            for args in ((), ('--ac', 'AC-1')):
+                with self.subTest(args=args, ac_pass=ac_pass):
+                    out = self.query(*args)
+                    self.assertIn('回执范围待核', out)
+                    # AC-2 also has an incomplete result and always has a
+                    # matching candidate. It must only appear in the whole query.
+                    self.assertEqual(ac_pass, '可能冲突 P15 T01' in out)
+                    self.assertEqual(not args, '可能冲突 P16 T02' in out)
+                    self.assertEqual(int(ac_pass) + int(not args), out.count('可能冲突'))
+                    self.assertNotRegex(out, 'PASS|BLOCK|缺正式结论|缺回执')
+
+    def test_receipt_reviews_do_not_displace_every_blocking_location(self):
+        base, block = self.finish_both()
+        body = base + TABLE.replace('PASS', '部分') + ('## 甲组 审查摘录\n' + block) * 9
+        self.verification.write_text(body)
+        out = self.query(code=1)
+        self.assertIn('BLOCK AC-1 V16 部分', out)
+        self.assertIn('--ac AC-n', out)
+        self.assertNotIn('详见单项', out)
 
     def test_mixed_section_does_not_create_a_typed_claim(self):
         base, block = self.finish_both()
