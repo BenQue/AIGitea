@@ -212,6 +212,21 @@ class EvidenceTests(GitFixture):
         self.assertIn('REVIEW', self.query())
         self.assertNotIn('/private', self.query())
 
+    def test_missing_required_command_with_same_validation_after_rename(self):
+        entry = self.finish_first()
+        entry['checks'][0]['command'] = 'other'
+        self.install(entry)
+        self.plan.write_text(self.plan.read_text().replace('T01: First', 'T01: Renamed'))
+        for args in ((), ('--ac', 'AC-1')):
+            with self.subTest(args=args):
+                out = self.query(*args, code=1)
+                self.assertIn('缺必测', out)
+                self.assertIn('适用版本未定', out)
+        self.plan.write_text(self.plan.read_text().replace('unittest first', 'unittest different'))
+        out = self.query('--ac', 'AC-1')
+        self.assertIn('验证范围无法对应', out)
+        self.assertNotIn('缺必测', out)
+
     def test_observation_is_not_a_missing_command(self):
         self.plan.write_text(self.plan.read_text().replace('`python3 -m unittest first`', '观察总数'))
         entry = self.finish_first()
@@ -480,14 +495,52 @@ class EvidenceTests(GitFixture):
         base, _ = self.finish_both()
         plan = self.plan.read_text().split('## 测试与验收映射')[0]
         mapping = MAPPING.replace('## ', '### ')
-        for parent in ('历史对照表', '阶段审查原文', '历史审核原文', '甲方 审核原文',
-                       'QA-Team 审查摘录', '复核（审核原文）', '核对 (受控反例)', '方案-3【审核原文】'):
+        for parent in ('历史对照表', '阶段审查原文', '历史审核原文',
+                       '复核（审核原文）', '核对 (受控反例)', '方案-3【审核原文】'):
             with self.subTest(parent=parent):
                 self.plan.write_text(plan + '## ' + parent + '\n' + mapping + MAPPING.replace('校对总计', ''))
                 self.assertIn('空方法', self.query('--ac', 'AC-2', code=1))
                 self.plan.write_text(plan + MAPPING)
                 for table in (TABLE.replace('## ', '### ').replace('部分', 'PASS'), STAGED):
                     self.check_quoted_results(base, parent, table)
+
+    def test_attribution_alone_does_not_decide_which_results_are_formal(self):
+        base, _ = self.finish_both()
+        plan = self.plan.read_text()
+        passing = TABLE.replace('部分', 'PASS')
+        partial = passing.replace('PASS', '部分', 1)
+        for name in ('甲方 审核原文', 'QA-Team 审查摘录'):
+            wrapper = '## ' + name + '\n'
+            nested = MAPPING.replace('## ', '### ')
+            self.plan.write_text(plan.replace(MAPPING, wrapper + nested + MAPPING.replace('校对总计', '')))
+            with self.subTest(name=name, mapping=True):
+                self.assertIn('空方法', self.query('--ac', 'AC-2', code=1))
+            self.plan.write_text(plan)
+            for table in (passing.replace('## ', '### '), STAGED):
+                extra = wrapper + table
+                for before, after in (('', ''), (partial, ''), ('', passing)):
+                    doc = base + before + extra + after
+                    self.verification.write_text(doc)
+                    scopes = [(), ('--ac', 'AC-1')]
+                    if after:
+                        scopes.append(('--ac', 'AC-2'))
+                    for args in scopes:
+                        with self.subTest(name=name, staged=table == STAGED, args=args,
+                                          conflict=bool(before), successor=bool(after)):
+                            out = self.query(*args, code=int(bool(before)))
+                            self.assertIn('REVIEW', out)
+                            self.assertIn('来源待核', out)
+                            self.assertNotRegex(out, '缺回执|缺正式结论')
+                            for ac in ('AC-1', 'AC-2'):
+                                n = next(i for i, s in enumerate(doc.splitlines(), 1)
+                                         if i > len((base + before).splitlines()) and '| ' + ac + ' |' in s)
+                                self.assertEqual('V' + str(n) in out, not args or ac in args)
+                            if before:
+                                self.assertRegex(out, r'BLOCK .*部分 .*V9/9 PASS')
+                            elif after:
+                                self.assertIn('PASS' if args else '任务方法结论齐', out)
+                            else:
+                                self.assertNotRegex(out, 'PASS|任务方法结论齐')
 
     def test_cross_review_does_not_authorize_arbitrary_child_tables(self):
         base, _ = self.finish_both()
@@ -634,7 +687,8 @@ class EvidenceTests(GitFixture):
     def test_foreign_mapping_does_not_fill_a_local_method_under_a_business_caption(self):
         mapping = MAPPING.replace('## ', '### ')
         foreign = '\n## 上次审查原文（节录）\n' + mapping
-        for name in ('索引文件核对', '导出示例数据', '更新文档引用', '更新 README 示例', '更新 API 引用'):
+        for name in ('索引文件核对', '导出示例数据', '更新文档引用', '更新 README 示例', '更新 API 引用',
+                     '保存 审核原文', '导出 PDF 审核原文', '保存 Claude 审核原文'):
             self.plan.write_text(PLAN + foreign + '\n## ' + name + '\n' + mapping.replace('校对总计', ''))
             for args in ((), ('--ac', 'AC-2')):
                 with self.subTest(name=name, args=args):
@@ -662,6 +716,22 @@ class EvidenceTests(GitFixture):
         nested = TABLE.replace('## ', '### ').replace('PASS', '部分')
         self.install(first, '\n## T01 受控反例\n' + nested)
         self.assertIn('BLOCK AC-1', self.query(code=1))
+
+    def test_typed_claim_keeps_its_identity_under_a_task_description(self):
+        entry = self.finish_first()
+        for suffix in ('执行证据', '执行回执', '本轮记录'):
+            for failed in (False, True):
+                entry['checks'][0]['result'] = 'FAIL' if failed else 'PASS'
+                self.install(entry, TABLE.replace('部分', 'PASS') if failed else TABLE.replace('PASS', '部分'))
+                original = self.verification.read_text()
+                marker = '```aisoft-execution'
+                self.verification.write_text(original.replace(marker, '## T01 First ' + suffix + '\n' + marker))
+                for args in ((), ('--ac', 'AC-1')):
+                    with self.subTest(suffix=suffix, failed=failed, args=args):
+                        out = self.query(*args, code=1)
+                        self.assertIn('T01 V9验证缺失或失败' if failed else 'V9/9 PASS', out)
+                        if not failed:
+                            self.assertIn('V16 部分', out)
 
     def test_mixed_section_does_not_create_a_typed_claim(self):
         base, block = self.finish_both()
@@ -810,7 +880,9 @@ class EvidenceTests(GitFixture):
         self.append(self.spec, '\n### 首轮审核原文 #123\n- AC-1：旧值\n')
         for args in ((), ('--ac', 'AC-1')):
             with self.subTest(args=args):
-                self.assertNotIn('旧值', self.query(*args))
+                out = self.query(*args)
+                self.assertNotIn('旧值', out)
+                self.assertRegex(out, r'REVIEW .*S19.*可能重复')
         self.append(self.spec, '\n### #123 兼容性\n- AC-1：重复\n')
         self.assertIn('重复定义', self.query('--ac', 'AC-1', code=1))
 
@@ -879,7 +951,8 @@ class EvidenceTests(GitFixture):
         original = self.spec.read_text()
         for title in ('反例与边界', '历史记录', '导出历史结果', '修复 #99 回归', '#99 兼容性', '保存审核原文',
                       '兼容性（历史映射）', '更新 API 引用', '更新 README 示例', '更新 examples 目录',
-                      '更新 UTF-8 示例', '补充 AC-3 反例', '修订 X-21 受控反例'):
+                      '更新 UTF-8 示例', '补充 AC-3 反例', '修订 X-21 受控反例',
+                      '保存 审核原文', '保存 Claude 审核原文', '导出 PDF 审核原文', '保留 Claude 审核原文'):
             with self.subTest(title=title):
                 self.spec.write_text(original.replace('- AC-2', '### ' + title + '\n- AC-2'))
                 self.plan.write_text(PLAN + MAPPING)
@@ -1051,6 +1124,37 @@ class EvidenceTests(GitFixture):
                         self.assertIn('结果区歧义', out)
                         self.assertIn('BLOCK', out)
                         self.assertIn(reason, out)
+
+    def test_version_drift_requires_independent_completion_evidence(self):
+        base, _ = self.finish_both()
+        current = self.plan.read_text().replace('T01: First', 'T01: First revised')
+        self.plan.write_text(current)
+        partial = TABLE.replace('部分', 'PASS').replace('PASS', '部分', 1)
+        nested = partial.replace('## Acceptance criteria 结果', '### 验收结果')
+        for parent, table, code in (('', partial, 1), ('引用', nested, 1), ('业务分组', nested, 1),
+                                    ('业务分组', nested.replace('部分', 'PASS'), 0)):
+            self.verification.write_text(base + ('## ' + parent + '\n' if parent else '') + table)
+            for args in ((), ('--ac', 'AC-1')):
+                with self.subTest(parent=parent, code=code, args=args):
+                    out = self.query(*args, code=code)
+                    self.assertIn('适用版本未定', out)
+                    if parent == '业务分组':
+                        self.assertIn('来源待核', out)
+                        if code:
+                            self.assertRegex(out, r'BLOCK .*若正式.*V9/9 PASS.*冲突.*若为引用.*缺')
+                        else:
+                            self.assertNotRegex(out, 'BLOCK|PASS|任务方法结论齐')
+                    else:
+                        self.assertIn('缺正式结论' if parent else 'V16 部分', out)
+        self.verification.write_text(base + '## 业务分组\n' + nested)
+        self.plan.write_text(current.replace('unittest first', 'unittest replacement'))
+        for args in ((), ('--ac', 'AC-1')):
+            with self.subTest(scope='changed validation', args=args):
+                out = self.query(*args)
+                self.assertIn('适用版本未定', out)
+                self.assertIn('验证范围', out)
+                self.assertIn('可能与', out)
+                self.assertNotIn('若正式', out)
 
     def test_unbound_partial_needs_two_independent_proofs(self):
         base, _ = self.finish_both()

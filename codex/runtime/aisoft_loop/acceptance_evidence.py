@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 import hashlib
-from itertools import accumulate
 import json
 from pathlib import Path
 import re
@@ -190,10 +189,15 @@ def _method_header(cells):
 def _select_table(candidates):
     """Keep unbound material visible without letting it vote on local rows."""
     local = [(s, columns) for s, columns, source in candidates if source.kind == "local"]
-    table = _table(*local[0]) if len(local) == 1 else None
+    # A formal mapping is still authoritative beneath a business heading.
+    # An attributed appendix cannot displace or repair an independent map.
+    attributed = [(s, columns) for s, columns, source in candidates if source.kind == "attributed"]
+    chosen = local or attributed
+    table = _table(*chosen[0]) if len(chosen) == 1 else None
     # A malformed or repeated formal table needs review too. Keep only
     # bounded source positions, never untrusted heading text.
     lines = [s.line for s, _, source in candidates if source.kind == "unbound"
+             or (source.kind == "attributed" and (bool(local) or table is None))
              or (table is None and source.kind == "local")]
     return table, lines
 
@@ -213,6 +217,7 @@ class ResultTables:
     origins: list[int] = field(default_factory=list)
     mixed: bool = False
     candidate: dict | None = None
+    side_rows: dict[str, list[int]] = field(default_factory=lambda: defaultdict(list))
 
 
 def _rows_by_ac(table):
@@ -266,6 +271,11 @@ def _result_table(sections):
     # other plausible table prevents an exhaustive two-branch argument.
     if not formal and not area.custom and len(candidates) == 1:
         area.candidate = _rows_by_ac(_table(*candidates[0]))
+    else:
+        for section, columns in candidates:
+            rows = _rows_by_ac(_table(section, columns))
+            for ac, row in (rows or {}).items():
+                area.side_rows[ac].append(row[0])
     return area
 
 
@@ -321,9 +331,8 @@ def _mapping(value):
     return value if isinstance(value, dict) else {}
 
 
-def _check_claim(snapshot, plan, data, tid, entry):
+def _check_claim(snapshot, data, tid, entry):
     """Offline subset of completed(). A different checkout/HEAD proves nothing."""
-    task = plan["tickets"][tid]
     start = _mapping(entry.get("start"))
     if not start:
         return "缺回执"
@@ -352,11 +361,21 @@ def _check_claim(snapshot, plan, data, tid, entry):
         if (check.get("result") != "PASS" or not isinstance(check.get("command"), str)
                 or not check["command"].strip() or not check.get("evidence")):
             return "验证缺失或失败"
-    if (entry.get("semantic_hash") != plan["semantic_hash"]
-            or entry.get("validation_sha256") != digest(task["validation"])):
-        return None  # applicability across revisions must be checked separately
-    if set(task["commands"]) - {c["command"] for c in checks}:
-        return "缺必测"
+    return ""
+
+
+def _completion_gap(task, entry, same_validation):
+    """What prevents comparing this receipt with a current AC obligation?
+
+    Called after identity, scope, base/head and explicit failure checks.
+    A plan hash change alone proves neither a rename nor a different duty.
+    """
+    if set(_mapping(entry.get("ac"))) != set(task["ac"]):
+        return "承担项不一致"
+    if not re.fullmatch(r"[a-f0-9]{64}", str(entry.get("semantic_hash", ""))):
+        return "缺原任务语义摘要"
+    if not same_validation:
+        return "验证范围无法对应"
     return ""
 
 
@@ -482,13 +501,14 @@ def _spec_reference(section: Section) -> bool:
 def _criterion_rows(section, sections):
     for part in section.subtree(sections):
         quoted = _spec_reference(part)
+        uncertain = not quoted and any(_unverified_excerpt(g.title) for g in part.path())
         for line, text in part.rows:
-            yield quoted, line, text
+            yield quoted, uncertain, line, text
 
 
 @dataclass(frozen=True)
 class Source:
-    kind: Literal["local", "reference", "unbound", "mixed"]
+    kind: Literal["local", "reference", "unbound", "mixed", "attributed"]
     line: int
 
 
@@ -500,15 +520,14 @@ TASK_RESULT = re.compile(r"(?:结果|验证|验收|校验|复验|[复再]核)")
 
 
 def _designation(text: str) -> bool:
-    """A record type can have a separately attributed author or role."""
-    words = text.split()
-    label = "".join(words)
-    if _source_label(label):
-        return True
-    # Only a separate field may introduce an attributed excerpt. Locate
-    # that boundary once, even on a long title with many spaces.
-    kind = EXCERPT.search(label)
-    return bool(kind and kind.start() in accumulate(map(len, words)))
+    """Only a complete source field can identify an independent purpose."""
+    return _source_label(_compact(text))
+
+
+def _unverified_excerpt(title: str) -> bool:
+    """An unqualified prefix neither authenticates nor excludes a record."""
+    field = _compact(ANNOTATION.sub("", title))
+    return not _source_label(field) and EXCERPT.search(field) is not None
 
 
 def _purpose(title: str) -> str:
@@ -524,7 +543,13 @@ def _purpose(title: str) -> str:
     return "ordinary"
 
 
-def _task_role(caption: str, name: str) -> str:
+def _unbound_scope(caption: str, issue: int) -> bool:
+    return (any(n != str(issue) for n in ISSUE_NUMBER.findall(caption))
+            or caption.startswith("附录")
+            or bool(re.fullmatch(r"历史.*(?:对照|核对|复核|结果)", _compact(caption))))
+
+
+def _task_role(caption: str, name: str, issue: int, *, receipt: bool) -> str:
     """Bind the complete Plan name, then check any independent purpose."""
     declared, label = _compact(name), _compact(caption)
     if not declared or not label.startswith(declared):
@@ -552,13 +577,19 @@ def _task_role(caption: str, name: str) -> str:
     purpose = _purpose(tail)
     if purpose != "ordinary":
         return purpose
-    return "reference" if _designation(caption) else "unbound"
+    if _designation(caption):
+        return "reference"
+    # An ordinary suffix cannot establish a result table's purpose. A typed
+    # receipt supplies its own identity, subject to the same ancestry checks.
+    if receipt and not _unbound_scope(action, issue):
+        return "ordinary"
+    return "unbound"
 
 
-def _container(section: Section, issue: int, tasks: dict[str, str]) -> str:
+def _container(section: Section, issue: int, tasks: dict[str, str], *, receipt=False) -> str:
     title = _caption(section.title)
     if section.task:
-        role = _task_role(title, tasks.get(section.task, ""))
+        role = _task_role(title, tasks.get(section.task, ""), issue, receipt=receipt)
         if role:
             return role
     leading = ISSUE_NUMBER.match(title)
@@ -571,10 +602,7 @@ def _container(section: Section, issue: int, tasks: dict[str, str]) -> str:
     purpose = _purpose(title)
     if purpose != "ordinary":
         return purpose
-    if ((section.task and tasks and section.task not in tasks)
-            or any(n != str(issue) for n in ISSUE_NUMBER.findall(title))
-            or title.startswith("附录")
-            or re.fullmatch(r"历史.*(?:对照|核对|复核|结果)", _compact(title))):
+    if (section.task and tasks and section.task not in tasks) or _unbound_scope(title, issue):
         return "unbound"
     return "ordinary"
 
@@ -589,7 +617,7 @@ def _evidence_source(path: tuple[Section, ...], issue: int, tasks: dict[str, str
     if result and stage and stage[1] not in tasks:
         source = Source("unbound", leaf.line)
     for group in path[:-1] if result else path:
-        role = _container(group, issue, tasks)
+        role = _container(group, issue, tasks, receipt=receipt)
         if role == "reference":
             return Source("reference", group.line)
         if role == "bound":
@@ -621,6 +649,8 @@ def _method_source(section: Section, issue: int) -> Source:
             return Source("reference", parent.line)
         if role in ("mixed", "unbound"):
             source = Source("unbound", parent.line)
+        elif source.kind == "local" and _unverified_excerpt(parent.title):
+            source = Source("attributed", parent.line)
     return source
 
 
@@ -757,7 +787,7 @@ class Report:
         self.plan = {}
         self.results = {}
         self.entries = {}
-        self.valid_claims = set()
+        self.comparable_claims = set()
         self.positions = {}
         self.dense = False
         self.complete = False
@@ -781,7 +811,8 @@ class Report:
             self.note("REVIEW", "S验收区缺失或歧义")
             return False
         unknown = []
-        for reference, line, raw in _criterion_rows(criteria[0], sections):
+        attributed = defaultdict(list)
+        for reference, uncertain, line, raw in _criterion_rows(criteria[0], sections):
             bullet = re.match(r"^\s*[-*]\s+(?:\[[ xX]\]\s*)?(.+)", raw)
             if not bullet:
                 continue
@@ -793,10 +824,20 @@ class Report:
             if not m:
                 unknown.append(line)
                 continue
-            if m[1] in self.spec:
+            if uncertain:
+                attributed[m[1]].append((line, m[2]))
+            elif m[1] in self.spec:
                 self.note("BLOCK", f"S{self.spec[m[1]][0]},{line}重复定义", m[1])
             else:
                 self.spec[m[1]] = (line, m[2])
+        # Preserve the obligation even under an unverified heading. Resolve
+        # provenance before comparing IDs, independently of document order.
+        for ac, rows in attributed.items():
+            if ac not in self.spec and len(rows) == 1:
+                self.spec[ac] = rows[0]
+                continue
+            self.spec.setdefault(ac, (rows[0][0], ""))
+            self.note("REVIEW", f"S{_span(n for n, _ in rows)}来源待核，可能重复", ac)
         # Keep an excluded identifier's location without treating a quotation
         # as a live requirement or suppressing unrelated unknown references.
         for ac in self.spec:
@@ -990,22 +1031,31 @@ class Report:
                 elif tid in self.entries and (not _mapping(entry.get("start")) or task["status"] != "in-progress"):
                     self.note("REVIEW", f"{tid} {anchor}开始回执待核")
                 continue
-            problem = _check_claim(self.source, self.plan, data, tid, entry)
+            problem = _check_claim(self.source, data, tid, entry)
             if problem:
                 if tid not in self.entries:
                     anchor = f"P{self.locations[tid][0]}"
                 self.note("BLOCK", f"{tid} {anchor}{problem}")
                 continue
             acs = _mapping(entry.get("ac"))
-            if problem == "" and set(acs) == set(task["ac"]):
-                self.valid_claims.add(tid)
-            if problem is None:
-                self.note("REVIEW", f"{tid} {anchor}适用版本未定")
+            same_validation = entry.get("validation_sha256") == digest(task["validation"])
+            drift = not same_validation or entry.get("semantic_hash") != self.plan["semantic_hash"]
+            gap = _completion_gap(task, entry, same_validation)
+            # Validation binds its own required commands. A Plan edit need
+            # not change the checks owed for this ticket and AC set.
+            required = set(task["commands"]) if not drift or not gap else set()
+            if required - {c["command"] for c in entry["checks"]}:
+                self.note("BLOCK", f"{tid} {anchor}缺必测")
+            elif not gap:
+                self.comparable_claims.add(tid)
+            if drift:
+                detail = f"，{gap}" if gap else ""
+                self.note("REVIEW", f"{tid} {anchor}适用版本未定{detail}")
             elif acs.keys() - set(task["ac"]):
                 self.note("BLOCK", f"{tid} {anchor}回执错项")
             for ac in task["ac"]:
                 # Drift cannot make an explicit failure in the receipt pass.
-                if acs.get(ac) != "PASS" and (problem is not None or ac in acs):
+                if acs.get(ac) != "PASS" and (not drift or ac in acs):
                     self.note("BLOCK", f"{tid} {self.receipt_location(tid, ac)}缺通过回执", ac)
         warnings = []
         if review:
@@ -1065,7 +1115,7 @@ class Report:
             # Never quote possible third-party text.
             outcome = "" if external else _quote(_verdict(status))
             claim = f"{self.receipt_location(tid, ac)} PASS {self.task_line(tid)}"
-            if required and tid in self.valid_claims:
+            if required and tid in self.comparable_claims:
                 self.note("BLOCK", f"{where}若正式，{outcome}与 {claim} 冲突，若为引用则缺必需正式结论", ac)
             else:
                 self.note("REVIEW", f"{where} {outcome}可能与 {claim} 冲突", ac)
@@ -1087,6 +1137,8 @@ class Report:
             if tables.mixed:
                 reason += "，用途混合"
             self.note("REVIEW", reason + "，影响" + (self.selected or "本票结果核对"))
+        for ac, lines in tables.side_rows.items():
+            self.note("REVIEW", "旁支候选行" + _sites(label, lines), ac)
         if tables.custom:
             self.note("REVIEW", "自定义表待核" + _sites(label, tables.custom)
                       + ("，不能判定是否缺正式结论" if tables.formal is None else ""))
