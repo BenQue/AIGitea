@@ -418,6 +418,18 @@ class EvidenceTests(GitFixture):
             with self.subTest(heading=heading):
                 self.assertNotIn('PASS', self.query('--ac', 'AC-1'))
 
+    def test_issue_key_position_does_not_change_a_reference(self):
+        base, _ = self.finish_both()
+        passing = TABLE.replace('部分', 'PASS')
+        for label in ('#123 历史回放', '历史回放 #123', '历史回放#123', '审查摘录 #123'):
+            self.verification.write_text(base + passing.replace('Acceptance criteria 结果', label))
+            for args in ((), ('--ac', 'AC-1')):
+                with self.subTest(label=label, args=args):
+                    out = self.query(*args, code=1)
+                    self.assertIn('缺正式结论', out)
+                    self.assertNotIn('自定义表', out)
+            self.check_quoted_results(base, label, passing.replace('## ', '### '))
+
     def finish_both(self):
         first = self.finish_first()
         self.prepare('T02')
@@ -671,7 +683,7 @@ class EvidenceTests(GitFixture):
 
     def test_only_local_method_tables_can_cover_a_gap(self):
         nested = MAPPING.replace('## 测试', '### 测试')
-        for title in ('首轮审核原文', '受控反例', '#123 其他任务'):
+        for title in ('首轮审核原文', '受控反例', '#123 其他任务', '历史回放 #123'):
             ref = '\n## ' + title + '\n' + nested
             for args in ((), ('--ac', 'AC-2')):
                 with self.subTest(title=title, args=args):
@@ -733,6 +745,7 @@ class EvidenceTests(GitFixture):
 
     def test_foreign_quotation_does_not_make_a_requirement_duplicate(self):
         self.append(self.spec, '\n### #123 首轮审核原文\n- AC-1：旧值\n')
+        self.append(self.spec, '\n### 首轮审核原文 #123\n- AC-1：旧值\n')
         for args in ((), ('--ac', 'AC-1')):
             with self.subTest(args=args):
                 self.assertNotIn('旧值', self.query(*args))

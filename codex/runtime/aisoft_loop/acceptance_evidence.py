@@ -381,6 +381,14 @@ def _compact(text: str) -> str:
 
 
 def _source_label(field: str) -> bool:
+    # The issue key is metadata at either edge of a source field. Never
+    # strip an embedded number out of a business name to create a label.
+    number = ISSUE_NUMBER.match(field)
+    if number:
+        field = field[number.end():]
+    end = field.rfind("#")
+    if end >= 0 and ISSUE_NUMBER.fullmatch(field, end):
+        field = field[:end]
     label = field.rstrip("0123456789").removesuffix("记录")
     edition = EDITION.match(label)
     if edition:
