@@ -414,12 +414,14 @@ REVIEW_ID = r"(?:代码|方案)-\d+"
 EDITION = re.compile(rf"(?:{REVIEW_ID}|(?:(?:第)?{NUMERAL}|首|末|上|本|前|下)[轮次])")
 REVIEW_SCOPE = re.compile(r"(?:整批|逐票|方案|代码|独立|交叉|外部|阶段|历史)+")
 REVIEW_ACTION = r"(?:审[核查]|复审)"
-# Spaces within a field are insignificant. Retain the field boundaries
-# for an opaque credit before, inside or after a numbered designation.
 MATERIAL_NAME = rf"{REVIEW_ACTION}(?:原文(?:[节摘]录)?|[节摘]录)"
 EXCERPT = re.compile(rf"{MATERIAL_NAME}$")
 NUMBERED_ROUND = rf"(?:{REVIEW_SCOPE.pattern})?(?:第{NUMERAL}轮|{REVIEW_ID})"
-ROUND_FIELD = re.compile(rf"{NUMBERED_ROUND}(?:{REVIEW_ACTION})?")
+# A complete review action may flank the numbered round. Match the whole
+# compact field so a business qualifier cannot supply an inherited round.
+SCOPED_ACTION = rf"(?:{REVIEW_SCOPE.pattern})?{REVIEW_ACTION}"
+ROUND_FIELD = re.compile(rf"{NUMBERED_ROUND}(?:{SCOPED_ACTION})?|{SCOPED_ACTION}{NUMBERED_ROUND}")
+# Material credits still require the word boundaries in the original title.
 ROUND_PREFIX = re.compile(NUMBERED_ROUND)
 ROUND_MATERIAL = re.compile(rf"{NUMBERED_ROUND}{MATERIAL_NAME}")
 EXAMPLE = re.compile(r"(?:引用|受控|隔离|历史)?(?:[示反]例|examples?)(?:结果)?", re.I)

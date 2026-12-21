@@ -513,6 +513,9 @@ class EvidenceTests(GitFixture):
                         '甲方 · 代码-2 审核原文', '代码-2 审核原文 甲方', '甲方 代码-2审核原文',
                         '甲方 第 5 轮 审核原文', '方案-3 · 乙方 审查摘录', '方案-3（乙方 审查摘录）',
                         '整批第 5 轮 乙方 审查摘录', '代码-2\n### 甲方 审核原文',
+                        '代码-2 交叉审查\n### 甲方 审核原文', '代码-2 · 交叉审查\n### 甲方 审核原文',
+                        '交叉审查 代码-2\n### 甲方 审核原文', '交叉代码-2审查\n### 甲方 审核原文',
+                        '第 5 轮 交叉审查\n### 甲方 审核原文', '交叉审查第5轮\n### 甲方 审核原文',
                         '甲 方 代码-2 审核 原文', '代码-2 审核 原文 甲 方'):
             section = '## ' + caption + '\n'
             depth = '#### ' if '\n' in caption else '### '
@@ -540,7 +543,8 @@ class EvidenceTests(GitFixture):
         base, block = self.finish_both()
         passing = TABLE.replace('部分', 'PASS')
         conflict = passing.replace('PASS', '部分', 1)
-        for parent in ('第 5 轮 复审', '第5轮复审', '代码-2', '方案-3'):
+        for parent in ('第 5 轮 复审', '第5轮复审', '代码-2', '方案-3',
+                       '方案-3 整批审核', '逐票代码-2 独立复审'):
             for task in ('T01: First', 'T01 First 验收'):
                 path = f'## {parent}\n### {task}\n#### 甲组 审核原文\n'
                 for args in ((), ('--ac', 'AC-1')):
@@ -554,7 +558,7 @@ class EvidenceTests(GitFixture):
                         self.assertIn('V9/9 PASS', out)
                         self.assertNotRegex(out, '回执歧义|回执范围待核')
 
-        for sibling in ('', '## 代码-2\n'):
+        for sibling in ('', '## 代码-2\n', '## 代码-2 交叉审查\n'):
             path = sibling + '## T01: First\n### 甲组 审核原文\n'
             self.verification.write_text(base + path + passing.replace('## ', '#### '))
             for args in ((), ('--ac', 'AC-1')):
@@ -605,7 +609,8 @@ class EvidenceTests(GitFixture):
     def test_only_an_independent_round_qualifies_another_field_or_descendant(self):
         base, _ = self.finish_both()
         passing = TABLE.replace('部分', 'PASS')
-        for note in ('本轮', '本轮 新增', '第 5 轮 新增'):
+        for note in ('本轮', '本轮 新增', '第 5 轮 新增', '本轮 交叉审查',
+                     '第 5 轮 交叉', '代码-2 交叉审查 导出', '交叉审查 第 5 轮 新增'):
             with self.subTest(note=note):
                 path = f'## 核对（{note}）\n### T01: First\n#### 甲组 审核原文\n'
                 self.verification.write_text(base + path + passing.replace('## ', '##### '))
