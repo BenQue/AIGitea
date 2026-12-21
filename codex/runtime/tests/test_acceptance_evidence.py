@@ -535,6 +535,62 @@ class EvidenceTests(GitFixture):
                 self.assertIn('V9/9 PASS', out)
                 self.assertNotIn('回执范围待核', out)
 
+    def test_task_binding_preserves_ancestor_round_only_on_its_own_path(self):
+        base, block = self.finish_both()
+        passing = TABLE.replace('部分', 'PASS')
+        conflict = passing.replace('PASS', '部分', 1)
+        for parent in ('第 5 轮 复审', '第5轮复审', '代码-2', '方案-3'):
+            for task in ('T01: First', 'T01 First 验收'):
+                path = f'## {parent}\n### {task}\n#### 甲组 审核原文\n'
+                for args in ((), ('--ac', 'AC-1')):
+                    with self.subTest(parent=parent, task=task, args=args):
+                        self.verification.write_text(base + path + passing.replace('## ', '##### '))
+                        out = self.query(*args, code=1)
+                        self.assertIn('缺正式结论', out)
+                        self.assertNotRegex(out, '来源待核|候选行')
+                        self.verification.write_text(base + conflict + path + block)
+                        out = self.query(*args, code=1)
+                        self.assertIn('V9/9 PASS', out)
+                        self.assertNotRegex(out, '回执歧义|回执范围待核')
+
+        for sibling in ('', '## 代码-2\n'):
+            path = sibling + '## T01: First\n### 甲组 审核原文\n'
+            self.verification.write_text(base + path + passing.replace('## ', '#### '))
+            for args in ((), ('--ac', 'AC-1')):
+                out = self.query(*args)
+                self.assertIn('来源待核', out)
+                self.assertIn('候选行', out)
+                self.assertNotIn('缺正式结论', out)
+
+    def test_business_modifiers_cannot_supply_review_provenance(self):
+        base, _ = self.finish_both()
+        passing = TABLE.replace('部分', 'PASS')
+        spec, plan = self.spec.read_text(), self.plan.read_text()
+        gap = plan.replace('**AC**: AC-2', '**AC**: AC-1').replace('| AC-2 | 校对总计 |', '')
+        for title in ('保存审核原文（本次新增）', '首次导出审核原文', '首次 导出审核原文',
+                      '保存审核原文（本次）', '第二次生成审核原文', '代码-2功能导出审核原文'):
+            group = '## ' + title + '\n'
+            with self.subTest(title=title):
+                self.verification.write_text(base + passing)
+                self.spec.write_text(spec.replace('- AC-2', '#' + group + '- AC-2'))
+                self.plan.write_text(gap)
+                for args in ((), ('--ac', 'AC-2')):
+                    out = self.query(*args, code=1)
+                    self.assertIn('S14缺任务', out)
+                    self.assertIn('S14缺方法', out)
+                    self.assertNotIn('引用区编号', out)
+                self.spec.write_text(spec)
+                nested = MAPPING.replace('## ', '### ').replace('校对总计', '')
+                self.plan.write_text(plan.replace(MAPPING, group + nested))
+                self.assertIn('空方法', self.query('--ac', 'AC-2', code=1))
+                self.plan.write_text(plan)
+                self.verification.write_text(base + group + passing.replace('## ', '### '))
+                for args in ((), ('--ac', 'AC-1')):
+                    out = self.query(*args)
+                    self.assertIn('来源待核', out)
+                    self.assertIn('候选行', out)
+                    self.assertNotIn('缺正式结论', out)
+
     def test_attribution_alone_does_not_decide_which_results_are_formal(self):
         base, _ = self.finish_both()
         plan = self.plan.read_text()
