@@ -512,7 +512,8 @@ class EvidenceTests(GitFixture):
         for caption in ('代码-2 审核原文', '代码-2 甲方 审核原文', '甲方 代码-2 审核原文',
                         '甲方 · 代码-2 审核原文', '代码-2 审核原文 甲方', '甲方 代码-2审核原文',
                         '甲方 第 5 轮 审核原文', '方案-3 · 乙方 审查摘录', '方案-3（乙方 审查摘录）',
-                        '整批第 5 轮 乙方 审查摘录', '代码-2\n### 甲方 审核原文'):
+                        '整批第 5 轮 乙方 审查摘录', '代码-2\n### 甲方 审核原文',
+                        '甲 方 代码-2 审核 原文', '代码-2 审核 原文 甲 方'):
             section = '## ' + caption + '\n'
             depth = '#### ' if '\n' in caption else '### '
             with self.subTest(caption=caption):
@@ -563,14 +564,23 @@ class EvidenceTests(GitFixture):
                 self.assertNotIn('缺正式结论', out)
 
     def test_business_modifiers_cannot_supply_review_provenance(self):
+        self.check_business_groups(('保存审核原文（本次新增）', '首次导出审核原文', '首次 导出审核原文',
+                                    '保存审核原文（本次）', '第二次生成审核原文', '代码-2功能导出审核原文'))
+
+    def test_spacing_in_a_business_group_cannot_change_provenance(self):
+        patterns = ('保存 本次审核{}原文', '保存审核原文（本轮{}新增）', '首轮{}导出审核原文',
+                    '上轮{}更新审查摘录', '本轮{}导出审核原文')
+        self.check_business_groups(pattern.format(space) for pattern in patterns for space in ('', ' '))
+
+    def check_business_groups(self, titles):
         base, _ = self.finish_both()
-        passing = TABLE.replace('部分', 'PASS')
         spec, plan = self.spec.read_text(), self.plan.read_text()
         gap = plan.replace('**AC**: AC-2', '**AC**: AC-1').replace('| AC-2 | 校对总计 |', '')
-        for title in ('保存审核原文（本次新增）', '首次导出审核原文', '首次 导出审核原文',
-                      '保存审核原文（本次）', '第二次生成审核原文', '代码-2功能导出审核原文'):
+        passing = TABLE.replace('部分', 'PASS')
+        empty = MAPPING.replace('## ', '### ').replace('校对总计', '')
+        for title in titles:
             group = '## ' + title + '\n'
-            with self.subTest(title=title):
+            with self.subTest(title=title, document='spec'):
                 self.verification.write_text(base + passing)
                 self.spec.write_text(spec.replace('- AC-2', '#' + group + '- AC-2'))
                 self.plan.write_text(gap)
@@ -579,17 +589,39 @@ class EvidenceTests(GitFixture):
                     self.assertIn('S14缺任务', out)
                     self.assertIn('S14缺方法', out)
                     self.assertNotIn('引用区编号', out)
-                self.spec.write_text(spec)
-                nested = MAPPING.replace('## ', '### ').replace('校对总计', '')
-                self.plan.write_text(plan.replace(MAPPING, group + nested))
-                self.assertIn('空方法', self.query('--ac', 'AC-2', code=1))
-                self.plan.write_text(plan)
+            self.spec.write_text(spec)
+            with self.subTest(title=title, document='plan'):
+                self.plan.write_text(plan.replace(MAPPING, group + empty))
+                self.assertIn('P42空方法', self.query('--ac', 'AC-2', code=1))
+            self.plan.write_text(plan)
+            with self.subTest(title=title, document='verification'):
                 self.verification.write_text(base + group + passing.replace('## ', '### '))
                 for args in ((), ('--ac', 'AC-1')):
                     out = self.query(*args)
-                    self.assertIn('来源待核', out)
-                    self.assertIn('候选行', out)
-                    self.assertNotIn('缺正式结论', out)
+                    self.assertIn('来源待核 V11', out)
+                    self.assertIn('V17 候选行', out)
+                    self.assertNotRegex(out, '缺正式结论|PASS|任务方法结论齐')
+
+    def test_only_an_independent_round_qualifies_another_field_or_descendant(self):
+        base, _ = self.finish_both()
+        passing = TABLE.replace('部分', 'PASS')
+        for note in ('本轮', '本轮 新增', '第 5 轮 新增'):
+            with self.subTest(note=note):
+                path = f'## 核对（{note}）\n### T01: First\n#### 甲组 审核原文\n'
+                self.verification.write_text(base + path + passing.replace('## ', '##### '))
+                out = self.query('--ac', 'AC-1')
+                self.assertIn('来源待核 V13', out)
+                self.assertIn('V19 候选行', out)
+        # No meaning is inferred from the word between the number and the excerpt.
+        plan = self.plan.read_text()
+        for name in ('第 5 轮 甲组 审核原文', '第二轮 保存审核原文'):
+            with self.subTest(name=name):
+                self.plan.write_text(plan)
+                self.verification.write_text(base + f'## {name}\n' + passing.replace('## ', '### '))
+                self.assertIn('缺正式结论', self.query(code=1))
+                self.plan.write_text(plan.replace('T01: First', 'T01: ' + name))
+                self.verification.write_text(base + f'## T01: {name}\n' + passing.replace('## ', '### '))
+                self.assertIn('任务方法结论齐', self.query())
 
     def test_attribution_alone_does_not_decide_which_results_are_formal(self):
         base, _ = self.finish_both()

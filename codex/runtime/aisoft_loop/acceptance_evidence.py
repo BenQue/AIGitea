@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 import hashlib
+from itertools import accumulate
 import json
 from pathlib import Path
 import re
@@ -406,19 +407,21 @@ STAGE_HEADING = re.compile(r"(T[0-9]+)[ ·]*分阶段验收")
 MAPPING_HEADING = "测试与验收映射"
 ISSUE_NUMBER = re.compile(r"#([1-9][0-9]*)")
 
-# A complete material designation can include an ordinal (上次审查原文).
-# Only a delimited review round can independently qualify another field
-# or a descendant. An occurrence such as 本次 has no such meaning on its own.
-ORDINAL = r"(?:(?:第\s*)?[一二三四五六七八九十百零〇两0-9]+|首|末|上|本|前|下)"
-ROUND = rf"(?:{ORDINAL}\s*轮|(?:代码|方案)-\d+)"
-EDITION = re.compile(rf"(?:{ROUND}|{ORDINAL}\s*次)")
+# A relative edition can be part of a complete material name (上次审查原文).
+# Only a separately declared numbered round can qualify another field or child.
+NUMERAL = r"[一二三四五六七八九十百零〇两0-9]+"
+REVIEW_ID = r"(?:代码|方案)-\d+"
+EDITION = re.compile(rf"(?:{REVIEW_ID}|(?:(?:第)?{NUMERAL}|首|末|上|本|前|下)[轮次])")
 REVIEW_SCOPE = re.compile(r"(?:整批|逐票|方案|代码|独立|交叉|外部|阶段|历史)+")
 REVIEW_ACTION = r"(?:审[核查]|复审)"
-EXCERPT = re.compile(rf"{REVIEW_ACTION}(?:原文(?:[节摘]录)?|[节摘]录)(?=\s|$)")
-ROUND_FIELD = re.compile(
-    rf"(?<!\S)(?:{REVIEW_SCOPE.pattern})?(?:{ROUND}|{EDITION.pattern}\s*{REVIEW_ACTION})"
-    rf"(?=\s|$|{EXCERPT.pattern})"
-)
+# Spaces within a field are insignificant. Retain the field boundaries
+# for an opaque credit before, inside or after a numbered designation.
+MATERIAL_NAME = rf"{REVIEW_ACTION}(?:原文(?:[节摘]录)?|[节摘]录)"
+EXCERPT = re.compile(rf"{MATERIAL_NAME}$")
+NUMBERED_ROUND = rf"(?:{REVIEW_SCOPE.pattern})?(?:第{NUMERAL}轮|{REVIEW_ID})"
+ROUND_FIELD = re.compile(rf"{NUMBERED_ROUND}(?:{REVIEW_ACTION})?")
+ROUND_PREFIX = re.compile(NUMBERED_ROUND)
+ROUND_MATERIAL = re.compile(rf"{NUMBERED_ROUND}{MATERIAL_NAME}")
 EXAMPLE = re.compile(r"(?:引用|受控|隔离|历史)?(?:[示反]例|examples?)(?:结果)?", re.I)
 ANNOTATION = re.compile(r"（[^（）]*）|\([^()]*\)|【[^【】]*】|\[[^\[\]]*\]")
 
@@ -514,29 +517,50 @@ class Heading:
     excludes_spec_group: bool = False
 
 
+def _numbered_material(subject: str, label: str) -> bool:
+    """Allow an attribution in one position, without interpreting its text.
+
+    Only a complete numbered designation can have a leading/trailing
+    credit. A middle credit requires a distinct round before the excerpt.
+    This combination establishes the local material only.
+    """
+    boundaries = set(accumulate(len(word) for word in subject.split()))
+    leading = ROUND_PREFIX.match(label)
+    if leading and leading.end() in boundaries and EXCERPT.search(label):
+        return True
+    for name in ROUND_MATERIAL.finditer(label):
+        if name.start() == 0 and (name.end() == len(label) or name.end() in boundaries):
+            return True
+        if name.end() == len(label) and name.start() in boundaries:
+            return True
+    return False
+
+
 @dataclass
 class ReviewPath:
-    """Scope for one root-to-leaf walk. Task bindings never reset or supply a round."""
-    round_field: str | None = None
+    """One root-to-leaf walk. Task bindings never reset or supply a round."""
+    has_round: bool = False
 
-    def read(self, title: str) -> Heading:
+    def enter(self, title: str) -> Heading:
         primary = ANNOTATION.sub(" ", title)
         fields = [primary, *(m[0][1:-1] for m in ANNOTATION.finditer(title))]
-        parts = [part.strip() for field in fields for part in re.split(r"[·:：]", field) if part.strip()]
-        for part in parts:
-            if match := ROUND_FIELD.search(part):
-                self.round_field = match[0]
-                break
+        parts = [" ".join(part.split()) for field in fields
+                 for part in re.split(r"[·:：]", field) if part.strip()]
+        if any(ROUND_FIELD.fullmatch(_compact(part)) for part in parts):
+            self.has_round = True
         attributed = False
         for i, part in enumerate(parts):
             roles = []
             review = False
             for subject in re.split(r"[与及和、]", part):
-                if not subject.strip():
+                subject = subject.strip()
+                if not subject:
                     continue
                 label = _compact(subject)
-                excerpt = bool(EXCERPT.search(label.removesuffix("记录")) or EXCERPT.search(subject))
-                explicit = _source_label(label) or (self.round_field is not None and excerpt)
+                material = label.removesuffix("记录")
+                numbered = _numbered_material(subject, material)
+                excerpt = numbered or bool(EXCERPT.search(material))
+                explicit = _source_label(label) or numbered or (self.has_round and excerpt)
                 roles.append(explicit)
                 review |= explicit and excerpt
                 attributed |= excerpt
@@ -552,7 +576,7 @@ def _spec_source(section: Section) -> Source:
     review = ReviewPath()
     for group in section.path():
         caption = ISSUE_NUMBER.sub("", group.title, count=1) if group.title.startswith("#") else group.title
-        facts = review.read(caption)
+        facts = review.enter(caption)
         if facts.excludes_spec_group:
             return Source("reference", group.line)
         if facts.role == "attributed":
@@ -596,7 +620,7 @@ def _task_role(caption: str, name: str, issue: int, *, receipt: bool, review: Re
     action = note[0][1:-1] if note else tail
     if TASK_RESULT.fullmatch(_compact(action)):
         return Heading("bound")
-    purpose = review.read(tail)
+    purpose = review.enter(tail)
     if purpose.role != "ordinary":
         return purpose
     if _source_label(label):
@@ -620,7 +644,7 @@ def _container(section: Section, issue: int, tasks: dict[str, str], review: Revi
         if section.depth == 1:
             return Heading("bound")
         title = title[leading.end():].lstrip(" \t·:：")
-    purpose = review.read(title)
+    purpose = review.enter(title)
     if purpose.role in ("reference", "mixed"):
         return purpose
     if (section.task and tasks and section.task not in tasks) or _unbound_scope(title, issue):
@@ -654,6 +678,9 @@ def _evidence_source(path: tuple[Section, ...], issue: int, tasks: dict[str, str
                          (not group.task and RESULT_CONTAINER.fullmatch(_compact(group.title)))))
         if uncertain and role == "mixed":
             source = Source("mixed", group.line)
+        elif not receipt and role == "attributed" and source.kind == "unbound":
+            # Locate the material itself inside a generic result container.
+            source = Source("unbound", group.line)
         elif uncertain and source.kind == "local":
             kind = "attributed" if receipt and role == "attributed" else "unbound"
             source = Source(kind, group.line)

@@ -20115,7 +20115,7 @@
     {
       "version": "1.30.0",
       "released": "2026-12-21",
-      "bundle_digest": "sha256:3c10a391e3c84637d7db77d09afb0dfb3216063fddaf3f3a27880ea1fbbb63f3",
+      "bundle_digest": "sha256:738b6c43501364e92ef9f10a8cd228fb558fe0447ccd99980afea066c1bc188b",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -20379,7 +20379,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_loop/acceptance_evidence.py",
           "check": "tool-provenance",
-          "sha256": "5aad521fa4496137f90db7f978b7d6b4f7419b6ca9d4ef0649cf431ae0161324"
+          "sha256": "d790065a043a08cc0169f985337791612b5b96411ad2a5db34e4eac095f6d457"
         },
         {
           "source": "codex/runtime/aisoft_loop/analysis.py",
