@@ -39,7 +39,8 @@ route:
   confirm: 2
 confidence: high
 override_reason: ''
-status: approved
+status: pr-open
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/476
 depends_on: []
 branch: change/474-acceptance-evidence-check
 created: 2026-12-19
