@@ -35,6 +35,15 @@ usage: aisoft <command> [args]
   prepare-ticket N Txx --provider P [--resume]  prepare exact execution view
   resolve-route N --provider P           concrete route with policy digest (JSON)
   check-change-documents [--porcelain]  front matter contract across the checkout
+      --issue N --evidence [--ac AC-n]  offline snapshot, no completion or CI decision
+      Relative to docs/changes/, */ denotes the unique change. S/P/V/M + line refer
+      to its mapped spec/plan/verification/summary. @ = input digest, not test HEAD.
+      “版本”待核包括回执历史身份、策略、Git 祖先及实际执行范围。摘要只引短字段。
+      “观察?”表示未识别到命令，须核实是观察型验收还是漏标。快照不代表现场。
+      P 行为任务状态、AC 分工和方法，V 行号对为任务回执及其 AC 值。区间按编号展开。
+      AC-后缀按原表每行列出编号并保留分组。按 AC 的结果由 1 起顺排，PENDING 后列待核编号。
+      … 表示仅引末句。证据不明或截断应读原行，候选提交前补齐必需结论。
+      0 no BLOCK in scope (check REVIEW/PENDING), 1 BLOCK, 2 invalid input.
   open-pr N --title T --body-file F     after confirmation point 2: push, open the PR, backfill, push
   backfill-pr-url N --pr-url URL        manual repair: record the unique PR in the mapped summary
   claim-worktree --branch B [...]       bind this change worktree to AISOFT_SESSION_ID

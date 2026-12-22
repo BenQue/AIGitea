@@ -38,12 +38,19 @@ implementation and review. Read them on first use; do not reload if already read
 4. Where the route policy's `文档义务` table requires a plan, run `$to-tickets #N` and publish the approved `Txx`
    vertical-slice dependency graph to the mapped `plan` file. Every development complex owes a plan (#444); only a contract approved before #444 without one uses synthetic `T01`. Default mode stays inside the parent Issue.
    Apply the shared [ticket slicing principles](../aisoft-platform/references/execution-adapter.md#拆票原则) when planning the graph.
+   Follow the [verification rules](../aisoft-platform/references/execution-adapter.md#验证写法与映射). In each Txx
+   `验证` field, put each required command, including its arguments, in a separate pair of single backticks. Make it
+   runnable as written. Describe observations and evidence in plain prose. Keep examples outside that field.
+   Map every AC to its tasks and verification method. One row can list multiple AC IDs or a range for a shared method.
 5. After contract validation sets `approved`, the Codex session runs `$implement #N Txx` for one frontier ticket at a time.
    Follow the shared [execution adapter](../aisoft-platform/references/execution-adapter.md): record the ticket BASE before
    implementation, test, commit only this ticket locally, pin HEAD and check omissions, then review the same fixed candidate
    on both axes. Fixes append commits and revalidate the new HEAD under the existing contract. In the development phase
    (route `process` `complex-development`, route-policy `审查节奏`), skip Matt `implement`'s `/code-review` step and both axes:
    test, pin HEAD and check omissions only; the stage review covers code review.
+   At start or resume and before completion, review or handoff, [trace the ticket's evidence](../aisoft-platform/references/execution-adapter.md#按需核对验收证据).
+   Use the mapped originals directly if the optional lookup is unavailable. Reuse only applicable results, check conflicts
+   at the source and leave later obligations open until verified.
 6. Local verification first produces the final-PR candidate handoff and enters `AWAITING_PR_CONFIRMATION`. In the
    development phase (route card `confirm: 1`, #440) there is no second confirmation: after the classification read-back
    is `projected` the session opens the PR directly with `aisoft open-pr`. Otherwise, only after
