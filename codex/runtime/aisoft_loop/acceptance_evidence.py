@@ -35,7 +35,7 @@ def _regular(path):
 def _version(repo, inputs):
     # Compare only the bytes we actually read. No status/diff filters, index
     # refresh, lazy object fetch, or scan of unrelated working files.
-    stamp = "快照@" + digest(b"".join(inputs.values()))[:8]
+    stamp = "快照 " + digest(b"".join(inputs.values()))[:8]
     if not (repo / ".git").exists():
         return stamp
 
@@ -129,7 +129,7 @@ def _snapshot(repo, number):
             if obligations["plan"] == "required" and not _pre_444_d3(summary, obligations):
                 raise InputError("缺少必需 plan")
             exempt = obligations["row"]
-    relative = str(number) + ("/" if change.is_legacy else "-*/")
+    relative = str(number) + ("" if change.is_legacy else "-*")
     return Snapshot(relative, _version(repo, inputs), summary, names, texts,
                     "V" if "verification" in names else "M", exempt)
 
@@ -163,7 +163,11 @@ def _outcome(status, evidence, detail):
     # A short quote never substitutes for the rest of the source. Include
     # only the final sentence for a partial result, where it describes the gap.
     value = _verdict(status)
-    parts = [_quote(status) or _quote(value)]
+    verdict = _quote(status) or _quote(value)
+    if not verdict:
+        # Evidence alone could otherwise look like a positive verdict.
+        return "结论待核"
+    parts = [verdict]
     if value in PARTIAL:
         sentences = re.split("[。；]", evidence.rstrip("。；"))
         last = _quote(sentences[-1].strip())
@@ -204,10 +208,19 @@ def _select_table(candidates):
 
 
 def _sites(label, lines):
-    if not lines:
-        return ""
-    rest = f" 另{len(lines) - 3}处" if len(lines) > 3 else ""
-    return f" {label}{_span(lines[:3])}{rest}"
+    return " " + _anchors(label, lines, limit=3)
+
+
+def _anchors(label, lines, limit=16):
+    """One reference per source location, including compact one-line JSON."""
+    rows = sorted(set(lines))
+    more = f" 另{len(rows) - limit}处，用 --ac AC-n 查询" if len(rows) > limit else ""
+    return label + _span(rows[:limit]) + more
+
+
+def _extent(label, raw):
+    """Without a local definition, cite the document actually checked."""
+    return f"{label}1-{len(raw.splitlines())}"
 
 
 @dataclass
@@ -384,7 +397,7 @@ def _number(ac):
     return int(ac[3:])
 
 
-def _span(values, prefix=""):
+def _span(values, prefix=None):
     """Lossless, ordered ranges of source lines or AC numbers."""
     groups = []
     for n in sorted(set(values)):
@@ -393,9 +406,11 @@ def _span(values, prefix=""):
         else:
             groups.append([n, n])
     def interval(a, b):
+        if prefix is None:
+            return str(a) if a == b else f"{a}-{b}"
         if a == b:
             return f"{prefix}{a}"
-        separator = ("、" if b == a + 1 else "–") if prefix else "-"
+        separator = "、" if b == a + 1 else "–"
         return f"{prefix}{a}{separator}{prefix}{b}"
 
     return ",".join(interval(a, b) for a, b in groups)
@@ -858,12 +873,14 @@ class Report:
         self.problems.append((ac, severity, reason))
 
     def requirements(self):
-        sections, _ = _markup(self.source.texts["spec"])
+        raw = self.source.texts["spec"]
+        sections, _ = _markup(raw)
         criteria = [s for s in sections if s.depth in (2, 3)
                     and s.title.lower() in ("acceptance criteria", "验收标准", "验收条件")
                     and _spec_source(s).kind != "reference"]
         if len(criteria) != 1:
-            self.note("REVIEW", "S验收区缺失或歧义")
+            where = _anchors("S", (s.line for s in criteria)) if criteria else _extent("S", raw)
+            self.note("REVIEW", "S验收区缺失或歧义 " + where)
             return False
         unknown = []
         attributed = defaultdict(list)
@@ -906,7 +923,10 @@ class Report:
 
     def coverage(self, known):
         if self.source.exempt:
-            self.note("REVIEW", self.source.exempt + "免Plan，按S核对")
+            summary = self.source.texts["summary"]
+            end = next((n for n, line in enumerate(summary.splitlines(), 1)
+                        if n > 1 and line.strip() == "---"), len(summary.splitlines()))
+            self.note("REVIEW", f"M1-{end} {self.source.exempt}免Plan，按S核对")
             return
         raw = self.source.texts["plan"]
         sections, _ = _markup(raw)
@@ -914,7 +934,7 @@ class Report:
             self.plan = parse_plan(raw)
             self.tasks = self.plan["tickets"]
         except ContractError:
-            self.note("REVIEW", "P任务格式未覆盖")
+            self.note("REVIEW", "P任务格式未覆盖 " + _extent("P", raw))
         if self.tasks:
             self.titles = {s.task: _caption(s.title) for s in sections
                            if s.depth == 2 and s.task in self.tasks}
@@ -928,7 +948,7 @@ class Report:
                     # even when one source span cannot be reconstructed.
                     self.locations[tid] = ("?", "?", None)
                     if not self.selected or self.selected in task["ac"]:
-                        self.note("REVIEW", f"P {tid} 行号待核")
+                        self.note("REVIEW", f"P {tid} 行号待核 " + _extent("P", raw))
                 assigned.update(task["ac"])
                 if known:
                     for ac in set(task["ac"]) - self.spec.keys() - self.reference_lines.keys():
@@ -940,7 +960,8 @@ class Report:
                 if s.table_level() and s.title == MAPPING_HEADING]
         table, unbound = _select_table(maps)
         if table is None:
-            self.note("REVIEW", "P方法表缺失或歧义" + _sites("P", unbound))
+            where = _anchors("P", unbound) if unbound else _extent("P", raw)
+            self.note("REVIEW", "P方法表缺失或歧义 " + where)
             return
         if unbound:
             self.note("REVIEW", "P另有归属歧义的方法表" + _sites("P", unbound))
@@ -970,7 +991,7 @@ class Report:
         row, ac_line, _ = self.locations[tid]
         return f"P{row} {tid} {self.tasks[tid]['status']} P{ac_line}" + (f" {ac}" if ac else "")
 
-    def method_groups(self):
+    def method_groups(self, shared_label):
         # One line per original cell, preserving numeric suffixes and grouping
         # exactly. Only expose plain, nonempty lists, never notes or methods.
         rows = self.method_rows
@@ -985,7 +1006,8 @@ class Report:
         # on average, falling back to the indexed overview for longer lists.
         if sum(map(len, cells)) > 16 * 10:
             return False
-        self.lines.append(f"P{_span(n for n, _, _ in rows)} 非空方法{len(rows)}行 AC-后缀")
+        suffix = "" if shared_label else " AC-后缀"
+        self.lines.append(f"P{_span(n for n, _, _ in rows)} 非空方法{len(rows)}行{suffix}")
         self.lines.extend(cells)
         return True
 
@@ -996,13 +1018,18 @@ class Report:
             self.lines.append(f"{count}项")
         elif not self.results and self.tasks and self.spec:
             ids = sorted(self.spec, key=_number)
-            refs = _span(map(_number, ids), "AC-")
+            # For ranges, label the entire AC column once. Task groups and
+            # verbatim method cells below use the same numeric suffixes.
+            numbers = list(map(_number, ids))
+            shared = "–" in _span(numbers, "")
+            prefix = "" if shared else "AC-"
+            refs = ("AC " if shared else "") + _span(numbers, prefix)
             self.lines.append(f"{count}项 S{_span(n for n, _ in self.spec.values())} {refs}")
             for tid, task in sorted(self.tasks.items())[:12]:
-                self.lines.append(f"{self.task_line(tid)} {_span(map(_number, task['ac']), 'AC-')}")
+                self.lines.append(f"{self.task_line(tid)} {_span(map(_number, task['ac']), prefix)}")
             if len(self.tasks) > 12:
                 self.lines.append(f"另{len(self.tasks) - 12}票，用 --ac AC-n 查询")
-            if self.method_groups():
+            if self.method_groups(shared):
                 return
             rows = {n for items in self.methods.values() for n, _ in items}
             coverage = "全" if self.methods.keys() == self.spec.keys() and not self.blocked else "待核"
@@ -1048,10 +1075,13 @@ class Report:
         for tid in sorted(pending):
             self.lines.append(f"{self.task_line(tid)} {self.receipt_location(tid)}仅start")
         last = first + len(quotes) - 1
-        self.lines.append(f"{self.source.evidence}{first}-{last} 按AC\n" + "\n".join(quotes))
+        header = f"{self.source.evidence}{first}-{last} 按AC"
+        body = "\n" + "\n".join(quotes)
         self.dense = True
         if restricted > len(partial):
-            self.note("REVIEW", "限定")
+            self.note("REVIEW", header + " 限定" + body)
+        else:
+            self.lines.append(header + body)
         self.note("PENDING", ",".join(map(str, partial)))
         return True
 
@@ -1078,13 +1108,14 @@ class Report:
         try:
             data, self.positions = _receipt_index(typed)
         except ContractError:
-            self.note("REVIEW", self.source.evidence + "回执歧义")
+            fences = [i for i, line in enumerate(typed.splitlines(), 1) if line == "```aisoft-execution"]
+            self.note("REVIEW", label + "回执歧义" + _sites(label, fences))
             return
         self.entries = data.get("tickets", {})
         if self.entries.keys() - self.tasks.keys():
             self.note("BLOCK", self.source.evidence + "回执任务未知")
         unmarked = []
-        review = False
+        versions = {}
         for tid, task in sorted(self.tasks.items()):
             if self.selected and tid not in self.owners(self.selected):
                 continue
@@ -1095,7 +1126,7 @@ class Report:
             if not typed and tid in uncertain:
                 continue
             if entry:
-                review = True
+                versions[tid] = self.positions["tickets", tid]
             if task["status"] != "done":
                 if entry.keys() & {"base", "head", "ac", "checks"}:
                     self.note("BLOCK", f"{self.task_line(tid)} {anchor}提前完成")
@@ -1122,6 +1153,7 @@ class Report:
             if drift:
                 detail = f"，{gap}" if gap else ""
                 self.note("REVIEW", f"{tid} {anchor}适用版本未定{detail}")
+                del versions[tid]  # Already located with a more specific reason.
             elif acs.keys() - set(task["ac"]):
                 self.note("BLOCK", f"{tid} {anchor}回执错项")
             for ac in task["ac"]:
@@ -1129,11 +1161,19 @@ class Report:
                 if acs.get(ac) != "PASS" and (not drift or ac in acs):
                     self.note("BLOCK", f"{tid} {self.receipt_location(tid, ac)}缺通过回执", ac)
         warnings = []
-        if review:
-            warnings.append("版本")
+        if versions:
+            # The tickets key binds the whole map only when every entry is
+            # in scope. A selected AC always points at its owners' own keys.
+            lines = versions.values()
+            if not self.selected and len(versions) == len(self.entries) > 1:
+                lines = [self.positions[("tickets",)]]
+            warnings.append(_anchors(label, lines) + "版本")
         if unmarked:
-            where = "" if len(unmarked) == len(self.tasks) or None in unmarked else "P" + _span(unmarked)
-            warnings.append(where + "观察?")
+            if None in unmarked:
+                where = _extent("P", self.source.texts["plan"])
+            else:
+                where = _anchors("P", unmarked).replace(",", " ")
+            warnings.append(where + " 观察?")
         if warnings:
             self.note("REVIEW", " ".join(warnings))
 
@@ -1243,7 +1283,7 @@ class Report:
             pending = any(self.tasks[t]["status"] != "done" for t in owners)
             prefix = f"{label}{line}"
             quote = _outcome(status, evidence, self.selected is not None)
-            message = f"{prefix} {quote}".rstrip()
+            message = f"{prefix} {quote}"
             if ac not in self.spec:
                 self.note("REVIEW", f"{prefix}未知结果", ac)
             elif _verdict(status) in INCOMPLETE:

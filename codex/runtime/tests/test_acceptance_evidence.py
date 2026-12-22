@@ -234,6 +234,84 @@ class EvidenceTests(GitFixture):
         self.install(entry)
         self.assertIn('观察', self.query('--ac', 'AC-1'))
 
+    def test_review_links_follow_the_affected_receipt_and_validation_field(self):
+        raw = PLAN.replace('`python3 -m unittest first`', '观察总数')
+        self.plan.write_text(raw + MAPPING)
+        claim = self.finish_first()
+        claim['checks'] = [{'command': '观察', 'result': 'PASS', 'evidence': '两项'}]
+        for done in (False, True):
+            with self.subTest(done=done):
+                self.install(claim if done else {'start': claim['start']}, TABLE.replace('PASS', '部分'))
+                status = 'done' if done else 'in-progress'
+                self.plan.write_text((raw + MAPPING).replace('| - | pending |', f'| - | {status} |'))
+                for args in ((), ('--ac', 'AC-1')):
+                    out = self.query(*args, code=int(done))
+                    self.assertIn('BLOCK' if done else 'PENDING', out)
+                    self.assertIn('REVIEW V8版本 P23 观察', out)
+                    self.assertNotIn('P32', out)
+                other = self.query('--ac', 'AC-2')
+                self.assertNotIn('版本', other)
+                self.assertNotIn('观察', other)
+        self.plan.write_text(self.plan.read_text().replace('`python3 -m unittest second`', '比对原件'))
+        self.assertIn('P23 32 观察', self.query(code=1))
+        self.assertEqual(self.query('--ac', 'AC-1', code=1).count('版本'), 1)
+        self.assertIn('P32 观察', self.query('--ac', 'AC-2'))
+
+    def test_receipt_scope_maps_to_original_json_not_the_table(self):
+        base, block = self.finish_both()
+        records = json.loads(block.splitlines()[2])
+        records['tickets']['T02'] = {'start': records['tickets']['T02']['start']}
+        self.plan.write_text(self.plan.read_text().replace('T01 | done', 'T01 | in-progress'))
+        data = base.replace(block.splitlines()[2], json.dumps(records, indent=2))
+        self.verification.write_text(data + TABLE.replace('PASS', '有条件通过'))
+        rows = self.verification.read_text().splitlines()
+
+        def at(key):
+            return next(i for i, row in enumerate(rows, 1) if row.strip().startswith(f'"{key}":'))
+
+        whole = self.query()
+        self.assertIn(f'V{at("tickets")}版本', whole)
+        self.assertRegex(whole, rf'REVIEW [^\n]*\n?V{len(rows)-1}-{len(rows)} .*限定')
+        for ac, owner, other in [('AC-1', 'T01', 'T02'), ('AC-2', 'T02', 'T01')]:
+            with self.subTest(ac=ac):
+                out = self.query('--ac', ac)
+                self.assertIn(f'V{at(owner)}版本', out)
+                self.assertNotIn(f'V{at(other)}版本', out)
+        self.append(self.verification, block)
+        self.assertRegex(self.query(), rf'V回执歧义 V8,{len(rows)+2}\b')
+
+    def test_review_points_to_checked_document_when_section_is_missing(self):
+        self.spec.write_text(self.spec.read_text().replace('验收条件', '其他事项'))
+        self.plan.write_text(PLAN)
+        out = self.query()
+        self.assertIn('S验收区缺失或歧义 S1-13', out)
+        self.assertIn('P方法表缺失或歧义 P1-34', out)
+        self.plan.write_text(PLAN.replace('## Ticket graph', '## Other'))
+        self.assertIn('P任务格式未覆盖 P1-34', self.query())
+
+    def test_observation_list_is_bounded_and_ac_selection_can_reach_the_tail(self):
+        graph, tasks = PLAN.split('## T01:', 1)
+        graph = graph.split('| T01 |')[0]
+        task = '## T01:' + tasks.split('## T02:', 1)[0]
+        task = task.replace('`python3 -m unittest first`', '复核原文')
+        for n in range(1, 21):
+            graph += f'| T{n:02} | slice | - | pending |\n'
+        parts = [task.replace('T01', f'T{n:02}').replace('AC-1', f'AC-{n}') for n in range(1, 21)]
+        self.plan.write_text(graph + '\n' + ''.join(parts) + MAPPING +
+                             ''.join(f'| AC-{n} | 核实 |\n' for n in range(3, 21)))
+        self.append(self.spec, ''.join(f'- AC-{n}：核实\n' for n in range(3, 21)))
+        out = self.query()
+        self.assertIn('另4处', out)
+        self.assertIn('--ac AC-n', out)
+        last = self.plan.read_text().splitlines().index('## T20: First') + 6
+        self.assertIn(f'P{last} 观察?', self.query('--ac', 'AC-20'))
+
+    def test_unsafe_qualified_status_has_reason_without_quoting_it(self):
+        self.verification.write_text(self.verification.read_text().replace('PASS', '私有结果'))
+        out = self.query('--ac', 'AC-1')
+        self.assertIn('REVIEW V12 结论待核', out)
+        self.assertNotIn('私有', out)
+
     def test_numbered_method_and_result_positions(self):
         self.assertIn('列表完整', self.query('--ac', 'AC-1'))
         self.assertIn('方法P40', self.query('--ac', 'AC-1'))
@@ -266,7 +344,7 @@ class EvidenceTests(GitFixture):
         self.query(code=2)
         self.summary.write_text(self.summary.read_text().replace(': complex', ': small')
                                 .replace('feature', 'bugfix').replace('effect: add', 'effect: restore'))
-        self.assertIn('D5', self.query())
+        self.assertRegex(self.query(), r'REVIEW M1-\d+ D5')
         self.summary.write_text(self.summary.read_text().replace(': small', ': complex').replace('bugfix', 'feature')
                                 .replace('effect: restore', 'effect: add'))
         project = self.repo / '.aisoft/project.json'
