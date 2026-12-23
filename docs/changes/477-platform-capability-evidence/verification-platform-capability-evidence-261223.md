@@ -255,6 +255,12 @@ SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话�
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "necessary_ignored": {
+        ".superpowers/aisoft/477/review-evidence/R1/manifest.json": {
+          "sha256": "237969db1ccef1d9abe2f5ab958b16a6d6da699503e7c60881451b62c778bfbf",
+          "disposition": "archived-in-verification"
+        }
       }
     }
   }
@@ -313,3 +319,5 @@ SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话�
 | 已知边界 | Permission 默认仅用于受控 Git / 隔离测试接缝，未接站点；各级声明不证明安装、当前权限或行为生效。T02 撤权、证据判定和 T03 试读仍 NOT RUN。安全输出存在性不可区分继续优先于披露细节 |
 
 指定套件修复后已一次实跑 93 项 PASS（R2-targeted.log）；其后仅补进程组超时回收与实现摘要范围，将在新固定候选完整复验。初始导入红灯、五个行为挑战失败和修复首轮四个失败分别保留 R2-new-tests-red、R2-challenges-red、R2-sources-first；其后 32 项、带路由反例与 93 项通过分开记录。当前仍无 T01 done，未放行 T02。
+
+R1 审核证据副本清单归档摘要：`237969db1ccef1d9abe2f5ab958b16a6d6da699503e7c60881451b62c778bfbf`，路径 `.superpowers/aisoft/477/review-evidence/R1/manifest.json`。本次候选守卫首次因缺少 ignored 处置拒绝（未送审）；现将 byte-identical 副本的清单及处置显式存入本票 execution，原 start 不变。R2 继续以完整新候选核六条必测。
