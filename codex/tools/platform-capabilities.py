@@ -109,7 +109,7 @@ def main(argv=None):
         print(output)
         return code
     except (QueryRefused, OSError, ValueError, KeyError, TypeError, StopIteration,
-            subprocess.SubprocessError):
+            subprocess.SubprocessError, IndexError, AttributeError, AssertionError, RecursionError):
         print('查询无法安全完成：参数、来源或必要对象不可核实。', file=sys.stderr)
         return 2
 

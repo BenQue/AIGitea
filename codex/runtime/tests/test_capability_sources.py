@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from aisoft_capabilities.sources import GitSource, inventory, collection_coverage, read_collection
+from aisoft_capabilities.sources import GitSource, inventory, collection_coverage, read_collection, SourceGap
 from aisoft_capabilities.permissions import Permission, QueryRefused
 
 
@@ -144,7 +144,7 @@ class CapabilitySourcesTests(unittest.TestCase):
 
     def test_permission_denied_before_any_git_read(self):
         for field in ('read', 'model', 'retain', 'disclose'):
-            with self.subTest(field=field), patch('subprocess.run') as run:
+            with self.subTest(field=field), patch('subprocess.Popen') as run:
                 with self.assertRaises(QueryRefused):
                     GitSource(self.repo, self.at, 'fixture/platform', Permission(**{field: False}))
                 run.assert_not_called()
@@ -211,8 +211,9 @@ class CapabilitySourcesTests(unittest.TestCase):
                 self.query()
         p = self.repo / 'README.md'; p.write_text(p.read_text() + '| F-DEV-001 | 冲突 | [规则](rules.md) |\n')
         self.commit('duplicate ID')
-        with self.assertRaises(QueryRefused):
-            self.query(self.git('rev-parse', 'HEAD').strip())
+        report, code = self.query(self.git('rev-parse', 'HEAD').strip())
+        self.assertEqual(code, 1)
+        self.assertIn('duplicate-feature', {g['kind'] for g in report['gaps']})
 
     def test_skill_member_without_target_and_duplicate_members_reconcile(self):
         b = json.loads((self.repo / 'usage/bundle.json').read_text())
@@ -303,13 +304,14 @@ class CapabilitySourcesTests(unittest.TestCase):
         self.commit('remove navigation')
         report, code = self.query(self.git('rev-parse', 'HEAD').strip())
         self.assertEqual(code, 1)
-        self.assertEqual(report['items'][0]['depth'], 'unreadable')
+        self.assertEqual(report['items'][0]['depth'], 'missing-navigation')
         self.assertTrue(any(c['path'] == 'code.py' for row in report['sources']['history'] for c in row['changes']))
 
     def test_source_limit_and_unreadable_objects_cannot_be_empty_success(self):
         with patch('aisoft_capabilities.sources.MAX_OBJECT', 8):
-            with self.assertRaises(QueryRefused):
-                self.query()
+            report, code = self.query()
+            self.assertEqual(code, 1)
+            self.assertIn('object-limit', {g['kind'] for g in report['gaps']})
         with self.assertRaises(QueryRefused):
             GitSource(self.repo, 'f' * 40, 'fixture/platform')
 
@@ -333,7 +335,7 @@ class CapabilitySourcesTests(unittest.TestCase):
     def test_stream_budget_stops_large_output(self):
         source = GitSource(self.repo, self.at, 'fixture/platform')
         with patch('aisoft_capabilities.sources.MAX_BYTES', source.used + 8):
-            with self.assertRaises(QueryRefused):
+            with self.assertRaises(SourceGap):
                 source.run('cat-file', 'blob', source.entries['README.md'][2])
 
 
@@ -364,6 +366,153 @@ class CapabilitySourcesTests(unittest.TestCase):
         self.assertEqual(row['version'], '1.0.0')
         self.assertEqual(row['disposition'], 'historical-declaration')
         self.assertEqual(report['coverage']['release_members']['seen'], 1)
+
+
+    def test_missing_required_roots_and_limits_preserve_partial_inventory(self):
+        self.git('rm', 'usage/bundle.json'); self.commit('no bundle')
+        report, code = self.query(self.git('rev-parse', 'HEAD').strip())
+        self.assertEqual(code, 1)
+        self.assertEqual(len(report['items']), 1)
+        self.assertFalse(report['coverage']['publication']['complete'])
+        with patch('aisoft_capabilities.sources.MAX_HISTORY', 1):
+            report, code = self.query(self.git('rev-parse', 'HEAD').strip())
+            self.assertEqual(code, 1)
+            self.assertEqual(len(report['sources']['history']), 1)
+            self.assertIsNone(report['coverage']['history']['denominator'])
+        with patch('aisoft_capabilities.sources.MAX_ENTRIES', 1):
+            report, code = self.query()
+            self.assertEqual(code, 1)
+            self.assertIn('tree-limit', {g['kind'] for g in report['gaps']})
+        with patch('aisoft_capabilities.sources.MAX_NAVIGATION', 1):
+            report, code = self.query()
+            self.assertEqual(code, 1)
+            self.assertIn('navigation-limit', {g['kind'] for g in report['gaps']})
+
+    def test_navigation_objects_deduplicate_and_preserve_broken_origins(self):
+        self.write('README.md', '| F-DEV-001 | 开发 | [a](rules.md#absent) |\n'
+                   '[b](rules.md#absent)\n[external](https://private.invalid/secret)\n')
+        self.commit('duplicate broken navigation')
+        report, code = self.query(self.git('rev-parse', 'HEAD').strip())
+        self.assertEqual(code, 1)
+        local = [r for r in report['sources']['navigation'] if r.get('path') == 'rules.md']
+        self.assertEqual(len(local), 1)
+        self.assertEqual(len(local[0]['origins']), 2)
+        gaps = [g for g in report['gaps'] if g['kind'] == 'missing-navigation']
+        self.assertEqual(len(gaps), 1)
+        self.assertEqual(gaps[0]['reason'], 'missing-anchor')
+        self.assertNotIn('private.invalid', json.dumps(report))
+        self.assertIn('out-of-scope', report['coverage']['navigation']['destinations'])
+
+    def test_deferred_rows_and_line_targets_do_not_absorb_unrelated_sections(self):
+        self.write('rules.md', '# One\n[target](code.py)\n## Unrelated\n[other](other.py)\n')
+        self.write('other.py', 'other = 1\n')
+        self.write('README.md', '| F-DEV-001 | 开发 | [规则](rules.md#L2) |\n'
+                   '## 未实施清单\n| 事项 | 承载 |\n|---|---|\n| 待办一 | 无 |\n| 待办二 | 无 |\n')
+        self.commit('deferred and line reference')
+        report, _ = self.query(self.git('rev-parse', 'HEAD').strip())
+        self.assertEqual(report['coverage']['deferred']['seen'], 2)
+        self.assertEqual(report['sources']['deferred'][0]['origin']['line'], 5)
+        self.assertNotIn('other.py', report['items'][0]['related_sources']['paths'])
+
+    def test_empty_release_array_and_markdown_output_are_safe(self):
+        b = json.loads((self.repo / 'usage/bundle.json').read_text()); b['releases'] = []
+        self.write('usage/bundle.json', json.dumps(b)); self.commit('malformed publication')
+        result = self.cli('list', '--at', self.git('rev-parse', 'HEAD').strip())
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, '')
+        self.assertNotIn('Traceback', result.stderr)
+        result = self.cli('list', '--at', self.at)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('F-DEV-001', result.stdout)
+        self.assertIn('未证明', result.stdout)
+
+    def test_routed_resolver_uses_fixed_inputs_not_host_or_dirty_policy(self):
+        from aisoft_loop import contract, route_policy
+        runtime = Path(contract.__file__).resolve().parents[1]
+        root = runtime.parents[1]
+        for name in ('aisoft_loop/contract.py', 'aisoft_loop/route_policy.py',
+                     'aisoft_loop/change_control.py', 'aisoft_loop/classification.py', 'aisoft_change_name.py'):
+            self.write('codex/runtime/' + name, (runtime / name).read_text())
+        policy = 'skills/aisoft-platform/references/route-policy.md'
+        self.write(policy, (root / policy).read_text())
+        for marker in (root / 'skills').glob('*/SKILL.md'):
+            self.write(marker.relative_to(root).as_posix(), marker.read_text())
+        for marker in (root / 'codex/vendor').glob('*/*/manifest.json'):
+            self.write(marker.relative_to(root).as_posix(), marker.read_text())
+        self.write('codex/config/gitea-governance.json', json.dumps({'repositories': [
+            {'name': 'platform', 'change_control': 'production'}]}))
+        directory, names = self.change()
+        summary = self.repo / directory / names['summary']
+        metadata = {'change_type': 'feature', 'requested_complexity': 'auto', 'assessed_complexity': 'complex',
+                    'effective_complexity': 'complex', 'contract_effect': 'add', 'reason': 'fixed policy fixture',
+                    'required_docs': ['summary', 'spec', 'plan'], 'override_reason': '',
+                    'confidence': 'high', 'risk_flags': ['functional-change']}
+        route = route_policy.resolve_route(contract._classification_from_front_matter(metadata),
+                    provider='codex', change_control='production', platform_repo=False)['route']
+        fields = ('change_type: feature\nrequested_complexity: auto\nassessed_complexity: complex\n'
+                  'reason: fixed policy fixture\noverride_reason: \"\"\n'
+                  'effective_complexity: complex\ncontract_effect: add\nconfidence: high\n'
+                  'risk_flags:\n  - functional-change\nroute_provider: codex\nroute:\n'
+                  + ''.join('  ' + k + ': ' + str(v) + '\n' for k, v in route.items()))
+        summary.write_text(summary.read_text().replace('status: approved\n', fields + 'status: approved\n')
+                           .replace('  - spec\n', '  - spec\n  - plan\n')
+                           .replace('documents:\n', 'documents:\n  plan: plan-new-rule-261223.md\n'))
+        self.write(directory + '/plan-new-rule-261223.md', '---\nissue: 7\nbranch: change/7-new-rule\ncreated: 2026-12-23\n---\n')
+        self.commit('fixed routed contract')
+        at = self.git('rev-parse', 'HEAD').strip()
+        before, code = self.query(at)
+        self.assertEqual(code, 0, before['gaps'])
+        self.write('host-manifest.json', json.dumps({'repositories': [{'name': 'platform', 'change_control': 'development'}]}))
+        self.write(policy, 'dirty unsupported policy\n')
+        with patch.dict(os.environ, {'AISOFT_GOVERNANCE_MANIFEST': str(self.repo / 'host-manifest.json')}):
+            after, code = self.query(at)
+        self.assertEqual(code, 0)
+        self.assertEqual(before, after)
+        self.commit('historical incompatible policy')
+        limited, code = self.query(self.git('rev-parse', 'HEAD').strip())
+        self.assertEqual(code, 1)
+        self.assertIn('resolver-version-limited', {g['kind'] for g in limited['gaps']})
+
+
+    def test_missing_blob_and_historical_duplicate_remain_partial(self):
+        self.write('README.md', (self.repo / 'README.md').read_text() +
+                   '| F-DEV-001 | 重复 | [规则](rules.md) |\n')
+        self.commit('historical duplicate')
+        self.git('checkout', self.at, '--', 'README.md'); self.commit('remove duplicate')
+        report, code = self.query(self.git('rev-parse', 'HEAD').strip())
+        self.assertEqual(code, 1)
+        self.assertTrue(any(g['kind'] == 'duplicate-feature' and g['category'] == 'history' for g in report['gaps']))
+        blob = self.git('rev-parse', self.at + ':rules.md').strip()
+        (self.repo / '.git/objects' / blob[:2] / blob[2:]).unlink()
+        report, code = self.query()
+        self.assertEqual(code, 1)
+        self.assertTrue(any(g.get('reason') == 'missing-object' for g in report['gaps']))
+
+    def test_read_budget_preserves_already_authorized_tree_and_marks_unknown(self):
+        source = GitSource(self.repo, self.at, 'fixture/platform')
+        with patch('aisoft_capabilities.sources.MAX_BYTES', source.used + 80):
+            report, code = inventory(source, observed_at='fixed')
+        self.assertEqual(code, 1)
+        self.assertIn('read-limit', {g['kind'] for g in report['gaps']})
+        self.assertTrue(report['coverage']['tree']['complete'])
+        self.assertFalse(report['coverage']['history']['complete'])
+
+    def test_shallow_history_does_not_claim_complete_denominator(self):
+        clone = self.repo.parent / (self.repo.name + '-shallow')
+        self.addCleanup(lambda: shutil.rmtree(clone, ignore_errors=True))
+        subprocess.run(['git', 'clone', '-q', '--depth', '1', self.repo.as_uri(), str(clone)], check=True)
+        report, code = inventory(GitSource(clone, self.at, 'fixture/platform'), observed_at='fixed')
+        self.assertEqual(code, 1)
+        self.assertIsNone(report['coverage']['history']['denominator'])
+        self.assertIn('shallow-history', {g['kind'] for g in report['gaps']})
+
+
+    def test_unicode_display_controls_are_rejected(self):
+        from aisoft_capabilities.permissions import safe_label, safe_path
+        for char in ('\x7f', '\x85', '\u202e'):
+            self.assertIsNone(safe_label('name' + char))
+            with self.assertRaises(QueryRefused):
+                safe_path('file' + char + '.md')
 
 
     def test_declared_mapping_collision_cannot_hide_a_second_directory(self):

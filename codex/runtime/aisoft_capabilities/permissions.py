@@ -6,6 +6,7 @@ The internal permission value is also used by isolated boundary tests.
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 import re
+import unicodedata
 
 
 class QueryRefused(ValueError):
@@ -18,7 +19,7 @@ def safe_path(value):
     p = PurePosixPath(value)
     if (p.is_absolute() or any(c in value for c in '\\\x00\n\r\t')
             or any(part in ('..', '.git') for part in p.parts)
-            or str(p) != value or any(ord(c) < 32 for c in value)):
+            or str(p) != value or any(unicodedata.category(c) in ('Cc', 'Cf') for c in value)):
         raise QueryRefused('unsafe source')
     return value
 
@@ -28,7 +29,7 @@ def safe_label(value, limit=160):
     if (not isinstance(value, str) or len(value) > limit or
             re.search(r'https?://|@|/Users/|/home/|token|password|secret', value, re.I)):
         return None
-    if any(ord(c) < 32 for c in value) or any(c in value for c in '<>`\\'):
+    if any(unicodedata.category(c) in ('Cc', 'Cf') for c in value) or any(c in value for c in '<>`\\'):
         return None
     return value
 

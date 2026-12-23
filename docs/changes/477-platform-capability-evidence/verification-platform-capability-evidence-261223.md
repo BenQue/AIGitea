@@ -70,6 +70,12 @@ updated: 2026-12-23
 | 方案-1 | Codex（方案） | Claude Opus 5.5 max | e8a31437641d8441037dcfafb14ea65bd709a2a4 | 正式核收待核 | 原答复判 Spec FAIL、Plan 有条件 PASS，整体暂不提交确认点 1。S-1 未解决。未启动复审 |
 | 方案-2 | Codex（方案） | Claude Opus 5.5 max | e8a31437641d8441037dcfafb14ea65bd709a2a4 | Spec PASS，Plan 有条件 PASS | 已正式核收。可进入确认点 1。P-1 部分落实，R2-1 与 R2-2 见下。无新增实施授权 |
 
+### T01 代码审核轮次
+
+| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
+|---|---|---|---|---|---|
+| T01-代码-1 | Codex gpt-6-astra/high | Claude Opus 5.5/high，Standards 与 Spec 独立会话 | e6bb23d5c027895ddc04dc0ac64fa0fa91329f83 | Standards FAIL；Spec FAIL；Security PASS（材料访问受限） | 两轴均发现固定输入依赖漂移与部分查询语义阻断；导航去重、延期来源、原行及防御反例一并修复，待第 2 轮核收。原文与运行边界见本文末尾 |
+
 ### 方案-1 原答复与核收边界
 
 2026-12-23，`SF-P1-477-PLAN-R1-261223`。发起方送审前与原答复后核对四文件一致。以下 SHA-256 对应当时的工作树字节，本文为其后追加的记录。
@@ -288,3 +294,22 @@ SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话�
 | A8 | 同样固定事实加项目条件仍 unknown；移除可靠总数，denominator=null 且 complete=false；不根据隐藏对象构造降级信息 | test_cli_project_filter_cannot_claim_current_effectiveness、test_collection_counts_are_typed_deduplicated_and_require_independent_total |
 
 **验证状态。** 指定 Python 套件当前 84 项 PASS，原始输出 `targeted-tests.log`；文档预检 PASS（changes=218，pass=2，gap=0）。全量 runtime、固定提交 diff、review-candidate 与独立代码审核另在后续追加确切版本和结果。此前 79、81 项通过是中间版本；新增反例 red/green 原始输出保留在本会话，不覆盖成初次通过。当前 AC-1/AC-2 的核收仍待同版独立审核，T02/T03 各 AC 保留 NOT RUN。
+
+
+### T01 第 1 轮正式收件及修复（未核收）
+
+- Standards/安全：task `e5d404eb-0d00-436a-aa09-c7ef940094c0`，terminal `t1mz`，原生 `a59570a0-0de3-4f40-92b7-2ce99bbaec41`。原文 SHA-256 `6f5e98b66220338651c27972b6f2646cde7177ebfecb50c1bf5652f417c71c49`。Standards FAIL（M1、M2 阻断）；Security PASS 无阻断，但未读完整材料，不能当成完整候选审核已通过。
+- Spec：task `e3648fe4-6d09-407e-97b3-303a1bb09943`，terminal `t1n0`，原生 `953325a2-0974-4063-b0ae-e7839c30b9ca`。原文 SHA-256 `f139c5147eac17ad2e5ac2d352f2f39bb2e9da6a6fe852c4b73e19704db0cb96`。FAIL（F1、F2 阻断，F3/F4 中等及 F5）。
+- 两者均由共用工具 `collect --keep` 正式收取并全文读完。工具读回实际 `claude-opus-5-5/high`、仅 Read/Grep/Glob、delivered=true、无代理转派、无 compact/mismatch。报告本身没有声称读取到强度；high 来自共用工具的原生运行核对，不改写其原话。两会话为本票复审短留，历史保留。
+- **运行偏差**：Read 被限制在执行工作树，无法读取工作树之外的证据根，所以第 1 轮没有审到完整补丁、日志、独立对照及 A6 原件，只审了当前文件。不能把该轮算作 V0/V1 全面复核。已将同一批获准材料逐字节复制到忽略目录 `.superpowers/aisoft/477/review-evidence/R1/`，含 `manifest.json` 校验，不复制私人会话或扩大资料范围。R2 必须读到完整固定范围。
+- 六条必测的固定候选结果实际全部 PASS，`R1-required-results.json` 与 1～6 日志绑定 e6bb23d5 完整 SHA。全量 runtime 首次 1011 tests 因 loopback 沙箱限制出现 18 个 PermissionError；固定候选权限复验 1014 tests / 320.150s / OK。两份日志保留。该执行证据不代替独立审查。
+
+| 发现 | 实施处置与反例（待同版复审） |
+|---|---|
+| Standards M1 / Spec F1 | 保持 resolver 源码不变；在独立、有限时/字节的可信进程调用。只把固定树文档、策略、技能和清单作为输入，当前可信解析器实现另记摘要；核心依赖不匹配或策略格式不支持时列 resolver-version-limited。AISOFT 主机覆盖不进入该进程，Git 子进程环境收窄。加入带 route_provider 的固定输入、脏策略、主机 development 覆盖和历史不兼容策略反例 |
+| M2 / F2 | 对安全、已授权来源保留 partial，读取/对象/树/导航/历史上限、缺对象、浅历史、重复入口分别成 gap，受影响类别 complete=false、分母 null、退出 1。非法提交、身份、危险路径仍统一退出 2。保留已读来源，不把缺口改成通过 |
+| Spec F3 / F4 | 导航按目标对象去重，同时保留 origins 和关系次数；断链带文件/锚点/行缺失原因。外部及越界链接只显示 out-of-scope 与原行，不回显 URL。README 延期清单逐行保留。真实固定树导航由旧 90 条关系修正为 62 个对象、90 条关系，延期 13 行 |
+| Standards L1/L2/L3/L4/L5，Spec F5 | 空 releases 等异常安全兜底；授权先取数反例改 patch 真正的 Popen；非标题行引用不吸收后续不相干章节；解析器 Git 路径在隔离进程加固；Cc/Cf 控制字符拒绝并测默认 Markdown；发布成员定位实际 source 原行；空差异归 empty；被抑制名称仍在内部区分改名但不输出其摘要 |
+| 已知边界 | Permission 默认仅用于受控 Git / 隔离测试接缝，未接站点；各级声明不证明安装、当前权限或行为生效。T02 撤权、证据判定和 T03 试读仍 NOT RUN。安全输出存在性不可区分继续优先于披露细节 |
+
+指定套件修复后已一次实跑 93 项 PASS（R2-targeted.log）；其后仅补进程组超时回收与实现摘要范围，将在新固定候选完整复验。初始导入红灯、五个行为挑战失败和修复首轮四个失败分别保留 R2-new-tests-red、R2-challenges-red、R2-sources-first；其后 32 项、带路由反例与 93 项通过分开记录。当前仍无 T01 done，未放行 T02。
