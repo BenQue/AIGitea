@@ -76,6 +76,7 @@ updated: 2026-12-23
 |---|---|---|---|---|---|
 | T01-代码-1 | Codex gpt-6-astra/high | Claude Opus 5.5/high，Standards 与 Spec 独立会话 | e6bb23d5c027895ddc04dc0ac64fa0fa91329f83 | Standards FAIL；Spec FAIL；Security PASS（材料访问受限） | 两轴均发现固定输入依赖漂移与部分查询语义阻断；导航去重、延期来源、原行及防御反例一并修复，待第 2 轮核收。原文与运行边界见本文末尾 |
 | T01-代码-2 | Codex gpt-6-astra/high | Claude Opus 5.5/high，原 Standards / Spec 独立会话 | ce83cbeb99884787f94545716b5a752c497d5012 | Standards PASS；Spec PASS；Security PASS | 完整材料现可读；原阻断已修复，非阻断残余及独立验证边界见 T01 核收节 |
+| T01-代码-3 | Codex gpt-6-astra/high | Claude Opus 5.5/high，原 Standards / Spec 独立会话 | bd72fe01007526c434012a757b5effda04c109d7 | Standards PASS；Spec PASS；Security PASS | 完成状态候选通过；两轴逐行核 Plan/Verification 差异并复用未变化的 R2 代码判断；原残余不变，新增非阻断观察见下文 |
 
 ### 方案-1 原答复与核收边界
 
@@ -265,6 +266,10 @@ SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话�
         ".superpowers/aisoft/477/review-evidence/R2/reports-manifest.json": {
           "sha256": "c8dff29a85d8e7e8e3e9833ba37a62018a3d77438a01ebdb10c1126c8cb86232",
           "disposition": "archived-in-verification"
+        },
+        ".superpowers/aisoft/477/review-evidence/R3/reports-manifest.json": {
+          "sha256": "302ec44cf1ca0b47e03444761a2f8f7afe6849dacc764827b0151f6014038b59",
+          "disposition": "archived-in-verification"
         }
       },
       "base": "624fa99546ffc269f83428fe289011350f4b527d",
@@ -327,6 +332,30 @@ SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话�
         "model": "claude-opus-5-5",
         "effort": "high",
         "boundary": "静态审核；测试为 Codex 作者实跑"
+      },
+      "completion_state_review": {
+        "head": "bd72fe01007526c434012a757b5effda04c109d7",
+        "round": 3,
+        "Standards": {
+          "result": "PASS",
+          "task": "e5d404eb-0d00-436a-aa09-c7ef940094c0",
+          "sha256": "ca1386981be1fe3bc9a3f1882f4d5d029a9d419486c7da03188b96ec3f2ecd6c",
+          "report": "/Users/benque/.local/share/herdr-review/private/e5d404eb-0d00-436a-aa09-c7ef940094c0/R3.md"
+        },
+        "Spec": {
+          "result": "PASS",
+          "task": "e3648fe4-6d09-407e-97b3-303a1bb09943",
+          "sha256": "91fa69363a95d8faf01a8f02e946620ccd9c55c03e8e02ea3e6cec05b31828ee",
+          "report": "/Users/benque/.local/share/herdr-review/private/e3648fe4-6d09-407e-97b3-303a1bb09943/R3.md"
+        },
+        "Security": {
+          "result": "PASS",
+          "same_report_as": "Standards"
+        },
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "boundary": "本轮只核状态/记录；同代码 R2 审查复用；测试为 Codex 作者实跑"
       }
     }
   }
@@ -404,3 +433,16 @@ R1 审核证据副本清单归档摘要：`237969db1ccef1d9abe2f5ab958b16a6d6da6
 **R2 非阻断残余，保留原判断。** Standards 将旧 route 卡兼容门、非法发布清单整单拒绝列为 Low；Spec 将历史解析依赖不同时，未带 route_provider 的旧合同未充分显示版本受限列为 Medium，但明确不阻断本次 e8a3 的 AC-1/AC-2。其他 Low 包括：无片段且首行 front matter 的整文件链接只扫描首行；含敏感词锚点可能误判树外；worker 故障在目录级过度标成版本受限；某些文档 SourceGap 会使整组目录退到 not-read；非规范旧目录与模板的缺口口径；非法清单或非 UTF-8 保守退出 2。仅有逐子进程期限、无全局时间上限；个别被抑制的延期标题可回原行。以上不隐去、不扩成已修复；后续如获准使用历史版本，应先核适用影响，本会话不启动 T02 或额外实现。
 
 **审核与实测界限。** 两轴仅 Read/Grep/Glob，无 Git/测试执行。完整 patch、日志和当前源文件现已读到；HEAD/clean、patch 摘要绑定来自本会话机械核验包，审核方未独立算哈希或执行 Git。Standards 只独立抽核部分数字；Spec 的独立计数范围如上。安全专项 PASS 只覆盖本次 T01 只读查询，未外推站点授权或下游生效。
+
+
+### T01 第 3 轮核收与本地完成
+
+本轮固定 BASE `624fa99546ffc269f83428fe289011350f4b527d`、HEAD `bd72fe01007526c434012a757b5effda04c109d7`。原 Standards 与 Spec 会话已正式收取并全文读回第 3 轮原文：Standards PASS、Spec PASS，Standards 单列 Security PASS；没有阻断。实际 `claude-opus-5-5/high` 由共用工具核实，两任务 delivered=true、只读 Read/Grep/Glob、无转派/压缩/型号偏差。报告自身没有从元数据独立读回 high，原话保留。
+
+两轴逐行核对 ce83..bd72 的 Plan/Verification 差异，并对比五个工程文件的 patch blob 索引未变，故复用 R2 代码/测试/行为与安全判断；本轮没有再做代码审查或独立实跑。start 原文、change_base 与 ticket_base 区分、六条精确 command、实现 head=ce83、AC-1/AC-2 PASS、其他十二项 NOT RUN、原 FAIL 历史及残余均得到核对。作者守卫 `review-candidate-R3.json` 机械 PASS（含 done 完成结构），同版六条 `R3-required-results.json` 全 PASS，指定93项、真实CLI原件与R2相同。首次沙箱 typed Issue 读返回 TRANSPORT_ERROR，单次必要权限复验成功，没有改变合同或身份。
+
+完成结构继续绑定已审实现锚点 ce83；本轮状态审查结果另存 completion_state_review，不把当前记录提交冒充已跑代码版。1023项全量仍为此前同代码作者实跑，未重复执行。SHA/clean/祖先关系/validation摘要由作者机械工具核实，审核方未执行Git或计算哈希；独立计数与未复算边界沿用R2。
+
+**原文与新增观察。** 第3轮原文位于两个既有任务的 private/R3.md，摘要见 execution 的 completion_state_review；逐字副本清单 `.superpowers/aisoft/477/review-evidence/R3/reports-manifest.json` 已归档。Standards 没有新增 Low，补充 Info：通用异常兜底、U+2028/2029、兼容为假路径未直接测试及 Permission 默认布尔等仍按R2原报告保留，绝未标成已修复。Spec 新增非阻断 Low：Plan 引言“三个 Ticket 均未开始”是批准时快照，实时以图中 T01 done、T02/T03 pending 为准；不修改合同语义。历史版本兼容 Medium 仍未解决，任何后续历史查询须先核其影响，本票不扩修或启动后续票。
+
+**收口。** T01 的 AC-1/AC-2 已完成，仍不是 #477 整票完成。此提交仅追加本票 Verification，按 route-policy 由同原两轴对最终 HEAD 做纯记录核对、不增加代码审查轮次；核对结果及最终 HEAD 只进入本地交接包，不回写仓库、不发公开评论、不启动确认点2/PR。收件收尾后即停，T02/T03 未 prepare、未试读或取样；无 push、PR、merge、部署、安装、路由或写者变更。审核回收和原生历史的实际结果留本地交接包。
