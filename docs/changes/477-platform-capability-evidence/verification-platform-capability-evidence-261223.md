@@ -46,8 +46,8 @@ updated: 2026-12-23
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | T01 · 正式入口、分来源完整度与对账尚未核验 |
-| AC-2 | NOT RUN | T01 · 双向定位和未归类变化尚未核验 |
+| AC-1 | PASS | T01 · ce83cbeb 固定候选的六条必测与 R2 双轴 PASS；来源枚举、去重、缺口、未知分母见 T01 核收节 |
+| AC-2 | PASS | T01 · ce83cbeb 固定候选的双向定位、孤立/改名/退役/旧目录/多对多反例与 R2 Spec PASS；限制见 T01 核收节 |
 | AC-3 | NOT RUN | T02 · 六层版本及旧包适用性尚未核验 |
 | AC-4 | NOT RUN | T02 · 后置原件与执行范围尚未核验 |
 | AC-5 | NOT RUN | T02 · 旧 D3 兼容及历史归属尚未核验 |
@@ -75,6 +75,7 @@ updated: 2026-12-23
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
 | T01-代码-1 | Codex gpt-6-astra/high | Claude Opus 5.5/high，Standards 与 Spec 独立会话 | e6bb23d5c027895ddc04dc0ac64fa0fa91329f83 | Standards FAIL；Spec FAIL；Security PASS（材料访问受限） | 两轴均发现固定输入依赖漂移与部分查询语义阻断；导航去重、延期来源、原行及防御反例一并修复，待第 2 轮核收。原文与运行边界见本文末尾 |
+| T01-代码-2 | Codex gpt-6-astra/high | Claude Opus 5.5/high，原 Standards / Spec 独立会话 | ce83cbeb99884787f94545716b5a752c497d5012 | Standards PASS；Spec PASS；Security PASS | 完整材料现可读；原阻断已修复，非阻断残余及独立验证边界见 T01 核收节 |
 
 ### 方案-1 原答复与核收边界
 
@@ -260,7 +261,72 @@ SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话�
         ".superpowers/aisoft/477/review-evidence/R1/manifest.json": {
           "sha256": "237969db1ccef1d9abe2f5ab958b16a6d6da699503e7c60881451b62c778bfbf",
           "disposition": "archived-in-verification"
+        },
+        ".superpowers/aisoft/477/review-evidence/R2/reports-manifest.json": {
+          "sha256": "c8dff29a85d8e7e8e3e9833ba37a62018a3d77438a01ebdb10c1126c8cb86232",
+          "disposition": "archived-in-verification"
         }
+      },
+      "base": "624fa99546ffc269f83428fe289011350f4b527d",
+      "head": "ce83cbeb99884787f94545716b5a752c497d5012",
+      "semantic_hash": "bd1cd1658f56e973b4cbde2d00251887d5017cb4c7193ab9060c753eb2a15d06",
+      "validation_sha256": "4a7a2a3cb840b62f89feb8040ec65c13d6b1ee38d0acd6ac62e4bd10c69b3019",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-2": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "/Users/benque/.codex/visualizations/2026/12/23/01a2a371-5620-7912-b0d3-6b2cff691245/477-T01/R2-final-required-1.log"
+        },
+        {
+          "command": "git diff --cached --check",
+          "result": "PASS",
+          "evidence": "/Users/benque/.codex/visualizations/2026/12/23/01a2a371-5620-7912-b0d3-6b2cff691245/477-T01/R2-final-required-2.log"
+        },
+        {
+          "command": "git diff --check \"${TICKET_BASE:?}\" \"${REVIEW_HEAD:?}\"",
+          "result": "PASS",
+          "evidence": "/Users/benque/.codex/visualizations/2026/12/23/01a2a371-5620-7912-b0d3-6b2cff691245/477-T01/R2-final-required-3.log"
+        },
+        {
+          "command": "bash codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "/Users/benque/.codex/visualizations/2026/12/23/01a2a371-5620-7912-b0d3-6b2cff691245/477-T01/R2-final-required-4.log"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_capability_sources tests.test_contract tests.test_change_audit",
+          "result": "PASS",
+          "evidence": "/Users/benque/.codex/visualizations/2026/12/23/01a2a371-5620-7912-b0d3-6b2cff691245/477-T01/R2-final-required-5.log"
+        },
+        {
+          "command": "python3 -B codex/tools/platform-capabilities.py list --at e8a31437641d8441037dcfafb14ea65bd709a2a4 --source git --format json",
+          "result": "PASS",
+          "evidence": "/Users/benque/.codex/visualizations/2026/12/23/01a2a371-5620-7912-b0d3-6b2cff691245/477-T01/R2-final-required-6.log"
+        }
+      ],
+      "reviews": {
+        "Standards": {
+          "result": "PASS",
+          "task": "e5d404eb-0d00-436a-aa09-c7ef940094c0",
+          "sha256": "7631493a48b2827ee66fdab893f2f905f7bf970389d290ffa201684a68c179f0"
+        },
+        "Spec": {
+          "result": "PASS",
+          "task": "e3648fe4-6d09-407e-97b3-303a1bb09943",
+          "sha256": "5d8a6e25a7f8b832201cd73a732422ea89b7c0624e7503b11951a51418e22b13"
+        },
+        "Security": {
+          "result": "PASS",
+          "same_report_as": "Standards"
+        },
+        "head": "ce83cbeb99884787f94545716b5a752c497d5012",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "boundary": "静态审核；测试为 Codex 作者实跑"
       }
     }
   }
@@ -321,3 +387,20 @@ SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话�
 指定套件修复后已一次实跑 93 项 PASS（R2-targeted.log）；其后仅补进程组超时回收与实现摘要范围，将在新固定候选完整复验。初始导入红灯、五个行为挑战失败和修复首轮四个失败分别保留 R2-new-tests-red、R2-challenges-red、R2-sources-first；其后 32 项、带路由反例与 93 项通过分开记录。当前仍无 T01 done，未放行 T02。
 
 R1 审核证据副本清单归档摘要：`237969db1ccef1d9abe2f5ab958b16a6d6da699503e7c60881451b62c778bfbf`，路径 `.superpowers/aisoft/477/review-evidence/R1/manifest.json`。本次候选守卫首次因缺少 ignored 处置拒绝（未送审）；现将 byte-identical 副本的清单及处置显式存入本票 execution，原 start 不变。R2 继续以完整新候选核六条必测。
+
+
+### T01 核收记录 · R2 PASS 后完成状态提交
+
+本节时间：2026-12-23T16:16:43.189967+00:00。仅 T01 的 AC-1/AC-2；主结果表由初始 NOT RUN 更新为 PASS，前述历史段与原审查报告不改。其余 12 项 AC、T02/T03、试读、CI、PR、合并和部署未执行，不作整票完成。
+
+- 实施者仍为 `01a2a371-5620-7912-b0d3-6b2cff691245`，`gpt-6-astra/high`，分支/工作树和原始 start 未变。
+- change_base `e8a31437641d8441037dcfafb14ea65bd709a2a4`；ticket_base `624fa99546ffc269f83428fe289011350f4b527d`；实施与六条必测完成锚点 `ce83cbeb99884787f94545716b5a752c497d5012`。该范围已由原两轴 R2 静态审查 PASS。
+- R2 原文均正式 collect --keep、完整读回，工具核实际 `claude-opus-5-5/high`、只读、无转派/压缩/型号偏差。报告自身未读回强度，high 是发起方共用工具的原生核实。Standards SHA `7631493a48b2827ee66fdab893f2f905f7bf970389d290ffa201684a68c179f0`；Spec SHA `5d8a6e25a7f8b832201cd73a732422ea89b7c0624e7503b11951a51418e22b13`。原件位于前述两个任务的 private/R2.md；阅览副本及摘要见 `.superpowers/aisoft/477/review-evidence/R2/reports-manifest.json`。
+- 六条必测在完整 ce83cbeb 候选均 PASS；指定套件 93 tests。全量 1023 tests / 434.585s / OK，启动代码版 b812e3ed，随后到 ce83cbeb 只有 ignored 证据归档记录（已核完整差异），无代码或测试变更。原守卫的缺 ignored 处置拒绝、一次误传短 SHA 的拒绝均未生成候选；改用归档记录及完整 SHA 后机械 PASS。
+- 工具外原件对照与当前输出九项一致：16 正式入口、217 目录、1866 可达提交含 252 合并、98 当前成员、3036 历史成员、62 导航对象/90 关系、13 延期行，以及 source 原行。实际读取 16,771,861 / 33,554,432 字节。作者做了完整集合对账；Spec 独立数过 16/62/90/13，其他数量没有声称由审核方独立复算。
+- A3 补充隔离合批（两票、发布与提交说明无票号、共享合并）PASS，摘要见 R2-A3-batch-challenge.json；原夹具为临时目录已回收，报告明确这不是审核方的独立实跑。A6 同票 #474 仅核固定文档诊断及隔离反例，不核任何 T02 原件。
+- 本次只将 Plan 的 T01 图状态同步为 done，并保存 completed 所需的 start/base/head/semantic/validation/AC/checks。由于包含 Plan 状态，按现行路由规则由原两轴核对新固定候选，计 T01-代码-3；不冒充“仅 Verification”的免计轮次核对。核对结束前本地交接状态保持待最终记录核验，不放行下一票。
+
+**R2 非阻断残余，保留原判断。** Standards 将旧 route 卡兼容门、非法发布清单整单拒绝列为 Low；Spec 将历史解析依赖不同时，未带 route_provider 的旧合同未充分显示版本受限列为 Medium，但明确不阻断本次 e8a3 的 AC-1/AC-2。其他 Low 包括：无片段且首行 front matter 的整文件链接只扫描首行；含敏感词锚点可能误判树外；worker 故障在目录级过度标成版本受限；某些文档 SourceGap 会使整组目录退到 not-read；非规范旧目录与模板的缺口口径；非法清单或非 UTF-8 保守退出 2。仅有逐子进程期限、无全局时间上限；个别被抑制的延期标题可回原行。以上不隐去、不扩成已修复；后续如获准使用历史版本，应先核适用影响，本会话不启动 T02 或额外实现。
+
+**审核与实测界限。** 两轴仅 Read/Grep/Glob，无 Git/测试执行。完整 patch、日志和当前源文件现已读到；HEAD/clean、patch 摘要绑定来自本会话机械核验包，审核方未独立算哈希或执行 Git。Standards 只独立抽核部分数字；Spec 的独立计数范围如上。安全专项 PASS 只覆盖本次 T01 只读查询，未外推站点授权或下游生效。
