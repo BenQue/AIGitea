@@ -166,3 +166,125 @@ Herdr 原任务已送达，原生记录显示 Claude Code 2.1.356、`claude-opus
 ## 后置核收
 
 确认点 2 的本人实读、提交授权、实际推送、PR 头、CI 和人工合并均未发生。后置记录按 [Plan 的分阶段规则](plan-platform-capability-evidence-261223.md#cost) 通过获准渠道关联，不追写既有候选或提前生成完成记录。
+
+## T01 接手与启动 · 2026-12-23
+
+SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话元数据读回。执行者 `01a2a371-5620-7912-b0d3-6b2cff691245`，按原交接授权接手同一工作树。claim 返回 taken-over，owner 读回一致。HEAD 为 `624fa99546ffc269f83428fe289011350f4b527d`，启动 staged/unstaged/untracked 均为空。主线 fresh fetch 后仍为整批基线，原票 open/approved，classify 文档预检 OK、applied=false，verify 为 projected。
+
+已读当前 README、AGENTS、03、06、08、路由及执行适配与本票合同。实际技能为安装的 Matt v1.3.1 implement，commit `24fe0ef7737efae15c87225755e9f6f5965e4888`，目录摘要与 manifest 一致。首轮误将目录摘要作单文件摘要比较，改用既有目录算法后核对通过，未修改安装。路由唯一差异为 Ben 明确批准的 effort=high。原 Spec、Plan 及语义摘要与批准一致。
+
+受限环境的 Broker 预检及首次 prepare-ticket 返回 TRANSPORT_ERROR；首次 claim 因 .git 只读未写入。逐项通过单次主机权限后成功，未扩大持久授权。失败的 prepare-ticket 未生成目录或回执；仅一次成功 prepared。工具回执 scope 是整票上限，本次实际写范围仅 Plan 的 T01 五个工程文件及必要共用记录。未运行验收、未审核，AC-1/AC-2 保留 NOT RUN，T02/T03 禁止启动。
+
+原始 start：`.superpowers/aisoft/477/T01.json`；保全副本：`/Users/benque/.codex/visualizations/2026/12/23/01a2a371-5620-7912-b0d3-6b2cff691245/477-T01/T01-start-original.json`；SHA-256 `733b0433dbb5379fc09c62a44144dae0c2a8dda955b8b834cff7fd6bd42ec7d1`。整批 change_base 与首票 ticket_base 分开记录。
+
+```aisoft-execution
+{
+  "change_base": "e8a31437641d8441037dcfafb14ea65bd709a2a4",
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 477,
+          "branch": "change/477-platform-capability-evidence",
+          "owner": "01a2a371-5620-7912-b0d3-6b2cff691245",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-477-platform-capability-evidence",
+          "provider": "codex",
+          "plan_path": "docs/changes/477-platform-capability-evidence/plan-platform-capability-evidence-261223.md",
+          "semantic_hash": "bd1cd1658f56e973b4cbde2d00251887d5017cb4c7193ab9060c753eb2a15d06"
+        },
+        "ticket": "T01",
+        "ticket_base": "624fa99546ffc269f83428fe289011350f4b527d",
+        "raw_plan_sha256": "a038e757806e3464ad83a15cbbb443850f0e67a8a4857bebc33645a93c5c010d",
+        "scope": [
+          "codex/tools/platform-capabilities.py",
+          "codex/runtime/aisoft_capabilities/__init__.py",
+          "codex/runtime/aisoft_capabilities/sources.py",
+          "codex/runtime/aisoft_capabilities/permissions.py",
+          "codex/runtime/aisoft_capabilities/evidence.py",
+          "codex/runtime/aisoft_capabilities/report.py",
+          "codex/runtime/tests/test_capability_sources.py",
+          "codex/runtime/tests/test_capability_evidence.py",
+          "codex/runtime/tests/test_capability_query.py",
+          "README.md",
+          "docs/platform-capabilities.md",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/477-platform-capability-evidence/summary-platform-capability-evidence-261223.md",
+          "docs/changes/477-platform-capability-evidence/spec-platform-capability-evidence-261223.md",
+          "docs/changes/477-platform-capability-evidence/plan-platform-capability-evidence-261223.md",
+          "docs/changes/477-platform-capability-evidence/verification-platform-capability-evidence-261223.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/477/issue-477-7277f7fb897c8693-bd1cd1658f56e973.md",
+        "scratch": ".superpowers/sdd/issue-477-7277f7fb897c8693-bd1cd1658f56e973",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "grill-me, to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider+security",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
+    }
+  }
+}
+```
+
+
+### T01 实施与独立来源对照（待代码审核）
+
+本节追加于原启动记录之后，不改变前述合同阶段、方案审核与未执行时点。执行方仍为当前真实 Codex 会话，实际 `gpt-6-astra / high`。本票仅 T01；T02/T03 未启动，未生成其回执，未做试读或真实站点集合扫描。
+
+**实现范围。** 五个工程文件：`codex/tools/platform-capabilities.py`、`codex/runtime/aisoft_capabilities/{__init__,sources,permissions}.py`、`codex/runtime/tests/test_capability_sources.py`。复用现有合同 resolver，通过固定 Git blob 的私有临时文档快照调用，不执行目标树代码，不切用户分支。`list --source git --format json` 是真实入口；无站点 CLI、后台服务、安装、缓存、模型调用或写请求。临时快照结束即删除。`--project/provider/environment` 只记请求场景；缺少采用证据时保持 unknown。
+
+**独立对照。** 证据根为本机 `/Users/benque/.codex/visualizations/2026/12/23/01a2a371-5620-7912-b0d3-6b2cff691245/477-T01/`。`independent-baseline-complete.json` 由工具之外的 Git 原生命令、README 原行及 bundle JSON 枚举，`independent-reconciliation-complete.json` 对照输出原生键，六组 exact 集合均相等。固定树始终为 `e8a31437641d8441037dcfafb14ea65bd709a2a4`，未硬编码分母。
+
+| 来源 | 独立分母与实得 | 去向与限制 |
+|---|---|---|
+| 正式功能入口 | 16 / 16 | 全部仅定位；深查 0，行为验证分母未知 |
+| README 本地导航 | 90 / 90 | 固定对象可定位，不访问外链 |
+| 变更目录 | 217 / 217 | 2 个有显式链接候选，215 个待归类；不按标题猜归属 |
+| 全部可达提交 | 1866 / 1866 | 含 252 个可达合并；逐提交对第一父提交取差异。464 有路径候选，1402 待归类；可达不等于受保护线上已核 |
+| 当前发布成员声明 | 98 / 98 | 98 个独立来源对象；未证明安装或使用 |
+| 历史发布成员声明 | 3036 / 3036 | 39 个版本的声明，按 version/source/target/mode 去重；不将声明摘要算成字节核验 |
+| 指定工程来源路径 | 181 / 181 | 根 Markdown、skills、codex/tools、codex/runtime、usage；19 有导航关系、162 待归类。完整历史差异另覆盖其余路径 |
+
+**修正记录。** 初版独立清单只含首父链 254 提交、220 合并，不能覆盖合同的全部可达合并历史。自检后增加嵌套合并反例（先失败，再通过），改为全部可达提交并重新独立枚举。旧 `independent-baseline.json`、`list-initial.json` 和对账保留为过程证据，不用作最终查全依据。另增加历史成员退役反例；补正必要映射或当前发布成员缺失时返回 1（安全部分结果），不是 0。所有这些均发生在首次代码送审之前。
+
+| A 组 | 预期、唯一变化及实得 | 证据 |
+|---|---|---|
+| A1 | 固定本仓树，工具外六组集合逐键相等；真实站点集合不在本次授权，未枚举 | independent-baseline-complete / independent-reconciliation-complete；真实 list 输出 |
+| A2 | 旧目录与合法未声明 Verification 可定位；删除已声明文件、重复目录、同号异仓均保留缺口且不强归类 | test_legacy_directory_uses_pinned_history、test_existing_resolver_reports_declared_and_optional_documents、test_missing_required_file_is_one_gap_and_not_a_pass、test_declared_mapping_collision_cannot_hide_a_second_directory、test_conflicting_mapping_and_other_repository_number_do_not_join |
+| A3 | 去导航仍保留实现差异；无票号提交、改名、删除、仅文档、嵌套合并、历史退役成员、一来源多入口均保留原生对象并去重 | test_missing_navigation_preserves_independent_implementation_history、test_rename_retirement_document_only_and_orphan_changes_are_not_lost、test_nested_merge_history_is_not_limited_to_first_parent、test_historical_release_members_survive_removed_current_declaration、test_one_source_can_link_two_features_without_duplicate_source_count |
+| A4 | 仅隔离集合回执。Issue/PR 分型；已核空集合 0/0 与无总数 0/null 区分；漏页、上限、权限不足、集合变化均不能查全 | collection_*、test_empty_collection_is_known_empty_only_with_stable_total；无真实站点集合或业务项目访问 |
+| A5 | 相同 Git 对象反复生成除观察时间外一致；隔离仓 status/HEAD 不变，无 Git 网络或写命令，异常标准输出为空。没有真实远端写入，故不虚构远端审计 | test_rebuild_is_identical_and_never_changes_repository、真实 CLI 错误路径测试；临时文件由上下文回收 |
+| A6 | 同一 #474 固定对象经可信诊断对应原映射；只改隔离 spec 即显示工作区异版；换成 symlink 即拒绝；前版 parser 无 evidence 选项，明确静态“不支持”，不运行历史代码 | A6-fixed-diagnostic.txt、A6-dirty-diagnostic.txt、A6-reconciliation.json；旧工具树 d85f350c56cb95269dc8b271d91aa8f1e9f80e46；诊断不证明后置核收 |
+| A7 | 拒绝权限先于取数；外部 URL/逃逸链接不跟随；跨仓声明不合并；GIT_DIR、伪造授权参数、未知提交同一安全错误，stdout 为空 | permission_denied、unapproved_full_response、symlink_and_external_links、CLI unsafe/forged 测试；无 T02 撤权重判 |
+| A8 | 同样固定事实加项目条件仍 unknown；移除可靠总数，denominator=null 且 complete=false；不根据隐藏对象构造降级信息 | test_cli_project_filter_cannot_claim_current_effectiveness、test_collection_counts_are_typed_deduplicated_and_require_independent_total |
+
+**验证状态。** 指定 Python 套件当前 84 项 PASS，原始输出 `targeted-tests.log`；文档预检 PASS（changes=218，pass=2，gap=0）。全量 runtime、固定提交 diff、review-candidate 与独立代码审核另在后续追加确切版本和结果。此前 79、81 项通过是中间版本；新增反例 red/green 原始输出保留在本会话，不覆盖成初次通过。当前 AC-1/AC-2 的核收仍待同版独立审核，T02/T03 各 AC 保留 NOT RUN。
