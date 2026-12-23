@@ -149,7 +149,19 @@ Herdr 原任务已送达，原生记录显示 Claude Code 2.1.356、`claude-opus
 
 **执行条件回读**　已安装 Broker 的 `git.fetch.main` 返回 PASS，主线跟踪引用、本地 main 和变更分支批准前 HEAD 一致，整批起点 `e8a31437641d8441037dcfafb14ea65bd709a2a4`。本票四个候选文件均逐字节匹配，正文未变，D4、四角色与路由一致。映射 Summary 生命周期改为 approved。独立调用 `gitea.issue.labels.set` 仅更换本票生命周期，返回 updated / PASS。再读原票为 open、approved、type/platform、complexity/complex，`codex/tools/aisoft classify --verify 477` 返回 projected、applied=false。按 approved 与 production 解析合同、核对身份、16 路径及全部 14 项验收映射通过。以上均不算 T01 实施或行为验证。
 
-**写者边界**　批准及交接由 P1 登记。T01 实施须使用 Codex frontier/max，由合法接手的唯一写者在干净的合同提交上核实分支、归属和批准，取得并持久化真实开始回执。仅批准合同不产生 T01 完成证据。
+**写者边界**　批准及交接由 P1 登记。T01 实施按下方补充决定，由合法接手的唯一写者在干净的合同提交上核实分支、归属和批准，取得并持久化真实开始回执。仅批准合同不产生 T01 完成证据。
+
+### 确认点 1 补充决定 · T01 的实施强度
+
+2026-12-23，Ben 明确要求新建可见的 Codex 实施会话接手原工作树，指定 Astra 6 high。按 [路由覆盖规则](../../../skills/aisoft-platform/references/route-policy.md#L168) 在 [Summary](summary-platform-capability-evidence-261223.md#L30) 登记。仅本次 T01 的 Codex 实施 effort 由 max 改为 high。上方预检为批准时的原始回执，Plan 第 33 行是默认路由，本次以补充决定为准。原批准提交 `02cc5c8f385918385e92e5041e7ac7639468f729` 的 Spec 和 Plan 字节、任务语义、整批起点、四角色及独立审核范围保持不变。T02 与 T03 仍待命。接手者核准实际配置、归属和同一提交后，才可登记真实 start。
+
+**覆盖后预检**　`codex/tools/aisoft resolve-route 477 --provider codex` 的唯一差异为 effort（默认 max，本票 high）。重新执行 `codex/tools/aisoft classify 477`，退出 0，原始回执如下。
+
+```text
+路由 #477: complex-production · frontier/high · spec-plan · verify full+reverse-proof · review cross-provider+security · skills grill-me, to-spec, to-tickets, implement, issue-session-flow · confirm 2
+文档预检 #477: OK
+{"issue":477,"project":"aisoft-platform","repository":"aisoft-platform","action":"set-classification","applied":false,"change_type":"platform","complexity":"complex"}
+```
 
 ## 后置核收
 

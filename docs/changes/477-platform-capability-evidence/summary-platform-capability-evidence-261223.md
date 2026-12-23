@@ -30,14 +30,14 @@ roles:
 route:
   process: complex-production
   tier: frontier
-  effort: max
+  effort: high
   skills: grill-me, to-spec, to-tickets, implement, issue-session-flow
   method: spec-plan
   verify: full+reverse-proof
   review: cross-provider+security
   confirm: 2
 confidence: high
-override_reason: ''
+override_reason: effort 由 max 改为 high。Ben 在首票启动前指定 T01 采用 Codex Astra 6 high，保留其他路由和审核要求
 status: approved
 pr_url: ''
 depends_on: []
@@ -71,7 +71,7 @@ required_docs:
   - plan
   - verification
 confidence: high
-override_reason: ''
+override_reason: effort 由 max 改为 high。Ben 在首票启动前指定 T01 采用 Codex Astra 6 high，保留其他路由和审核要求
 ```
 
 ### 判级证据
@@ -83,6 +83,8 @@ override_reason: ''
 Matt 分诊结论为 `enhancement` 和 `ready-for-agent`，仅说明需求可移交下一步。[判级评论 25873](http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/477#issuecomment-25873)已核收。类型、复杂度和 `spec-drafting` 已回读。现行站点 Broker 没有写入上述两个 Matt 标签的独立操作，分诊结论仅登记于此与判级评论，未越过 Broker 补标。
 
 2026-12-23，Ben 在本票 P1 调度会话指派「#477 采用四角色分工，Codex 负责方案和实施，Claude 负责方案和代码审核。」依[路由表](../../../skills/aisoft-platform/references/route-policy.md#角色可选)，Claude 在确认点 1 前只读审查正式 Spec 和 Plan，最多两轮。未解决项原样列入同一确认候选，由 Ben 裁决。两侧 R2 设计复核仅作输入。获批实施后另行按候选版本办理独立代码审查。各轮结果见 [Verification](verification-platform-capability-evidence-261223.md#交叉审查)。
+
+**2026-12-23 首票启动补充决定**　Ben 指定本次 Codex 实施使用 high。仅覆盖 [Plan 第 33 行](plan-platform-capability-evidence-261223.md#L33) 所列 R3 默认 effort，T01 实际路由为 frontier/high。原方案、判级、两次确认、必测和独立安全审核要求保留。后续 Ticket 暂不启动，启动前按当时授权重新核路由。
 
 ### 缺失的验收条件或决策
 
