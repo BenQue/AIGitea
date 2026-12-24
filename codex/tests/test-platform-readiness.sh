@@ -146,7 +146,8 @@ review_case() {
 # Dates and revision are fixed here so that the cases below can name them.
 jq '.revision = "2026.12.0" | .published_at = "2026-12-24" | .review_by = "2027-03-24"
   | .components[].provenance |= (.retrieved_at = "2026-12-24" | .review_by = "2027-03-24")
-  | (.components[] | select(has("package_release")).package_release.retrieved_at) = "2026-12-24"' \
+  | (.components[] | select(has("package_release")).package_release)
+    |= (.retrieved_at = "2026-12-24" | .packages[].released_at = "2026-12-01")' \
   "$root/architecture/catalog.json" >"$review_repo/architecture/catalog.json"
 review_case 0 2027-02-21 'CATALOG_REVIEW PASS revision=2026.12.0 review_by=2027-03-24 days_left=31'
 review_case 0 2027-02-22 'CATALOG_REVIEW NOTE due-soon revision=2026.12.0 review_by=2027-03-24 days_left=30'

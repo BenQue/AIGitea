@@ -568,7 +568,7 @@ readiness 与 `project-check` 测试的固定日期改为取目录的 `published
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
 | 代码-1 | Claude | Codex（gpt-6.3-astra / high，Herdr `t1np`，只读） | `0a2937b4e94b07e0d59e8f8e2c47ea70d0699452` | FAIL | 阻断 F01、F02、F03，非阻断 N01 到 N05。F01、F02、N02、N03、N05 已修，F03、N01 由负责人裁决，N04 记为残留，见「代码-1 处置」 |
-| 代码-2 | Claude | Codex | 待填写 | NOT RUN | 待复审 |
+| 代码-2 | Claude | Codex（gpt-6.3-astra / high，Herdr `t1np`，只读） | `3e854e996342d3687f2611b45682a476b98de2e0` | PASS | 新增阻断 0 项。F01、F02、N02、N03、N05 确认已解决，F03、N01 按负责人裁决关闭，N04 接受为残留。新增非阻断 N06，已修，见「最终集成」 |
 
 ## 遗留风险与未完成项
 
