@@ -84,28 +84,28 @@ LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，
 
 ```aisoft-execution
 {
-  "change_base": "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9",
+  "change_base": "bea0489f76acbaf5eff1d4a8db1edc21f909dc2f",
   "tickets": {}
 }
 ```
 
-`change_base` 取批准时的 `origin/main`。批准时主干没有前进，不需要集成。
+批准后 #469 合并，`origin/main` 从 `2bd448c7` 前进到 `bea0489f`，使用包到 1.31.0。本分支从未推送，也没有开始回执，于是在 G0 之后变基到新主干，`change_base` 随之取 `bea0489f`。两个主干之间 `architecture/` 零 diff，存档字节不受影响。合同四份文档在变基前后内容相同，批准时的合同提交 `284403aa` 对应变基后的 `dfab81c2`。
 
 ## 治理步骤 G0
 
-提交 `8e8d9e23dd2001149f4aa79913a2e5a41b09918a`，11 个文件，都在 spec D7 之内。提交后写者停止，由新会话接手。
+提交 `1189551b1c0a4c6b72b8c3bea845f0d698a540e6`（变基前为 `8e8d9e23`，以下结果都在变基后重跑），11 个文件，都在 spec D7 之内。提交后写者停止，由新会话接手。
 
 | 检查（2026-12-24） | Result | Evidence |
 |---|---|---|
 | 存档六个文件与 change_base 的 Git blob | PASS | 六个 blob id 逐个相等，目录规范化哈希为 `1a2b8cfdf0bd315e5fb1b7c0ff7856861e40ce35e905d3bdbe17902eb537f334` |
 | `python3 -B codex/tests/check-project-leak.py` | PASS | `5 baseline files, 15 hits; site 7 files, 29 hits`，原为 4 个文件、12 处 |
-| 架构单元测试（含存档哈希） | PASS | `Ran 101 tests in 14.400s`，`OK` |
+| 架构单元测试（含存档哈希） | PASS | `Ran 101 tests in 16.232s`，`OK` |
 | `test_project_leak.py` | PASS | `OK` |
 | smoke 里的两条参考校验，单独运行 | PASS | windows、sqlite 均 rc=0，日期 2026-09-05 |
 | `bash codex/tests/test-architecture-install.sh` | PASS | `architecture installer idempotence: PASS` |
 | `bash -n` 与 ShellCheck（`smoke.sh`） | PASS | 退出 0 |
-| `usage-bundle.sh --verify --baseline-ref origin/main` | FAIL（预期） | 只报 `usage/CONTRACT.md` 与 1.30.0 不一致，T02 发布后消除 |
-| 基线全量 smoke（scratch 克隆，`2bd448c7`） | BASELINE_SMOKE |
+| `usage-bundle.sh --verify --baseline-ref origin/main` | FAIL（预期） | 只报 `usage/CONTRACT.md` 与 1.31.0 不一致，T02 发布后消除 |
+| 基线：`bea0489f` 的 `CI / verify (push)`，含全量 smoke | PASS | broker 读回 `success`。本机全量 smoke 在 scratch 克隆里另跑，结果由 T02 补记 |
 
 ## 执行结果
 
