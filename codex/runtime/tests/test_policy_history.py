@@ -31,16 +31,34 @@ INTERPRETERS = {
 }
 POLICY_KEYS = {"format", "path", "source_path", "source_commit", "tier_mapping", "interpreters"}
 MAPPING_KEYS = {"version", "path", "source_path", "source_commit"}
+# Registered entries are permanent: approved contracts are read by them, and the
+# manifest cannot vouch for itself. Canonical digest of each entry, keyed like
+# the manifest; archiving adds one line here in the same change.
+PUBLISHED_POLICIES = {
+    "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae": "9135c2ccb6cb0e12550f98a560b7c430d5bf8b17b50c1bb0aa0676d27c9b9bfe",
+}
+PUBLISHED_MAPPINGS = {
+    "a80b8ac172ddd933e7dc07a322bb8cc300801578027ebadefe6e2d6cf7a964e1": "dd885aa3ad94edaa15dae826227896f7ba77ece79b484a9b6912141ee2037fdd",
+}
 # The merged cards registered at the baseline commit. Dropping an entry from
-# the fixture would silently stop checking that card.
+# the fixture would silently stop checking that card, and so would replacing
+# one, so the whole list is pinned.
 BASELINE_COMMIT = "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9"
 BASELINE_CARDS, BASELINE_WITH_PROVIDER = 35, 22
+BASELINE_CARDS_SHA256 = "ab1be7d2134e26b3c1f21e29d8e322702530e2addcfe6d3e3019ed4fb6e815dd"
 ARCHIVE_HINT = ("；先归档再修改：把新内容的原文存进 codex/policy-history/，"
-                "并在 manifest.json 按摘要新增一条，source_commit 写改动所在提交，已有条目不改（#482）")
+                "并在 manifest.json 按摘要新增一条，source_commit 写改动所在提交，已有条目不改；"
+                "同一变更在 codex/runtime/tests/test_policy_history.py 的 "
+                "PUBLISHED_POLICIES 或 PUBLISHED_MAPPINGS 补一行条目摘要（#482）")
 
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def canonical_sha256(value: object) -> str:
+    """Digest of the JSON value itself, so layout and key order do not matter."""
+    return sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
 
 def mapping_section(document: bytes) -> bytes:
@@ -54,10 +72,18 @@ def mapping_section(document: bytes) -> bytes:
     return ("".join(lines[starts[0]:end]).rstrip("\n") + "\n").encode("utf-8")
 
 
+def git_output(*args: str) -> bytes | None:
+    """What Git prints; None without a Git executable, history or the object."""
+    try:
+        result = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True)
+    except FileNotFoundError:
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
 def source_bytes(commit: str, path: str) -> bytes | None:
     """The file at its source commit; None where history is not available."""
-    result = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{path}"], capture_output=True)
-    return result.stdout if result.returncode == 0 else None
+    return git_output("show", f"{commit}:{path}")
 
 
 class PolicyHistoryTests(unittest.TestCase):
@@ -84,12 +110,26 @@ class PolicyHistoryTests(unittest.TestCase):
                 self.assertEqual(entry["source_path"], POLICY)
                 self.assertIn(entry["tier_mapping"], self.mappings)
                 self.assertEqual(set(entry["interpreters"]), INTERPRETERS)
+                for interpreter, expected in entry["interpreters"].items():
+                    self.assertRegex(str(expected), r"\A[0-9a-f]{64}\Z", interpreter)
         for digest, entry in self.mappings.items():
             with self.subTest(mapping=digest):
                 self.assertEqual(set(entry), MAPPING_KEYS)
                 self.assertEqual(entry["source_path"], MAPPING)
+                self.assertIsInstance(entry["version"], str)
+                self.assertRegex(entry["version"], r"\A[1-9][0-9]*\Z")
         versions = [entry["version"] for entry in self.mappings.values()]
         self.assertEqual(len(versions), len(set(versions)), "档位映射版本号重复")
+
+    def test_registered_entries_are_permanent(self):
+        for constant, entries, published in (
+            ("PUBLISHED_POLICIES", self.policies, PUBLISHED_POLICIES),
+            ("PUBLISHED_MAPPINGS", self.mappings, PUBLISHED_MAPPINGS),
+        ):
+            with self.subTest(constant=constant):
+                self.assertEqual({digest: canonical_sha256(entry) for digest, entry in entries.items()}, published,
+                                 f"manifest.json 的登记与本测试的 {constant} 不一致：已登记条目不可删改；"
+                                 "新增归档须在同一变更补一行常量（#482）")
 
     def test_archived_files_keep_their_bytes(self):
         registered = {"manifest.json"}
@@ -102,10 +142,16 @@ class PolicyHistoryTests(unittest.TestCase):
         self.assertEqual(present, registered, "codex/policy-history/ 的文件与 manifest.json 登记不一致")
 
     def test_archived_files_match_their_source_commit(self):
-        # A shallow or exported tree has no history; the digests above still hold there.
+        # A shallow or exported tree has no history, and some have no Git at all;
+        # the digests above still hold there.
         # With history present, an unreadable source commit is a wrong registration.
         if source_bytes(BASELINE_COMMIT, POLICY) is None:
-            self.skipTest("no Git history in this tree")
+            self.skipTest("no Git or no history in this tree")
+        # `git show <tree>:<path>` reads fine too, so the object type is its own check.
+        for digest, entry in {**self.policies, **self.mappings}.items():
+            with self.subTest(source=digest):
+                self.assertEqual(git_output("cat-file", "-t", entry["source_commit"]), b"commit\n",
+                                 f"来源 {entry['source_commit']} 不是提交对象")
         for digest, entry in self.policies.items():
             policy = source_bytes(entry["source_commit"], POLICY)
             with self.subTest(policy=digest):
@@ -138,6 +184,9 @@ class RouteCardBaselineTests(unittest.TestCase):
         self.assertEqual(sum(card["route_provider"] is not None for card in self.cards), BASELINE_WITH_PROVIDER)
         for card in self.cards:
             self.assertEqual(set(card["route"]), set(ROUTE_KEYS), card["issue"])
+        self.assertEqual(canonical_sha256(self.cards), BASELINE_CARDS_SHA256,
+                         "历史卡基线的成员或内容被改动；确需更正时，在同一变更更新本测试的 "
+                         "BASELINE_CARDS_SHA256 并说明原因（#482）")
 
     def test_registered_cards_keep_their_values(self):
         for card in self.cards:
@@ -149,7 +198,10 @@ class RouteCardBaselineTests(unittest.TestCase):
                 self.assertEqual(str(front.get("issue")), card["issue"], label + "的 Issue 编号被改动")
                 self.assertEqual(front.get("route"), card["route"], label + "的路由值被改动")
                 self.assertEqual(front.get("route_provider"), card["route_provider"], label + "的 provider 被改动")
-                self.assertEqual(sha256(str(front.get("override_reason") or "").encode("utf-8")),
+                # An absent field or an empty list must not pass as the empty string.
+                self.assertIn("override_reason", front, label + "的 override_reason 字段被删除")
+                self.assertIsInstance(front["override_reason"], str, label + "的 override_reason 类型被改动")
+                self.assertEqual(sha256(front["override_reason"].encode("utf-8")),
                                  card["override_reason_sha256"], label + "的 override_reason 被改动")
 
 
