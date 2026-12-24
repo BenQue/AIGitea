@@ -21,6 +21,7 @@ import tempfile
 import threading
 import unittest
 
+from aisoft_main_integration import GitError
 from aisoft_loop import acceptance_records as records
 from aisoft_loop import cli
 from aisoft_loop.contract import ContractError, resolve_required_documents
@@ -906,6 +907,25 @@ class S10Refusals(World):
         with self.refused("PATH_OUTSIDE_GRANT") as refusal:
             self.add("candidate", candidate_body(final))
         self.assertIn("deploy/run.sh", refusal.findings[0].detail)
+
+    def test_repository_settings_cannot_hide_a_path(self):
+        self.approve()
+        with tempfile.TemporaryDirectory() as directory:
+            index = {"GIT_INDEX_FILE": directory + "/index"}
+            project.git("read-tree", project.first, env=index)
+            project.git("update-index", "--add", "--cacheinfo", f"160000,{project.main},vendor", env=index)
+            tree = project.git("write-tree", env=index)
+        final = project.commit({}, [project.first], tree=tree)
+        project.git("config", "diff.ignoreSubmodules", "all")
+        self.addCleanup(project.git, "config", "--unset", "diff.ignoreSubmodules")
+        with self.refused("PATH_OUTSIDE_GRANT"):
+            self.add("candidate", candidate_body(final))
+
+    def test_a_repository_that_replaces_objects_is_not_read(self):
+        project.git("replace", project.first, project.main)
+        self.addCleanup(project.git, "replace", "-d", project.first)
+        with self.assertRaisesRegex(GitError, "replace"):
+            self.checkout_for()
 
     def test_a_claimed_base_cannot_hide_a_file(self):
         self.approve()

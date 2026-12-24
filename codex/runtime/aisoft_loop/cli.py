@@ -270,6 +270,8 @@ class AcceptanceCheckout:
             raise ContractError("--target-ref must be refs/remotes/<remote>/<branch>")
         from aisoft_main_integration import GitRepository
         self.repository = GitRepository(repo)
+        # Refuses replaced or grafted objects and configuration that runs commands.
+        self.repository.assert_supported()
         self.project, self.issue = project, issue
         self.target_ref, self.target_branch = target_ref, parts[3]
 
@@ -282,7 +284,7 @@ class AcceptanceCheckout:
 
     def changed_paths(self, final: str) -> tuple[str, ...]:
         base = self.repository.text("merge-base", self._commit(self.target_ref), final)
-        changed = self.repository.run("diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+        changed = self.repository.run("diff-tree", "-r", "--no-renames", "--ignore-submodules=none",
                                       "--name-only", "-z", base, final, "--").stdout
         return tuple(path for path in changed.split("\0") if path)
 
@@ -296,7 +298,6 @@ class AcceptanceCheckout:
         if not self.repository.ancestor(main, self._commit(self.target_ref)):
             return "altered"
         from aisoft_main_integration import GitError
-        self.repository.assert_supported()
         try:
             return "clean" if self.repository.merge_tree(previous, main) == commit.tree else "altered"
         except GitError as exc:

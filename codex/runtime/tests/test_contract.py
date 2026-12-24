@@ -1,8 +1,10 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from aisoft_loop.contract import (
     COMPLEXITY_LABELS,
@@ -499,6 +501,11 @@ class ContractTests(unittest.TestCase):
         self.assertRegex(facts["route_policy_sha256"], r"^[0-9a-f]{64}$")
         with self.assertRaisesRegex(ContractError, "58"):
             committed_contract(self.repo, 58, head)
+        # Neither a replace reference nor the caller's Git settings change what is read.
+        subprocess.run(("git", "commit", "-qam", "changed"), cwd=self.repo, check=True)
+        subprocess.run(("git", "replace", head, "HEAD"), cwd=self.repo, check=True)
+        with patch.dict(os.environ, {"GIT_DIR": str(self.repo / "nowhere")}):
+            self.assertEqual(committed_contract(self.repo, 57, head), facts)
 
     def test_new_named_contract_rejects_slug_and_created_date_drift(self) -> None:
         directory = self.write_new_contract()

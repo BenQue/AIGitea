@@ -426,7 +426,14 @@ def committed_contract(repo: Path | str, issue_number: int, commit: str) -> dict
 
 
 def _git_output(repo: Path | str, *arguments: str) -> bytes:
-    result = subprocess.run(("git", "-C", str(repo), *arguments), check=False, capture_output=True)
+    # The repository under review and the caller's environment decide nothing here:
+    # no replace references, no inherited GIT_* variables, no user configuration.
+    from aisoft_main_integration import git_environment
+    try:
+        result = subprocess.run(("git", "-C", str(repo), *arguments), check=False, capture_output=True,
+                                env=git_environment(), timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ContractError("Git read failed: git is unavailable") from exc
     if result.returncode != 0:
         raise ContractError("Git read failed: " + result.stderr.decode(errors="replace").strip())
     return result.stdout
