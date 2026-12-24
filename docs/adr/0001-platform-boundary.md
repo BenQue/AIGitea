@@ -67,6 +67,7 @@
 | 文件 | 理由 |
 |---|---|
 | `architecture/catalog-releases/2026.08.3/catalog.json` | 已发布 catalog 快照不可变 |
+| `architecture/catalog-releases/2026.09.0/catalog.json` | 同上（#480） |
 | `architecture/catalog.json` | 兼容性说明记录观测证据；改字节须升 catalog revision，牵动各项目 lock（路线图总规则 2） |
 | `architecture/evidence/inventory.json` | 主机清点的观测证据，性质同 `docs/changes/` |
 | `architecture/evidence/official-sources.md` | 版本来源核对的观测证据，性质同 `docs/changes/` |

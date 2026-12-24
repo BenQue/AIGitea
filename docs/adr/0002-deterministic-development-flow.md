@@ -4,6 +4,7 @@
 
 已采纳（Issue #389，负责人 2026-10-20 裁决）。补充 [ADR 0001](0001-platform-boundary.md)，不撤销它的任何决定；
 只把 ADR 0001 D1 表中 K2 的 routine merger 与 K3 的 Controller 标为「按本 ADR 退出」，由 R10a 执行。
+D1 中模型档位与推理强度的部分将由 [ADR 0004](0004-model-selection-separation.md) 修订，切换活动路由表之前本 ADR 全文照旧有效。
 
 ## 日期
 

@@ -458,6 +458,7 @@ fi
 for reference in windows sqlite; do
   "$ROOT/architecture/bin/aisoft-architecture" validate \
     --catalog "$ROOT/architecture/catalog.json" \
+    --catalog-releases "$ROOT/architecture/catalog-releases" \
     --profiles-dir "$ROOT/architecture/profiles" \
     --schema-dir "$ROOT/architecture/schemas" \
     --project "$ROOT/architecture/reference/$reference/architecture.json" \

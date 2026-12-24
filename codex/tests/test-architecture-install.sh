@@ -21,19 +21,29 @@ cmp "$FIRST_MANIFEST" "$SECOND_MANIFEST"
   --schema-dir "$PREFIX/share/aisoft-architecture/schemas" \
   --project "$PREFIX/share/aisoft-architecture/templates/project-architecture.example.json" \
   --repo-root "$PREFIX/share/aisoft-architecture" \
-  --today 2026-09-05 >/dev/null
+  --today 2026-12-24 >/dev/null
 
 # A pinned older revision resolves from the installed release snapshots (#409).
 pinned="$TEST_ROOT/pinned.json"
-sed 's/"catalog_revision": "2026.09.0"/"catalog_revision": "2026.08.3"/' \
-  "$ROOT/architecture/fixtures/valid/windows-project.json" >"$pinned"
+# Component versions come from that snapshot, as the project would have written.
+python3 -I - "$ROOT/architecture" "$pinned" <<'PY'
+import json, pathlib, sys
+root, output = map(pathlib.Path, sys.argv[1:])
+project = json.loads((root / "fixtures/valid/windows-project.json").read_text())
+catalog = json.loads((root / "catalog-releases/2026.09.0/catalog.json").read_text())
+versions = {item["id"]: item["version"] for item in catalog["components"]}
+project["catalog_revision"] = catalog["revision"]
+for declared in project["components"]:
+    declared["version"] = versions[declared["component_id"]]
+output.write_text(json.dumps(project))
+PY
 "$PREFIX/bin/aisoft-architecture" validate \
   --catalog "$PREFIX/share/aisoft-architecture/catalog.json" \
   --catalog-releases "$PREFIX/share/aisoft-architecture/catalog-releases" \
   --profiles-dir "$PREFIX/share/aisoft-architecture/profiles" \
   --schema-dir "$PREFIX/share/aisoft-architecture/schemas" \
   --project "$pinned" \
-  --today 2026-10-21 | grep -Fq '"catalog_behind":{"current":"2026.09.0","pinned":"2026.08.3"}'
+  --today 2026-12-24 | grep -Fq '"catalog_behind":{"current":"2026.12.0","pinned":"2026.09.0"}'
 
 [[ ! -e "$PREFIX/.aisoft" ]]
 [[ ! -e "$PREFIX/architecture.lock.json" ]]

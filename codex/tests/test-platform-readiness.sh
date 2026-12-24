@@ -7,6 +7,15 @@ trap 'rm -rf "$test_root"' EXIT
 
 bash "$root/codex/install-skills.sh" "$test_root/home" >/dev/null
 
+# #480: the report includes the catalog review deadline, so every call names a
+# date. Without it this suite would start failing by itself when the catalog
+# becomes overdue and would block unrelated changes.
+# The date is the catalog's own publication day, so a later revision needs no edit here.
+today="$(jq -er .published_at "$root/architecture/catalog.json")"
+readiness() {
+  bash "$root/codex/tools/aisoft-platform-readiness.sh" --today "$today" "$@"
+}
+
 # #416: the live report runs on the Mac only. CI runs on Linux, so every live
 # case below sees a uname that answers Darwin; FAKE_UNAME picks another host.
 mkdir -p "$test_root/bin"
@@ -89,7 +98,7 @@ mkdir -p "$creds/projects/aisoft-platform/.rotation-project-agent"
 printf '{"observed_at":%s}\n' "$(date +%s)" >"$creds/projects/aisoft-platform/.rotation-project-agent/provenance.json"
 printf '{"phase":"revoked"}\n' >"$creds/projects/aisoft-platform/.rotation-project-agent/journal.json"
 
-output="$(bash "$root/codex/tools/aisoft-platform-readiness.sh" \
+output="$(readiness \
   --repo "$root" --home "$test_root/home" --broker "$fake_broker" --credential-root "$creds")"
 # Two manager credentials plus one agent per project, none of which has metadata.
 note="$(grep -E '^PAT_AGE NOTE checked=[0-9]+ over_180d=1 unknown=[0-9]+$' <<<"$output")"
@@ -100,6 +109,7 @@ grep -Eq '^  PAT_AGE manager/audit.token 1[01]d source=marker$' <<<"$output"
 grep -Eq '^  PAT_AGE manager/mutation.token 200d source=receipt OVER$' <<<"$output"
 grep -Fq '  PAT_AGE projects/aisoft-platform/project-agent.token unknown' <<<"$output"
 grep -Fq 'SOURCE PASS' <<<"$output"
+grep -Eq '^CATALOG_REVIEW (PASS|NOTE due-soon) revision=' <<<"$output"
 grep -Fq 'INSTALLED_CODEX PASS' <<<"$output"
 grep -Fq 'INSTALLED_CLAUDE NOT_INSTALLED' <<<"$output"
 grep -Fq 'LIVE_REPO PASS' <<<"$output"
@@ -107,13 +117,85 @@ grep -Fq 'LIVE_PROTECTION PASS status_check=true contexts=1' <<<"$output"
 # A disabled timer's past failures do not count against readiness.
 grep -Fq 'LIVE_VM_TIMERS PASS enabled=1 failing=0' <<<"$output"
 
+# #480: the catalog review deadline. It is a NOTE from 30 days before the day
+# the catalog stops validating, and a GAP after it. An isolated checkout whose
+# other layers all pass proves which line moved the exit code.
+review_repo="$test_root/review-repo"
+mkdir -p "$review_repo/codex/runtime" "$review_repo/codex/config" "$review_repo/skill-for-claude" \
+  "$review_repo/architecture/bin"
+cp -R "$root/codex/runtime/aisoft_architecture" "$review_repo/codex/runtime/"
+cp "$root/architecture/bin/aisoft-architecture" "$review_repo/architecture/bin/"
+cp -R "$root/architecture/schemas" "$review_repo/architecture/"
+cp "$root/codex/config/gitea-labels.json" "$root"/codex/tests/fixtures/manifests/*.json "$review_repo/codex/config/"
+printf '#!/usr/bin/env bash\necho CLEAN\n' >"$review_repo/codex/check-drift.sh"
+cp "$review_repo/codex/check-drift.sh" "$review_repo/skill-for-claude/check-drift.sh"
+git -C "$review_repo" init -q
+git -C "$review_repo" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m fixture
+review_case() {
+  local expected_status="$1" date="$2" expected_line="$3" output status
+  set +e
+  output="$(today="$date" readiness --repo "$review_repo" --home "$test_root/home" --broker "$fake_broker" \
+    --credential-root "$creds")"
+  status=$?
+  set -e
+  if [[ "$status" != "$expected_status" ]] || ! grep -Fxq "$expected_line" <<<"$output"; then
+    printf 'review case %s: status %s\n%s\n' "$date" "$status" "$output" >&2
+    exit 1
+  fi
+}
+# Dates and revision are fixed here so that the cases below can name them.
+jq '.revision = "2026.12.0" | .published_at = "2026-12-24" | .review_by = "2027-03-24"
+  | .components[].provenance |= (.retrieved_at = "2026-12-24" | .review_by = "2027-03-24")
+  | (.components[] | select(has("package_release")).package_release)
+    |= (.retrieved_at = "2026-12-24" | .packages[].released_at = "2026-12-01")' \
+  "$root/architecture/catalog.json" >"$review_repo/architecture/catalog.json"
+review_case 0 2027-02-21 'CATALOG_REVIEW PASS revision=2026.12.0 review_by=2027-03-24 days_left=31'
+review_case 0 2027-02-22 'CATALOG_REVIEW NOTE due-soon revision=2026.12.0 review_by=2027-03-24 days_left=30'
+review_case 0 2027-03-24 'CATALOG_REVIEW NOTE due-soon revision=2026.12.0 review_by=2027-03-24 days_left=0'
+review_case 1 2027-03-25 'CATALOG_REVIEW GAP overdue revision=2026.12.0 review_by=2027-03-24 days_left=-1'
+# A source due before the catalog decides the date.
+jq '.components[5].provenance.review_by = "2027-02-01"' "$review_repo/architecture/catalog.json" >"$test_root/early.json"
+cp "$review_repo/architecture/catalog.json" "$test_root/good-catalog.json"
+cp "$test_root/early.json" "$review_repo/architecture/catalog.json"
+review_case 0 2027-02-01 'CATALOG_REVIEW NOTE due-soon revision=2026.12.0 review_by=2027-02-01 days_left=0'
+review_case 1 2027-02-02 'CATALOG_REVIEW GAP overdue revision=2026.12.0 review_by=2027-02-01 days_left=-1'
+# A damaged, incomplete or undated catalog is a GAP, never a silent pass.
+for filter in 'del(.review_by)' 'del(.components)' '.review_by = "soon"' 'del(.components[0].provenance.review_by)' \
+  'del(.published_at)' 'del(.components[0].id)' '.components[0].provenance.retrieved_at = "2026-02-30"'; do
+  jq "$filter" "$test_root/good-catalog.json" >"$review_repo/architecture/catalog.json"
+  review_case 1 2026-12-24 'CATALOG_REVIEW GAP unreadable'
+done
+printf '{\n' >"$review_repo/architecture/catalog.json"
+review_case 1 2026-12-24 'CATALOG_REVIEW GAP unreadable'
+rm "$review_repo/architecture/catalog.json"
+review_case 1 2026-12-24 'CATALOG_REVIEW GAP unreadable'
+# A catalog whose schema is missing cannot be judged either.
+cp "$test_root/good-catalog.json" "$review_repo/architecture/catalog.json"
+review_case 0 2026-12-24 'CATALOG_REVIEW PASS revision=2026.12.0 review_by=2027-03-24 days_left=90'
+mv "$review_repo/architecture/schemas" "$test_root/schemas-away"
+review_case 1 2026-12-24 'CATALOG_REVIEW GAP unreadable'
+mv "$test_root/schemas-away" "$review_repo/architecture/schemas"
+# A malformed or empty --today is a usage error, not an unreadable catalog and
+# not the default date.
+for bad_today in 2026-13-40 20270222 2027-W08-1 ''; do
+  set +e
+  today="$bad_today" readiness --repo "$root" --home "$test_root/home" --broker "$fake_broker" \
+    --credential-root "$creds" >"$test_root/bad-today.out" 2>/dev/null
+  bad_today_status=$?
+  set -e
+  [[ "$bad_today_status" == 2 && ! -s "$test_root/bad-today.out" ]] || {
+    echo "malformed --today '$bad_today': status $bad_today_status" >&2
+    exit 1
+  }
+done
+
 # On any host other than the Mac the live report refuses before reading a layer:
 # the spy broker is never called and no state line is printed.
 spy_broker="$test_root/spy-broker"
 printf '#!/usr/bin/env bash\ntouch %q\nexit 2\n' "$test_root/spy-called" >"$spy_broker"
 chmod +x "$spy_broker"
 set +e
-host_output="$(FAKE_UNAME=Linux bash "$root/codex/tools/aisoft-platform-readiness.sh" \
+host_output="$(FAKE_UNAME=Linux readiness \
   --repo "$root" --home "$test_root/home" --broker "$spy_broker" --credential-root "$creds")"
 host_status=$?
 set -e
@@ -123,13 +205,14 @@ grep -Fq 'check-installed-drift.sh --host vm' <<<"$host_output"
 [[ "$(grep -c '' <<<"$host_output")" == 2 && ! -e "$test_root/spy-called" ]]
 # The refusal comes before the repository and jq checks, so neither turns it into exit 1.
 set +e
-FAKE_UNAME=Linux bash "$root/codex/tools/aisoft-platform-readiness.sh" --repo /dev/null \
+FAKE_UNAME=Linux readiness --repo /dev/null \
   --broker "$spy_broker" >"$test_root/host-norepo.out"
 norepo_status=$?
 mkdir -p "$test_root/nojq"
 ln -s "$test_root/bin/uname" "$test_root/nojq/uname"
 for tool in bash git dirname /usr/bin/env; do ln -sf "$(command -v "$tool")" "$test_root/nojq/"; done
 FAKE_UNAME=Linux PATH="$test_root/nojq" "$test_root/nojq/bash" "$root/codex/tools/aisoft-platform-readiness.sh" \
+  --today "$today" \
   --repo "$root" --broker "$spy_broker" >"$test_root/host-nojq.out"
 nojq_status=$?
 set -e
@@ -138,13 +221,13 @@ grep -Fxq 'HOST ERROR host-mismatch os=Linux' "$test_root/host-norepo.out"
 grep -Fxq 'HOST ERROR host-mismatch os=Linux' "$test_root/host-nojq.out"
 [[ ! -e "$test_root/spy-called" ]]
 
-none_output="$(FAKE_UNITS=none bash "$root/codex/tools/aisoft-platform-readiness.sh" \
+none_output="$(FAKE_UNITS=none readiness \
   --repo "$root" --home "$test_root/home" --broker "$fake_broker" --credential-root "$creds")"
 grep -Fq 'LIVE_VM_TIMERS PASS enabled=0 failing=0' <<<"$none_output"
 
 for mode in gap missing broken malformed; do
   set +e
-  units_output="$(FAKE_UNITS="$mode" bash "$root/codex/tools/aisoft-platform-readiness.sh" \
+  units_output="$(FAKE_UNITS="$mode" readiness \
     --repo "$root" --home "$test_root/home" --broker "$fake_broker" --credential-root "$creds")"
   units_status=$?
   set -e
@@ -157,7 +240,7 @@ for mode in gap missing broken malformed; do
 done
 
 set +e
-gap_output="$(FAKE_PROTECTION_GAP=1 bash "$root/codex/tools/aisoft-platform-readiness.sh" \
+gap_output="$(FAKE_PROTECTION_GAP=1 readiness \
   --repo "$root" --home "$test_root/home" --broker "$fake_broker" --credential-root "$creds")"
 gap_status=$?
 set -e
@@ -210,7 +293,7 @@ spy_broker="$test_root/spy-broker"
 printf '#!/usr/bin/env bash\necho called >>"%s"\nexit 2\n' "$test_root/spy-calls" >"$spy_broker"
 chmod +x "$spy_broker"
 # --render-readme reads source files only, so it runs on any host (#416).
-[[ "$(FAKE_UNAME=Linux bash "$root/codex/tools/aisoft-platform-readiness.sh" --render-readme \
+[[ "$(FAKE_UNAME=Linux readiness --render-readme \
   --repo "$render_repo" --broker "$spy_broker")" == "$expected" ]]
 [[ ! -e "$test_root/spy-calls" ]]
 
@@ -221,7 +304,7 @@ render_must_fail() {
   cp "$render_repo/$file" "$saved"
   jq "$filter" "$saved" >"$render_repo/$file"
   set +e
-  output="$(bash "$root/codex/tools/aisoft-platform-readiness.sh" --render-readme \
+  output="$(readiness --render-readme \
     --repo "$render_repo" 2>/dev/null)"
   status=$?
   set -e

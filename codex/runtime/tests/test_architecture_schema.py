@@ -12,7 +12,7 @@ from aisoft_architecture.validator import validate_catalog, validate_profile
 
 ROOT = Path(__file__).resolve().parents[3]
 ARCH = ROOT / "architecture"
-TODAY = date(2026, 9, 5)
+TODAY = date(2026, 12, 24)
 
 
 class ArchitectureSchemaTests(unittest.TestCase):
@@ -200,25 +200,25 @@ class ArchitectureSchemaTests(unittest.TestCase):
         )
 
         unavailable = deepcopy(self.catalog)
-        unavailable["components"][react_index]["version"] = "19.3.0"
-        unavailable["components"][react_index]["pin"]["value"] = "19.3.0"
+        unavailable["components"][react_index]["version"] = "19.4.0"
+        unavailable["components"][react_index]["pin"]["value"] = "19.4.0"
 
         canary = deepcopy(self.catalog)
         canary["components"][react_index]["package_release"]["channel"] = "canary"
 
         canary_version = deepcopy(self.catalog)
-        canary_version["components"][react_index]["version"] = "19.3.0-canary-deadbeef"
-        canary_version["components"][react_index]["pin"]["value"] = "19.3.0-canary-deadbeef"
+        canary_version["components"][react_index]["version"] = "19.4.0-canary-deadbeef"
+        canary_version["components"][react_index]["pin"]["value"] = "19.4.0-canary-deadbeef"
         for package in canary_version["components"][react_index]["package_release"]["packages"]:
-            package["version"] = "19.3.0-canary-deadbeef"
-            package["registry_url"] = f"https://registry.npmjs.org/{package['name']}/19.3.0-canary-deadbeef"
+            package["version"] = "19.4.0-canary-deadbeef"
+            package["registry_url"] = f"https://registry.npmjs.org/{package['name']}/19.4.0-canary-deadbeef"
 
         mutable = deepcopy(self.catalog)
         mutable["components"][react_index]["version"] = "latest"
         mutable["components"][react_index]["pin"]["value"] = "latest"
 
         range_pin = deepcopy(self.catalog)
-        range_pin["components"][react_index]["pin"]["value"] = "^19.2.8"
+        range_pin["components"][react_index]["pin"]["value"] = "^19.3.1"
 
         dom_mismatch = deepcopy(self.catalog)
         dom = next(
@@ -226,8 +226,8 @@ class ArchitectureSchemaTests(unittest.TestCase):
             for package in dom_mismatch["components"][react_index]["package_release"]["packages"]
             if package["name"] == "react-dom"
         )
-        dom["version"] = "19.2.7"
-        dom["registry_url"] = "https://registry.npmjs.org/react-dom/19.2.7"
+        dom["version"] = "19.3.0"
+        dom["registry_url"] = "https://registry.npmjs.org/react-dom/19.3.0"
 
         missing_package = deepcopy(self.catalog)
         missing_package["components"][react_index]["package_release"]["packages"].pop()
@@ -236,10 +236,10 @@ class ArchitectureSchemaTests(unittest.TestCase):
         extra_package["components"][react_index]["package_release"]["packages"].append(
             {
                 "name": "react-server-dom-webpack",
-                "version": "19.2.8",
-                "registry_url": "https://registry.npmjs.org/react-server-dom-webpack/19.2.8",
+                "version": "19.3.1",
+                "registry_url": "https://registry.npmjs.org/react-server-dom-webpack/19.3.1",
                 "integrity": "sha512-fixture",
-                "released_at": "2026-07-21",
+                "released_at": "2026-10-14",
             }
         )
 
@@ -277,11 +277,11 @@ class ArchitectureSchemaTests(unittest.TestCase):
 
         canary = deepcopy(self.catalog)
         component = canary["components"][next_index]
-        component["version"] = "16.3.1-canary.4"
-        component["pin"]["value"] = "16.3.1-canary.4"
+        component["version"] = "16.5.4-canary.4"
+        component["pin"]["value"] = "16.5.4-canary.4"
         package = component["package_release"]["packages"][0]
-        package["version"] = "16.3.1-canary.4"
-        package["registry_url"] = "https://registry.npmjs.org/next/16.3.1-canary.4"
+        package["version"] = "16.5.4-canary.4"
+        package["registry_url"] = "https://registry.npmjs.org/next/16.5.4-canary.4"
 
         mutable_package = deepcopy(self.catalog)
         package = mutable_package["components"][next_index]["package_release"]["packages"][0]
@@ -292,10 +292,10 @@ class ArchitectureSchemaTests(unittest.TestCase):
         extra_package["components"][next_index]["package_release"]["packages"].append(
             {
                 "name": "next-canary",
-                "version": "16.3.0",
-                "registry_url": "https://registry.npmjs.org/next-canary/16.3.0",
+                "version": "16.5.3",
+                "registry_url": "https://registry.npmjs.org/next-canary/16.5.3",
                 "integrity": "sha512-fixture",
-                "released_at": "2026-08-03",
+                "released_at": "2026-12-17",
             }
         )
 
@@ -305,7 +305,7 @@ class ArchitectureSchemaTests(unittest.TestCase):
         ] = "https://registry.npmjs.org/next/latest"
 
         future = deepcopy(self.catalog)
-        future["components"][next_index]["package_release"]["retrieved_at"] = "2026-09-06"
+        future["components"][next_index]["package_release"]["retrieved_at"] = "2026-12-25"
 
         cases = [
             (missing_metadata, "NEXT_RELEASE_METADATA_REQUIRED"),
@@ -354,8 +354,8 @@ class ArchitectureSchemaTests(unittest.TestCase):
             for package in canary["components"][prisma_index]["package_release"]["packages"]
             if package["name"] == "@prisma/adapter-pg"
         )
-        adapter["version"] = "7.10.0-dev.49"
-        adapter["registry_url"] = "https://registry.npmjs.org/%40prisma%2Fadapter-pg/7.10.0-dev.49"
+        adapter["version"] = "7.11.0-dev.1"
+        adapter["registry_url"] = "https://registry.npmjs.org/%40prisma%2Fadapter-pg/7.11.0-dev.1"
 
         bad_registry = deepcopy(self.catalog)
         client = next(
@@ -363,12 +363,12 @@ class ArchitectureSchemaTests(unittest.TestCase):
             for package in bad_registry["components"][prisma_index]["package_release"]["packages"]
             if package["name"] == "@prisma/client"
         )
-        client["registry_url"] = "https://registry.npmjs.org/@prisma/client/7.9.1"
+        client["registry_url"] = "https://registry.npmjs.org/@prisma/client/7.10.1"
 
         future = deepcopy(self.catalog)
         future["components"][prisma_index]["package_release"]["packages"][0][
             "released_at"
-        ] = "2026-09-06"
+        ] = "2026-12-25"
 
         cases = [
             (old_version, "PRISMA_PACKAGE_VERSION_MISMATCH"),

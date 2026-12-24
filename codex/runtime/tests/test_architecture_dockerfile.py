@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 ARCH = ROOT / "architecture"
 CLI = ARCH / "bin/aisoft-architecture"
 NODE22 = "node:22.22.3-bookworm-slim@sha256:16d364eebf6b62da439dc993d9b80940c78b0ca38438452f011ab9a25c752644"
-NODE24 = "node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d"
+NODE24 = "node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202"
 
 
 class DockerfileInputTests(unittest.TestCase):
@@ -44,7 +44,7 @@ class DockerfileInputTests(unittest.TestCase):
         return subprocess.run([
             str(CLI), command, "--catalog", str(ARCH / "catalog.json"),
             "--profiles-dir", str(ARCH / "profiles"), "--schema-dir", str(ARCH / "schemas"),
-            "--project", str(self.project_path), "--today", "2026-09-05", *extra,
+            "--project", str(self.project_path), "--today", "2026-12-24", *extra,
         ], cwd="/", capture_output=True, text=True, check=False)
 
     def error(self, code: str, command: str = "validate", *extra: str) -> None:
@@ -69,7 +69,7 @@ class DockerfileInputTests(unittest.TestCase):
             load_json(ARCH / f"profiles/{self.project['profile_id']}.json"),
             load_json(ARCH / "schemas/profile-v1.schema.json"), self.project,
             load_json(ARCH / "schemas/project-architecture-v1.schema.json"),
-            date(2026, 9, 5), repo_root=root, schema_version=schema_version,
+            date(2026, 12, 24), repo_root=root, schema_version=schema_version,
         )
 
     def test_both_lock_versions_recheck_dockerfile_source(self) -> None:
@@ -169,7 +169,7 @@ class DockerfileInputTests(unittest.TestCase):
 
         def check() -> str:
             inputs = {path: path.read_bytes() for path in (self.project_path, self.lock_path, self.dockerfile)}
-            result = subprocess.run(["bash", str(checker), "--repo", str(self.repo), "--today", "2026-09-05"],
+            result = subprocess.run(["bash", str(checker), "--repo", str(self.repo), "--today", "2026-12-24"],
                                     cwd="/", capture_output=True, text=True, check=False)
             # Minimal fixture intentionally lacks other platform onboarding inputs.
             self.assertEqual(result.returncode, 1, result.stderr)
@@ -349,7 +349,7 @@ class DockerfileInputTests(unittest.TestCase):
         second.write_text(f"FROM {NODE24}\n")
         self.project["dockerfiles"].append("second.Dockerfile")
         self.project["components"].append({
-            "component_id": "oci.node.24-bookworm-slim", "version": "24.18.0-bookworm-slim",
+            "component_id": "oci.node.24-bookworm-slim", "version": "24.24.0-bookworm-slim",
             "digest": NODE24.split("@")[1],
         })
         self.save()
