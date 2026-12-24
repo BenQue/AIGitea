@@ -35,7 +35,7 @@ updated: 2026-12-25
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
 | T01 | 平台 `ci.yml` 自动取消（治理步骤，独立提交后停止） | - | done |
-| T02 | `repo-runner.sh`、测试与 smoke 接入 | T01 | pending |
+| T02 | `repo-runner.sh`、测试与 smoke 接入 | T01 | done |
 | T03 | 仓库盘点与冲突检查，负责人核对 | T01 | in-progress |
 | T04 | 现场准备、注册、切换、回退演练与实测 | T02, T03 | pending |
 | T05 | `01`、`06`、README 的 as-built 与缺口登记 | T04 | pending |
@@ -131,6 +131,7 @@ updated: 2026-12-25
 
 <!-- execution-evidence:start -->
 T01 完成，记录见 verification 的执行围栏。
+T02 完成，记录见 verification 的执行围栏。提交后按合同停止。
 T03 的只读盘点已写入 verification，等负责人在管理页核对，核对前不记为完成。
 <!-- execution-evidence:end -->
 
