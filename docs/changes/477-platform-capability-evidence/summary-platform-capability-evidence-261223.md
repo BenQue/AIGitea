@@ -48,6 +48,10 @@ updated: 2026-12-23
 
 # #477 · 平2 平台能力知识库与生效验证查询
 
+## 2026-12-24 收口裁决：本票仅交付 T01
+
+Ben 于 2026-12-24 裁决：#477 只交付 T01，即获准固定 Git 上的 list、正式入口枚举与历史双向定位；本票正式验收范围仅原 AC-1、AC-2，继续满足 T01 的 A1～A8、V0/V1 及适用授权、安全和质量要求。原 AC-3～AC-14 移交由 Claude 另立的新票承接（含 AC-13 本人实读随原 T03 移交）；这些事项未启动、未交付，保留 NOT RUN，不计通过、豁免或推送许可，本会话不代立新票。为完整保全原三票合同、任务语义和 T01 原始执行证据，Plan 全文、既有 git_scope 清单及原 start/base/head 均不改；T02、T03 在原图保留 pending，仅表示原拆票未执行，已不属于本次 PR 的交付范围。git_scope 保留为原授权文件上限，不授权本次实施后续功能。本段为现行交付与验收裁决，取代下文原三票合交及全部14项本票验收的安排；原条款、失败、审核与残余留作历史和后续移交依据。以整批起点 e8a31437641d8441037dcfafb14ea65bd709a2a4 到新候选完成适用检查和未参与实现的 Claude 独立整批审核后，停在确认点2；不整合主干、不改路由，推送与建 PR 等 Ben 单独明确授权。
+
 [需求与授权边界](http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/477) · [Spec](spec-platform-capability-evidence-261223.md) · [Plan](plan-platform-capability-evidence-261223.md) · [Verification](verification-platform-capability-evidence-261223.md)
 
 **合同已批准，当前仅授权 T01。** [确认点 1 与完整预检回执](verification-platform-capability-evidence-261223.md#approval-477)记录本次裁决。T02、T03 未获启动许可。三个 Ticket 共用一张 Issue 和一个最终 PR。提交、合并、安装及部署均未授权。
