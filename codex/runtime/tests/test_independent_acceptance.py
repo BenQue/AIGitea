@@ -274,10 +274,28 @@ class S18FirstPushEvidence(Flow):
 
     def test_the_writer_changed_between_the_verification_and_the_push(self):
         """Upstream voids the round then; the receipt of the new writer is still genuine."""
-        story = self.completed()
-        location = SUBMISSIONS + "candidate-1.json"
-        evidence = {**json.loads(story.upstream["originals"][location]), "session": "session-before"}
-        story.body("candidate-1")["first_push_evidence"]["original"] = story.keep("candidate-1.json", evidence)
+        for change in ({"session": "session-before"}, {"session": None}, {}):
+            with self.subTest(change):
+                story = self.completed()
+                evidence = json.loads(story.upstream["originals"][SUBMISSIONS + "candidate-1.json"])
+                del evidence["session"]
+                story.body("candidate-1")["first_push_evidence"]["original"] = story.keep(
+                    "candidate-1.json", {**evidence, **change})
+                self.both(story, "H0_UNVERIFIED")
+
+    def test_main_moved_between_the_verification_and_the_push(self):
+        for main in ("1" * 40, None):
+            with self.subTest(main):
+                story = self.completed()
+                evidence = json.loads(story.upstream["originals"][SUBMISSIONS + "candidate-1.json"])
+                story.body("candidate-1")["first_push_evidence"]["original"] = story.keep(
+                    "candidate-1.json", {**evidence, "main": main})
+                self.both(story, "H0_UNVERIFIED")
+        # Neither original says which main it was: that is no agreement.
+        story.push("first_push", "push-3", story.first, None, main=None)
+        story.upstream["progress"][-2]["round"] = 1
+        story.body("candidate-1")["push_receipts"]["first"] = [
+            {"call": "push-3", "original": story.keep("receipt-push-3.json", story.receipt(story.first, None, main=None))}]
         self.both(story, "H0_UNVERIFIED")
 
     def test_the_original_belongs_to_another_issue_branch_or_repository(self):
@@ -495,6 +513,15 @@ class S21Backfill(Flow):
         text = fixture.backfilled(repository.text(story.first, SUMMARY_PATH)).replace("roles:\n", "confidence: low\nroles:\n")
         story.backfill = story.final = repository.commit({SUMMARY_PATH: text}, [story.first], "回填 PR 地址")
         self.both(story.complete(), "BACKFILL_INVALID")
+
+    def test_a_line_of_the_text_changed(self):
+        for line in ("None: None", "status: pr-open", "# 别的标题"):
+            with self.subTest(line):
+                story = self.story()
+                text = fixture.backfilled(repository.text(story.first, SUMMARY_PATH))
+                story.backfill = story.final = repository.commit(
+                    {SUMMARY_PATH: text.replace("# 分包到货的收货显示", line)}, [story.first], "回填 PR 地址")
+                self.both(story.complete(), "BACKFILL_INVALID")
 
     def test_a_line_separator_hides_no_other_field(self):
         """The front matter is read with every separator Python knows, not only with newlines."""

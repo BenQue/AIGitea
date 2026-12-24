@@ -393,15 +393,15 @@ class _Check:
                             if type(value.get(name)) is not type(item) or value[name] != item)
             if body["pr_url"] != f"{value.get('repository')}/pulls/{body['pr_number']}":
                 problems.append("原件里的 repository 对不上")
-        problems.extend(self.outdated(evidence["round"], (value or {}).get("session")))
+        problems.extend(self.outdated(evidence["round"], value))
         if problems:
             self.stop("H0_UNVERIFIED", first, "；".join(problems), self.candidate)
 
-    def outdated(self, number: int, session: Any) -> List[str]:
+    def outdated(self, number: int, value: Optional[Dict[str, Any]]) -> List[str]:
         """The round was the newest one when its commit was pushed, and it was never withdrawn.
 
-        An earlier push may have ended without writing anything; what counts is the call
-        that made the transfer.
+        A new writer or a main line that moved in between ends a round. An earlier push may
+        have ended without writing anything; what counts is the call that made the transfer.
         """
         if self.progress is None:
             return ["读不到完整的上游进度记录，证明不了首推时有效、之后没有撤回"]
@@ -409,17 +409,20 @@ class _Check:
         if any(line["step"] == "withdraw_candidate" and line.get("round") == number for line in self.progress):
             problems.append(f"第 {number} 轮核验已经撤回")
         calls = [fact for fact in self.pushes if fact["step"] == "first_push"]
-        call = next((fact["call"] for fact in calls if fact["outcome"] == "published"), calls[-1]["call"])
+        push = next((fact for fact in calls if fact["outcome"] == "published"), calls[-1])
         index = next((index for index, line in enumerate(self.progress)
-                      if (line.get("call"), line["outcome"]) == (call, "started")), None)
+                      if (line.get("call"), line["outcome"]) == (push["call"], "started")), None)
         if index is None:
             return problems  # reported with the receipt: upstream never announced this call
         rounds = [line.get("round") for line in self.progress[:index]
                   if (line["step"], line["outcome"]) == ("pin_candidate", "done")]
         if self.progress[index].get("round") != number or not rounds or rounds[-1] != number:
             problems.append(f"第 {number} 轮不是首推时最新的一轮")
-        if session is not None and self.progress[index]["session"] != session:
-            problems.append("核验以后换过写者，这一轮作废")
+        if value is not None and value.get("session") != self.progress[index]["session"]:
+            problems.append("核验和首推的写者不同，这一轮作废")
+        if value is not None and push["outcome"] == "published" and (
+                push["main"] is None or value.get("main") != push["main"]):
+            problems.append("核验和首推时的主干不同，这一轮作废")
         return problems
 
     def transfers(self) -> None:
@@ -449,7 +452,7 @@ class _Check:
         fact: Dict[str, Any] = {
             "call": reference["call"], "step": step, "commit": commit, "outcome": "unproven", "problem": "",
             "code": None, "transport": None, "possible_write": None, "remote_known": None, "remote": None,
-            "ledger": None, "first_error": None}
+            "main": None, "ledger": None, "first_error": None}
         value, problem = self.original(reference["original"])
         if value is None:
             return {**fact, "problem": records.printable(problem)}
@@ -458,7 +461,7 @@ class _Check:
         fact.update(code=_short(value.get("code")), transport=_short(stated.get("write_status")),
                     possible_write=_short(stated.get("possible_write")), remote=_short(stated.get("observed_remote_head")),
                     remote_known=_short(stated.get("remote_known", "observed_remote_head" in stated)),
-                    ledger=_part(stated.get("ledger"), "status", "code"),
+                    main=_short(value.get("main")), ledger=_part(stated.get("ledger"), "status", "code"),
                     first_error=_part(stated.get("first_error"), "stage", "code"))
         announced, problems = self.call(step, reference, commit, value.get("status") == "PASS")
         if value.get("status") != "PASS":
@@ -624,8 +627,8 @@ class _Check:
         # A changed line holds its field and nothing else. The parser also breaks lines at
         # separators that this comparison would not see.
         if len(old) != len(new) or any(
-                line != old[number] and line != f"{fields.get(number)}: {now.get(fields.get(number))}"
-                for number, line in enumerate(new)):
+                number not in fields or line != f"{fields[number]}: {now.get(fields[number])}"
+                for number, line in enumerate(new) if line != old[number]):
             problems.append("Summary 改了别的内容")
         return problems
 
