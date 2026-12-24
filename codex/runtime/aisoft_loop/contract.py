@@ -215,15 +215,16 @@ def load_contract(
 
     declared_roles = _required_roles(summary.get("required_docs"))
     # The 文档义务 table owns the minimum (#436): every route owes a spec; every
-    # complex (#444) and every production small (#486) also owes a plan, except a
-    # contract approved without declaring one.
+    # complex (#444) and every production small (#486) also owes a plan. Only a small
+    # approved without declaring one is let through here; D3 stays strict.
     from .route_policy import approved_without_plan, document_obligations
 
     try:
         obligations = document_obligations(classification, change_control=change_control)
     except ClassificationError as exc:
         raise ContractError(f"summary classification is invalid: {exc}") from exc
-    owes_plan = obligations["plan"] == "required" and not approved_without_plan(summary, obligations)
+    legacy_small = obligations["row"] == "D6" and approved_without_plan(summary, obligations)
+    owes_plan = obligations["plan"] == "required" and not legacy_small
     minimum_roles = tuple(role for role in obligations["required_docs"] if role != "plan" or owes_plan)
     missing_roles = [role for role in minimum_roles if role not in declared_roles]
     if missing_roles:

@@ -372,6 +372,22 @@ class EvidenceTests(GitFixture):
         project.write_text(json.dumps({'repository': 'admin/fixture', 'change_control': 'development'}))
         self.assertRegex(self.query(), r'REVIEW M1-\d+ D5免Plan，按S核对')
 
+    def test_486_s08_mapped_but_undeclared_plan_is_not_read(self):
+        text = self.summary.read_text()
+        self.assertEqual(text.count('  - plan\n'), 1)
+        self.summary.write_text(text.replace('  - plan\n', ''))
+        declared_complex = self.query()
+        self.assertNotIn('免Plan', declared_complex)
+        self.summary.write_text(self.summary.read_text().replace(': complex', ': small')
+                                .replace('feature', 'bugfix').replace('effect: add', 'effect: restore'))
+        approved = self.summary.read_text()
+        for plan in (PLAN, PLAN.split('## Ticket graph')[0]):
+            self.plan.write_text(plan)
+            for status in ('approved', 'pr-open', 'completed'):
+                with self.subTest(status=status, legal=plan == PLAN):
+                    self.summary.write_text(approved.replace('status: approved', f'status: {status}'))
+                    self.assertRegex(self.query(), r'REVIEW M1-\d+ D6免Plan，按S核对')
+
     def test_summary_results_and_pr_backfill(self):
         self.omit('verification', self.verification)
         self.append(self.summary, TABLE)

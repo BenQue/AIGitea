@@ -16,7 +16,8 @@ from urllib.parse import urlsplit
 from aisoft_change_name import ChangeName
 from .change_audit import NUMBERED_DIRECTORY_RE
 from .contract import (ContractError, LEGACY_DOCUMENTS, NEW_DOCUMENT_RE,
-                       _classification_from_front_matter, parse_front_matter, resolve_summary)
+                       _classification_from_front_matter, _required_roles, parse_front_matter,
+                       resolve_summary)
 from .route_policy import (approved_without_plan, declared_documents, document_obligations,
                            repository_context)
 from .ticket_execution import (SHA, _acceptance_ids, digest, markdown_lines, parse_plan, records,
@@ -73,6 +74,16 @@ class Snapshot:
     exempt: str
 
 
+def _legacy_small(summary, repo):
+    """#486: approved before a production small owed a plan; required_docs alone decides."""
+    if (summary.get("effective_complexity") != "small"
+            or "plan" in _required_roles(summary.get("required_docs"))):
+        return False
+    phase, _ = repository_context(summary, repo)
+    obligations = document_obligations(_classification_from_front_matter(summary), change_control=phase)
+    return obligations["row"] == "D6" and approved_without_plan(summary, obligations)
+
+
 def _snapshot(repo, number):
     # Check links (including hard links) before the shared resolver opens
     # any document. Only enumerate names of sibling Issues.
@@ -103,6 +114,9 @@ def _snapshot(repo, number):
     names = declared_documents(summary, summary.get("documents") or LEGACY_DOCUMENTS)
     if "spec" not in names:
         raise InputError("缺少 spec")
+    if "plan" in names and _legacy_small(summary, repo):
+        # It is checked against its spec, so a plan it never declared is not read.
+        del names["plan"]
     inputs, texts = {}, {}
     for role in LEGACY_DOCUMENTS:
         if role not in names:

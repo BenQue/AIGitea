@@ -846,9 +846,14 @@ class SessionContractTests(unittest.TestCase):
             ("for production `small` (an undeclared phase counts as production), require a plan (#486);", ""),
             ("for a legacy, development-phase small, approved production small that never declared a plan,",
              "for a legacy, small,"),
+            (" The synthetic `T01` only selects the work; `prepare-ticket` issues no receipt for a legacy production small.", ""),
         ),
         "skills/gitea-implement-change/SKILL.md": (
             ("for complex work and for a production small (#486; an undeclared phase counts as production)", "for complex work"),
+            (" An approved production small whose summary `required_docs` omits `plan` is a legacy contract (#486):"
+             " implement it straight from its spec.", ""),
+            (" A production small keeps the TDD and test steps but skips the code-review step unless its contract names"
+             " `code-review` (#486).", ""),
         ),
         "templates/project/AGENTS.md": (
             ("写简版，`development` 不写 plan、批准后直接实现，`production`（含未声明）另出 plan、批准后执行 Txx。",

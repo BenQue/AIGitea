@@ -332,6 +332,19 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(contract.required_docs,
                          ("summary-bounded-fix-260808.md", "spec-bounded-fix-260808.md"))
 
+    def test_486_development_complex_without_a_plan_is_still_refused(self) -> None:
+        """#486 exempts D6 here and nothing else: D3 reads as it did before."""
+        self.write_new_contract(complexity="complex", change_type="feature", effect="add", plan=True)
+        self.drop_plan(status="approved")
+        summary = self.repo / "docs/changes/57-bounded-fix/summary-bounded-fix-260808.md"
+        approved = summary.read_text()
+        issue = self.issue(number=57, labels=["type/feature", "complexity/complex", "approved"])
+        for status in ("approved", "pr-open", "completed"):
+            with self.subTest(status=status):
+                summary.write_text(approved.replace("status: approved", f"status: {status}"))
+                with self.assertRaisesRegex(ContractError, "^summary required_docs omits route minimum roles: plan$"):
+                    load_contract(self.repo, issue, change_control="development")
+
     def test_new_named_small_contract_is_resolved_from_explicit_mapping(self) -> None:
         self.write_new_contract()
         self.assertEqual(

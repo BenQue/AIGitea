@@ -460,13 +460,14 @@ def context(repo: Path, number: int, provider: str, issue: dict | None = None) -
     present = declared_documents(summary, documents)
     if 'spec' not in present:
         raise ContractError('ticket execution requires a mapped spec')
-    if obligations['plan'] == 'required' and 'plan' not in present:
-        if not approved_without_plan(summary, obligations):
-            raise ContractError(f"route policy requires a mapped plan (文档义务 {obligations['row']})")
-        if obligations['row'] == 'D6':
-            # Such a small never had a ticket: it is done the way it was approved.
-            raise ContractError('legacy contract (文档义务 D6, #486): this approved production small never '
-                                'declared a plan; implement it directly from its spec, prepare-ticket does not apply')
+    legacy = approved_without_plan(summary, obligations)
+    if legacy and obligations['row'] == 'D6':
+        # required_docs alone decides, before any mapping is looked at: such a small
+        # never had a ticket, so it is done the way it was approved.
+        raise ContractError('legacy contract (文档义务 D6, #486): this approved production small never '
+                            'declared a plan; implement it directly from its spec, prepare-ticket does not apply')
+    if obligations['plan'] == 'required' and 'plan' not in present and not legacy:
+        raise ContractError(f"route policy requires a mapped plan (文档义务 {obligations['row']})")
     if 'plan' not in present:
         # Without a plan the synthetic T01 executes the mapped spec's AC.
         spec_file = safe_path(repo, str((directory / documents['spec']).relative_to(repo)))

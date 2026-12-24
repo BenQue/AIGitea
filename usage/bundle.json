@@ -21427,7 +21427,7 @@
     {
       "version": "1.32.0",
       "released": "2026-12-25",
-      "bundle_digest": "sha256:08c14b160cbc401f41677d7b9137b0c3d15752873930db167e7a99be52f2e6d5",
+      "bundle_digest": "sha256:350d9c9aca4ff271a7b5cd08abe379f5250ee3415ae17070242c00c6fd77eea1",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -21691,7 +21691,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_loop/acceptance_evidence.py",
           "check": "tool-provenance",
-          "sha256": "45c727307b5dd3662a437863d902b7a7f4613ded10458e4618ede8426804ab2e"
+          "sha256": "11e41f9c963432579afdd9bf4511f390f81c205d36f26c1a83cf7bc7ebc05ab2"
         },
         {
           "source": "codex/runtime/aisoft_loop/analysis.py",
@@ -21733,7 +21733,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_loop/contract.py",
           "check": "tool-provenance",
-          "sha256": "b6dc5f1342227b3defa20ef2ce468b6f93275e0d71c209bb7cb007959a29b9e1"
+          "sha256": "046d2a1fc37615779c7a75b916c1acddfdfe7dc6cf57e1e83082b62aa1c75d0c"
         },
         {
           "source": "codex/runtime/aisoft_loop/documents.py",
@@ -22067,7 +22067,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_loop/ticket_execution.py",
           "check": "tool-provenance",
-          "sha256": "8dc5d51bd854fc251ce5204fbe911f21e4a397b0542121adb3c99712dcbb7e59"
+          "sha256": "c9ffee7a9b9ca250953fca7445a293545371c4785c2995fc7dff70711fac3254"
         },
         {
           "source": "codex/runtime/aisoft_loop/review_candidate.py",

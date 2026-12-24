@@ -20,7 +20,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 from unittest.mock import patch
-from aisoft_loop.contract import ContractError
+from aisoft_loop.contract import ContractError, resolve_documents
 from aisoft_loop.ticket_execution import (prepare_ticket, digest, records, ROOT, START, END)
 from aisoft_worktree_owner import claim
 
@@ -729,6 +729,33 @@ class ProductionSmallTests(SmallFixture):
                              'legacy contract (文档义务 D6, #486): this approved production small never declared '
                              'a plan; implement it directly from its spec, prepare-ticket does not apply')
         self.assertFalse((self.repo / '.superpowers').exists())
+
+    def undeclare_plan(self):
+        """Keep the documents mapping and the plan file; required_docs stops naming the plan."""
+        text = self.summary.read_text()
+        self.assertEqual(text.count('  - plan\n'), 1)
+        self.summary.write_text(text.replace('  - plan\n', ''))
+        self.save('plan mapped, not declared')
+
+    def test_486_s08_mapped_but_undeclared_plan_is_still_a_legacy_contract(self):
+        # required_docs alone decides: neither a legal plan nor a broken one is read.
+        for plan in (SMALL_PLAN, SMALL_PLAN.split('## Ticket graph')[0]):
+            self.small(plan=plan)
+            self.undeclare_plan()
+            self.assertIn('plan', resolve_documents(self.repo, 57))
+            self.assertIn('（文档义务 D6）', self.gaps()[0])
+            for provider in ('claude', 'codex'):
+                with self.subTest(provider=provider, legal=plan == SMALL_PLAN), \
+                        self.assertRaisesRegex(ContractError, r'^legacy contract \(文档义务 D6, #486\)'):
+                    self.prepare(provider=provider)
+        self.assertFalse((self.repo / '.superpowers').exists())
+
+    def test_486_development_complex_with_a_mapped_undeclared_plan_keeps_its_tickets(self):
+        # D3 as before #486: the mapped plan is executed, not a synthetic T01.
+        self.small(phase='development', complexity='complex')
+        self.undeclare_plan()
+        self.assertEqual(self.prepare()['identity']['plan_path'],
+                         'docs/changes/57-ticket-adapter/plan-ticket-adapter-261023.md')
 
     # Literal outputs of the commands at the change base; only the policy digest and path may differ.
     def test_486_s10_development_small_resolves_as_before(self):
