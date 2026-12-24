@@ -59,7 +59,7 @@ updated: 2026-12-17
 | `skills/aisoft-platform/references/getting-started.md` | 第 5 步第 7 项的收尾一句（候选 C） |
 | `03-Issue-Spec-Plan与单闸门开发流程.md` | §11「谁推进 `completed`」两句与来历表一行（候选 D） |
 | `codex/runtime/tests/test_session_contract.py` | 新增钉子用例，带变异反证与先后顺序断言 |
-| `usage/bundle.json` | 追加一个 minor 版本（预计 1.28.0） |
+| `usage/bundle.json` | 追加一个 minor 版本（原为 1.28.0，未发布；整合主干后顺延为 1.31.0） |
 | `docs/governance/review-evidence-index.md` | 追加本票交叉审查一行 |
 
 不纳入：
@@ -126,6 +126,7 @@ G3：负责人 2026-12-17 在项目聊天对交叉审查代码-3（逐票最后�
 同一节的其余改动：
 
 - 第 9 步（原第 8 步）改为：`9. 报告 exact merge、主 checkout 快进读回、终态、文档检查、重装读回、worktree/本地分支清理与未执行项，然后直接归档本会话。` 第二行不变。
+- 整合主干 `2bd448c7`（2026-12-24）后：#472 已把原第 8 步改为「上述适用步骤全部完成后，按下节报告并归档。」，报告内容移进「送达与归档」。本票改为只把该步编号加 1（第 9 步），并在「送达与归档」的「列明 CI、终态、…」中插入「主 checkout 快进读回、」，即 `列明 CI、主 checkout 快进读回、终态、文档检查、重装读回、worktree 与本地分支清理结论和未执行项。`；#472 的第 4 步（读回 PR 合并 SHA 与文档自查）随之成为第 5 步，其余编号同上各加 1。
 - 「第 6 步不能省」改为「第 7 步不能省」；「平台适配」节的「第 5 步重装读回只适用于平台仓」改为「第 6 步重装读回只适用于平台仓」。
 - Red Flags 追加两条：
 
@@ -207,7 +208,7 @@ checkout 的工作树，前置条件与停法见 `issue-session-flow` 收尾第 
 ## 接口、数据与兼容性影响
 
 - 无 runtime、broker、installer、schema 与 manifest 改动，不新增 typed 操作。
-- 技能与两份 references 是使用发布包成员，追加 minor 版本（预计 1.28.0）。各项目按自己的 pin 核对，旧 pin 合法；项目升包另走项目自己的 Issue。
+- 技能与两份 references 是使用发布包成员，追加 minor 版本（原为 1.28.0，未发布；整合主干后顺延为 1.31.0）。各项目按自己的 pin 核对，旧 pin 合法；项目升包另走项目自己的 Issue。
 - 会话实际加载的是已安装的技能：合并后由负责人在 Mac 重装技能（`skill-for-claude/install.sh` 与 `codex/install-skills.sh`），新步骤才对 Claude 与 Codex 会话生效。重装归收尾的重装读回一步，不在本票实现范围。
 - 不影响平台路线图与 E2E 表。
 

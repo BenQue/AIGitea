@@ -725,7 +725,7 @@ class SessionContractTests(unittest.TestCase):
         ("重新固定 `<target>`", "沿用原来的 `<target>`"),
         ("**不 stash、不 reset、不切分支、不提交**", "必要时 stash 或 reset"),
         ("不碰任何 change worktree", "顺带快进 change worktree"),
-        ("报告 exact merge、主 checkout 快进读回", "报告 exact merge"),
+        ("列明 CI、主 checkout 快进读回、终态", "列明 CI、终态"),
         ("第 7 步不能省", "第 6 步不能省"),
     )
     FAST_FORWARD_STEP = "`git merge --ff-only --no-overwrite-ignore <target>`"
