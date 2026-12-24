@@ -126,6 +126,9 @@ pin 的版本，项目不得手改。Gitea 与 Git 访问经 §6 选定的来源
 - **architecture catalog 的 pin**：`.aisoft/architecture.json` 的 `catalog_revision` 可以停在一个已发布的历史
   revision，检查器按随发布包分发的该 revision 快照校验并出 `NOTE`；升级到新 revision 是项目自己的 Issue。
   快照的 `review_by` 过期只在 NOTE 里提示，组件 EOL、prohibited、例外到期仍是 GAP。
+- **architecture catalog 的复审期**：声明用的就是工具所带的当前 revision 时，目录或任一来源的 `review_by`
+  到期前 30 天起出 `NOTE`，写到期日和剩余天数；到期后 `architecture-lock` 是 GAP。复审由平台做，项目升级使用
+  发布包后，可以继续固定原 revision，也可以自己开 Issue 升级。提醒不覆盖组件 EOL、迁移期限和项目例外。
 - `architecture-lock` 失败时 GAP 写出诊断码，按诊断码修复后重新生成 lock。
 
 ## 7. 编程思想指导
