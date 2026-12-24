@@ -59,7 +59,7 @@ worktree 零感知（实例见 `06` 踩坑 28）。归属由三样东西支撑�
 | 机制 | 命令 / 位置 | 它能回答什么 |
 |---|---|---|
 | 归属标记 | `$(git rev-parse --git-dir)/aisoft-owner.json` | 这个 worktree 属于哪个 Issue 的哪个会话 |
-| 推送闸门 | broker `git.push.change` | **谁**可以推这条分支 |
+| 推送闸门 | broker `git.push.change`、`git.push.change.expected` | **谁**可以推这条分支；后者还核对要推的是不是**指定的提交** |
 | 只读扫描 | `aisoft-loop scan-worktrees --repo <checkout>` | 本机哪些 change worktree 的 HEAD 已经离开了它最近一次 push |
 
 建完 worktree 立刻 claim，并在此后每次调 broker 推送时带上同一个会话 id：
@@ -71,7 +71,7 @@ AISOFT_SESSION_ID=<本会话 id> PYTHONPATH=codex/runtime python3 -m aisoft_loop
 
 会话 id 走环境变量而不是 broker 参数：broker 的 `arguments` 是精确集合，给既有操作加参数
 会让全部既有调用方当场 `ARGUMENT_MISMATCH`（`06` 踩坑 26）。没有标记、标记不合法、标记指向
-别的分支、`AISOFT_SESSION_ID` 缺失或与标记不符，`git.push.change` 一律 fail closed，四个
+别的分支、`AISOFT_SESSION_ID` 缺失或与标记不符，两个推送操作一律 fail closed，四个
 错误码分别是 `WORKTREE_UNCLAIMED`、`WORKTREE_CLAIM_INVALID` 与两种
 `WORKTREE_OWNER_MISMATCH`，拒绝发生在解析凭据之前，不产生任何网络写。
 
@@ -90,9 +90,18 @@ AISOFT_SESSION_ID=<本会话 id> PYTHONPATH=codex/runtime python3 -m aisoft_loop
 回执追认：broker 独立复核 original/current remote tip 的祖先链、提交来源、完整 DAG/tree、合同范围和
 fresh main。已安装的 broker 缺少这些能力时停止，不调用 leased rewrite。
 
+已经核对过某个提交、只允许发送它时，用 `git.push.change.expected`，参数是 `branch` 和 `sha`，都必填，
+`sha` 填核对过的 40 位提交。它先认写者，再在解析凭据之前比较 `sha`、HEAD 和精确分支，有一个不同就报
+`EXPECTED_HEAD_MISMATCH`，不发送。写者身份没变、HEAD 却换成了另一个合法提交，归属闸门看不出来，这一步能拦住。
+不是写者的会话过不了归属检查，得不到本地的版本，也不会知道指定的提交对不对。一开始就指定了错的提交，
+broker 看不出来，所以 `sha` 要取自核对记录，不要在调用时现读 HEAD 填进去。
+
+`git.push.change` 仍然有效，规则不变。主机没重装时新操作会被拒绝，这时停下，不退回旧操作。
+参数、回执和错误码见 `06` §1.0。
+
 逐次检出仍保留两处：
 
-- **推送之后**：`git.push.change` 的返回体带 `pushed_head`（本次推上去的 40 位 SHA）与
+- **推送之后**：两个推送操作的返回体都带 `pushed_head`（本次推上去的 40 位 SHA）与
   `previous_head`（该分支上一次 push 的 SHA）。**首次 push 核对 `pushed_head` 是否等于
   `AWAITING_PR_CONFIRMATION` 候选中已核验的 exact head；PR summary-only 回填与范围内 CI
   修复的每次后续 push，则比对该次 fresh 本地验证并记录的 exact head。每次比较都是必做步骤。**
@@ -101,6 +110,8 @@ fresh main。已安装的 broker 缺少这些能力时停止，不调用 leased 
   仅作审计信息，不能替代本次验证锚。提交授权仍绑定 exact Issue/branch/policy，合法回填与范围内
   CI 修复不新增每 commit 确认；范围扩大、他人改写或 `pushed_head` 不匹配立即停止并查明原因，
   不得把未知改写直接登记为新的合法 head。首次候选在确认后变更时先停止并更新候选验证证据。
+  `git.push.change.expected` 的发送前核对不代替这一步；它的回执另带 `branch` 和 `expected_head`，
+  `expected_head`、`head`、`pushed_head` 和 `observed_remote_head` 必须相同。
 - **推送之前**：`scan-worktrees` 把同一状态报成 `rewritten`（HEAD 不是最近一次 push 的后代）。
   `unclaimed` 与 `claim-invalid` 同样计入 GAP；`ahead`（有未推送的本地 commit）与 `unpushed`
   照列但不计——否则这条命令在整个实现期都是红的，读者会被训练成忽略它。
