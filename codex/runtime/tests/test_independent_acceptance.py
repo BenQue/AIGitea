@@ -2617,6 +2617,19 @@ class S37Gate(World, unittest.TestCase):
         self.drop_store()
         self.assertEqual(self.gate(), {"gate": "none", "declared": False})
 
+    def test_another_spelling_does_not_leave_the_registration(self):
+        """Host, owner and repository are not case sensitive, so this is still the enabled project."""
+        S36Undeclared.undeclared(self)
+        empty = self.root / "empty-registry"
+        empty.mkdir()
+        address = "http://Gitea.example.test:80/Owner/Goods-Receipt.git"
+        self.own().git("remote", "set-url", "origin", address)
+        (self.repo / ".aisoft").mkdir()
+        (self.repo / ".aisoft/project.json").write_text(json.dumps({"repository": "Owner/Goods-Receipt"}))
+        value = cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=address, site_directory=self.site,
+                                  registry=empty, broker=self.broker)
+        self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
+
     def test_a_project_that_is_not_registered_would_write_into_one_that_is(self):
         """The judgement is about one repository and the label would land in another."""
         S36Undeclared.undeclared(self)
@@ -2624,8 +2637,10 @@ class S37Gate(World, unittest.TestCase):
         self.write_site([{**self.REGISTERED, "project": "enabled", "repository": elsewhere}])
         self.assertEqual(self.gate(), {"gate": "none", "declared": False})
         self.assertEqual(self.gate(writes_to="http://gitea.example.test/owner/third"), {"gate": "none", "declared": False})
-        value = self.gate(writes_to=elsewhere)
-        self.assertEqual((value["gate"], value["reason"]), ("skip", "acceptance-records-unavailable"))
+        for address in (elsewhere, elsewhere.upper(), "git@gitea.example.test:owner/enabled.git", None):
+            with self.subTest(address):
+                value = self.gate(writes_to=address)
+                self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
 
     def test_a_registration_that_cannot_be_read_stops_everything(self):
         S36Undeclared.undeclared(self)

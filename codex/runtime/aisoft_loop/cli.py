@@ -437,6 +437,7 @@ def _access_target(repo: Path, tools: Path, registry: Optional[Path],
     The registration and the entry of the site are the installed ones. `registry` and
     `broker` name others for tests; whoever uses them has to report the result as diagnostic.
     """
+    from .acceptance_records import repository_address
     from .route_policy import ROOT
     # Nothing is inherited: a caller's variables could name another registration, another
     # tool or a shell start-up file. git_environment() is a fixed set of its own.
@@ -456,6 +457,7 @@ def _access_target(repo: Path, tools: Path, registry: Optional[Path],
     if result.returncode != 0 or len(lines) < 5 or not lines[0] or not lines[4]:
         raise ContractError("the repository is not registered as exactly one project")
     target = dict(zip(("project", "source", "remote", "entry", "repository"), lines))
+    target["repository"] = repository_address(target["repository"])
     return target if target["source"] == "project" else {**target, "entry": str(broker or SITE_BROKER)}
 
 
@@ -604,7 +606,7 @@ def _manual_evidence(repo: Path, target_ref: str, address: str) -> Optional[dict
     if type(issue) is not int or issue < 1 or type(checks) is not list or not checks \
             or not all(type(name) is str and name and name.strip() == name for name in checks):
         return None
-    if type(named) is not str or not re.fullmatch(r"[^/]+/[^/]+", named) or not address.endswith("/" + named):
+    if type(named) is not str or not re.fullmatch(r"[^/]+/[^/]+", named) or not address.endswith("/" + named.lower()):
         return None
     return {"checks": checks, "original": {
         "location": f".aisoft/project.json@{commit} protection_evidence #{issue}",
@@ -788,12 +790,14 @@ def terminal_gate(repo: Path, issue: int, tools: Path, *, writes_to: Optional[st
         return answer("skip", "acceptance-records-unavailable", f"认不出这个仓库是哪个项目: {exc}")
     except records.InputError as exc:
         return answer("skip", "acceptance-records-unavailable", f"证明不了这个项目有没有登记: {exc}")
-    destination = None if writes_to is None else records.repository_address(writes_to)
-    enabled = {entry["repository"] for entry in site.projects.values()}
-    if destination != found["repository"] and (registered == "registered" or destination in enabled):
+    try:
+        destination = records.repository_address(writes_to or "")
+    except records.InputError:
+        destination = None
+    concerned = {entry["repository"] for entry in site.projects.values()} | {None}
+    if destination != found["repository"] and (registered == "registered" or destination in concerned):
         return answer("skip", "acceptance-records-unavailable",
-                      f"标签要写到 {records.plain_location(destination or '没有写明的仓库')}，"
-                      f"核对的是 {found['repository']}，不是同一个仓库")
+                      f"标签要写到 {destination or '认不出的仓库'}，核对的是 {found['repository']}，不是同一个仓库")
     if registered != "registered":
         return not_enabled("项目没有登记启用")
     target = found

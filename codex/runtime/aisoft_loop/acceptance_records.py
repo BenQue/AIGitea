@@ -1639,11 +1639,12 @@ def load_site(directory: Path = SITE_DIRECTORY) -> Optional[Site]:
     try:
         value = strict_json(path.read_bytes())
         check(SITE, value, "site.json")
+        projects = {item["project"]: {**item, "repository": repository_address(item["repository"])}
+                    for item in value["projects"]}
     except (OSError, InputError) as exc:
         raise RecordsUnavailable(f"站点配置不能用: {path}: {exc}") from exc
-    projects = {item["project"]: {**item, "repository": repository_address(item["repository"])}
-                for item in value["projects"]}
-    if not len(projects) == len({item["repository"] for item in projects.values()}) == len(value["projects"]):
+    if not len({name.lower() for name in projects}) == len({item["repository"] for item in projects.values()}) \
+            == len(value["projects"]):
         raise RecordsUnavailable(f"站点配置不能用: {path}: 同一项目登记了两次")
     return Site(Path(directory), Path(directory) / "allowed_signers", value["keeper_account"],
                 Path(value["records"]), Path(value["heads"]), projects)
@@ -1692,28 +1693,40 @@ def _overlap(one: Path, other: Path) -> bool:
                for inner, outer in ((one, other), (other, one)))
 
 
+_ADDRESS = re.compile(r"(https?)://([a-z0-9.-]+?)\.?(?::0*([0-9]{1,5}))?((?:/[a-z0-9._-]+)+)")
+
+
 def repository_address(url: str) -> str:
-    """The form in which two addresses are compared, the same as in the project target library."""
-    return re.sub(r"/$", "", re.sub(r"\.git$", "", re.sub(r"/$", "", url)))
+    """One spelling for all the ways to write the address of one repository.
+
+    Hosts, owners and repository names are not case sensitive, and the usual port can be
+    left out. An address that has no such spelling cannot be compared, so it is refused and
+    never taken for some other repository.
+    """
+    text = re.sub(r"/$", "", re.sub(r"\.git$", "", re.sub(r"/$", "", url.lower())))
+    found = _ADDRESS.fullmatch(text)
+    if found is None or {".", ".."} & set(found[4].split("/")):
+        raise InputError("仓库地址不是普通的 http(s) 地址，核对不了是哪个仓库")
+    scheme, host, port, path = found.groups()
+    return f"{scheme}://{host}" + ("" if port in (None, {"http": "80", "https": "443"}[scheme]) else ":" + port) + path
 
 
 def registration(site: Optional[Site], project: str, repository: str) -> str:
     """Whether the project is registered: "registered" or "absent".
 
-    A name alone is not a project: another owner or host can use the same one. When the
-    site knows the name with another address, or the address by another name, nothing can
-    be said about this repository. A caller that got RecordsUnavailable from load_site
-    passes "unreadable" on.
+    `repository` comes from repository_address(). A name alone is not a project: another
+    owner or host can use the same one. When the site knows the name with another address,
+    or the address by another name or spelling, nothing can be said about this repository.
+    A caller that got RecordsUnavailable from load_site passes "unreadable" on.
     """
-    if site is None:
-        return "absent"
-    known = {name: entry["repository"] for name, entry in site.projects.items()}
-    if known.get(project, repository) != repository:
-        raise InputError(f"站点配置里 {project} 的仓库地址是 {known[project]}，和这个仓库的远端地址不同")
-    other = next((name for name, address in known.items() if address == repository and name != project), None)
-    if other is not None:
-        raise InputError(f"站点配置把这个仓库的地址登记成了 {other}，不是 {project}")
-    return "registered" if project in known else "absent"
+    for name, entry in ({} if site is None else site.projects).items():
+        if (name, entry["repository"]) == (project, repository):
+            return "registered"
+        if entry["repository"] == repository:
+            raise InputError(f"站点配置把这个仓库的地址登记成了 {name}，不是 {project}")
+        if name.lower() == project.lower():
+            raise InputError(f"站点配置里 {name} 的仓库地址是 {entry['repository']}，和这个仓库的远端地址不同")
+    return "absent"
 
 
 # --- formal or diagnostic ----------------------------------------------------

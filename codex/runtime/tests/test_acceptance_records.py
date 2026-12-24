@@ -1958,6 +1958,21 @@ class S15Declaration(World):
                 self.assertIn("地址", errors.getvalue())
         self.assertEqual(self.chain().records, ())
 
+    def test_one_spelling_for_every_address_of_a_repository(self):
+        for url, address in {
+                "http://gitea.test/owner/sample": ADDRESS, "http://gitea.test/owner/sample.git/": ADDRESS,
+                "HTTP://Gitea.Test.:080/Owner/SAMPLE.git": ADDRESS, "https://gitea.test:443/o/r": "https://gitea.test/o/r",
+                "http://gitea.test:3000/o/r": "http://gitea.test:3000/o/r", "https://gitea.test/o/r": "https://gitea.test/o/r",
+                }.items():
+            with self.subTest(url):
+                self.assertEqual(records.repository_address(url), address)
+        for url in ("git@gitea.test:owner/sample.git", "ssh://gitea.test/owner/sample", "/srv/sample.git", "",
+                    "http://reader:hunter2@gitea.test/owner/sample", "http://gitea.test/owner/%73ample",
+                    "http://gitea.test//owner/sample", "http://gitea.test/else/../owner/sample", "http://gitea.test"):
+            with self.subTest(url), self.assertRaises(records.InputError) as seen:
+                records.repository_address(url)
+            self.assertNotIn("hunter2", str(seen.exception))
+
     def test_the_main_line_belongs_to_the_same_repository(self):
         project.git("remote", "add", "elsewhere", "http://gitea.test/else/sample.git")
         self.addCleanup(project.git, "remote", "remove", "elsewhere")
@@ -2015,14 +2030,21 @@ class S15Declaration(World):
                                     ("other-project", ADDRESS)):
             with self.subTest(project_id, address=address), self.assertRaisesRegex(records.InputError, "地址"):
                 records.registration(site, project_id, address)
+        # Spelled differently it is still the same name or the same place, and never "not registered".
+        for project_id, address in (("Sample-Project", "http://gitea.test/else/sample"),
+                                    ("Sample-Project", ADDRESS), ("other-project", "HTTP://GITEA.test:80/Owner/Sample.git")):
+            with self.subTest(project_id, address=address), self.assertRaisesRegex(records.InputError, "地址"):
+                records.registration(site, project_id, records.repository_address(address))
         entry = {"project": PROJECT, "repository": ADDRESS, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}
-        for spelling in (ADDRESS + ".git", ADDRESS + "/"):
+        for spelling in (ADDRESS + ".git", ADDRESS + "/", "http://Gitea.TEST:80/Owner/Sample.GIT"):
             S13Recovery.write_site(self, projects=[{**entry, "repository": spelling}])
             self.assertEqual(records.load_site(self.site).projects[PROJECT]["repository"], ADDRESS)
         for label, extra in (("extra key", {"note": "x"}), ("relative path", {"records": "records.git"}),
                              ("listed twice", {"projects": [entry, entry]}),
                              ("one address for two projects", {"projects": [entry, {
                                  **entry, "project": "other", "repository": ADDRESS + ".git"}]}),
+                             ("one name in two spellings", {"projects": [entry, {
+                                 **entry, "project": PROJECT.upper(), "repository": "http://gitea.test/owner/other"}]}),
                              ("no address", {"projects": [{key: entry[key] for key in entry if key != "repository"}]}),
                              ("an address with a password", {"projects": [{
                                  **entry, "repository": "http://reader:secret@gitea.test/owner/sample"}]}),
