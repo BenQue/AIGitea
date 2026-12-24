@@ -189,7 +189,9 @@ assert_installed "$TMP/root-plain" 'non-git'
 # one project without a Mac checkout: a broker that knows the operation stops
 # there with TARGET_UNAVAILABLE, before any credential, Git or network use.
 PREVIOUS_COMMIT=13d9fc890319c67758f1c6ff3f6e630550852218
-export GIT_CEILING_DIRECTORIES="$TMP" PYTHONDONTWRITEBYTECODE=1
+export PYTHONDONTWRITEBYTECODE=1
+# These trees are not checkouts; keep git from finding a repository above them.
+install_fixture() { GIT_CEILING_DIRECTORIES="$TMP" run_installer "$@"; }
 mkdir -p "$TMP/previous-export"
 git -C "$ROOT" archive "$PREVIOUS_COMMIT" codex | tar -x -C "$TMP/previous-export" ||
   fail "previous version $PREVIOUS_COMMIT is not in this checkout's history"
@@ -249,7 +251,7 @@ new_unknown='REQUEST_DENIED false'
 # S23: the installed previous version refuses the new operation by name. The old
 # operation would have ended in TARGET_UNAVAILABLE, so it was not run instead.
 upgrade="$TMP/root-upgrade"
-run_installer "$TMP/previous" "$upgrade" >/dev/null || fail 'previous version did not install'
+install_fixture "$TMP/previous" "$upgrade" >/dev/null || fail 'previous version did not install'
 expect 'S23 new operation' "$(request_new "$upgrade")" "$new_unknown"
 expect 'S23 old operation' "$(request_old "$upgrade")" "$old_available"
 
@@ -265,7 +267,7 @@ grep -Fq "$upgrade/usr/local/lib/aisoft-host-access/aisoft_host_access/contract.
 # S22: the previous runtime with the new manifest refuses everything. The other
 # direction is the first interruption below.
 mixed="$TMP/root-mixed"
-run_installer "$TMP/previous" "$mixed" >/dev/null || fail 'previous version did not install for S22'
+install_fixture "$TMP/previous" "$mixed" >/dev/null || fail 'previous version did not install for S22'
 cp "$TMP/current/codex/config/host-access-broker.json" "$mixed/usr/local/share/aisoft/"
 expect 'S22 new operation' "$(request_new "$mixed")" 'CONTRACT_INVALID false'
 expect 'S22 old operation' "$(request_old "$mixed")" 'CONTRACT_INVALID false'
@@ -285,8 +287,8 @@ chmod +x "$TMP/shim/install"
 for STOP in before after; do
   export STOP
   root="$TMP/root-stopped-$STOP"
-  run_installer "$TMP/previous" "$root" >/dev/null || fail "S24 $STOP: previous version did not install"
-  if stopped="$(PATH="$TMP/shim:$PATH" run_installer "$TMP/current" "$root")"; then
+  install_fixture "$TMP/previous" "$root" >/dev/null || fail "S24 $STOP: previous version did not install"
+  if stopped="$(PATH="$TMP/shim:$PATH" install_fixture "$TMP/current" "$root")"; then
     fail "S24 $STOP: the interrupted installer reported success"
   fi
   if grep -Fq 'host-access-broker/v1 candidate' <<<"$stopped"; then
@@ -302,16 +304,16 @@ for STOP in before after; do
     [[ "$old" == "$old_available" || "$old" == CONTRACT_INVALID* ]] ||
       fail "S24 after: unexpected old operation result: $old"
   fi
-  run_installer "$TMP/current" "$root" >/dev/null || fail "S24 $STOP: the rerun failed"
+  install_fixture "$TMP/current" "$root" >/dev/null || fail "S24 $STOP: the rerun failed"
   assert_matches_source "$root" "$TMP/current" "S24 $STOP"
   expect "S24 $STOP: new operation after the rerun" "$(request_new "$root")" "$new_available"
   expect "S24 $STOP: old operation after the rerun" "$(request_old "$root")" "$old_available"
 done
 
 # S25: installing the matching previous version again removes the operation.
-run_installer "$TMP/current" "$upgrade" >/dev/null || fail 'S25: the upgrade failed'
+install_fixture "$TMP/current" "$upgrade" >/dev/null || fail 'S25: the upgrade failed'
 expect 'S25 upgraded' "$(request_new "$upgrade")" "$new_available"
-run_installer "$TMP/previous" "$upgrade" >/dev/null || fail 'S25: the rollback failed'
+install_fixture "$TMP/previous" "$upgrade" >/dev/null || fail 'S25: the rollback failed'
 assert_matches_source "$upgrade" "$TMP/previous" 'S25'
 expect 'S25 new operation' "$(request_new "$upgrade")" "$new_unknown"
 expect 'S25 old operation' "$(request_old "$upgrade")" "$old_available"
