@@ -728,6 +728,22 @@ class S04LastCheckBeforeWriting(World):
             with self.subTest(place), self.refused("CONTRACT_CHANGED"):
                 self.request(place, lambda: project.git("update-ref", branch, changed))
 
+    def test_a_refusal_under_the_lock_leaves_no_trace(self):
+        self.approve()
+        tip = self.store.load(PROJECT, ISSUE).tip
+        new = self.bare("commit-tree", tip + "^{tree}", "-p", tip, "-m", "new")
+
+        def refuse():
+            self.assertTrue((self.root / f"records.git/refs/heads/{PROJECT}/{ISSUE}.lock").exists())
+            raise records.Refused([records.Finding("EXPIRED", "x")])
+
+        with self.assertRaises(records.Refused):
+            self.store.swap(PROJECT, ISSUE, new, tip, refuse)
+        self.assertEqual(self.store.tip(PROJECT, ISSUE), tip)
+        self.assertEqual(list((self.root / "records.git").rglob("*.lock")), [])
+        self.assertFalse(self.store.swap(PROJECT, ISSUE, new, new, lambda: None), "the old value is another one")
+        self.assertTrue(self.store.swap(PROJECT, ISSUE, new, tip, lambda: None))
+
 
 class S05SealBroken(World):
     def setUp(self):
@@ -1503,22 +1519,6 @@ class S13Recovery(World):
         new = self.bare("commit-tree", tip + "^{tree}", "-p", tip, "-m", "new")
         self.store.swap(PROJECT, ISSUE, new, tip, lambda: None)
         self.assertEqual(self.bare("rev-parse", elsewhere), tip)
-
-    def test_a_refusal_under_the_lock_leaves_no_trace(self):
-        self.approve()
-        tip = self.store.load(PROJECT, ISSUE).tip
-        new = self.bare("commit-tree", tip + "^{tree}", "-p", tip, "-m", "new")
-
-        def refuse():
-            self.assertTrue((self.root / f"records.git/refs/heads/{PROJECT}/{ISSUE}.lock").exists())
-            raise records.Refused([records.Finding("EXPIRED", "x")])
-
-        with self.assertRaises(records.Refused):
-            self.store.swap(PROJECT, ISSUE, new, tip, refuse)
-        self.assertEqual(self.store.tip(PROJECT, ISSUE), tip)
-        self.assertEqual(list((self.root / "records.git").rglob("*.lock")), [])
-        self.assertFalse(self.store.swap(PROJECT, ISSUE, new, new, lambda: None), "the old value is another one")
-        self.assertTrue(self.store.swap(PROJECT, ISSUE, new, tip, lambda: None))
 
     def test_the_append_entry_writes_and_reads_back(self):
         self.write_site()
