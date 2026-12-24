@@ -1629,9 +1629,11 @@ class S15Declaration(World):
         declaration = project.path / ".aisoft/project.json"
         declaration.parent.mkdir()
         self.addCleanup(declaration.parent.rmdir)
-        declaration.write_text(json.dumps({"repository": "owner/sample"}))
         self.addCleanup(declaration.unlink)
-        self.assertEqual(self.checkout_for().project, PROJECT)
+        for text in (json.dumps({"repository": "owner/sample"}), json.dumps({"repository": "owner/else"}), "broken"):
+            with self.subTest(text):
+                declaration.write_text(text)
+                self.assertEqual(self.checkout_for().project, PROJECT)
 
     def test_a_changed_branch_in_the_repository_cannot_stop_a_revocation(self):
         self.approve()
