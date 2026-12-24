@@ -21463,7 +21463,7 @@
     {
       "version": "1.32.0",
       "released": "2026-12-24",
-      "bundle_digest": "sha256:60ee6bc56551230aacf715265f2bfed419f5f869ff571f85bdccd57956cf660b",
+      "bundle_digest": "sha256:160f6600e1e661d01d260e44f92552ac39343e9378102f93a3e5c699a27de6c6",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -21923,7 +21923,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_architecture/cli.py",
           "check": "tool-provenance",
-          "sha256": "54d88cd71916906a1906bbf847eca77c9f263aa604a5181cfea07b355eb615f0"
+          "sha256": "d77373e89ae8646b3027d592a8b2bbecc2921d8fb003a004c4f26ef8a8bc9f37"
         },
         {
           "source": "codex/runtime/aisoft_architecture/dockerfile.py",
@@ -21979,14 +21979,14 @@
           "mode": "exact",
           "target": ".aisoft/lib/architecture/catalog.json",
           "check": "tool-provenance",
-          "sha256": "684509801cb3b8cd94760c275979eb47042c89ff0436d8fa9590d4d80ad696ef"
+          "sha256": "8cbae3f50343cab4730b40a64d7810662b1cca1216c401cc022ebe56a23feca3"
         },
         {
           "source": "architecture/profiles/linux-node-postgres-v1.json",
           "mode": "exact",
           "target": ".aisoft/lib/architecture/profiles/linux-node-postgres-v1.json",
           "check": "tool-provenance",
-          "sha256": "beed8b86d9f1bab1cad9a7624927541e6bfacef15649bf781c4d05b2e85b3dc6"
+          "sha256": "95d77c0dbb92f98a67f8bcad5b397d4723d191b75bb13f00b8ea7e84aac48a9d"
         },
         {
           "source": "architecture/profiles/linux-node-sqlite-v1.json",
@@ -22000,7 +22000,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/architecture/profiles/linux-node-systemd-postgres-v1.json",
           "check": "tool-provenance",
-          "sha256": "b33ae8031e77da967036850531f414efe4f9c77c53932f9e97788ed4b74827f7"
+          "sha256": "65ebc776e01f517101f464f39db3a241d8dcc50b75825c217ae4537d90331848"
         },
         {
           "source": "architecture/profiles/small-embedded-sqlite-v1.json",

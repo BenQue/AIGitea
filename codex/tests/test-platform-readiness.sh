@@ -10,7 +10,8 @@ bash "$root/codex/install-skills.sh" "$test_root/home" >/dev/null
 # #480: the report includes the catalog review deadline, so every call names a
 # date. Without it this suite would start failing by itself when the catalog
 # becomes overdue and would block unrelated changes.
-today=2026-12-24
+# The date is the catalog's own publication day, so a later revision needs no edit here.
+today="$(jq -er .published_at "$root/architecture/catalog.json")"
 readiness() {
   bash "$root/codex/tools/aisoft-platform-readiness.sh" --today "$today" "$@"
 }
@@ -124,6 +125,7 @@ mkdir -p "$review_repo/codex/runtime" "$review_repo/codex/config" "$review_repo/
   "$review_repo/architecture/bin"
 cp -R "$root/codex/runtime/aisoft_architecture" "$review_repo/codex/runtime/"
 cp "$root/architecture/bin/aisoft-architecture" "$review_repo/architecture/bin/"
+cp -R "$root/architecture/schemas" "$review_repo/architecture/"
 cp "$root/codex/config/gitea-labels.json" "$root"/codex/tests/fixtures/manifests/*.json "$review_repo/codex/config/"
 printf '#!/usr/bin/env bash\necho CLEAN\n' >"$review_repo/codex/check-drift.sh"
 cp "$review_repo/codex/check-drift.sh" "$review_repo/skill-for-claude/check-drift.sh"
@@ -141,7 +143,10 @@ review_case() {
     exit 1
   fi
 }
-jq '.revision = "2026.12.0" | .review_by = "2027-03-24" | .components[].provenance.review_by = "2027-03-24"' \
+# Dates and revision are fixed here so that the cases below can name them.
+jq '.revision = "2026.12.0" | .published_at = "2026-12-24" | .review_by = "2027-03-24"
+  | .components[].provenance |= (.retrieved_at = "2026-12-24" | .review_by = "2027-03-24")
+  | (.components[] | select(has("package_release")).package_release.retrieved_at) = "2026-12-24"' \
   "$root/architecture/catalog.json" >"$review_repo/architecture/catalog.json"
 review_case 0 2027-02-21 'CATALOG_REVIEW PASS revision=2026.12.0 review_by=2027-03-24 days_left=31'
 review_case 0 2027-02-22 'CATALOG_REVIEW NOTE due-soon revision=2026.12.0 review_by=2027-03-24 days_left=30'
@@ -154,7 +159,8 @@ cp "$test_root/early.json" "$review_repo/architecture/catalog.json"
 review_case 0 2027-02-01 'CATALOG_REVIEW NOTE due-soon revision=2026.12.0 review_by=2027-02-01 days_left=0'
 review_case 1 2027-02-02 'CATALOG_REVIEW GAP overdue revision=2026.12.0 review_by=2027-02-01 days_left=-1'
 # A damaged, incomplete or undated catalog is a GAP, never a silent pass.
-for filter in 'del(.review_by)' 'del(.components)' '.review_by = "soon"' 'del(.components[0].provenance.review_by)'; do
+for filter in 'del(.review_by)' 'del(.components)' '.review_by = "soon"' 'del(.components[0].provenance.review_by)' \
+  'del(.published_at)' 'del(.components[0].id)' '.components[0].provenance.retrieved_at = "2026-02-30"'; do
   jq "$filter" "$test_root/good-catalog.json" >"$review_repo/architecture/catalog.json"
   review_case 1 2026-12-24 'CATALOG_REVIEW GAP unreadable'
 done
@@ -162,16 +168,25 @@ printf '{\n' >"$review_repo/architecture/catalog.json"
 review_case 1 2026-12-24 'CATALOG_REVIEW GAP unreadable'
 rm "$review_repo/architecture/catalog.json"
 review_case 1 2026-12-24 'CATALOG_REVIEW GAP unreadable'
-# A malformed --today is a usage error, not an unreadable catalog.
-set +e
-today=2026-13-40 readiness --repo "$root" --home "$test_root/home" --broker "$fake_broker" \
-  --credential-root "$creds" >"$test_root/bad-today.out" 2>/dev/null
-bad_today_status=$?
-set -e
-[[ "$bad_today_status" == 2 && ! -s "$test_root/bad-today.out" ]] || {
-  echo "malformed --today: status $bad_today_status" >&2
-  exit 1
-}
+# A catalog whose schema is missing cannot be judged either.
+cp "$test_root/good-catalog.json" "$review_repo/architecture/catalog.json"
+review_case 0 2026-12-24 'CATALOG_REVIEW PASS revision=2026.12.0 review_by=2027-03-24 days_left=90'
+mv "$review_repo/architecture/schemas" "$test_root/schemas-away"
+review_case 1 2026-12-24 'CATALOG_REVIEW GAP unreadable'
+mv "$test_root/schemas-away" "$review_repo/architecture/schemas"
+# A malformed or empty --today is a usage error, not an unreadable catalog and
+# not the default date.
+for bad_today in 2026-13-40 20270222 2027-W08-1 ''; do
+  set +e
+  today="$bad_today" readiness --repo "$root" --home "$test_root/home" --broker "$fake_broker" \
+    --credential-root "$creds" >"$test_root/bad-today.out" 2>/dev/null
+  bad_today_status=$?
+  set -e
+  [[ "$bad_today_status" == 2 && ! -s "$test_root/bad-today.out" ]] || {
+    echo "malformed --today '$bad_today': status $bad_today_status" >&2
+    exit 1
+  }
+done
 
 # On any host other than the Mac the live report refuses before reading a layer:
 # the spy broker is never called and no state line is printed.

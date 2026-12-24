@@ -3,6 +3,7 @@ from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -160,6 +161,11 @@ class ArchitectureCliTests(unittest.TestCase):
                     self.assertEqual(list(Path(directory).iterdir()), [output])
                     self.assertNotIn("untrusted-version", result.stderr)
 
+    def catalog_root(self, directory: str) -> Path:
+        """A catalog path with schemas/ beside it, as every shipped layout has."""
+        shutil.copytree(ARCH / "schemas", Path(directory) / "schemas")
+        return Path(directory) / "catalog.json"
+
     def review_status(self, catalog: Path, *args: str) -> subprocess.CompletedProcess[str]:
         return self.run_cli(["review-status", "--catalog", str(catalog), *args])
 
@@ -188,7 +194,7 @@ class ArchitectureCliTests(unittest.TestCase):
         early = date.fromisoformat(catalog["review_by"]) - timedelta(days=40)
         catalog["components"][-1]["provenance"]["review_by"] = early.isoformat()
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "catalog.json"
+            path = self.catalog_root(directory)
             path.write_text(json.dumps(catalog))
             for days_left, status in ((31, "ok"), (30, "due-soon"), (0, "due-soon"), (-1, "overdue")):
                 with self.subTest(days_left=days_left):
@@ -229,8 +235,27 @@ class ArchitectureCliTests(unittest.TestCase):
         value = deepcopy(good)
         value["components"][3]["provenance"]["review_by"] = None
         cases.append(("null source date", json.dumps(value)))
+        # Damage away from the review dates: `validate` refuses these, so a
+        # status of "ok" would tell the maintainer the opposite of the truth.
+        value = deepcopy(good)
+        del value["published_at"]
+        cases.append(("missing published_at", json.dumps(value)))
+        value = deepcopy(good)
+        del value["components"][0]["id"]
+        cases.append(("missing component id", json.dumps(value)))
+        value = deepcopy(good)
+        value["components"][0]["provenance"]["retrieved_at"] = "2026-02-30"
+        cases.append(("impossible retrieved_at", json.dumps(value)))
+        value = deepcopy(good)
+        value["components"][0]["lifecycle"]["eol"] = "2020-01-01"
+        cases.append(("lifecycle order", json.dumps(value)))
+        project = ARCH / "fixtures/valid/windows-project.json"
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "catalog.json"
+            path = self.catalog_root(directory)
+            path.write_text(json.dumps(good))
+            # The same layout with an intact catalog answers, so the refusals
+            # below come from the damage and not from the copy.
+            self.assertEqual(self.review_status(path, "--today", "2026-12-24").returncode, 0)
             for name, text in cases:
                 with self.subTest(case=name):
                     path.write_text(text)
@@ -238,11 +263,27 @@ class ArchitectureCliTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
                     self.assertEqual(result.stdout, "")
                     self.assertFalse(json.loads(result.stderr)["valid"])
+                    common = self.common(project)
+                    common[common.index("--catalog") + 1] = str(path)
+                    self.assertEqual(self.run_cli(["validate", *common]).returncode, 2)
             result = self.review_status(Path(directory) / "missing.json", "--today", "2026-12-24")
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-        result = self.review_status(ARCH / "catalog.json", "--today", "2026-13-40")
-        self.assertEqual(result.returncode, 2)
-        self.assertEqual(json.loads(result.stderr)["diagnostics"][0]["code"], "DATE_INVALID")
+
+    def test_review_status_needs_the_schema_beside_the_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.json"
+            path.write_bytes((ARCH / "catalog.json").read_bytes())
+            result = self.review_status(path, "--today", "2026-12-24")
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertEqual(result.stdout, "")
+
+    def test_review_status_accepts_only_a_calendar_date(self) -> None:
+        for value in ("", "20270222", "2027-W08-1", "2027-02-30", "2026-13-40", "2027-2-22", " 2027-02-22", "2027-02-22\n"):
+            with self.subTest(value=value):
+                result = self.review_status(ARCH / "catalog.json", "--today", value)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(json.loads(result.stderr)["diagnostics"][0]["code"], "DATE_INVALID")
 
     def test_cli_has_no_legacy_writer_or_ignore_switch(self) -> None:
         project = ARCH / "fixtures/valid/windows-project.json"

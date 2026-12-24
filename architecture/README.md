@@ -59,8 +59,10 @@ architecture/bin/aisoft-architecture review-status \
 ```
 
 `review-status` 只读，输出目录 revision、目录与全部来源中最早的 `review_by`、剩余天数和状态
-（`ok`、`due-soon`、`overdue`）。剩 0 到 30 天为 `due-soon`，到期当天仍有效。目录读得懂就退出 0，过期也是 0，
-读不懂退出 2。它是提醒，不代替 `validate`，也不覆盖组件 EOL、迁移期限和项目例外。readiness 与 `project-check`
+（`ok`、`due-soon`、`overdue`）。剩 0 到 30 天为 `due-soon`，到期当天仍有效。目录读得懂就退出 0，过期也是 0。
+它先做与 `validate` 相同的目录结构和日期检查，只不把过期当失败，任何一项不通过都退出 2。schema 取自目录文件旁的
+`schemas/`，仓库、安装目录和项目自带工具都是这个布局，`catalog-releases/` 里的存档没有，不能直接查。
+`--today` 只收 `YYYY-MM-DD`。它是提醒，不代替 `validate`，也不覆盖组件 EOL、迁移期限和项目例外。readiness 与 `project-check`
 如何使用它见 `06` §1.0.3（#480）。
 
 `--today YYYY-MM-DD` 只用于可复现的 lifecycle/边界测试。生产 CI 不应覆盖当天 UTC date。

@@ -48,10 +48,10 @@ expect_contains() {
 
 # The aligned fixture declares the current catalog, so its lock is generated
 # here instead of being copied: the committed references keep the revision they
-# were locked with (#480, ADR 0007). TODAY lies inside the review period of the
-# current catalog; the review cases below derive their dates from it.
-TODAY=2026-12-24
+# were locked with (#480, ADR 0007). TODAY is the day the current catalog was
+# published; the review cases below derive their dates from its review_by.
 CATALOG="$ROOT/architecture/catalog.json"
+TODAY="$(jq -er .published_at "$CATALOG")"
 current_revision="$(jq -r .revision "$CATALOG")"
 review_by="$(jq -r '[.review_by, .components[].provenance.review_by] | min' "$CATALOG")"
 day_from_review() {
@@ -393,8 +393,12 @@ for offset in 0 1; do
   fi
 done
 older_repo="$(copy_fixture architecture-pinned-older)"
-jq '.catalog_revision = "2026.08.3"' "$ROOT/architecture/reference/sqlite/architecture.json" \
-  >"$older_repo/.aisoft/architecture.json"
+# Component versions come from the snapshot the declaration names.
+jq --slurpfile snapshot "$ROOT/architecture/catalog-releases/2026.08.3/catalog.json" \
+  '($snapshot[0].components | map({(.id): .version}) | add) as $versions
+   | .catalog_revision = $snapshot[0].revision
+   | .components |= map(.version = ($versions[.component_id] // error("not in snapshot")))' \
+  "$ROOT/architecture/reference/sqlite/architecture.json" >"$older_repo/.aisoft/architecture.json"
 relock_fixture "$older_repo"
 run_case 0 local_check --repo "$older_repo"
 expect_contains "NOTE: architecture-lock — catalog pin 2026.08.3，平台当前 $current_revision"
@@ -667,7 +671,8 @@ expect_contains 'usage:'
 run_case 64 bash "$CHECKER" --repo "$TMP/aligned" --today 2026-13-40
 expect_contains 'usage:'
 
-run_case 1 bash "$CHECKER" --repo "$TMP/aligned" --today 2026-12-23
+run_case 1 bash "$CHECKER" --repo "$TMP/aligned" --today "$(python3 -c 'import sys; from datetime import date, timedelta
+print(date.fromisoformat(sys.argv[1]) - timedelta(days=1))' "$TODAY")"
 expect_contains 'GAP: architecture-lock — CATALOG_FROM_FUTURE：'
 
 MOCK_PROTECTION_STATUS=403 run_case 0 remote_check --repo "$TMP/aligned" --remote

@@ -52,7 +52,14 @@ while (($#)); do
         --home) target_home="$2" ;;
         --broker) broker="$2" ;;
         --credential-root) credential_root="$2" ;;
-        --today) today="$2" ;;
+        --today)
+          # An empty value is a mistake, not a request for the default date.
+          [[ "$2" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
+            usage >&2
+            exit 2
+          }
+          today="$2"
+          ;;
       esac
       shift 2
       ;;
@@ -84,8 +91,8 @@ if ((render_readme == 0)) && [[ "$host_os" != Darwin ]]; then
   exit 2
 fi
 
-if [[ -n "$today" ]] && { [[ ! "$today" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] ||
-  ! python3 -I -c 'import sys; from datetime import date; date.fromisoformat(sys.argv[1])' "$today" >/dev/null 2>&1; }; then
+if [[ -n "$today" ]] &&
+  ! python3 -I -c 'import sys; from datetime import date; date.fromisoformat(sys.argv[1])' "$today" >/dev/null 2>&1; then
   usage >&2
   exit 2
 fi
