@@ -63,7 +63,8 @@ updated: 2026-12-24
 | 事实 | 来源 |
 |---|---|
 | 仓库级 runner 只领本仓任务；仓库有自己的 runner 后仍可能使用实例级 runner | <https://docs.gitea.com/usage/actions/runner/>；Gitea v1.26.4 `models/actions/task.go` 按 `repo_id` 过滤 |
-| 禁用后不再派新任务 | Gitea v1.26.4 `routers/api/actions/runner/runner.go` 派单前重新读取禁用状态；`01` §4.1 |
+| 禁用后不再派新任务，但禁用前已在途的领取请求仍可能成功 | Gitea v1.26.4 `routers/api/actions/runner/runner.go`、`services/actions/task.go` 在分配事务之前判断一次，`models/actions/task.go` 分配时不再判断。源码推断，未在现场复现 |
+| 禁用状态存在数据库里，重新上线不清除 | Gitea v1.26.4 `models/actions/runner.go` |
 | `generate-runner-token --scope {owner}/{repo}` | <https://docs.gitea.com/administration/command-line/>，与本机 `--help` 一致 |
 | 注册令牌可以只经标准输入传递 | act_runner v1.0.7 `internal/app/cmd/register.go`：未给 `--token` 时用 `bufio.NewReader(os.Stdin)` 读取 |
 | `concurrency` 自 1.26.0 支持，服务端按事件内容求值，按仓库隔离 | <https://blog.gitea.com/release-of-1.26.0/>；v1.26.4 `services/actions/concurrency.go`、`context.go`、`models/actions/run.go` |
@@ -97,5 +98,6 @@ updated: 2026-12-24
 
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
-| 合同审查 | Claude（合同作者） | 待填写 | 待填写 | NOT RUN | 待填写 |
+| 合同-1 | Claude（合同作者） | Codex，gpt-6.3-astra / high，只读 | `3a73ddc0dcec0dbebaa51d71c2c5982ed7c546c1` | FAIL | P1 两项、P2 六项、P3 两项，全部接受，在 `edde6d33fe256cf3f14dcefb4fccd6f6cc2fc098` 修订 |
+| 合同-2 | Claude（合同作者） | 同一会话 | `edde6d33fe256cf3f14dcefb4fccd6f6cc2fc098` | FAIL | 首轮八项 P2、P3 与自动恢复风险判为已解决。新发现 P1 两项（再次切换漏掉恢复接单、禁用前在途的领取请求）、P2 一项（异常处置前后不一致），已按建议修订，修订后的文本未再审，交负责人在确认点 1 裁决 |
 | 1 | 待填写 | 待填写 | 待填写 | NOT RUN | 待填写 |
