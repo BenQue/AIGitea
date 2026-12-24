@@ -53,6 +53,7 @@ updated: 2026-12-17
 | 实现 T01（G3 之后） | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`） | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；同号重发提交 `2b7a180394d63b050ad34a8e67f48ea96d4c3b56`；候选 head 为本行所在提交 | 进行中：同号重发、G3 后演练、全量验证与判级读回完成，Ticket graph T01 保持 in-progress；代码-4 待做 |
 | 交叉审查 代码-4 | Codex，同一终端 `t1cz`（只读，第 4 轮；负责人破例授权的聚焦审查） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值） | `e91d62e8487779bda7227268684541a821440f2d`..`551be906c5bea5a23350f8b0d6917381fa9de191`（重点 `11b8398a`..`551be906`） | PASS，见「交叉审查」；1 条误停类 P3 按负责人 A1 收敛规则记为遗留风险，不再开新一轮 |
 | 整合主干（2026-12-24） | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（桌面会话 `local_d459cbd0-eb23-429c-bdbb-46c8820af9ae`），负责人 2026-12-24 把 PR #469 交回本会话 | claude | `claude-opus-5-5` / `high`（2026-12-24 `get_session self` 读回；低于路由的 `xhigh`，按负责人 12-24 定的模型规则 V1.0 用 high） | 起点 PR head `59e5ccecf44d73385b1eac72551316ea8a228c39`，主干 `2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`；整合提交见「整合主干（2026-12-24）」 | 重建 worktree 后新认领（`created`）；整合、复验与记录完成，交 Codex 只读复审 |
+| 交叉审查 整合复审 | Codex，Herdr 空间「AISoftPlatform · 跨模型审核」终端 `t1ng`（只读；共用审核工具 2.1 任务 `a333ac21-e5ef-4387-b227-c3742e9c0834`，Codex 线程 `01a2a7ef-775c-7971-a8a6-bc5fbfe431f0`） | codex | `gpt-6.3-astra` / `xhigh`（审核工具回执 `observations` 读回，权限 `read-only` / `never`，`result` 为 `match`；审查方自报同值） | `2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`..`34de8090fcb75e29c5849265957244805babcc34`（整合起点 `59e5ccec`） | PASS，2 条记录类 P3，已在本段所在提交修正；见「交叉审查」 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -3014,7 +3015,7 @@ PR #469 建于 2026-12-17，head 为 `59e5ccecf44d73385b1eac72551316ea8a228c39`�
 | 全量单测 `PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime`（head `959f071d`，会话原环境） | FAIL（环境） | `Ran 1025 tests`，`FAILED (failures=3, errors=26)`，全部在 #477 新增的 `test_capability_sources`。`GitSource` 拒绝 `GIT_PAGER` 以外的任何 `GIT_*` 环境变量（`ambient Git overrides are unsupported`），而 Claude Code 会话自带 `GIT_EDITOR`。同时在跑的 smoke 也会在这里红，已停掉 |
 | 同一命令前加 `env -u GIT_EDITOR`（head `959f071d`） | PASS | `Ran 1025 tests in 287.228s`，`OK`，退出 0 |
 | `env -u GIT_EDITOR LC_ALL=C bash codex/tests/smoke.sh`（head `959f071d`，期间未改 worktree） | PASS | 退出 0，`Codex platform static smoke checks passed.`；内含 `Ran 1025 tests`，`OK` |
-| `codex/tools/aisoft check-change-documents --issue 468 --evidence`（#474 新增的单票证据快照，整合前的 HEAD `959f071d` 与写入本节后的工作区各跑一次） | 读回（诊断） | 两次结果相同，只有行号随本节插入而移动：`7项 任务7 方法7 结论7`，`BLOCK P57 T01 in-progress P63 V…提前完成`，`REVIEW V…版本`，退出 1。BLOCK 指 plan「Ticket graph」里 T01 的 Status 仍是 `in-progress`，而执行证据已记完成。这是本票 2026-12-17 记录的既有状态，代码-4 与记录核对时 #474 的工具还没有合入；它不是 CI 闸门，`check-change-documents` 全仓检查 gap 为 0。改 plan 不在本次整合范围内，没有改，交复审方判断 |
+| `codex/tools/aisoft check-change-documents --issue 468 --evidence`（#474 新增的单票证据快照；在整合后的发布提交 `959f071d` 与写入本节后的工作区各跑一次） | 读回（诊断） | 两次结果相同，只有行号随本节插入而移动：`7项 任务7 方法7 结论7`，`BLOCK P57 T01 in-progress P63 V…提前完成`，`REVIEW V…版本`，退出 1。BLOCK 的触发条件是 plan「Ticket graph」里 T01 的 Status 为 `in-progress`，而执行回执里已有结构化的 `checks` 字段；回执只有 `start` 与 `checks`，没有完成回执。两者都是 2026-12-17 的既有状态（`798fe449` 起），plan T01「交付/范围」本身要求 Ticket graph 保持 `in-progress`。这个快照是可选诊断，不是 CI 闸门，`check-change-documents` 全仓检查 gap 为 0。没有改 plan，复审方接受这一处理（见「交叉审查」整合复审） |
 | 情景演练（AC-5，整合主干后） | NOT RUN（沿用 v4） | 第 1、2 步与 v4 演练、代码-4 审过的文字逐字相同，整合只动了编号、报告清单的位置和版本号。v4 脚本 `drill-468-v4.sh` 已不在磁盘上，没有重跑 |
 
 ## Acceptance criteria 结果
@@ -3039,6 +3040,7 @@ PR #469 建于 2026-12-17，head 为 `59e5ccecf44d73385b1eac72551316ea8a228c39`�
 | 代码-2 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 2 轮） | `092f67ed2be634a20867e3ee83ff3e5c3073d9ba` | FAIL | 代码-1 第 1–3 条 fixed，第 4 条（P3）residual；新增 2 条 P2，修复要改已批准的候选 A 实质内容，按停止条件交负责人裁决，未修 |
 | 代码-3 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 3 轮，最后一轮） | `a40b39f95de5ae8af406338f7f1016ae38a129d6` | FAIL | 代码-2 两条 P2 与代码-1 第 4 条遗留均 fixed；新增 2 条 P2（误停类），第 3 轮仍 FAIL，按路由表「审查节奏」与 plan 停止条件原样交负责人裁决，未修 |
 | 代码-4 | Claude | Codex gpt-6.2-astra / xhigh（`t1cz`，只读，同一会话第 4 轮；负责人破例授权的聚焦审查） | `551be906c5bea5a23350f8b0d6917381fa9de191` | PASS | 代码-3 两条 P2 均 fixed；新增 1 条 P3（spec 决定 6 仍写「从本步继续」，后果只是在快进前误停），按负责人 A1 收敛规则记为遗留风险，spec 不改，不再开新一轮 |
+| 整合复审 | Claude | Codex gpt-6.3-astra / xhigh（`t1ng`，只读，新会话） | `34de8090fcb75e29c5849265957244805babcc34` | PASS | 整合四笔提交与记录提交均核实无误；2 条 P3 都是记录措辞问题，已在本段所在提交修正；单票证据快照的 BLOCK P57 不改 plan 的处理被接受 |
 
 代码-1 审查范围：`e91d62e8487779bda7227268684541a821440f2d`..`798fe449bb41566faad4d9d4053400f0ca4dd831`（6 笔线性提交、10 个文件）。任务书只给四份映射文档路径、BASE 与候选 HEAD。
 审查方已运行：`git rev-parse HEAD`、`git status --porcelain`（开始与结束各一次，结束时加 `--untracked-files=all`）；
@@ -3268,12 +3270,118 @@ spec 不改，本轮视为通过，不再开新一轮。
 代码-4 之后的状态：PASS。审查证据索引已加本票一行；之后只有本记录提交。记录核对由同一会话 `t1cz` 在本段所在的提交上做，
 结论写进交付回复，不回写本文件（回写会改变被核对的 head）。
 
+整合复审（2026-12-24）：PR #469 整合主干后（见「整合主干（2026-12-24）」），按协调要求请 Codex 只读复审整合后的版本。审查范围是 `2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`..`34de8090fcb75e29c5849265957244805babcc34`，整合起点 `59e5ccecf44d73385b1eac72551316ea8a228c39`，重点是四笔整合提交（`abcf45d4`、`9c6a8770`、`3db85afd`、`959f071d`）与记录提交 `34de8090`。任务书给出背景、审查对象、八项核实要求与输出格式，不转交实现方的会话上下文；任务书摘要 `sha256-5852b5fe05c777293f93e7822758c1f3624c2bc2abf673e347b94e5eb7ce4834`。
+
+派审经过：第一次开的审核窗格 `t1nc`（任务 `c7bba410-b105-4a90-9833-ab56bb3a628f`）在 Codex 启动完成前就做了绑定，工具发的 `/rename` 没有送达，按设计不自动重发。核实该窗格没有派过工、没有原生会话记录后，让它 `/exit` 正常退出，用 `collect --close` 登记 `no_report` 为「未派工已退出」并释放认领，再新开 `t1ng`，等 Codex 状态栏出现后绑定、派审。没有手动补发改名。
+
+审查方原样输出如下（共用审核工具 `collect` 收取的 `R1.md`，报告摘要 `sha256:4487a96a924161f5d8d7f9f9f271ceff07a40891e0de122690e1c4d514b4dbf7`，只去掉行尾空白）：
+
+```text
+结论：**PASS**（2 条 P3，均为非阻断的记录问题）
+
+审查的 HEAD：`34de8090fcb75e29c5849265957244805babcc34`
+审查的 BASE：`2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`
+整合起点：`59e5ccecf44d73385b1eac72551316ea8a228c39`
+原 change_base：`e91d62e8487779bda7227268684541a821440f2d`
+审查方：Codex `gpt-6.3-astra` / `xhigh`（本会话元数据读回）
+审查版本：`sha256-5852b5fe05c777293f93e7822758c1f3624c2bc2abf673e347b94e5eb7ce4834`
+
+## 发现
+
+### P3-1　单票证据诊断的原因与时间点表述不准确
+
+位置：[verification 第 3017 行](worktrees/issue-468-ff-local-main/docs/changes/468-ff-local-main/verification-ff-local-main-261217.md#L3017)
+
+- `959f071d` 是整合后的发布提交，记录中称其为「整合前的 HEAD」有误。
+- `BLOCK P57` 的实际触发条件是 T01 仍为 `in-progress`，同时执行回执已有 `checks` 字段。该回执只有 `start` 和 `checks`，没有完整的完成回执，因此「执行证据已记完成」表述过强。
+
+**后果**仅影响审计记录的准确性，可能误导后续人员将票表直接改为 `done`。不会造成错误快进、改写本地文件或丢失主干内容。
+
+### P3-2　对 CI 环境的断言缺少本轮可核实的依据
+
+位置：[verification 第 3276 行](worktrees/issue-468-ff-local-main/docs/changes/468-ff-local-main/verification-ff-local-main-261217.md#L3276)
+
+已独立复现 `GIT_EDITOR` 导致 `GitSource` 拒绝运行。仓库 CI 配置未显式设置该变量，但仅凭源码无法证明实际 Runner 环境一定没有它。
+
+建议将「CI 环境没有这个变量」限定为 CI 配置未显式设置，实际结果待新 HEAD 的 required CI 读回。
+
+**后果**仅影响环境证据的严谨性。没有发现因此导致快进错误、文件覆盖或主干内容丢失的路径。
+
+## 八项核实结果
+
+| 项目 | 结论 | 独立核实依据 |
+|---|---|---|
+| 1. 纯合并 | PASS | 两个父提交正确。只读重建全部 1,868 个路径的名称、模式和对象 ID，重算树为 `cb302ff819b98723e4cf5d5c0870302799612b07`，与 `9c6a8770` 完全一致 |
+| 2. 撤回提交 | PASS | `abcf45d4` 只动指定三个文件，全部与 `e91d62e8` 对应对象一致，10 行新增、679 行删除 |
+| 3. 整合正文 | PASS | 从主干技能正文独立重建预期全文，与候选逐字一致。七段候选文字各出现一次，四批主干改动保留 |
+| 4. 测试钉子 | PASS | 恢复提交相对合并提交只改一条钉子。旧钉子在新正文上失败，新钉子通过，删除快进读回后新钉子失败 |
+| 5. 发布包 | PASS | 原 39 条发布原样保留，追加 1.31.0。98 个成员全部重新计算摘要，只有指定三个成员变化，说明与原 1.28.0 相同 |
+| 6. 验证记录 | PASS，附上述 P3 | summary front matter 未变，AC-5 明确沿用 v4，AC-6 明确绑定 `959f071d`，未将整合后的远端 CI 写成通过 |
+| 7. P57 处置 | PASS | 既有状态可复现，原合同明确要求保持 `in-progress`，本次无需修改 plan |
+| 8. 范围与空白 | PASS | 净改动恰好等于 `git_scope` 的 11 条路径，27 个非合并提交逐笔未越界，`git diff --check` 退出 0 |
+
+### 关于 `BLOCK P57` 的裁定
+
+**接受本轮不修改 plan 的处理。**
+
+依据是 [plan 第 61 行](worktrees/issue-468-ff-local-main/docs/changes/468-ff-local-main/plan-ff-local-main-261217.md#L61) 明确要求 Ticket graph 保持 `in-progress`，而 [execution-adapter 第 100–110 行](worktrees/issue-468-ff-local-main/skills/aisoft-platform/references/execution-adapter.md#L100) 明确将单票证据检查定义为可选诊断。
+
+我使用当前诊断器在内存中分别读入历史提交的四份映射文档，结果如下。
+
+| 材料版本 | 诊断结果 |
+|---|---|
+| `551be906` | `BLOCK P57 … V3186提前完成` |
+| `59e5ccec` | `BLOCK P57 … V3248提前完成` |
+| `959f071d` | `BLOCK P57 … V3248提前完成` |
+| `34de8090` | `BLOCK P57 … V3284提前完成` |
+| 候选材料仅模拟改为 `done` | `BLOCK T01 V3284回执范围冲突` |
+| 候选材料模拟保留 `in-progress` 和 `start`，移除结构化 `checks` | 无 BLOCK，仍有版本 REVIEW |
+
+`in-progress` 与 `checks` 都可追溯到 2026-12-17 的 `798fe449`。当前 plan 语义摘要、原始开始回执、策略摘要、授权范围和依赖来源摘要均已核对。
+
+因此，保留历史证据并准确解释诊断结果是合理处置。不能为了消除诊断而提前登记 `done`，也不应删除真实验证记录。
+
+## 已运行
+
+- `git log`、`git merge-base --all`、`git diff`、`git ls-tree`、`git cat-file`，核对提交链、合并基、撤回范围及各阶段对象。
+- `git merge-file --object-id --stdout` 配合 Python 内存重建三方合并树，原三个冲突文件复现，撤回后无冲突，完整树 ID 一致。
+- `GitRepository.scope` 与 `verify_history` 离线校验，合并树计算替换为只读内存重建，28 个提交通过。
+- `PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py`，**36 项通过**。
+- 新旧钉子及删除快进读回的内存反证，结果符合预期。
+- `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main`，通过。独立重算发布摘要一致。
+
+  `sha256:64b3e09ca2f3ec674726407e3245f968e582427f7de5218cb75d0ea9b0a3f971`
+
+- `codex/tools/aisoft check-change-documents`，`changes=219 pass=2 gap=0`。
+- `codex/tools/aisoft check-change-documents --issue 468 --evidence`，退出 1，已定位并复核上述 BLOCK。
+- `codex/tools/aisoft resolve-route 468 --provider claude`，R3、D4，`differences={}`。
+- `GitSource` 环境变量正反验证，存在 `GIT_EDITOR` 时拒绝，移除后正常读取。
+- `git diff --check 2bd448c7 34de8090`，退出 0。最终 HEAD 未变化，工作树干净。
+
+## 未运行及未独立核实
+
+- `git merge-tree --write-tree` 原命令可能写入对象库，受本轮禁止创建临时文件的约束，采用上述完整内存重建替代。
+- 全量 1,025 项单测、完整 smoke、19 个情景演练及六次反证需要创建临时文件，未重跑。已核实 v4 的十九条结果记录与代码-4 候选一致。
+- broker 在线判级读回、PR 状态、远端 CI、实际推送、安装和合并后的真实快进未执行。
+- 实现方 `high` 强度及其所引用的负责人模型规则、本轮整合授权原话未跨会话核实。记录已披露强度差异。
+
+**最终判断**：Standards PASS，Spec PASS，整批 PASS。未发现本轮整合引入错误快进、覆盖本地文件或丢失主干内容的缺陷。代码-4 已登记的误停类 P3 仍按原裁决保留。
+
+全部审查命令均已结束，无后台工作遗留。未修改文件、未创建临时文件、未转派或操作其他会话。
+```
+
+实现方核实：两条 P3 都成立。P3-1：`959f071d` 是整合后的发布提交，原文写成「整合前的 HEAD」有误；BLOCK 的触发条件是执行回执里已有 `checks` 字段而 Ticket graph 仍为 `in-progress`，回执只有 `start` 与 `checks`，原文「执行证据已记完成」说过了头。P3-2：「CI 环境没有这个变量」只有 CI 配置可以佐证，实际 runner 环境本轮没有读回。
+
+处置：本段所在提交改写「整合主干（2026-12-24）」里单票证据快照一行，并把「遗留风险与未完成项」里的 CI 断言限定为「CI 配置没有显式设置，以新 head 的 required CI 读回为准」。只改记录措辞，不涉及技能、测试或发布包。审查证据索引的本票一行同时加上整合复审。
+
+整合复审之后的状态：PASS。记录核对由同一会话 `t1ng` 在本段所在的提交上做，结论写进交付回复，不回写本文件。
+
 ## 遗留风险与未完成项
 
 - 合并后的真实快进在本票收尾时第一次执行，结果写进收尾报告，不在本记录内。
 - 代码-4 第 1 条（P3，误停类）：spec 决定 6 仍写「从本步继续」，与决定 12、候选 A 和技能的「从第 1 步重新开始」不一致。照旧句操作只会在快进前误停，不会快进到错误的提交、改写本地文件或绕过 `HEAD` 等于 `<target>` 的读回。按负责人 A1 收敛规则记为遗留风险，spec 不改；执行以技能原文为准，合并后 spec 只作本票记录。
 - PR #469 于 2026-12-17 建立，head `59e5ccec` 的 required CI 为 success。整合后的推送、`pushed_head` 读回与 required CI 在本记录提交之后进行，结果写进交付回复，不回写本文件。安装未运行，合并后由负责人重装。
-- 整合后的全量单测与 smoke 要在去掉 `GIT_EDITOR` 的环境里跑，原因见「整合主干（2026-12-24）」。CI 环境没有这个变量。
+- 整合后的全量单测与 smoke 要在去掉 `GIT_EDITOR` 的环境里跑，原因见「整合主干（2026-12-24）」。仓库 CI 配置没有显式设置这个变量；实际 runner 是否受影响，以新 head 的 required CI 读回为准。
 
 ## 执行证据
 
