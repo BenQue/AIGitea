@@ -80,11 +80,38 @@ LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，
 
 审查方没有网络，spec D4 的官方版本与期限未经第二方核实，实施当天重读，代码审查时抽查。
 
+## 整批基线
+
+```aisoft-execution
+{
+  "change_base": "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9",
+  "tickets": {}
+}
+```
+
+`change_base` 取批准时的 `origin/main`。批准时主干没有前进，不需要集成。
+
+## 治理步骤 G0
+
+提交 `8e8d9e23dd2001149f4aa79913a2e5a41b09918a`，11 个文件，都在 spec D7 之内。提交后写者停止，由新会话接手。
+
+| 检查（2026-12-24） | Result | Evidence |
+|---|---|---|
+| 存档六个文件与 change_base 的 Git blob | PASS | 六个 blob id 逐个相等，目录规范化哈希为 `1a2b8cfdf0bd315e5fb1b7c0ff7856861e40ce35e905d3bdbe17902eb537f334` |
+| `python3 -B codex/tests/check-project-leak.py` | PASS | `5 baseline files, 15 hits; site 7 files, 29 hits`，原为 4 个文件、12 处 |
+| 架构单元测试（含存档哈希） | PASS | `Ran 101 tests in 14.400s`，`OK` |
+| `test_project_leak.py` | PASS | `OK` |
+| smoke 里的两条参考校验，单独运行 | PASS | windows、sqlite 均 rc=0，日期 2026-09-05 |
+| `bash codex/tests/test-architecture-install.sh` | PASS | `architecture installer idempotence: PASS` |
+| `bash -n` 与 ShellCheck（`smoke.sh`） | PASS | 退出 0 |
+| `usage-bundle.sh --verify --baseline-ref origin/main` | FAIL（预期） | 只报 `usage/CONTRACT.md` 与 1.30.0 不一致，T02 发布后消除 |
+| 基线全量 smoke（scratch 克隆，`2bd448c7`） | BASELINE_SMOKE |
+
 ## 执行结果
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| 实施验证 | NOT RUN | 等确认点 1 |
+| T01、T02 | NOT RUN | 未开始 |
 
 ## Acceptance criteria 结果
 
