@@ -490,6 +490,13 @@ class S20RequiredChecks(Flow):
         for report in self.both(story, "CI_MISSING"):
             self.assert_names(report, "CI_MISSING", "冲突")
 
+    def test_a_person_who_read_nothing_is_no_evidence(self):
+        story = self.completed()
+        story.upstream["required_checks"] = {"repository": None, "manual": {
+            "checks": [], "original": fixture.kept("protection.png")}}
+        with self.assertRaisesRegex(records.InputError, "上游事实"):
+            self.result(story)
+
     def test_the_checks_cannot_be_read(self):
         story = self.completed()
         story.upstream["checks"] = None
@@ -2203,6 +2210,17 @@ class S34Live(Public):
             with self.subTest(changes):
                 self.assertIsNone(read(**changes))
 
+    def test_results_that_were_read(self):
+        def read(**changes):
+            return checks.read_checks(lambda operation, *arguments: LiveAnswers.status(self.story, **changes),
+                                      self.story.final)
+        self.assertEqual([item["name"] for item in read()], [fixture.CHECK])
+        self.assertEqual(read(statuses=[], total_count=0), [])
+        for changes in ({"statuses": None, "total_count": 0}, {"statuses": {}, "total_count": 0},
+                        {"total_count": True}, {"total_count": None}, {"total_count": 2}):
+            with self.subTest(changes):
+                self.assertIsNone(read(**changes))
+
     def test_manual_evidence_has_to_be_what_the_project_registers(self):
         declaration = {"repository": "owner/goods-receipt", "status_check_contexts": [fixture.CHECK],
                        "protection_evidence": 3}
@@ -2635,6 +2653,23 @@ class S38Facts(Flow):
         story.body("candidate-1")["push_receipts"]["backfill"] = [story.failed_push(
             "backfill_push", "push-3", story.backfill, story.first, **push)]
         return story
+
+    def test_a_place_is_shown_without_what_it_carries(self):
+        """A record from before the rule can still name such a place in a reason."""
+        story = self.completed()
+        body = story.body("candidate-1")
+        body["push_receipts"]["first"][0]["original"]["location"] = "https://reader:hunter2@files.test/push.json?hunter2"
+        body["pr_url"] = PR_URL.replace("://", "://reader:hunter2@") + "#hunter2"
+        code, text = self.printed(story)
+        self.assertEqual(code, 1)
+        self.assertNotIn("hunter2", text)
+        self.assertIn("读不到原件 https://files.test/push.json", text)
+        self.assertRegex(text, f"PR_MISMATCH .*{re.escape(PR_URL)}")
+        complete = checks.check_complete(
+            records.Chain(PROJECT, ISSUE, None, story.records_at(), (), "confirmed"), story.checkout(),
+            {"number": PR_NUMBER, "commit": story.final, "head": story.final, "branch": BRANCH, "target_branch": "main"},
+            story.now, level="formal", originals=(story.upstream["progress"], story.upstream["originals"]))
+        self.assertNotIn("hunter2", json.dumps(complete.as_dict()))
 
     def test_every_receipt_is_lost(self):
         story = self.completed()
