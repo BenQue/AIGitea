@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 
 from .broker import BrokerError, ReadCollection
-from .cli import _json, _validate_scope, _receipt_error, refuse_inexact_push
+from .cli import _json, _validate_scope, _receipt_error, run_expected_push
+from .contract import EXPECTED_PUSH_OPERATION
 from .project_source import ProjectSourceBroker, load_project_declaration
 
 
@@ -38,8 +39,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if refuse_inexact_push(argv, ("--operation", "--branch", "--sha")):
-        return 20
+
+    def push(values: dict[str, str]) -> object:
+        broker = ProjectSourceBroker(load_project_declaration("."), label_manifest_path=str(LABEL_MANIFEST))
+        return broker.execute(None, EXPECTED_PUSH_OPERATION, branch=values["--branch"], sha=values["--sha"])
+
+    code = run_expected_push(argv, ("--operation", "--branch", "--sha"), push)
+    if code is not None:
+        return code
     args = build_parser().parse_args(argv)
     try:
         declaration = load_project_declaration(".")

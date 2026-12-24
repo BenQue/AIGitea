@@ -6,7 +6,7 @@ import hashlib
 import os
 import sys
 
-from .broker import (BrokerError, HostAccessBroker, ReadCollection, credential_from_protocol,
+from .broker import (BrokerError, HostAccessBroker, PushFacts, ReadCollection, credential_from_protocol,
                      _pull_stdout, PULL_LIMIT, PULL_MAX_PAGES, PULL_MAX_COUNT,
                      CHANGE_READ_MAX_REFS, COMMIT_SHA_RE)
 from aisoft_change_name import ChangeName, ChangeNameError
@@ -67,21 +67,13 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def check_expected_push_arguments(argv: list[str], names: tuple[str, ...]) -> None:
-    """Refuse an inexact request for the expected-head push before argparse (#483).
-
-    argparse keeps the last of a repeated argument, so a request naming two
-    operations would silently become the other one. Only a request in which an
-    argument that selects the operation names the new one is held to this; all
-    others keep the existing parser untouched.
+def _named_operations(argv: list[str]) -> list[str | None]:
+    """Every value given to an argument that selects the operation.
 
     argparse never takes a token that spells an option as another option's
     value, so looking for --operation and its prefixes is enough to find every
-    selection, and a body or title equal to the operation name is not one.
+    selection, and a body or title equal to an operation name is not one.
     """
-    def refuse(message: str) -> None:
-        raise BrokerError("ARGUMENT_MISMATCH", EXPECTED_PUSH_OPERATION + " " + message)
-
     operations: list[str | None] = []
     for index, token in enumerate(argv):
         if token == "--":
@@ -89,23 +81,47 @@ def check_expected_push_arguments(argv: list[str], names: tuple[str, ...]) -> No
         name, joined, value = token.partition("=")
         if len(name) > 2 and "--operation".startswith(name):
             operations.append(value if joined else next(iter(argv[index + 1:index + 2]), None))
-    if EXPECTED_PUSH_OPERATION not in operations:
-        return
-    if any(operation != EXPECTED_PUSH_OPERATION for operation in operations):
+    return operations
+
+
+def check_expected_push_arguments(argv: list[str], names: tuple[str, ...]) -> dict[str, str]:
+    """The exact arguments of the expected-head push, or a refusal (#483).
+
+    argparse keeps the last of a repeated argument, so a request naming two
+    operations would silently become the other one. Only a request that names
+    the new one is held to this; all others keep the existing parser untouched.
+    """
+    def refuse(message: str) -> None:
+        raise BrokerError("ARGUMENT_MISMATCH", EXPECTED_PUSH_OPERATION + " " + message)
+
+    if any(operation != EXPECTED_PUSH_OPERATION for operation in _named_operations(argv)):
         refuse("cannot be combined with another operation")
     given: list[str] = []
+    values: dict[str, str] = {}
     tokens = iter(argv)
     for token in tokens:
         name, joined, value = token.partition("=")
         if name not in names:
             refuse("takes only " + ", ".join(names) + ", each spelled in full")
-        if not joined and next(tokens, "-").startswith("-"):
-            refuse("argument " + name + " has no value")
+        if not joined:
+            value = next(tokens, "-")
+            if value.startswith("-"):
+                refuse("argument " + name + " has no value")
         given.append(name)
+        values[name] = value
     if len(set(given)) != len(given):
         refuse("takes each argument only once")
     if set(given) != set(names):
         refuse("requires " + ", ".join(names))
+    return values
+
+
+def _once(argv: list[str], name: str) -> str | None:
+    """The value of an argument given exactly once and spelled in full."""
+    found = [value if joined else next(iter(argv[index + 1:index + 2]), None)
+             for index, token in enumerate(argv)
+             for spelled, joined, value in (token.partition("="),) if spelled == name]
+    return found[0] if len(found) == 1 else None
 
 
 def _broker_arguments(argv: list[str]) -> list[str]:
@@ -199,21 +215,40 @@ def _json(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False, sort_keys=True))
 
 
-def refuse_inexact_push(argv: list[str], names: tuple[str, ...]) -> bool:
-    """Report an inexact expected-head push; True when the entry must stop."""
+def run_expected_push(argv: list[str], names: tuple[str, ...], push) -> int | None:
+    """The expected-head push for both entries; None when argv asks for anything else.
+
+    push receives the checked branch and sha. Whatever stops the request, the
+    output is one JSON object with the same `push` facts.
+    """
+    if EXPECTED_PUSH_OPERATION not in _named_operations(argv):
+        return None
+    facts = PushFacts(_once(argv, "--branch"), _once(argv, "--sha"))
     try:
-        check_expected_push_arguments(argv, names)
-    except BrokerError as exc:
-        print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": exc.code, "message": str(exc)},
-                         ensure_ascii=False, sort_keys=True), file=sys.stderr)
-        return True
-    return False
+        values = check_expected_push_arguments(argv, names)
+        facts.enter("local")
+        value = push(values)
+    except Exception as exc:
+        error = exc if getattr(exc, "push", None) else facts.failure(exc)
+        print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": error.code, "message": str(error),
+                          "push": error.push}, ensure_ascii=False, sort_keys=True), file=sys.stderr)
+        return 20
+    _json(value)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if refuse_inexact_push(_broker_arguments(argv), ("--project", "--operation", "--branch", "--sha")):
-        return 20
+
+    def push(values: dict[str, str]) -> object:
+        args = build_parser().parse_args(argv)
+        contract = load_access_contract(args.access_manifest, args.governance_manifest)
+        return HostAccessBroker(contract, label_manifest_path=args.label_manifest).execute(
+            values["--project"], EXPECTED_PUSH_OPERATION, branch=values["--branch"], sha=values["--sha"])
+
+    code = run_expected_push(_broker_arguments(argv), ("--project", "--operation", "--branch", "--sha"), push)
+    if code is not None:
+        return code
     args = build_parser().parse_args(argv)
     try:
         contract = load_access_contract(args.access_manifest, args.governance_manifest)

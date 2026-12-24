@@ -14,6 +14,8 @@ from unittest.mock import patch
 from aisoft_host_access.broker import BrokerError, HostAccessBroker
 from aisoft_host_access.contract import EXPECTED_OPERATIONS
 from aisoft_host_access import project_source
+import aisoft_host_access.project_cli as project_cli_module
+import aisoft_worktree_owner as owner_module
 from aisoft_host_access.project_cli import main as project_cli_main
 from aisoft_host_access.project_source import (
     PROJECT_OPERATIONS, ProjectCredentials, ProjectSourceBroker, load_project_declaration,
@@ -144,6 +146,16 @@ class ClosedSetTest(ProjectSourceCase):
             with self.subTest(name):
                 self.assertEqual(EXPECTED_OPERATIONS[name][0], "project-agent")
         self.assertEqual(len(set(PROJECT_OPERATIONS)), len(PROJECT_OPERATIONS))
+
+    def test_the_expected_push_is_the_only_new_project_operation(self) -> None:
+        """S21: the whole set, written out."""
+        self.assertEqual(set(PROJECT_OPERATIONS), {
+            "git.fetch.main", "git.fetch.change", "git.push.change", "git.push.change.expected",
+            "gitea.repo.read", "gitea.issue.read", "gitea.issue.list", "gitea.issue.create",
+            "gitea.issue.update", "gitea.issue.comment", "gitea.issue.comments.read",
+            "gitea.issue.labels.read", "gitea.issue.labels.set", "gitea.issue.labels.classify",
+            "gitea.labels.read", "gitea.labels.provision", "gitea.pull.create", "gitea.pull.read",
+            "gitea.commit.status.read", "gitea.actions.run.read", "gitea.actions.job.logs.read"})
 
     def test_maintenance_operations_are_refused_before_any_credential(self) -> None:
         fill = static_fill()
@@ -554,8 +566,66 @@ class OperationsTest(ProjectSourceCase):
                 code, stdout, stderr, execute = self._project_cli(*argv)
                 execute.assert_not_called()
                 self.assertEqual((code, stdout), (20, ""))
-                self.assertEqual(json.loads(stderr)["code"], "ARGUMENT_MISMATCH")
-                self.assertNotIn(sha, stderr)
+                value = json.loads(stderr)
+                self.assertEqual(value["code"], "ARGUMENT_MISMATCH")
+                self.assertNotIn(sha, value["message"])
+                self.assertEqual(value["push"]["first_error"],
+                                 {"stage": "arguments", "code": "ARGUMENT_MISMATCH"})
+
+    def test_project_cli_prints_the_push_facts(self) -> None:
+        """S13, project entry: the values test_site_cli_prints_the_push_facts expects."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        inner = remote_runner(self.remote, self.commands)
+
+        def lost_reply(argv, *, cwd=None, env=None):
+            result = inner(argv, cwd=cwd, env=env)
+            return (subprocess.CompletedProcess(argv, 1, result.stdout, SENTINEL)
+                    if list(argv)[:2] == ["git", "push"] else result)
+
+        real = owner_module.write_marker
+
+        def write(git_dir, marker):
+            if marker.last_push_head is None:
+                return real(git_dir, marker)
+            raise owner_module.WorktreeOwnerError("WORKTREE_CLAIM_INVALID", str(git_dir))
+
+        broker = self.broker()
+        broker.runner = lost_reply
+        stdout, stderr = io.StringIO(), io.StringIO()
+        previous = os.getcwd()
+        os.chdir(self.linked)
+        try:
+            with patch.object(project_cli_module, "ProjectSourceBroker", lambda _declared, **_options: broker), \
+                    patch.object(owner_module, "write_marker", write), \
+                    redirect_stdout(stdout), redirect_stderr(stderr):
+                code = project_cli_main(["--operation", self.EXPECTED_PUSH, "--branch", BRANCH, "--sha", head])
+        finally:
+            os.chdir(previous)
+        self.assertEqual((code, stdout.getvalue()), (20, ""))
+        value = json.loads(stderr.getvalue())
+        self.assertEqual(set(value), {"status", "code", "message", "push"})
+        self.assertEqual((value["status"], value["code"]), ("BLOCKED_EXTERNAL", "REMOTE_BRANCH_MOVED"))
+        self.assertEqual(value["push"], {
+            "operation": self.EXPECTED_PUSH, "branch": BRANCH, "expected_head": head,
+            "first_error": {"stage": "transport", "code": "REMOTE_BRANCH_MOVED"},
+            "possible_write": True, "write_status": "UNKNOWN",
+            "remote_known": True, "observed_remote_head": head,
+            "ledger": {"status": "FAILED", "code": "WORKTREE_CLAIM_INVALID"}})
+        self.assertEqual(self._remote_branch(), head)
+        for text in (SENTINEL, self.temporary.name, SESSION, "aisoft-access-"):
+            self.assertNotIn(text, stderr.getvalue())
+
+    def test_project_cli_reports_an_unusable_declaration_with_push_facts(self) -> None:
+        (self.linked / ".aisoft/project.json").unlink()
+        code, stdout, stderr, execute = self._project_cli(
+            "--operation", self.EXPECTED_PUSH, "--branch", BRANCH, "--sha", "b" * 40)
+        execute.assert_not_called()
+        self.assertEqual((code, stdout), (20, ""))
+        value = json.loads(stderr)
+        self.assertEqual(value["code"], "PROJECT_DECLARATION_INVALID")
+        self.assertEqual(value["push"]["first_error"],
+                         {"stage": "local", "code": "PROJECT_DECLARATION_INVALID"})
+        self.assertEqual((value["push"]["branch"], value["push"]["expected_head"]), (BRANCH, "b" * 40))
 
     def test_project_cli_leaves_other_operations_lenient(self) -> None:
         old, new = "git.push.change", self.EXPECTED_PUSH

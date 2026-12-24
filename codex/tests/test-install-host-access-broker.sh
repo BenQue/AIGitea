@@ -23,9 +23,9 @@ expected_operations="$(
 
 # Exactly the sources install-host-access-broker.sh reads. Copying more would
 # hide a missing source; copying less would make the installer fail for the
-# wrong reason.
+# wrong reason. The second argument picks another version's checkout.
 make_source_tree() {
-  local dest="$1"
+  local dest="$1" ROOT="${2:-$ROOT}"
   mkdir -p "$dest/codex/runtime" "$dest/codex/config" "$dest/codex/tools" \
     "$dest/codex/lib"
   cp "$ROOT/codex/install-host-access-broker.sh" "$dest/codex/"
@@ -182,5 +182,138 @@ grep -Fq 'not a git checkout' <<<"$plain_out" ||
 grep -Fq "source operations: $expected_operations" <<<"$plain_out" ||
   fail 'non-git: operations count must still be reported'
 assert_installed "$TMP/root-plain" 'non-git'
+
+# --- #483: git.push.change.expected across versions and broken installs ------
+# The previous version is the real one, exported from the commit #483 started
+# from. Both trees carry the synthetic manifests, and every request names their
+# one project without a Mac checkout: a broker that knows the operation stops
+# there with TARGET_UNAVAILABLE, before any credential, Git or network use.
+PREVIOUS_COMMIT=13d9fc890319c67758f1c6ff3f6e630550852218
+export GIT_CEILING_DIRECTORIES="$TMP" PYTHONDONTWRITEBYTECODE=1
+mkdir -p "$TMP/previous-export"
+git -C "$ROOT" archive "$PREVIOUS_COMMIT" codex | tar -x -C "$TMP/previous-export" ||
+  fail "previous version $PREVIOUS_COMMIT is not in this checkout's history"
+make_source_tree "$TMP/previous" "$TMP/previous-export"
+make_source_tree "$TMP/current"
+for name in host-access-broker gitea-governance; do
+  cp "$TMP/previous-export/codex/tests/fixtures/manifests/$name.json" "$TMP/previous/codex/config/"
+  cp "$ROOT/codex/tests/fixtures/manifests/$name.json" "$TMP/current/codex/config/"
+done
+
+# The installed wrapper names /usr/local, so run a copy that names this root.
+installed_broker() {
+  local root="$1"
+  shift
+  sed "s#/usr/local/#$root/usr/local/#g" \
+    "$root/usr/local/libexec/aisoft/host-access-broker" >"$root/broker-under-test"
+  (cd "$TMP" && bash "$root/broker-under-test" --project myapp "$@")
+}
+
+# Prints "<code> <has push facts>" for the one refusal every request ends in.
+request() {
+  local root="$1" output
+  shift
+  if output="$(installed_broker "$root" "$@" 2>&1)"; then
+    fail "request unexpectedly succeeded: $output"
+  fi
+  jq -r '"\(.code) \(has("push"))"' <<<"$output" || fail "refusal is not one JSON object: $output"
+}
+request_new() {
+  request "$1" --operation git.push.change.expected --branch change/70-broker-fixture \
+    --sha "$(printf 'b%.0s' {1..40})"
+}
+request_old() { request "$1" --operation git.push.change --branch change/70-broker-fixture; }
+
+expect() {
+  [[ "$2" == "$3" ]] || fail "$1: expected '$3', got '$2'"
+}
+
+assert_matches_source() {
+  local root="$1" tree="$2" file
+  for file in "$tree"/codex/runtime/aisoft_host_access/*.py; do
+    cmp -s "$file" "$root/usr/local/lib/aisoft-host-access/aisoft_host_access/${file##*/}" ||
+      fail "$3: ${file##*/} differs from the source"
+  done
+  cmp -s "$tree/codex/runtime/aisoft_main_integration.py" \
+    "$root/usr/local/lib/aisoft-host-access/aisoft_main_integration.py" ||
+    fail "$3: aisoft_main_integration.py differs from the source"
+  cmp -s "$tree/codex/config/host-access-broker.json" \
+    "$root/usr/local/share/aisoft/host-access-broker.json" ||
+    fail "$3: manifest differs from the source"
+}
+
+new_available='TARGET_UNAVAILABLE true'
+old_available='TARGET_UNAVAILABLE false'
+new_unknown='REQUEST_DENIED false'
+
+# S23: the installed previous version refuses the new operation by name. The old
+# operation would have ended in TARGET_UNAVAILABLE, so it was not run instead.
+upgrade="$TMP/root-upgrade"
+run_installer "$TMP/previous" "$upgrade" >/dev/null || fail 'previous version did not install'
+expect 'S23 new operation' "$(request_new "$upgrade")" "$new_unknown"
+expect 'S23 old operation' "$(request_old "$upgrade")" "$old_available"
+
+# The code under test is the one in the temporary root, not a real installation.
+loaded="$(PYTHONVERBOSE=1 installed_broker "$upgrade" --operation git.push.change \
+  --branch change/70-broker-fixture 2>&1 || true)"
+loaded="$(grep -E 'code object from .*aisoft' <<<"$loaded")" || fail 'no loaded broker module was reported'
+grep -Fq "$upgrade/usr/local/lib/aisoft-host-access/aisoft_host_access/contract.py" <<<"$loaded" ||
+  fail 'the temporary runtime was not loaded'
+[[ -z "$(grep -vF "$upgrade/usr/local/lib/aisoft-host-access/" <<<"$loaded" || true)" ]] ||
+  fail "a broker module was loaded from elsewhere: $loaded"
+
+# S22: the previous runtime with the new manifest refuses everything. The other
+# direction is the first interruption below.
+mixed="$TMP/root-mixed"
+run_installer "$TMP/previous" "$mixed" >/dev/null || fail 'previous version did not install for S22'
+cp "$TMP/current/codex/config/host-access-broker.json" "$mixed/usr/local/share/aisoft/"
+expect 'S22 new operation' "$(request_new "$mixed")" 'CONTRACT_INVALID false'
+expect 'S22 old operation' "$(request_old "$mixed")" 'CONTRACT_INVALID false'
+
+# S24: stop the installer right before, or right after, it replaces the manifest.
+real_install="$(command -v install)"
+mkdir -p "$TMP/shim"
+cat >"$TMP/shim/install" <<SHIM
+#!/usr/bin/env bash
+if [[ "\${!#}" == */share/aisoft/host-access-broker.json ]]; then
+  [[ "\$STOP" == before ]] || "$real_install" "\$@"
+  exit 9
+fi
+exec "$real_install" "\$@"
+SHIM
+chmod +x "$TMP/shim/install"
+for STOP in before after; do
+  export STOP
+  root="$TMP/root-stopped-$STOP"
+  run_installer "$TMP/previous" "$root" >/dev/null || fail "S24 $STOP: previous version did not install"
+  if stopped="$(PATH="$TMP/shim:$PATH" run_installer "$TMP/current" "$root")"; then
+    fail "S24 $STOP: the interrupted installer reported success"
+  fi
+  if grep -Fq 'host-access-broker/v1 candidate' <<<"$stopped"; then
+    fail "S24 $STOP: an interrupted install must not read as finished"
+  fi
+  new="$(request_new "$root")" old="$(request_old "$root")"
+  if [[ "$STOP" == before ]]; then
+    expect 'S24 before: new operation' "$new" 'CONTRACT_INVALID true'
+    expect 'S24 before: old operation' "$old" 'CONTRACT_INVALID false'
+  else
+    [[ "$new" == "$new_available" || "$new" == CONTRACT_INVALID* || "$new" == "$new_unknown" ]] ||
+      fail "S24 after: unexpected new operation result: $new"
+    [[ "$old" == "$old_available" || "$old" == CONTRACT_INVALID* ]] ||
+      fail "S24 after: unexpected old operation result: $old"
+  fi
+  run_installer "$TMP/current" "$root" >/dev/null || fail "S24 $STOP: the rerun failed"
+  assert_matches_source "$root" "$TMP/current" "S24 $STOP"
+  expect "S24 $STOP: new operation after the rerun" "$(request_new "$root")" "$new_available"
+  expect "S24 $STOP: old operation after the rerun" "$(request_old "$root")" "$old_available"
+done
+
+# S25: installing the matching previous version again removes the operation.
+run_installer "$TMP/current" "$upgrade" >/dev/null || fail 'S25: the upgrade failed'
+expect 'S25 upgraded' "$(request_new "$upgrade")" "$new_available"
+run_installer "$TMP/previous" "$upgrade" >/dev/null || fail 'S25: the rollback failed'
+assert_matches_source "$upgrade" "$TMP/previous" 'S25'
+expect 'S25 new operation' "$(request_new "$upgrade")" "$new_unknown"
+expect 'S25 old operation' "$(request_old "$upgrade")" "$old_available"
 
 printf '%s\n' 'host-access-broker installer tests passed'

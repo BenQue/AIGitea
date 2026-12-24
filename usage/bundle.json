@@ -21427,7 +21427,7 @@
     {
       "version": "1.32.0",
       "released": "2026-12-24",
-      "bundle_digest": "sha256:e79833da5e0da62fb489563bda525a56bd5132260e3a1c63b9ae85c251078ba5",
+      "bundle_digest": "sha256:7146c298461cdc60596404cbba211d36a9e96137cd6df6d259476dcacf077bba",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -21803,14 +21803,14 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/broker.py",
           "check": "tool-provenance",
-          "sha256": "8c6c24d0d46754a85d0dd81535b1d3dc440813ac823bf5c73eedb7e25ae0e138"
+          "sha256": "0645f2ceb343d8129a869a42be7985c255a8743005a6f4a823f51762fd380c4c"
         },
         {
           "source": "codex/runtime/aisoft_host_access/cli.py",
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/cli.py",
           "check": "tool-provenance",
-          "sha256": "ced7722e0d7570441915fb0d937592ff64c8f49e65212f60e0fec56a36147de5"
+          "sha256": "20fec5a4b59d55d0a7e67dadf6891e29597ee953c41ce75d9d70d559a079f1f4"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_source.py",
@@ -21824,7 +21824,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/project_cli.py",
           "check": "tool-provenance",
-          "sha256": "8508b59a810d13de0078f9935e45a2c64aa81e08ffe6a2883b6ab2ac4df9a251"
+          "sha256": "5e77f7aa145398e05d8d61cb07db525d0ffc04870dc9fc580e3c6fe5d41d6969"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_git_helper.py",
@@ -21838,7 +21838,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_main_integration.py",
           "check": "tool-provenance",
-          "sha256": "48e6972f1f7e5d8cc4e0e75e27adb870b66b8a1d29ef4eb8b83719d3c5a2c1fb"
+          "sha256": "371b9afd545f83fdd7e62d014bb96323afd6247cb5a096470a681df5ed2ac7e2"
         },
         {
           "source": "codex/config/gitea-labels.json",
@@ -22077,7 +22077,7 @@
           "sha256": "6001c042af2ac739b830cba797733620dca88d03f8c5defcf8800ade8a158e16"
         }
       ],
-      "notes": "项目入口新增推送操作 git.push.change.expected。只发送调用方指定的提交，本地版本对不上就在解析凭据之前拒绝。原推送操作不变。",
+      "notes": "项目入口新增推送操作 git.push.change.expected。只发送调用方指定的提交，本地版本对不上就在解析凭据之前拒绝。失败时把传输、远端和写者记账分别说清。原推送操作不变。",
       "compatibility": "minor"
     }
   ]
