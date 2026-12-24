@@ -295,6 +295,10 @@ TYPES: Dict[str, Any] = {
     "absolute": re.compile(r"(?:/[^/\x00-\x1f]+)+"),
     "time": _is_time,
     "text": _is_text,
+    # Where something is kept. What a place may not carry is checked when a record comes in;
+    # an older record stays readable and is only shown without it.
+    "location": _is_text,
+    "repository": re.compile(r"https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._-]+)+/?"),
     "path": _is_path,
     "scope": _is_scope,
     "value": _is_value,
@@ -307,7 +311,7 @@ TYPES: Dict[str, Any] = {
 }
 
 # Something kept outside the records: where it is, who may read it, how to get it back.
-ORIGINAL = {"location": "text", "sha256": "sha256", "readers": "text", "recovery": "text"}
+ORIGINAL = {"location": "location", "sha256": "sha256", "readers": "text", "recovery": "text"}
 # One push: the number upstream gave the call, and the receipt it returned.
 RECEIPT = {"call": "id", "original": ORIGINAL}
 CONFIG = {"name": "text", "sha256": "sha256"}
@@ -381,7 +385,7 @@ KINDS: Dict[str, Dict[str, Any]] = {
         "first_push_evidence": {"round": "number", "original": ORIGINAL},
         "backfill_commit": "object",
         "pr_number": "number",
-        "pr_url": "text",
+        "pr_url": "location",
         # Every attempt, oldest first. The last one counts.
         "push_receipts": {"first": ("some", RECEIPT), "backfill": ("some", RECEIPT)},
         "base_commit": "object",
@@ -472,7 +476,8 @@ RECORD = {**SUBMISSION, "seq": "number", "prev": ("null", "sha256"), "at": "time
 HEAD = {"schema": "head-schema", "project": "project", "issue": "number", "seq": "count",
         "sha256": ("null", "sha256")}
 SITE = {"schema": "site-schema", "keeper_account": "account", "records": "absolute", "heads": "absolute",
-        "projects": [{"project": "project", "evidence": "text", "bundle_versions": ("some", "version")}]}
+        "projects": [{"project": "project", "repository": "repository", "evidence": "text",
+                      "bundle_versions": ("some", "version")}]}
 
 
 def check(spec: Any, value: Any, where: str) -> None:
@@ -540,6 +545,81 @@ def check_content(value: Dict[str, Any]) -> None:
     if kind == "intent" and not any(value["writer"] in KINDS[result]["writers"]
                                     for result in RESULTS[value["body"]["action"]]):
         raise InputError(f"{value['writer']} 写不了动作 {value['body']['action']} 的结果，不能登记它")
+
+
+# --- what a submission may not say ---------------------------------------------
+#
+# These rules are for the entrance only. A record that is already in the store keeps its
+# number and its digest, so breaking one of them there is judged or left out of the output.
+
+# A user name or password: in front of the host of an address, or of a host on its own.
+_USER = re.compile(r"(^[A-Za-z][A-Za-z0-9+.:-]*:[/\\]+|^|[/\\]{2})[^/\\]*@")
+
+
+def plain_location(text: str) -> str:
+    """A place without the user name, password, query and fragment it may carry."""
+    return re.split(r"[?#]", _USER.sub(r"\1", text), maxsplit=1)[0]
+
+
+def _with_places(spec: Any, value: Any, where: str, change: Callable[[str, str], str]) -> Any:
+    """A copy of a checked value; `change` gets the name and the text of every place in it."""
+    if spec == "location":
+        return change(where, value)
+    if isinstance(spec, dict):
+        entries = {key.rstrip("?"): item for key, item in spec.items()}
+        return {key: _with_places(entries[key], item, f"{where}.{key}", change) for key, item in value.items()}
+    if isinstance(spec, list) or (isinstance(spec, tuple) and spec[0] == "some"):
+        inner = spec[0] if isinstance(spec, list) else spec[1]
+        return [_with_places(inner, item, f"{where}[{index}]", change) for index, item in enumerate(value)]
+    if isinstance(spec, tuple) and spec[0] == "by":
+        return _with_places(spec[2][value[spec[1]]], value, where, change)
+    return value  # maps and values that may be null hold no place
+
+
+def shown(data: Dict[str, Any]) -> Dict[str, Any]:
+    """A record for output: the places in it say where, never how to get in."""
+    return {**data, "body": _with_places(KINDS[data["kind"]]["body"], data["body"], data["kind"],
+                                         lambda where, text: plain_location(text))}
+
+
+def equivocal(assumptions: List[Dict[str, Any]]) -> List[str]:
+    """Names of assumptions that are given with more than one value."""
+    values: Dict[str, set] = {}
+    for item in assumptions:
+        values.setdefault(item["name"], set()).add(canonical(item["value"]))
+    return sorted(name for name, found in values.items() if len(found) > 1)
+
+
+def timing_problems(kind: str, body: Dict[str, Any], at: str) -> List[str]:
+    """Times of a run or a preview that cannot all be true; `at` is when it was recorded.
+
+    All of them are UTC in one fixed notation, so they compare as text.
+    """
+    if kind not in ("run", "preview"):
+        return []
+    started = max(body["instance"][part]["started_at"] for part in ("launch", "process"))
+    steps = [("实例启动", started), ("入库", at)]
+    if kind == "run":
+        steps[1:1] = [("开始运行", body["started_at"]), ("运行结束", body["finished_at"])]
+    problems = [f"时间说不通: {later} {second} 早于{earlier} {first}"
+                for (earlier, first), (later, second) in zip(steps, steps[1:]) if second < first]
+    if kind == "preview" and body["expires_at"] <= started:
+        problems.append(f"时间说不通: 期限 {body['expires_at']} 不晚于实例启动 {started}")
+    return problems
+
+
+def _check_entrance(value: Dict[str, Any]) -> None:
+    def refuse(where: str, text: str) -> str:
+        if plain_location(text) != text:
+            raise InputError(f"{where} 里不许带用户名、密码、查询参数和片段")
+        return text
+
+    kind, body = value["kind"], value["body"]
+    _with_places(KINDS[kind]["body"], body, kind, refuse)
+    holder = body if kind == "calibration" else body["instance"] if kind == "run" else {"assumptions": []}
+    names = equivocal(holder["assumptions"])
+    if names:
+        raise InputError(f"{kind} 的适用假设里同一个名字有两个值: " + "、".join(names))
 
 
 # --- signatures --------------------------------------------------------------
@@ -758,6 +838,12 @@ class GitStore:
         return result
 
     def _read_head(self, project: str, issue: int) -> Any:
+        try:
+            # Without the directory itself nothing says whether a position is missing.
+            with os.scandir(self.heads):
+                pass
+        except OSError as exc:
+            raise RecordsUnavailable(f"最新位置的目录不在或读不到: {self.heads}") from exc
         try:
             data = self._head_path(project, issue).read_bytes()
         except FileNotFoundError:
@@ -1382,6 +1468,16 @@ def _check_references(value: Dict[str, Any], state: State) -> None:
             raise InputError(f"动作 {body['intent']} 已经有结果")
 
 
+def _check_times(value: Dict[str, Any], state: State, now: str) -> None:
+    """What the times of a new record already show. `now` becomes the time it was recorded."""
+    kind, body = value["kind"], value["body"]
+    problems = timing_problems(kind, body, now)
+    if kind == "decision" and now < state.find("run", body["run"]).at:
+        problems.append("时间说不通: 决定早于那次运行入库，核对本机时间后再试")
+    if problems:
+        raise InputError("；".join(problems))
+
+
 # --- appending ---------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -1396,6 +1492,7 @@ def read_submission(data: bytes, source: str) -> Dict[str, Any]:
     value = parse(data)
     check(SUBMISSION, value, "提交内容")
     check_content(value)
+    _check_entrance(value)
     if value["writer"] != OWNER and value["writer"] != source:
         raise InputError(f"写入方写成 {value['writer']}，实际来自 {source}")
     return value
@@ -1431,6 +1528,7 @@ def append(store: GitStore, signers: Path, data: bytes, *, source: str, seal: Ca
         facts = _facts(value, state, checkout)
         _refuse(_judge(value, state, facts, now))
         _check_references(value, state)
+        _check_times(value, state, now)
 
         record = {**value, "seq": len(chain.records) + 1, "at": now,
                   "prev": chain.records[-1].digest if chain.records else None}
@@ -1543,8 +1641,9 @@ def load_site(directory: Path = SITE_DIRECTORY) -> Optional[Site]:
         check(SITE, value, "site.json")
     except (OSError, InputError) as exc:
         raise RecordsUnavailable(f"站点配置不能用: {path}: {exc}") from exc
-    projects = {item["project"]: item for item in value["projects"]}
-    if len(projects) != len(value["projects"]):
+    projects = {item["project"]: {**item, "repository": repository_address(item["repository"])}
+                for item in value["projects"]}
+    if not len(projects) == len({item["repository"] for item in projects.values()}) == len(value["projects"]):
         raise RecordsUnavailable(f"站点配置不能用: {path}: 同一项目登记了两次")
     return Site(Path(directory), Path(directory) / "allowed_signers", value["keeper_account"],
                 Path(value["records"]), Path(value["heads"]), projects)
@@ -1553,22 +1652,22 @@ def load_site(directory: Path = SITE_DIRECTORY) -> Optional[Site]:
 def require_test_store(site: Site) -> None:
     """Refuse a site whose records could end up in the installed store.
 
-    For appends that were judged with a test registration. The locations themselves are
-    compared, whatever the two configurations are called. An installed configuration
-    that exists but cannot be read refuses as well: it is not the same as none.
+    For every append that does not go by the installed configuration alone. The locations
+    themselves are compared, whatever the two configurations are called. An installed
+    configuration that exists but cannot be read refuses as well: it is not the same as none.
     """
     installed = load_site(SITE_DIRECTORY)
     try:
         if any(stat.S_ISLNK(os.lstat(path).st_mode) for root in (site.records, site.heads)
                for path in _tree_paths(root.resolve())):
-            raise InputError("--registry 只能用在里面没有链接的测试记录库上")
+            raise InputError("测试配置只能用里面没有链接的测试记录库")
         shared = installed is not None and any(
             _overlap(own.resolve(), other.resolve())
             for own in (site.records, site.heads) for other in (installed.records, installed.heads))
     except OSError as exc:
-        raise RecordsUnavailable("--registry 核对不了测试记录库和正式记录库是不是分开的") from exc
+        raise RecordsUnavailable("核对不了测试记录库和正式记录库是不是分开的") from exc
     if shared:
-        raise InputError("--registry 不能写正式记录库，测试配置要指向另外的 records 和 heads")
+        raise InputError("测试配置不能写正式记录库，要指向另外的 records 和 heads")
 
 
 def _overlap(one: Path, other: Path) -> bool:
@@ -1593,12 +1692,28 @@ def _overlap(one: Path, other: Path) -> bool:
                for inner, outer in ((one, other), (other, one)))
 
 
-def registration(site: Optional[Site], project: str) -> str:
+def repository_address(url: str) -> str:
+    """The form in which two addresses are compared, the same as in the project target library."""
+    return re.sub(r"/$", "", re.sub(r"\.git$", "", re.sub(r"/$", "", url)))
+
+
+def registration(site: Optional[Site], project: str, repository: str) -> str:
     """Whether the project is registered: "registered" or "absent".
 
-    A caller that got RecordsUnavailable from load_site passes "unreadable" on.
+    A name alone is not a project: another owner or host can use the same one. When the
+    site knows the name with another address, or the address by another name, nothing can
+    be said about this repository. A caller that got RecordsUnavailable from load_site
+    passes "unreadable" on.
     """
-    return "registered" if site is not None and project in site.projects else "absent"
+    if site is None:
+        return "absent"
+    known = {name: entry["repository"] for name, entry in site.projects.items()}
+    if known.get(project, repository) != repository:
+        raise InputError(f"站点配置里 {project} 的仓库地址是 {known[project]}，和这个仓库的远端地址不同")
+    other = next((name for name, address in known.items() if address == repository and name != project), None)
+    if other is not None:
+        raise InputError(f"站点配置把这个仓库的地址登记成了 {other}，不是 {project}")
+    return "registered" if project in known else "absent"
 
 
 # --- formal or diagnostic ----------------------------------------------------
@@ -1691,7 +1806,8 @@ def view(chain: Chain, contract: Optional[Dict[str, Any]], now: str) -> Dict[str
     """Everything a new session needs, from the records alone."""
     state = derive(chain)
     limits = {} if state.approval is None else state.approval.body["limits"].get("rework", {})
-    latest = {record.kind: record.data for record in state.records}
+    listed = [shown(record.data) for record in state.records]
+    latest = {data["kind"]: data for data in listed}
     return {
         "project": chain.project,
         "issue": chain.issue,
@@ -1702,7 +1818,7 @@ def view(chain: Chain, contract: Optional[Dict[str, Any]], now: str) -> Dict[str
                     for action in ACTIONS},
         "rounds": {"used": state.rounds_used, "max": limits.get("rounds"), "open": list(state.open_rounds)},
         "criteria": latest.get("criteria"),
-        "candidate": None if state.candidate is None else state.candidate.data,
+        "candidate": None if state.candidate is None else shown(state.candidate.data),
         "pr_number": state.pr_number,
         "runs": [{"seq": run.seq, "id": run.id, "candidate": run.body["candidate"], "verdict": run.body["verdict"]}
                  for run in state.kind("run")],
@@ -1712,5 +1828,5 @@ def view(chain: Chain, contract: Optional[Dict[str, Any]], now: str) -> Dict[str
         "unfinished": [{"seq": record.seq, "id": record.id, **record.body, "advice": "结果未明，先读回，不重做"}
                        for record in state.unfinished],
         "conflicts": list(state.conflicts),
-        "records": [record.data for record in state.records],
+        "records": listed,
     }

@@ -35,6 +35,7 @@ PROJECT = "sample-project"
 ISSUE = 7
 BRANCH = "change/7-sample-ticket"
 MAIN_REF = "refs/remotes/origin/main"
+ADDRESS = "http://gitea.test/owner/sample"
 DECLARATION = {"mode": "independent", "criteria": "acceptance/criteria.json"}
 START = "2026-12-24T13:00:00Z"
 SHA = {name: hashlib.sha256(name.encode()).hexdigest() for name in
@@ -908,6 +909,31 @@ class S07LatestPosition(World):
                 with self.refused("TAIL_UNCONFIRMED"):
                     self.add("round", round_body())
 
+    def test_the_directory_of_the_latest_positions_cannot_be_read(self):
+        """That is an unreadable store, not an Issue without records."""
+        heads = self.root / "heads"
+
+        def unreadable():
+            for issue in (ISSUE, 8):  # 8 has no record at all
+                with self.assertRaises(records.RecordsUnavailable):
+                    self.chain(issue)
+            with self.assertRaises(records.RecordsUnavailable):
+                self.add("round", round_body())
+
+        heads.rename(self.root / "aside")
+        with self.subTest("it is gone"):
+            unreadable()
+            self.assertFalse(heads.exists(), "an append must not start a new one")
+        heads.write_text("")
+        with self.subTest("it is a file"):
+            unreadable()
+        if os.geteuid() != 0:
+            heads.unlink()
+            heads.mkdir(mode=0)
+            self.addCleanup(heads.chmod, 0o755)
+            with self.subTest("nobody may look into it"):
+                unreadable()
+
     def test_an_interrupted_append_is_completed_by_the_next_one(self):
         saved = self.head_file().read_bytes()
         self.add("round", round_body())
@@ -1291,7 +1317,8 @@ class S13Recovery(World):
     def write_site(self, **extra):
         value = {"schema": records.SITE_SCHEMA, "keeper_account": "nobody",
                  "records": str(self.root / "records.git"), "heads": str(self.root / "heads"),
-                 "projects": [{"project": PROJECT, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}],
+                 "projects": [{"project": PROJECT, "repository": ADDRESS, "evidence": "site/check-1",
+                               "bundle_versions": ["1.0.0"]}],
                  **extra}
         (self.site / "site.json").write_text(json.dumps(value))
 
@@ -1791,7 +1818,7 @@ class S15Declaration(World):
                 self.assertEqual(cli.main([
                     "acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF, "--source", "keeper",
                     "--registry", str(registry), "--seal-key", str(keys["keeper"]), "--submission", str(path)]), 2)
-            self.assertIn("--registry", errors.getvalue())
+            self.assertIn("测试配置", errors.getvalue())
         self.assertEqual(self.chain().records, ())
 
     def test_a_named_registration_never_writes_into_the_installed_store(self):
@@ -1833,14 +1860,13 @@ class S15Declaration(World):
         path.write_bytes(records.canonical(self.submission("approval", self.approval_body(
             expires_at="2999-01-01T00:00:00Z"))))
 
-        def append(site):
+        def append(site, given=("--site", str(self.site), "--registry", str(registry))):
             errors = io.StringIO()
-            with patch.object(records, "SITE_DIRECTORY", site), contextlib.redirect_stderr(errors), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            with patch.object(records, "SITE_DIRECTORY", site), patch.object(cli, "INSTALLED_REGISTRY", registry), \
+                    contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
                 code = cli.main([
                     "acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF, "--source", "keeper",
-                    "--site", str(self.site), "--registry", str(registry), "--seal-key", str(keys["keeper"]),
-                    "--submission", str(path)])
+                    *given, "--seal-key", str(keys["keeper"]), "--submission", str(path)])
             return code, errors.getvalue()
 
         def contents():
@@ -1850,10 +1876,12 @@ class S15Declaration(World):
         for label, stores in cases.items():
             with self.subTest(label):
                 S13Recovery.write_site(self, **stores)
-                code, error = append(formal / "site")
-                self.assertEqual(code, 2)
-                self.assertIn("--registry", error)
-                self.assertEqual(contents(), before)
+                # Another site is a test configuration whether or not the registration is one too.
+                for given in (("--site", str(self.site), "--registry", str(registry)), ("--site", str(self.site))):
+                    code, error = append(formal / "site", given)
+                    self.assertEqual(code, 2, given)
+                    self.assertIn("测试配置", error)
+                    self.assertEqual(contents(), before)
         S13Recovery.write_site(self)
         installed_configuration = (formal / "site/site.json").read_text()
         for label, spoil in (("broken", lambda: (formal / "site/site.json").write_text("{")),
@@ -1867,6 +1895,9 @@ class S15Declaration(World):
         self.assertEqual(append(formal / "site"), (0, ""))
         self.assertEqual(append(self.root / "no-site"), (0, ""))
         self.assertEqual(len(self.chain().records), 1)
+        # The installed configuration itself is what the store is for.
+        self.assertEqual(append(formal / "site", ()), (0, ""))
+        self.assertNotEqual(contents(), before)
 
     def test_a_file_in_the_worktree_cannot_rename_a_registered_project(self):
         declaration = project.path / ".aisoft/project.json"
@@ -1909,6 +1940,31 @@ class S15Declaration(World):
         with self.assertRaises(ContractError):
             self.checkout_for()
 
+    def test_another_repository_with_the_same_name_is_not_written_for(self):
+        """The store is chosen by the name of the project, so the address has to agree."""
+        S13Recovery.write_site(self, projects=[{
+            "project": PROJECT, "repository": "http://gitea.test/else/sample", "evidence": "x",
+            "bundle_versions": ["1.0.0"]}])
+        path = self.root / "submission.json"
+        path.write_bytes(records.canonical(self.submission("approval", self.approval_body(
+            expires_at="2999-01-01T00:00:00Z"))))
+        common = ["--repo", str(project.path), "--target-ref", MAIN_REF, "--site", str(self.site),
+                  "--registry", str(registry)]
+        for arguments in (["acceptance-append", *common, "--source", "keeper", "--seal-key", str(keys["keeper"]),
+                           "--submission", str(path)], ["acceptance-read", str(ISSUE), *common]):
+            with self.subTest(arguments[0]), contextlib.redirect_stderr(io.StringIO()) as errors, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(arguments), 2)
+                self.assertIn("地址", errors.getvalue())
+        self.assertEqual(self.chain().records, ())
+
+    def test_the_main_line_belongs_to_the_same_repository(self):
+        project.git("remote", "add", "elsewhere", "http://gitea.test/else/sample.git")
+        self.addCleanup(project.git, "remote", "remove", "elsewhere")
+        project.git("update-ref", "refs/remotes/elsewhere/main", project.main)
+        with self.assertRaisesRegex(ContractError, "another repository"):
+            cli.AcceptanceCheckout(project.path, ISSUE, "refs/remotes/elsewhere/main", registry)
+
     def test_work_without_the_declaration_is_stopped(self):
         self.approve()
         self.assertEqual(self.blocked("develop", contract={**self.contract, "declaration": None}),
@@ -1948,16 +2004,29 @@ class S15Declaration(World):
 
     def test_the_site_configuration_is_read_strictly(self):
         self.assertIsNone(records.load_site(self.root / "nowhere"))
-        self.assertEqual(records.registration(None, PROJECT), "absent")
+        self.assertEqual(records.registration(None, PROJECT, ADDRESS), "absent")
         with self.assertRaises(records.RecordsUnavailable):
             records.load_site(self.site)  # the directory exists, site.json does not
         S13Recovery.write_site(self)
         site = records.load_site(self.site)
-        self.assertEqual(records.registration(site, PROJECT), "registered")
-        self.assertEqual(records.registration(site, "other-project"), "absent")
-        entry = {"project": PROJECT, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}
+        self.assertEqual(records.registration(site, PROJECT, ADDRESS), "registered")
+        self.assertEqual(records.registration(site, "other-project", "http://gitea.test/owner/other"), "absent")
+        for project_id, address in ((PROJECT, "http://gitea.test/else/sample"), (PROJECT, "http://else.test/owner/sample"),
+                                    ("other-project", ADDRESS)):
+            with self.subTest(project_id, address=address), self.assertRaisesRegex(records.InputError, "地址"):
+                records.registration(site, project_id, address)
+        entry = {"project": PROJECT, "repository": ADDRESS, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}
+        for spelling in (ADDRESS + ".git", ADDRESS + "/"):
+            S13Recovery.write_site(self, projects=[{**entry, "repository": spelling}])
+            self.assertEqual(records.load_site(self.site).projects[PROJECT]["repository"], ADDRESS)
         for label, extra in (("extra key", {"note": "x"}), ("relative path", {"records": "records.git"}),
                              ("listed twice", {"projects": [entry, entry]}),
+                             ("one address for two projects", {"projects": [entry, {
+                                 **entry, "project": "other", "repository": ADDRESS + ".git"}]}),
+                             ("no address", {"projects": [{key: entry[key] for key in entry if key != "repository"}]}),
+                             ("an address with a password", {"projects": [{
+                                 **entry, "repository": "http://reader:secret@gitea.test/owner/sample"}]}),
+                             ("only owner and name", {"projects": [{**entry, "repository": "owner/sample"}]}),
                              ("no version", {"projects": [{**entry, "bundle_versions": []}]})):
             with self.subTest(label):
                 S13Recovery.write_site(self, **extra)
@@ -2048,6 +2117,104 @@ class S16CanonicalBytes(World):
             self.add("correction", body, writer="developer")
         self.add("correction", body, writer="keeper")
         self.assertEqual((self.view()["rounds"]["used"], self.view()["first_failure"]), (0, "run-1"))
+
+    def turned_away(self, kind, body, word, **options):
+        before = len(self.chain().records)
+        with self.assertRaisesRegex(records.InputError, word):
+            self.add(kind, body, kind + "-x", **options)
+        self.assertEqual(len(self.chain().records), before)
+
+    def test_an_assumption_has_one_value(self):
+        self.with_a_run()
+        off, on = ({"name": "unit_conversion", "value": value} for value in ("off", "on"))
+        run = run_body()
+        run["instance"]["assumptions"] = [off, on]
+        self.turned_away("run", run, "unit_conversion")
+        self.turned_away("calibration", {**calibration_body(), "assumptions": [on, off]}, "unit_conversion")
+        self.add("calibration", {**calibration_body(), "assumptions": [off, off, {"name": "other", "value": 1}]})
+
+    def test_times_that_cannot_be_true(self):
+        """What the record itself shows is turned away; the rest is judged when it is read."""
+        self.with_a_run()
+        early, late = "2026-12-24T12:59:00Z", "2026-12-24T13:01:00Z"
+
+        def started(body, at):
+            for part in (body["instance"]["launch"], body["instance"]["process"]):
+                part["started_at"] = at
+            return body
+
+        self.turned_away("run", run_body(finished_at=late), "时间")
+        self.turned_away("run", run_body(finished_at=early), "时间")
+        self.turned_away("run", started(run_body(), late), "时间")
+        self.turned_away("run", started(run_body(started_at=early), START), "时间")
+        self.turned_away("preview", started(preview_body("candidate-1"), late), "时间")
+        self.turned_away("preview", {**preview_body("candidate-1"), "expires_at": START}, "时间")
+        self.clock.now = early  # within the tolerance of the clock, but before the run was recorded
+        self.turned_away("decision", decision_body("accept"), "时间")
+        self.clock.now = START
+        self.add("preview", preview_body("candidate-1"))
+        self.assertTrue(self.add("decision", decision_body("accept")).added)
+
+    SECRET = "hunter2"
+    LOCATIONS = (
+        "https://reader:hunter2@files.test/run.json", "https://hunter2@files.test/run.json",
+        "files.test/run.json?token=hunter2", "https://files.test/run.json?hunter2", "https://files.test/run.json#hunter2",
+        "reader:hunter2@files.test:/run.json", "//hunter2@files.test/run.json", "HTTPS://hunter2@files.test")
+
+    def located(self, location):
+        """One body of every kind that says where something is kept, with that place in it."""
+        place = {**original("x"), "location": location}
+        pushed = {"call": "push-1", "original": place}
+        candidate, run, preview = candidate_body(), run_body(), preview_body("candidate-1")
+        yield "candidate", {**candidate, "first_push_evidence": {"round": 1, "original": place}}
+        yield "candidate", {**candidate, "push_receipts": {"first": [pushed], "backfill": [push("push-2")]}}
+        yield "candidate", {**candidate, "later_commits": [{**later_commit("x"), "receipt": pushed}]}
+        yield "candidate", {**candidate, "pr_url": location}
+        yield "calibration", {**calibration_body(), "evidence": place}
+        yield "run", {**run, "results": [{**result(1), "original": place}]}
+        yield "run", {**run, "instance": {**run["instance"], "launch": {**run["instance"]["launch"], "original": place}}}
+        yield "preview", {**preview, "reset_basis": {"method": "x", "original": place}}
+
+    def test_a_place_that_carries_access_is_turned_away(self):
+        for location in self.LOCATIONS:
+            for number, (kind, body) in enumerate(self.located(location)):
+                with self.subTest(location, kind=kind, number=number), \
+                        self.assertRaisesRegex(records.InputError, "用户名、密码") as seen:
+                    value = self.submission(kind, body)
+                    records.read_submission(records.canonical(value), value["writer"])
+                self.assertNotIn(self.SECRET, str(seen.exception))
+        self.with_a_run()
+        self.turned_away("calibration", dict(self.located(self.LOCATIONS[2]))["calibration"], "用户名、密码")
+
+    def test_an_old_record_with_such_a_place_is_shown_without_it(self):
+        """It was sealed before the rule, so it stays readable; only the output leaves the part out."""
+        self.with_a_run()
+        values = self.raw()
+        for number, location in enumerate(self.LOCATIONS):
+            kind, body = list(self.located(location))[number]
+            values.append({**self.submission(kind, body, f"old-{number}"), "seq": len(values) + 1, "prev": None,
+                           "at": START, "seal": None})
+            self.reseal(self.relink(values)[-1])
+        self.rewrite(values)
+        self.assertEqual(self.chain().findings, ())
+        self.assertIn(self.SECRET, json.dumps(self.raw()))
+        view = self.view()
+        self.assertNotIn(self.SECRET, json.dumps(view))
+        self.assertEqual([item["id"] for item in view["records"][3:]], [f"old-{number}" for number in range(8)])
+        self.assertEqual(view["records"][3]["body"]["first_push_evidence"]["original"]["location"],
+                         "https://files.test/run.json")
+        self.assertEqual(view["records"][5]["body"]["later_commits"][0]["receipt"]["original"]["location"],
+                         "files.test/run.json")
+
+    def test_an_ordinary_place_stays_as_it_is(self):
+        self.with_a_run()
+        for location in ("keeper/7/run.json", "https://files.test/a@b/run.json", "/srv/records/run.json",
+                         "Verification 的执行结果"):
+            with self.subTest(location):
+                identifier = f"calibration-{len(self.chain().records)}"
+                self.add("calibration", {**calibration_body(), "evidence": {**original("x"), "location": location}},
+                         identifier)
+                self.assertEqual(self.view()["records"][-1]["body"]["evidence"]["location"], location)
 
     def test_a_developer_cannot_write_for_the_owner_or_the_keeper(self):
         self.approve()

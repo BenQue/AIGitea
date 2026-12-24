@@ -23,7 +23,7 @@ from .change_audit import audit_change_documents
 from .change_control import resolve_change_control
 from .contract import (
     ContractError, committed_contract, committed_summary, parse_front_matter, resolve_documents,
-    resolve_required_documents, resolve_summary, validate_acceptance,
+    resolve_required_documents, validate_acceptance, worktree_summary,
 )
 from .documents import backfill_pr_url, publish_plan, publish_spec
 from .gitea import GiteaClient, GiteaError
@@ -169,7 +169,8 @@ def main(argv: list[str] | None = None) -> int:
         check.add_argument("--sample", help="judge one bundled sample instead; always diagnostic")
         check.add_argument("--repo", type=Path)
         check.add_argument("--target-ref", help="the fetched main line, refs/remotes/<remote>/<branch>")
-        check.add_argument("--upstream", type=Path, help="JSON with the facts read from upstream just now")
+        check.add_argument("--upstream", type=Path,
+                           help="JSON with the facts of upstream; whoever hands them over gets a diagnosis")
         check.add_argument("--site", type=Path, help="defaults to the installed site directory")
         check.add_argument("--registry", type=Path, help="test only; the result is diagnostic")
 
@@ -186,12 +187,14 @@ def main(argv: list[str] | None = None) -> int:
     public.add_argument("--sample", help="judge one bundled sample instead")
     public.add_argument("--site", type=Path, help=argparse.SUPPRESS)
     public.add_argument("--registry", type=Path, help=argparse.SUPPRESS)
+    public.add_argument("--broker", type=Path, help=argparse.SUPPRESS)  # for tests; the result is diagnostic
 
     terminal = subparsers.add_parser(
         "acceptance-complete", help="what the terminal tool has to do with one Issue, read now")
     terminal.add_argument("issue", type=int)
     terminal.add_argument("--repo", required=True, type=Path)
     terminal.add_argument("--tools", required=True, type=Path)
+    terminal.add_argument("--writes-to", help="address of the repository whose label the caller would write")
 
     for command, help_text in (
         ("publish-spec", "publish to the Issue's mapped spec path"),
@@ -286,7 +289,8 @@ def main(argv: list[str] | None = None) -> int:
             print("acceptance: " + printable(exc), file=sys.stderr)
             return 2
     if args.command == "acceptance-complete":
-        print(json.dumps(terminal_gate(args.repo, args.issue, args.tools), ensure_ascii=False, sort_keys=True))
+        print(json.dumps(terminal_gate(args.repo, args.issue, args.tools, writes_to=args.writes_to),
+                         ensure_ascii=False, sort_keys=True))
         return 0
     if args.command == "backfill-pr-url":
         return _backfill_pr_url(args.repo, args.issue, args.pr_url)
@@ -325,13 +329,18 @@ class AcceptanceCheckout:
 
     Everything is read from Git objects. The main line is the fetched reference, never
     a commit that a submission names. The project is the one the repository is registered
-    as, never a name that a caller passes.
+    as, never a name that a caller passes, and the main line is the one of that repository.
     """
 
     def __init__(self, repo: Path, issue: int, target_ref: str, registry: Optional[Path] = None) -> None:
+        from .acceptance_records import repository_address
+        from .route_policy import ROOT
         self._open(repo, issue, target_ref)
         self.registry_overridden = registry is not None
-        self.project = _registered_project(self.repository.repo, registry)
+        target = _access_target(self.repository.repo, ROOT / "codex/tools", registry)
+        self.project, self.address = target["project"], target["repository"]
+        if repository_address(self.repository.text("remote", "get-url", target_ref.split("/")[2])) != self.address:
+            raise ContractError("--target-ref belongs to a remote of another repository")
 
     def _open(self, repo: Path, issue: int, target_ref: str) -> None:
         parts = target_ref.split("/", 3)
@@ -398,10 +407,11 @@ class SampleCheckout(AcceptanceCheckout):
 INSTALLED_REGISTRY = Path("/usr/local/share/aisoft")
 
 
-# The project id, the source that serves it and the remote it is reached through, from
-# the same library every other tool uses. Where the site registration matches, the
-# declaration is not even read: it is a file in the worktree and must not rename a
-# registered project or stop its records.
+# The project id, the source that serves it, the remote it is reached through, the entry of
+# a project that declares itself and the address of the repository, from the same library
+# every other tool uses. Where the site registration matches, the declaration is not even
+# read: it is a file in the worktree and must not rename a registered project or stop its
+# records.
 _TARGET_SCRIPT = r"""
 source "$1"; tools="$2"; repo="$3"; remote=""; source_name=site; entry=""
 if aisoft_resolve_site_target "$tools" "$repo" ""; then
@@ -414,16 +424,18 @@ else
   source_name="$AISOFT_ACCESS_SOURCE"; entry="$AISOFT_ACCESS_ENTRY"
   declared="$(aisoft_project_declared_repository "$repo")" || exit 2
   remote="${declared#*$'\t'}"; remote="${remote%%$'\t'*}"
+  AISOFT_PROJECT_TARGET_URL="$(aisoft_project_target_normalize_url "$(git -C "$repo" remote get-url "$remote")")"
 fi
-printf '%s\n' "$AISOFT_PROJECT_ID" "$source_name" "$remote" "$entry"
+printf '%s\n' "$AISOFT_PROJECT_ID" "$source_name" "$remote" "$entry" "$AISOFT_PROJECT_TARGET_URL"
 """
 
 
-def _access_target(repo: Path, tools: Path, registry: Optional[Path]) -> dict[str, str]:
+def _access_target(repo: Path, tools: Path, registry: Optional[Path],
+                   broker: Optional[Path] = None) -> dict[str, str]:
     """Who this repository is, or a ContractError when nothing names exactly one project.
 
-    The registration is the installed one. `registry` names another directory for tests;
-    whoever uses it has to report the result as diagnostic.
+    The registration and the entry of the site are the installed ones. `registry` and
+    `broker` name others for tests; whoever uses them has to report the result as diagnostic.
     """
     from .route_policy import ROOT
     # Nothing is inherited: a caller's variables could name another registration, another
@@ -441,15 +453,10 @@ def _access_target(repo: Path, tools: Path, registry: Optional[Path]) -> dict[st
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ContractError("the project registration cannot be read") from exc
     lines = result.stdout.split("\n")
-    if result.returncode != 0 or len(lines) < 4 or not lines[0]:
+    if result.returncode != 0 or len(lines) < 5 or not lines[0] or not lines[4]:
         raise ContractError("the repository is not registered as exactly one project")
-    return dict(zip(("project", "source", "remote", "entry"), lines))
-
-
-def _registered_project(repo: Path, registry: Optional[Path]) -> str:
-    """The project id this repository is registered as."""
-    from .route_policy import ROOT
-    return _access_target(repo, ROOT / "codex/tools", registry)["project"]
+    target = dict(zip(("project", "source", "remote", "entry", "repository"), lines))
+    return target if target["source"] == "project" else {**target, "entry": str(broker or SITE_BROKER)}
 
 
 def _acceptance_site(records, directory: Optional[Path]):
@@ -460,38 +467,51 @@ def _acceptance_site(records, directory: Optional[Path]):
     return site, records.GitStore(site.records, site.heads)
 
 
+def _applies(records, registered: str, contract, chain, repo: Path, issue: int):
+    """What the site, the commit and the records say, and that the worktree does not say
+    something else: a declaration in one place only is no proof that there is none."""
+    applies = records.applicability(registered, contract, chain)
+    if applies.status != "project-not-enabled" and _declaration(repo, issue, True) != _declaration(repo, issue, False):
+        return records.Applicability("stopped", "提交里和工作树里的声明不同，先让两处一致")
+    return applies
+
+
+def _level(records, site, project: str, chain, overridden: bool) -> tuple[str, tuple[str, ...]]:
+    """Formal or diagnostic. Whatever was named by the caller is diagnostic, whatever else holds."""
+    level, missing = records.judge_level(records.observe_source(
+        site, project, chain, _bundle_version(), overridden=overridden))
+    return ("diagnostic", tuple(dict.fromkeys(("site-source", *missing)))) if overridden else (level, missing)
+
+
 def _acceptance_read(args: argparse.Namespace, records) -> dict[str, object]:
-    from .route_policy import ROOT
     site, store = _acceptance_site(records, args.site)
     checkout = AcceptanceCheckout(args.repo, args.issue, args.target_ref, args.registry)
+    registered = records.registration(site, checkout.project, checkout.address)
     chain = records.read_chain(store, checkout.project, args.issue, site.signers)
-    bundle = json.loads((ROOT / "usage" / "bundle.json").read_text(encoding="utf-8"))
     contract = checkout.contract(None)
-    applies = records.applicability(records.registration(site, checkout.project), contract, chain)
-    level, missing = records.judge_level(records.observe_source(
-        site, checkout.project, chain, bundle["releases"][-1]["version"],
-        overridden=checkout.registry_overridden))
+    applies = _applies(records, registered, contract, chain, args.repo, args.issue)
+    level, missing = _level(records, site, checkout.project, chain, checkout.registry_overridden)
     return {"level": level, "missing": list(missing), "applicability": applies.status,
             "applicability_detail": applies.detail, **records.view(chain, contract, records.system_clock())}
 
 
 def _acceptance_append(args: argparse.Namespace, records) -> dict[str, object]:
     site, store = _acceptance_site(records, args.site)
-    if args.registry is not None:
+    if args.registry is not None or site.directory != records.SITE_DIRECTORY:
         records.require_test_store(site)
     data = args.submission.read_bytes()
     value = records.read_submission(data, args.source)
+    checkout = AcceptanceCheckout(args.repo, value["issue"], args.target_ref, args.registry)
+    records.registration(site, checkout.project, checkout.address)  # raises for another repository of that name
     receipt = records.append(
         store, site.signers, data, source=args.source,
-        seal=records.ssh_signer(args.seal_key, records.SEAL_NAMESPACE),
-        checkout=AcceptanceCheckout(args.repo, value["issue"], args.target_ref, args.registry))
+        seal=records.ssh_signer(args.seal_key, records.SEAL_NAMESPACE), checkout=checkout)
     return {"seq": receipt.seq, "sha256": receipt.sha256, "added": receipt.added}
 
 
 def _acceptance_check(args: argparse.Namespace, stage: str):
     """Judge one Issue, or one sample, at one of the two points in time."""
     from . import acceptance_records as records, independent_acceptance as checks
-    from .route_policy import ROOT
     judge = checks.check_ready if stage == "ready" else checks.check_result
     if args.sample is not None:
         with checks.open_sample(args.sample, stage) as sample:
@@ -502,18 +522,18 @@ def _acceptance_check(args: argparse.Namespace, stage: str):
                          level="formal").downgraded("site-source")
     site, store = _acceptance_site(records, args.site)
     checkout = AcceptanceCheckout(args.repo, args.issue, args.target_ref, args.registry)
+    registered = records.registration(site, checkout.project, checkout.address)
     chain = records.read_chain(store, checkout.project, args.issue, site.signers)
     contract = checkout.contract(None)
-    applies = records.applicability(records.registration(site, checkout.project), contract, chain)
+    applies = _applies(records, registered, contract, chain, args.repo, args.issue)
     declared = contract is not None and contract["declaration"] is not None
     if applies.status == "not-declared" or (applies.status == "project-not-enabled" and not declared):
         raise records.InputError(f"这张票没有启用独立验收: {applies.detail}")
     if applies.status == "stopped":
         raise records.InputError(f"证明不了这张票有没有启用独立验收，停下: {applies.detail}")
     upstream = records.strict_json(args.upstream.read_bytes())
-    bundle = json.loads((ROOT / "usage" / "bundle.json").read_text(encoding="utf-8"))
-    level, missing = records.judge_level(records.observe_source(
-        site, checkout.project, chain, bundle["releases"][-1]["version"], overridden=checkout.registry_overridden))
+    # The facts were handed over in a file, so nobody knows where they come from.
+    level, missing = _level(records, site, checkout.project, chain, overridden=True)
     return judge(records.derive(chain), checkout, upstream, records.system_clock(), level=level, missing=missing)
 
 
@@ -529,17 +549,20 @@ def _live_environment() -> dict[str, str]:
             "PYTHONDONTWRITEBYTECODE": "1"}
 
 
-def _access_call(target: dict[str, str], tools: Path, repo: Path):
-    """Read operations through the source that serves this project, and no other."""
+def _access_call(target: dict[str, str], repo: Path):
+    """Read operations through the source that serves this project, and no other.
+
+    The site is read through its installed entry, started in a directory that only root
+    writes to: its Python would look for modules where it is started. The entry of a
+    project that declares itself finds the project by the directory, so it starts there.
+    """
+    site = target["source"] != "project"
+    prefix = [target["entry"], "--project", target["project"]] if site else [target["entry"]]
+
     def call(operation: str, *arguments: str):
-        if target["source"] == "project":
-            command = [target["entry"], "--operation", operation, *arguments]
-        else:
-            beside = tools / "host-access-broker.sh"
-            broker = beside if os.access(beside, os.X_OK) else SITE_BROKER
-            command = [str(broker), "--project", target["project"], "--operation", operation, *arguments]
         try:
-            result = subprocess.run(command, cwd=repo, env=_live_environment(), capture_output=True, text=True,
+            result = subprocess.run([*prefix, "--operation", operation, *arguments], cwd="/" if site else repo,
+                                    env=_live_environment(), capture_output=True, text=True,
                                     timeout=120, check=False)
             return json.loads(result.stdout) if result.returncode == 0 else None
         except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -565,18 +588,23 @@ def _commit_id(repo: Path, name: str) -> str:
     return found.stdout.strip()
 
 
-def _manual_evidence(repo: Path, target_ref: str) -> Optional[dict[str, object]]:
+def _manual_evidence(repo: Path, target_ref: str, address: str) -> Optional[dict[str, object]]:
     """What a self-declared project registered about its required checks, as it stands
-    on the main line: a file that was only changed in a worktree says nothing."""
+    on the main line: a file that was only changed in a worktree says nothing. What the
+    project source refuses in that file is no evidence here either, and it has to be about
+    the repository at `address`."""
     from .contract import committed_bytes
     try:
         commit = _commit_id(repo, target_ref)
         data = committed_bytes(repo, commit, ".aisoft/project.json")
         value = json.loads(data)
-        checks, issue = value["status_check_contexts"], value["protection_evidence"]
+        checks, issue, named = value["status_check_contexts"], value["protection_evidence"], value["repository"]
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         return None
-    if type(issue) is not int or type(checks) is not list or not all(type(name) is str for name in checks):
+    if type(issue) is not int or issue < 1 or type(checks) is not list or not checks \
+            or not all(type(name) is str and name and name.strip() == name for name in checks):
+        return None
+    if type(named) is not str or not re.fullmatch(r"[^/]+/[^/]+", named) or not address.endswith("/" + named):
         return None
     return {"checks": checks, "original": {
         "location": f".aisoft/project.json@{commit} protection_evidence #{issue}",
@@ -591,15 +619,23 @@ def _bundle_version() -> str:
 def _summary_front(repo: Path, issue: int, committed: bool) -> Optional[dict[str, object]]:
     """The Summary header of the Issue at HEAD or in the worktree; None when unreadable."""
     try:
-        if committed:
-            return parse_front_matter(committed_summary(repo, issue, _commit_id(repo, "HEAD"))[1])
-        return resolve_summary(repo, issue)[1]
+        return parse_front_matter((committed_summary(repo, issue, _commit_id(repo, "HEAD")) if committed
+                                   else worktree_summary(repo, issue))[1])
     except (OSError, ValueError, subprocess.TimeoutExpired):  # ContractError is a ValueError
         return None
 
 
 def _declares(repo: Path, issue: int) -> bool:
     return any("acceptance" in (_summary_front(repo, issue, committed) or {}) for committed in (True, False))
+
+
+def _declaration(repo: Path, issue: int, committed: bool) -> object:
+    """What one of the two places declares: the mapping, None for nothing, or that nobody can tell."""
+    front = _summary_front(repo, issue, committed)
+    try:
+        return "unreadable" if front is None else validate_acceptance(front)
+    except ContractError:
+        return "unreadable"
 
 
 # --- the public commands -------------------------------------------------------------
@@ -610,7 +646,8 @@ def _acceptance_public(args: argparse.Namespace) -> int:
     stage = "ready" if what == "ready" else "result"
     judge = checks.check_ready if what == "ready" else checks.check_result
     if args.sample is not None:
-        if args.issue is not None or any(item is not None for item in (args.records, args.site, args.registry)):
+        if args.issue is not None or any(
+                item is not None for item in (args.records, args.site, args.registry, args.broker)):
             raise records.InputError("--sample 自带记录、上游事实和时间，不和票号、--records 一起用")
         with checks.open_sample(args.sample, stage) as sample:
             chain = records.read_chain(sample, sample.project, sample.issue, sample.signers)
@@ -623,12 +660,13 @@ def _acceptance_public(args: argparse.Namespace) -> int:
             return _reported(args, report.downgraded("site-source"))
     if args.issue is None:
         raise records.InputError("要给出票号，或者用 --sample")
-    overridden = any(item is not None for item in (args.records, args.site, args.registry))
+    overridden = any(item is not None for item in (args.records, args.site, args.registry, args.broker))
     site = records.load_site(args.site or records.SITE_DIRECTORY)
     if site is None:
         declared = "；它写了声明，只能出诊断，但这台主机没有签名人名单，读不了记录" if _declares(repo, args.issue) else ""
         raise records.InputError("这张票没有启用独立验收: 这台主机没有站点配置" + declared)
-    target = _access_target(repo, args.tools, args.registry)
+    target = _access_target(repo, args.tools, args.registry, args.broker)
+    registered = records.registration(site, target["project"], target["repository"])
     store = records.GitStore(args.records or site.records, site.heads)
     chain = records.read_chain(store, target["project"], args.issue, site.signers)
     state = records.derive(chain)
@@ -638,24 +676,21 @@ def _acceptance_public(args: argparse.Namespace) -> int:
     target_ref = f"refs/remotes/{target['remote']}/{branch}"
     checkout = AcceptanceCheckout(repo, args.issue, target_ref, args.registry)
     contract = checkout.contract(None)
-    applies = records.applicability(records.registration(site, checkout.project), contract, chain)
+    applies = _applies(records, registered, contract, chain, repo, args.issue)
     declared = _declares(repo, args.issue)
     if applies.status == "not-declared" or (applies.status == "project-not-enabled" and not declared):
         raise records.InputError(f"这张票没有启用独立验收: {applies.detail}")
-    level, missing = records.judge_level(records.observe_source(
-        site, checkout.project, chain, _bundle_version(), overridden=overridden))
-    if overridden:
-        level, missing = "diagnostic", tuple(dict.fromkeys(("site-source", *missing)))
+    level, missing = _level(records, site, checkout.project, chain, overridden)
     if what == "show":
         return _shown(args, records.view(chain, contract, records.system_clock()), level, missing, applies)
     if applies.status == "stopped":
         raise records.InputError(f"证明不了这张票有没有启用独立验收，停下: {applies.detail}")
     candidate = state.candidate
     upstream = checks.live_upstream(
-        _access_call(target, args.tools, repo),
+        _access_call(target, repo),
         None if candidate is None else candidate.body["pr_number"],
         None if candidate is None else candidate.body["final_commit"],
-        _manual_evidence(repo, target_ref) if target["source"] == "project" else None,
+        _manual_evidence(repo, target_ref, target["repository"]) if target["source"] == "project" else None,
         _upstream_originals(candidate))
     return _reported(args, judge(state, checkout, upstream, records.system_clock(), level=level, missing=missing))
 
@@ -668,7 +703,10 @@ def _reported(args: argparse.Namespace, report) -> int:
         missing = f" (缺 {', '.join(value['missing'])})" if value["missing"] else ""
         print(f"acceptance {args.what} #{value['issue']} · {value['project']}")
         print(f"level: {value['level']}{missing}")
-        print(f"verdict: {value['verdict'] or '-'} · 现在能签收: {'是' if value['signable'] else '否'}")
+        own = value["run_verdict"]
+        print(f"verdict: {value['verdict'] or '-'}"
+              + (f" · 那次运行自己的结论: {own}" if own not in (None, value["verdict"]) else "")
+              + f" · 现在能签收: {'是' if value['signable'] else '否'}")
         print("current: " + ("成立" if not value["current"] else f"{len(value['current'])} 项不成立"))
         for item in value["current"]:
             where = "-" if item["position"] is None else f"第 {item['position']} 条"
@@ -708,21 +746,27 @@ def _shown(args: argparse.Namespace, view: dict, level: str, missing, applies) -
 
 # --- the terminal tool ---------------------------------------------------------------
 
-def terminal_gate(repo: Path, issue: int, tools: Path, *, site_directory: Optional[Path] = None,
-                  registry: Optional[Path] = None, observe=None, now: Optional[str] = None) -> dict[str, object]:
+def terminal_gate(repo: Path, issue: int, tools: Path, *, writes_to: Optional[str] = None,
+                  site_directory: Optional[Path] = None, registry: Optional[Path] = None,
+                  broker: Optional[Path] = None, observe=None, now: Optional[str] = None) -> dict[str, object]:
     """What `aisoft complete` has to do with one Issue: nothing new, write, or skip.
 
     "none" means the project or the Issue is clearly not enabled. Whatever cannot be
-    proven either way is a skip. The other arguments are for tests only; the command
-    line takes the installed configuration and the local clock.
+    proven either way is a skip. `writes_to` is the repository whose label the caller would
+    write; it has to be the one that is judged here. Every other answer names the source it
+    was read from (`target`), so that the caller writes through the same one. The remaining
+    arguments are for tests only; the command line takes the installed configuration and
+    the local clock.
     """
     from . import acceptance_records as records, independent_acceptance as checks
-    declared = _declares(repo, issue)
+    declared, target = _declares(repo, issue), None
 
     def answer(gate: str, reason: Optional[str] = None, detail: str = "") -> dict[str, object]:
         value: dict[str, object] = {"gate": gate, "declared": declared}
         if reason is not None:
             value.update(reason=reason, detail=records.printable(detail, 600))
+            if target is not None:
+                value["target"] = {name: target[name] for name in ("source", "project", "repository", "entry")}
         return value
 
     def not_enabled(why: str) -> dict[str, object]:
@@ -737,21 +781,30 @@ def terminal_gate(repo: Path, issue: int, tools: Path, *, site_directory: Option
     if site is None:
         return not_enabled("这台主机没有站点配置")
     try:
-        target = _access_target(repo, tools, registry)
+        found = _access_target(repo, tools, registry, broker)
+        project = found["project"]
+        registered = records.registration(site, project, found["repository"])
     except ContractError as exc:
         return answer("skip", "acceptance-records-unavailable", f"认不出这个仓库是哪个项目: {exc}")
-    project = target["project"]
-    if records.registration(site, project) != "registered":
+    except records.InputError as exc:
+        return answer("skip", "acceptance-records-unavailable", f"证明不了这个项目有没有登记: {exc}")
+    destination = None if writes_to is None else records.repository_address(writes_to)
+    enabled = {entry["repository"] for entry in site.projects.values()}
+    if destination != found["repository"] and (registered == "registered" or destination in enabled):
+        return answer("skip", "acceptance-records-unavailable",
+                      f"标签要写到 {records.plain_location(destination or '没有写明的仓库')}，"
+                      f"核对的是 {found['repository']}，不是同一个仓库")
+    if registered != "registered":
         return not_enabled("项目没有登记启用")
+    target = found
+    declaration = _declaration(repo, issue, True)
+    if declaration != _declaration(repo, issue, False):
+        return answer("skip", "acceptance-declaration-changed", "提交里和工作树里的声明不同，先让两处一致")
+    contract = None if declaration == "unreadable" else {"declaration": declaration}
     try:
         chain = records.read_chain(records.GitStore(site.records, site.heads), project, issue, site.signers)
     except (records.RecordsUnavailable, OSError, ValueError) as exc:
         return answer("skip", "acceptance-records-unavailable", f"记录库读不到: {exc}")
-    front = _summary_front(repo, issue, True)
-    try:
-        contract = None if front is None else {"declaration": validate_acceptance(front)}
-    except ContractError:
-        contract = None
     applies = records.applicability("registered", contract, chain)
     if applies.status == "not-declared":
         return answer("none")
@@ -760,18 +813,19 @@ def terminal_gate(repo: Path, issue: int, tools: Path, *, site_directory: Option
                       "记录库不可信: " + "；".join(f"{item.code} {item.detail}" for item in chain.findings))
     state = records.derive(chain)
     level, missing = records.judge_level((observe or records.observe_source)(
-        site, project, chain, _bundle_version(), overridden=registry is not None or site_directory is not None))
+        site, project, chain, _bundle_version(),
+        overridden=any(item is not None for item in (site_directory, registry, broker))))
     if level != "formal":
         return answer("skip", "acceptance-diagnostic-only", "缺 " + "、".join(missing))
-    approval = state.approval
-    branch = (front or {}).get("branch") if approval is None else approval.branch
+    approval, front = state.approval, _summary_front(repo, issue, True) or {}
+    branch = front.get("branch") if approval is None else approval.branch
     main = "main" if approval is None else approval.body["target_branch"]
     # Without a candidate the Summary still names the pull request the owner may settle.
     number = None if state.candidate is None else state.candidate.body["pr_number"]
     if number is None:
-        named = re.search(r"/pulls/([1-9][0-9]*)$", str((front or {}).get("pr_url") or ""))
+        named = re.search(r"/pulls/([1-9][0-9]*)$", str(front.get("pr_url") or ""))
         number = None if named is None else int(named[1])
-    merged = None if number is None else checks.read_merged(_access_call(target, tools, repo), number)
+    merged = None if number is None else checks.read_merged(_access_call(target, repo), number)
     if merged is None or not target["remote"] or merged["branch"] != branch or merged["target_branch"] != main:
         if approval is None and number is None:
             return answer("skip", "acceptance-undecided", "没有批准，也没有登记过候选")
@@ -789,7 +843,7 @@ def terminal_gate(repo: Path, issue: int, tools: Path, *, site_directory: Option
         reason, detail = "acceptance-declaration-changed", "当前提交里的声明和批准时不同"
     else:
         try:
-            report = checks.check_complete(chain, checkout, merged["commit"], now or records.system_clock(),
+            report = checks.check_complete(chain, checkout, merged, now or records.system_clock(),
                                            level=level, missing=missing,
                                            originals=_upstream_originals(state.candidate))
         except (records.RecordsUnavailable, OSError, ValueError) as exc:

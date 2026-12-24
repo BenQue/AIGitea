@@ -751,82 +751,157 @@ done
 # What the check decides is tested in test_independent_acceptance.py. Here it is
 # mocked, and only what this tool does with each answer is asserted: a declared
 # Issue is written only when the check says so, waits for no deployment, and a
-# skip says why and writes nothing.
-mkdir -p "$TMP/gate-probe"
-cat >"$TMP/gate-probe/python3" <<'MOCK'
-#!/usr/bin/env bash
-if [[ "$*" == *acceptance-complete* ]]; then
-  printf '%s\n' "$AISOFT_478_GATE"
-  exit "${AISOFT_478_GATE_RC:-0}"
-fi
-exec "$AISOFT_289_REAL_PYTHON" "$@"
+# skip says why and writes nothing. The check runs in an environment of its own,
+# so a python3 on PATH cannot stand in for it: the mock is a runtime beside the
+# tool, where a checkout and an export have theirs. Everything else that is asked
+# of that runtime goes on to the real one.
+mkdir -p "$TMP/runtime/aisoft_loop"
+: >"$TMP/runtime/aisoft_loop/__init__.py"
+cat >"$TMP/runtime/aisoft_loop/cli.py" <<'MOCK'
+import json, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def main():
+    if "acceptance-complete" in sys.argv:
+        with open(ROOT + "/check.json", "w") as seen:
+            json.dump({"isolated": sys.flags.isolated, "environment": sorted(os.environ), "path": sys.path,
+                       "arguments": sys.argv[1:]}, seen)
+        sys.stdout.write(open(ROOT + "/answer").read())
+        return int(open(ROOT + "/answer-code").read())
+    os.execve(sys.executable, [sys.executable, "-B", "-m", "aisoft_loop.cli", *sys.argv[1:]],
+              {**os.environ, "PYTHONPATH": open(ROOT + "/real-runtime").read()})
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 MOCK
-chmod +x "$TMP/gate-probe/python3"
-export AISOFT_478_GATE AISOFT_478_GATE_RC=0
+printf '%s' "$ROOT/codex/runtime" >"$TMP/real-runtime"
+# The entry the check has read from. It is not the script beside the tool.
+cat >"$TMP/named-entry" <<MOCK
+#!/usr/bin/env bash
+printf '%s|%s\n' "\$(pwd -P)" "\$*" >>"$TMP/entry.log"
+env >"$TMP/entry-environment"
+case "\$*" in
+  *gitea.issue.labels.read*) cat "$TMP/labels.json" 2>/dev/null || exit 1 ;;
+  *) printf '{"result":"updated"}\n' ;;
+esac
+MOCK
+chmod +x "$TMP/named-entry"
+target="{\"source\":\"site\",\"project\":\"named-by-check\",\"repository\":\"x\",\"entry\":\"$TMP/named-entry\"}"
+GATE=""
+GATE_CODE=0
 gated() {
-  PATH="$TMP/gate-probe:$PATH" run "$@"
+  printf '%s\n' "$GATE" >"$TMP/answer"
+  printf '%s' "$GATE_CODE" >"$TMP/answer-code"
+  : >"$TMP/broker.log"
+  : >"$TMP/entry.log"
+  run "$@"
+}
+nothing_written() {
+  if grep -Fq 'labels.set' "$TMP/broker.log" "$TMP/entry.log"; then
+    echo "a skipped Issue was written: $1" >&2
+    exit 1
+  fi
 }
 
 # S35: a formal acceptance is written even where the deployment chain deploys
-# every merge and the change owes a verification document.
-AISOFT_478_GATE='{"gate":"complete","declared":true,"reason":"acceptance-accepted","detail":"accepted"}'
-: >"$TMP/broker.log"
+# every merge and the change owes a verification document. It is written through
+# the entry the check has read from, started from /, and through no other.
+GATE="{\"gate\":\"complete\",\"declared\":true,\"reason\":\"acceptance-accepted\",\"detail\":\"accepted\",\"target\":$target}"
 accepted_plan="$(gated --project explicit-deploy-project 502)"
 jq -e '.action == "set-completed" and .applied == false and .reason == "acceptance-accepted"' \
   <<<"$accepted_plan" >/dev/null
 [ ! -s "$TMP/broker.log" ]
-accepted_apply="$(gated --project explicit-deploy-project --apply 502)"
+[ ! -s "$TMP/entry.log" ]
+accepted_apply="$(BASH_ENV=/nowhere gated --project explicit-deploy-project --apply 502)"
 jq -e '.applied == true and .result == "updated" and .reason == "acceptance-accepted"' \
   <<<"$accepted_apply" >/dev/null
-grep -Fq -- '--lifecycle completed' "$TMP/broker.log"
+[ ! -s "$TMP/broker.log" ]
+[ "$(cat "$TMP/entry.log")" = \
+  '/|--project named-by-check --operation gitea.issue.labels.set --number 502 --lifecycle completed' ]
+if grep -Eq '^(AISOFT_|PYTHONPATH=|BASH_ENV=|MOCK_ROOT=)' "$TMP/entry-environment"; then
+  echo 'the entry was started with settings of the caller' >&2
+  exit 1
+fi
+
+# The check itself: isolated, with nothing of the caller's, its own runtime first,
+# and told which repository the label would land in.
+jq -e --arg runtime "$(cd -- "$TMP/runtime" && pwd)" --arg address "$FIXTURE_BASE_URL/$FIXTURE_OWNER/ExplicitDeployRepository" '
+  .isolated == 1 and .path[0] == $runtime
+  and ([.environment[] | select(test("^(AISOFT_|PYTHONPATH$|MOCK_ROOT$|HOME$)"))] == [])
+  and .arguments[(.arguments | index("--writes-to")) + 1] == $address' "$TMP/check.json" >/dev/null
+
+# A project that declares itself is written through its own entry, from its checkout.
+GATE="${GATE/\"source\":\"site\"/\"source\":\"project\"}"
+jq -e '.applied == true' <<<"$(gated --project explicit-deploy-project --apply 502)" >/dev/null
+[ "$(cat "$TMP/entry.log")" = \
+  "$(cd -- "$REPO" && pwd -P)|--operation gitea.issue.labels.set --number 502 --lifecycle completed" ]
+[ ! -s "$TMP/broker.log" ]
 
 # A settlement by the owner is written too, and says that it is one.
-AISOFT_478_GATE='{"gate":"complete","declared":true,"reason":"acceptance-settlement","detail":"not a pass"}'
+GATE="{\"gate\":\"complete\",\"declared\":true,\"reason\":\"acceptance-settlement\",\"detail\":\"not a pass\",\"target\":$target}"
 jq -e '.action == "set-completed" and .reason == "acceptance-settlement"' \
   <<<"$(gated 501)" >/dev/null
 
 # Every reason of the convention skips, in plan and in apply mode, and writes
-# nothing. An Issue that already carries deployed is pointed out.
+# nothing. An Issue that already carries deployed is pointed out. The labels are
+# read where the check has read, or, when it could not name a source, as before.
 printf '[{"name":"type/platform"},{"name":"deployed"}]\n' >"$TMP/labels.json"
 for reason in records-unavailable diagnostic-only merge-unread undecided tree-mismatch declaration-changed; do
-  AISOFT_478_GATE="{\"gate\":\"skip\",\"declared\":true,\"reason\":\"acceptance-$reason\",\"detail\":\"why\"}"
-  : >"$TMP/broker.log"
-  skipped="$(gated --project explicit-deploy-project --apply 501)"
-  jq -e --arg reason "acceptance-$reason" \
-    '.action == "skip" and .applied == false and .reason == $reason and (.detail | contains("deployed"))' \
-    <<<"$skipped" >/dev/null
-  if grep -Fq 'labels.set' "$TMP/broker.log"; then
-    echo "a skipped Issue was written: $reason" >&2
-    exit 1
-  fi
+  for named in "" ",\"target\":$target"; do
+    GATE="{\"gate\":\"skip\",\"declared\":true,\"reason\":\"acceptance-$reason\",\"detail\":\"why\"$named}"
+    skipped="$(gated --project explicit-deploy-project --apply 501)"
+    jq -e --arg reason "acceptance-$reason" \
+      '.action == "skip" and .applied == false and .reason == $reason and (.detail | contains("deployed"))' \
+      <<<"$skipped" >/dev/null
+    nothing_written "$reason"
+    if [ -n "$named" ]; then [ ! -s "$TMP/broker.log" ]; else [ ! -s "$TMP/entry.log" ]; fi
+  done
 done
 
 # Without the label there is nothing to point out, and an undeclared Issue is
 # not asked about at all.
 printf '[{"name":"type/platform"}]\n' >"$TMP/labels.json"
 jq -e '.detail == "why"' <<<"$(gated --project explicit-deploy-project 501)" >/dev/null
-AISOFT_478_GATE='{"gate":"skip","declared":false,"reason":"acceptance-records-unavailable","detail":"why"}'
-: >"$TMP/broker.log"
+GATE='{"gate":"skip","declared":false,"reason":"acceptance-records-unavailable","detail":"why"}'
 jq -e '.action == "skip"' <<<"$(gated 501)" >/dev/null
 [ ! -s "$TMP/broker.log" ]
 
-# A check that did not run is not the same as not enabled: it skips.
-for broken in 'not-json' '{}' '{"gate":"maybe"}' ''; do
-  AISOFT_478_GATE="$broken"
-  : >"$TMP/broker.log"
+# A check that did not run is not the same as not enabled: it skips. Neither is
+# one that would write but does not say through what.
+for broken in 'not-json' '{}' '{"gate":"maybe"}' '' '{"gate":"complete","reason":"acceptance-accepted"}'; do
+  GATE="$broken"
   unread="$(gated --project no-deploy-project --apply 501)"
   jq -e '.action == "skip" and .reason == "acceptance-records-unavailable"' <<<"$unread" >/dev/null
   [ ! -s "$TMP/broker.log" ]
 done
-AISOFT_478_GATE='{"gate":"none"}'
-AISOFT_478_GATE_RC=3
+GATE='{"gate":"none"}'
+GATE_CODE=3
 jq -e '.action == "skip" and .reason == "acceptance-records-unavailable"' <<<"$(gated 501)" >/dev/null
-AISOFT_478_GATE_RC=0
+GATE_CODE=0
 
-# S37: "none" leaves every verdict as it was.
-AISOFT_478_GATE='{"gate":"none","declared":false}'
+# S37: "none" leaves every verdict as it was, and the old way writes.
+GATE='{"gate":"none","declared":false}'
 jq -e '.action == "skip" and .reason == "requires-deployment"' \
   <<<"$(gated --project explicit-deploy-project 502)" >/dev/null
-jq -e '.action == "set-completed" and has("reason") == false' <<<"$(gated 501)" >/dev/null
+jq -e '.action == "set-completed" and has("reason") == false' <<<"$(gated --apply 501)" >/dev/null
+grep -Fq -- '--project aisoft-platform --operation gitea.issue.labels.set' "$TMP/broker.log"
+[ ! -s "$TMP/entry.log" ]
+
+# A runtime that only the caller's PYTHONPATH names may say no, never yes.
+mv "$TMP/runtime" "$TMP/given"
+sed "s#^ROOT = .*#ROOT = '$TMP'#" "$TMP/given/aisoft_loop/cli.py" >"$TMP/given.py"
+mv "$TMP/given.py" "$TMP/given/aisoft_loop/cli.py"
+from_the_caller() {
+  printf '%s\n' "$GATE" >"$TMP/answer"
+  : >"$TMP/entry.log"
+  PYTHONPATH="$TMP/given" AISOFT_GOVERNANCE_MANIFEST="$MANIFEST" AISOFT_ACCESS_MANIFEST="$ACCESS_MANIFEST" \
+    bash "$BIN/mark-completed-issues.sh" --repo "$REPO" --project aisoft-platform --apply 501
+}
+jq -e '.action == "set-completed" and .applied == true' <<<"$(from_the_caller)" >/dev/null
+GATE="{\"gate\":\"complete\",\"declared\":true,\"reason\":\"acceptance-accepted\",\"detail\":\"accepted\",\"target\":$target}"
+jq -e '.action == "skip" and .reason == "acceptance-diagnostic-only"' <<<"$(from_the_caller)" >/dev/null
+[ ! -s "$TMP/entry.log" ]
 
 echo 'mark-completed tests passed'

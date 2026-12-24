@@ -340,14 +340,14 @@
         "commit": "039dd3c8b4e9808d8328bd4ff9c16b740513d194",
         "name": "ci / verify",
         "state": "success",
-        "at": "2026-12-24T11:00:00Z"
+        "at": "2026-12-24T10:07:00Z"
       },
       {
         "id": 2,
         "commit": "35672095f22d9f6601145605c3963c80fece4707",
         "name": "ci / verify",
         "state": "success",
-        "at": "2026-12-24T11:00:00Z"
+        "at": "2026-12-24T10:08:00Z"
       }
     ],
     "progress": [
@@ -361,7 +361,7 @@
       },
       {
         "seq": 2,
-        "at": "2026-12-24T10:00:00Z",
+        "at": "2026-12-24T10:01:00Z",
         "session": "session-dev-1",
         "step": "first_push",
         "outcome": "started",
@@ -375,7 +375,7 @@
       },
       {
         "seq": 3,
-        "at": "2026-12-24T10:00:00Z",
+        "at": "2026-12-24T10:02:00Z",
         "session": "session-dev-1",
         "step": "first_push",
         "outcome": "done",
@@ -384,7 +384,7 @@
       },
       {
         "seq": 4,
-        "at": "2026-12-24T10:00:00Z",
+        "at": "2026-12-24T10:03:00Z",
         "session": "session-dev-1",
         "step": "create_pull",
         "outcome": "started",
@@ -392,7 +392,7 @@
       },
       {
         "seq": 5,
-        "at": "2026-12-24T10:00:00Z",
+        "at": "2026-12-24T10:04:00Z",
         "session": "session-dev-1",
         "step": "create_pull",
         "outcome": "done",
@@ -401,7 +401,7 @@
       },
       {
         "seq": 6,
-        "at": "2026-12-24T10:00:00Z",
+        "at": "2026-12-24T10:05:00Z",
         "session": "session-dev-1",
         "step": "backfill_push",
         "outcome": "started",
@@ -414,7 +414,7 @@
       },
       {
         "seq": 7,
-        "at": "2026-12-24T10:00:00Z",
+        "at": "2026-12-24T10:06:00Z",
         "session": "session-dev-1",
         "step": "backfill_push",
         "outcome": "done",
@@ -429,12 +429,12 @@
     }
   },
   "signers": [
-    "owner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAS/qR2K0RtQMAR5xMY6KbWXqfb16kxAFeC95nXKVtZE",
-    "keeper ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAH9RxB1QyHyuEGMzTIRnHq7S0Kp1urwuPCwjI3K6e0B"
+    "owner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDrQp+An4t6s4U2ExBLejTsnjFE0QOLv6SEbklr4zQvB",
+    "keeper ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHgGA/NqW3C6s4wQkatF0S7gvp6JsO3Dmg1R5gpyCgXR"
   ],
   "records": [
     {
-      "at": "2026-12-24T10:05:00Z",
+      "at": "2026-12-24T09:10:00Z",
       "body": {
         "declaration": {
           "criteria": "acceptance/criteria.json",
@@ -486,13 +486,13 @@
       "prev": null,
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEB/fpiIiZ1MdZ3cWlGJBxMVWhGAZQZEEGqEr1SOxy\nAI2riAwR6CGjhbsnzQibsptlGqptGjIF9wVc6VvS2KbPEM\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECZaPHJmTx9+0Y3dKlOkmWo5Uc+iioZms3HtfFII3\nHWUUZ0afP+y3X5EBdpVjPD6BRFxTSrVuLlhEvva6sfaaEL\n-----END SSH SIGNATURE-----\n",
       "seq": 1,
-      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgBL+pHYrRG1AwBHnExjoptZep9v\nXqTEAV4L3mdcpW1kQAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAtX0sZBIXw6RrYaai1xbjFA81HPKgVMDS0pMLxX\n+RMyH7v/M4SPOzbs1n4jqHDcyeg2EFzac+B14a7MYX9Bg7AA==\n-----END SSH SIGNATURE-----\n",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgOtCn4Cfi3qzhTYTEEt6NOyeMUT\nRA4u/pIRuSWvjNC8EAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAaQ5zbE6eUvuaMxMQYMPGdgp4G3gldcppog17FS\nifZMwFuXO/ZidzT8f6Ck1Pu5gA3r1j12vhmeqSUDoTeffrCw==\n-----END SSH SIGNATURE-----\n",
       "writer": "owner"
     },
     {
-      "at": "2026-12-24T10:10:00Z",
+      "at": "2026-12-24T09:20:00Z",
       "body": {
         "approver": "session-review-1",
         "approver_provider": "codex",
@@ -508,16 +508,16 @@
       "id": "criteria-1",
       "issue": 7,
       "kind": "criteria",
-      "prev": "15eed14d3fc12aa995d4b73e83be593052e080b5205404e45524477281036e57",
+      "prev": "8a5872c792f7f9fc3dee6c67c97624ad4849799eba3368558cd473660124718d",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECeeIlqX7Kw/C8OUegExekEBkX0UVSY7xqwBgq1gY\n2s6gRnH6Qr2lh+fry1ZjjrZwvnaIy/HStFgTyha9i4uJgL\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAQMGyRcrBRNnRT2ZNG/73WD0KIpABhclAYBqNM8d\n9LyEH47bj15inxGcIPKDKZQXDBezYKOsxKpSR/CqbdJIEG\n-----END SSH SIGNATURE-----\n",
       "seq": 2,
-      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgBL+pHYrRG1AwBHnExjoptZep9v\nXqTEAV4L3mdcpW1kQAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAygCxsVdmaB+eQeZkwTGsGg15e7XCczfHW/yHA9\n/D3bi9BeUX3OyerptpOtCvFYcqep9CiYpniI6VbXdFATE0CA==\n-----END SSH SIGNATURE-----\n",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgOtCn4Cfi3qzhTYTEEt6NOyeMUT\nRA4u/pIRuSWvjNC8EAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAdrkAH4nlnaCPwR4mv5Dk12yaFnY0o6xstsBWNl\no6dxArbi3rize+kfAOl2VipWaY7IwvnW29VTkFosuAITS1Bw==\n-----END SSH SIGNATURE-----\n",
       "writer": "owner"
     },
     {
-      "at": "2026-12-24T10:15:00Z",
+      "at": "2026-12-24T10:30:00Z",
       "body": {
         "backfill_commit": "35672095f22d9f6601145605c3963c80fece4707",
         "base_commit": "9572fdb4eba71ad88185fc6e5874b423c402b583",
@@ -565,16 +565,16 @@
       "id": "candidate-1",
       "issue": 7,
       "kind": "candidate",
-      "prev": "765a5f38f2a63096fbd92694da2ce8e17865ea45c9c129eafcab61111a2061ef",
+      "prev": "236e43d4ef8d7af371c693ad2fb6cc777de44cd82225df1fdfa34f3326972c60",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEB81DiTtoa6DdXtvJC7JnCztY3Kvx/4AmGL7X4Gvn\npDbgl41cKlosEBub//E8v0Hwl/fiOnFF8nHzp9ZXwP32cF\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECLgSCMzcz8ORisQBElMISSSV2/2ETA0lhR2ax+hk\nvqMV1HdGWITQ+sH404/wXf58+NwDeR/PpQmI4jSrdOLaEJ\n-----END SSH SIGNATURE-----\n",
       "seq": 3,
       "signature": null,
       "writer": "developer"
     },
     {
-      "at": "2026-12-24T10:20:00Z",
+      "at": "2026-12-24T11:00:00Z",
       "body": {
         "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
         "builder_account": "builder",
@@ -599,16 +599,16 @@
       "id": "artifact-1",
       "issue": 7,
       "kind": "artifact",
-      "prev": "e8944ab5942dc774ec1e42c15642196434f7951776ad1d96315c06e972253bd8",
+      "prev": "124f705fc59f52ac3a77389030632717dbff84bedd29254c1cca4d309b85110e",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEARMds2UHQspxPEmZmdtH5bdJQVAHFrvm3TEmeZ90\nSuCY6FAYmW6W73I7EZyp+KQpBS9cGjTM4SQ8eaLNjeaVkC\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEB8B4V8ONv3K+VXrkC8N62UwF8sfIBdVPHhn/b07V\nXXjs37Uc+GNbshqpJ5gpI50IyUP6iUEhf3I1AA0EMxEooO\n-----END SSH SIGNATURE-----\n",
       "seq": 4,
       "signature": null,
       "writer": "keeper"
     },
     {
-      "at": "2026-12-24T10:25:00Z",
+      "at": "2026-12-24T11:20:00Z",
       "body": {
         "assertions": [
           {
@@ -654,16 +654,16 @@
       "id": "calibration-remaining",
       "issue": 7,
       "kind": "calibration",
-      "prev": "280007f19098d500b917cf415da0859b3a179792bf88d66d0dfad7ba1d75e93e",
+      "prev": "64a18eee3be56d9db2cd71a2fe6ab15ea1d76f3bdbbc90d1f346ba6c787fd2fc",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECDEf9eAUv0dz0vCBaFCojzl7CTm4hbhiRABo4qQB\nkhsmnFrddqAbljmgK1RC4lTTbWGFwrH3HYa9NvBty6P3MG\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDp8jKpXCU2LmpjLODzkr+6zkfouEO4S6irF5bCG+\nkVIXAPZWlHr2eC8rpT739z0E9ZuHZB/LxHET/RWyK6Gq0K\n-----END SSH SIGNATURE-----\n",
       "seq": 5,
       "signature": null,
       "writer": "keeper"
     },
     {
-      "at": "2026-12-24T10:30:00Z",
+      "at": "2026-12-24T11:25:00Z",
       "body": {
         "assertions": [
           {
@@ -707,16 +707,16 @@
       "id": "calibration-missing-packages",
       "issue": 7,
       "kind": "calibration",
-      "prev": "af84ba11645573c7062dc4dd43734fc0c59dd07b39a0bd89ef58aaa7ca7b1439",
+      "prev": "203f136838586c638f1006b8be78b0343d955b259521b0b9cda7eae5f8f30fe5",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDpIa5xhl7Tg0JXZnAHbm7v/nAhJFNLtn1x7CMSjv\nb01tjAbAgEg608YEuWEkpt8NUl+3e445QxIVXZhPxmYtQL\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEC17x8aplhYH0c/ZJCmaR300QjpIwN0z1DGNxUrR+\n8tPEUTqfHHaY9wWIWDYVwlwRsIv8hvlT6GXTsq2chvjqQM\n-----END SSH SIGNATURE-----\n",
       "seq": 6,
       "signature": null,
       "writer": "keeper"
     },
     {
-      "at": "2026-12-24T10:35:00Z",
+      "at": "2026-12-24T11:30:00Z",
       "body": {
         "assertions": [
           {
@@ -758,16 +758,16 @@
       "id": "calibration-no-permission",
       "issue": 7,
       "kind": "calibration",
-      "prev": "f6871a0030f0bec3583973a4d332dfb09334085cd316132e18f06c21b70fdd65",
+      "prev": "17432bcc22867c993ff57fb962777c8ed6688bd5efc0b34304b8d43e139dd5a7",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDEB8OHuFZ0WLL0u1AUWFGVqu30IgAL+FO0LWBm5j\nkISUhQz7lZOmjWccqBHIWYR3LTaNr0Z7GD5v5r6GKJhAsG\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDzb0h2icqQtzTn6zZSlLhZkRID+/vGklan5S5J2H\n4wkVo2ClSSTnRTi8FTPi3jtlLhqc67ceoDZi5GTAqhqWQA\n-----END SSH SIGNATURE-----\n",
       "seq": 7,
       "signature": null,
       "writer": "keeper"
     },
     {
-      "at": "2026-12-24T10:40:00Z",
+      "at": "2026-12-24T12:25:00Z",
       "body": {
         "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
         "candidate": "candidate-1",
@@ -912,16 +912,16 @@
       "id": "run-1",
       "issue": 7,
       "kind": "run",
-      "prev": "0f38dda220cfbbc43071e1f545e84145b516692a590ef424a8df69990c6e7e9e",
+      "prev": "2ea0ff39cffc2c6b79f2cb4c6f325ddfd9facdc4f042c8931c8bd0a94b9a5782",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAIQHVgTj5YbTLX68U4biHfTrhnIKDS4aP9dxQYZN\nn5zPNwM+yFl3orH7Gesx4iiDDndWuchhdvShwyOYCcoo4A\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDXPm+f+HSM+yMpyeSefnjYtN3qxqevgs3RGFcqVA\nucV1Uz/o6OjqxDDomVAzStRgMupluBlJ68Wt1UF3pl22kI\n-----END SSH SIGNATURE-----\n",
       "seq": 8,
       "signature": null,
       "writer": "keeper"
     },
     {
-      "at": "2026-12-24T10:45:00Z",
+      "at": "2026-12-24T12:35:00Z",
       "body": {
         "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
         "candidate": "candidate-1",
@@ -945,14 +945,14 @@
               "recovery": "从每日备份取回同名文件",
               "sha256": "124dbb581bd8e85f380c0a370bcc61c0f5e1435138f7da66dbf02b33a07ec096"
             },
-            "started_at": "2026-12-24T12:00:00Z"
+            "started_at": "2026-12-24T12:30:00Z"
           },
           "process": {
             "account": "preview-runner",
             "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
             "config_sha256": "089d5fcdc2ecd2d436fe3713a0d4696b8b726d62a0c8f50d1bb3a3f333683a81",
             "instance": "preview-1",
-            "started_at": "2026-12-24T12:00:00Z"
+            "started_at": "2026-12-24T12:30:00Z"
           }
         },
         "reset_basis": {
@@ -969,16 +969,16 @@
       "id": "preview-1",
       "issue": 7,
       "kind": "preview",
-      "prev": "f9bde0347f43ef8af5f3bb9194d918a49ee427631e8ac0d6e5beecde9f1e299a",
+      "prev": "983e054fbfb9db354428e290fb0877fff58f565e77e738b8f15d3455e0a7e090",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAXgPnEHMSoazEMVCCtu+QXaWhgnWDlq0VbDXMkZu\neQGJOlezysyL9pTY4lmy1R5RBdUSEY4CfiV3k2oWE8eTcF\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAVMHoTKqiW41Qy0G6ypdtLwucClk8uMudLXCSsyz\nIgsJpEzv3b0JzuOwdSpCl3JNqs12V+BZ5RCOzezUlFvmMF\n-----END SSH SIGNATURE-----\n",
       "seq": 9,
       "signature": null,
       "writer": "keeper"
     },
     {
-      "at": "2026-12-24T10:50:00Z",
+      "at": "2026-12-24T13:00:00Z",
       "body": {
         "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
         "final_commit": "35672095f22d9f6601145605c3963c80fece4707",
@@ -990,12 +990,12 @@
       "id": "decision-1",
       "issue": 7,
       "kind": "decision",
-      "prev": "9dbef47cb1fde45a5e875a151d1386339e0e66b55eaabf787446125ac2598876",
+      "prev": "f501fd4c42d7f2ca17c8b8148b3092b47ab6184138ca5b84dc411d6565e480b6",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAf1HEHVDIfK4QYzNMhGcertLQq\nnW6vC48LCMjcrp7QEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECwGJpxhkqVGPT9G40pQXPkPmQP7eeJ4r2pIBQxGV\ntrm0w8zFfAvWCDuMxPHrPrYIrNKlAPRdKWzZwwYctPbWUA\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgeAYD82pbcLqzjBCRq0XRLuC+no\nmw7cOaDVHmCnIKBdEAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEB3B2OwZjo/9pWVxe5qtiTviJeRpEGOlni4AF6BsR\nTzsSu+mti8CAv9uI0RO2uolkclidOgDpP4CoI9j5BL2UoM\n-----END SSH SIGNATURE-----\n",
       "seq": 10,
-      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgBL+pHYrRG1AwBHnExjoptZep9v\nXqTEAV4L3mdcpW1kQAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABA+0FiTCtsRKWUfmNFi6+ONKEqaApW+ZC2XZsJkh\nR9d/BGJ2LzL6HkE4so43R4J97g1kmjE5CK9KmELiEuDatcCA==\n-----END SSH SIGNATURE-----\n",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgOtCn4Cfi3qzhTYTEEt6NOyeMUT\nRA4u/pIRuSWvjNC8EAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAjmJEAkQCOYk6OEmy1O2EmhFRTZqvRntmLvT/MW\nUtX2UVJ2CTi3kJkWrCkrKsuiwOCE/txf2b2dLbkqztkYxOAg==\n-----END SSH SIGNATURE-----\n",
       "writer": "owner"
     }
   ]

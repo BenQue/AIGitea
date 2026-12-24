@@ -406,6 +406,13 @@ def committed_summary(repo: Path | str, issue_number: int, commit: str) -> tuple
     return path, _committed_text(repo, commit, path)
 
 
+def worktree_summary(repo: Path | str, issue_number: int) -> tuple[Path, str]:
+    """The same for the files as they are now, and no stricter, so that the two compare (#478)."""
+    _, directory = _change_directory(Path(repo).resolve(), issue_number)
+    path = _find_summary(directory)
+    return path, _read_document(directory, path, "summary")
+
+
 def committed_contract(repo: Path | str, issue_number: int, commit: str) -> dict[str, object]:
     """What an approval binds, read from one commit and never from the worktree (#478)."""
     from .route_policy import policy_path

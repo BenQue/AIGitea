@@ -718,6 +718,21 @@ class S24ArtifactAndInstance(Flow):
     def test_the_identity_of_the_instance(self):
         self.instance("process", "instance", "acceptance-2", "实例标识")
 
+    def test_the_times_of_the_run(self):
+        """Started, then run, then finished, then recorded."""
+        for label, change in {
+                "the instance started after the first case": lambda body: [
+                    part.update(started_at=fixture.clock("12:06"))
+                    for part in (body["instance"]["launch"], body["instance"]["process"])],
+                "it ended before it began": lambda body: body.update(finished_at=fixture.clock("12:04")),
+                "it was recorded before it ended": lambda body: body.update(finished_at=fixture.clock("12:26"))}.items():
+            with self.subTest(label):
+                story = self.run_story()
+                story.verify()
+                change(story.body("run-1"))
+                story.show()
+                self.assert_names(self.undecided(story, "INSTANCE_MISMATCH"), "INSTANCE_MISMATCH", "时间")
+
     def test_the_configuration_of_the_instance(self):
         self.instance("process", "config_sha256", fixture.PREVIEW_CONFIG["sha256"], "配置")
 
@@ -941,11 +956,18 @@ class S27Run(Flow):
         story = self.run_story()
         story.verify(criteria_sha256=sha("older"))
         story.show(criteria_sha256=sha("older"))
-        self.assert_names(self.undecided(story, "RUN_STALE"), "RUN_STALE", "判据")
+        accepted = story.copy()
+        accepted.decide()
+        self.assertNotIn("没有通过", " ".join(finding.detail for finding in self.result(accepted).findings))
+        report = self.undecided(story, "RUN_STALE")
+        self.assert_names(report, "RUN_STALE", "判据", "没有重算，记录写的是 pass")
+        self.assertEqual((report.verdict, report.as_dict()["run_verdict"]), ("incomplete", None))
         story = self.run_story()
         story.verify(artifact=sha("older artifact"))
         story.show(artifact=sha("older artifact"))
-        self.assert_names(self.undecided(story, "RUN_STALE"), "RUN_STALE", "制品")
+        report = self.undecided(story, "RUN_STALE")
+        self.assert_names(report, "RUN_STALE", "制品", "自己的结论是 pass")
+        self.assertEqual((report.verdict, report.as_dict()["run_verdict"]), ("incomplete", "pass"))
 
     def test_a_run_the_developer_wrote(self):
         story = self.run_story()
@@ -1033,6 +1055,12 @@ class S27Run(Flow):
         fact = SAMPLE_FACTS[0]
         self.excepted("ASSERTION_UNPROVEN", verdict="incomplete", assertions=[assertion(fact), self.NOTE["id"]],
                       change=lambda story, run: run["results"][0]["assertions"][0].update(actual=fact["wrong"]))
+
+    def test_an_exempted_assertion_that_passes_only_in_its_own_words_is_no_control(self):
+        """The driver's assertion compares two right values, but the case did not get that result."""
+        fact = SAMPLE_FACTS[0]
+        self.excepted("ASSERTION_UNPROVEN", verdict="incomplete", assertions=[assertion(fact), self.NOTE["id"]],
+                      change=lambda story, run: run["results"][0].update(actual=fact["wrong"]))
 
     def test_an_exception_that_ran_out(self):
         report = self.excepted("EXCEPTION_INVALID", "CASE_FAILED", verdict="fail", expires_at="2026-12-24T17:00:00Z")
@@ -1145,6 +1173,20 @@ class S29Calibration(Flow):
         report = self.calibrated("CALIBRATION_STALE", ready=(),
                                  assumptions=[{"name": "unit_conversion", "value": "on"}])
         self.assert_names(report, "CALIBRATION_STALE", "unit_conversion")
+
+    def test_an_assumption_with_two_values(self):
+        off, on = ({"name": "unit_conversion", "value": value} for value in ("off", "on"))
+        for order in ([off, on], [on, off]):
+            with self.subTest(run=order):
+                story = self.run_story()
+                story.verify(verdict="incomplete")
+                story.body("run-1")["instance"]["assumptions"] = order
+                story.show()
+                self.assert_names(self.undecided(story, "CALIBRATION_STALE"), "CALIBRATION_STALE", "unit_conversion")
+        report = self.calibrated("CALIBRATION_STALE", assumptions=[off, on])
+        self.assert_names(report, "CALIBRATION_STALE", "unit_conversion")
+        # Saying the same twice contradicts nothing, and neither does something else the run holds.
+        self.calibrated(verdict="pass", assumptions=[off, off])
 
     def test_the_named_assertion_did_not_fail(self):
         self.calibrated("DEFECT_NOT_CAUGHT", assertions=[self.assertion(actual=self.FACT["right"], classification=None)])
@@ -1291,6 +1333,17 @@ class S31Preview(Flow):
         self.preview("PREVIEW_MISMATCH", words=["数据"],
                      change=lambda body: body["data_target"].update(identity="cluster-7001/16384"))
 
+    def test_the_times_of_the_preview(self):
+        def started(at):
+            def change(body):
+                for part in (body["instance"]["launch"], body["instance"]["process"]):
+                    part["started_at"] = fixture.clock(at)
+            return change
+        self.preview("PREVIEW_MISMATCH", words=["时间", "期限"],
+                     change=lambda body: body.update(expires_at=fixture.clock("12:29")))
+        self.preview("PREVIEW_MISMATCH", words=["期限"], change=lambda body: body.update(expires_at=fixture.clock("12:30")))
+        self.preview("PREVIEW_MISMATCH", words=["时间", "入库"], change=started("12:36"))
+
     def test_no_preview_at_all(self):
         story = self.run_story()
         story.verify()
@@ -1301,13 +1354,18 @@ class S31Preview(Flow):
         report = self.result(story)
         self.assert_codes(report, "RUN_STALE", "DECISION_STALE")
         self.assert_names(report, "RUN_STALE", "候选", "制品")
-        self.assertEqual(report.verdict, "pass", "the old run keeps its own result")
+        self.assert_names(report, "DECISION_STALE", "不是当前版本")
+        self.assertNotIn("没有通过", " ".join(finding.detail for finding in report.findings))
+        # The version of now has no result, and what the old run showed stays visible.
+        self.assertEqual((report.verdict, report.as_dict()["run_verdict"]), ("incomplete", "pass"))
+        self.assert_names(report, "RUN_STALE", "自己的结论是 pass")
         # The new version itself may be accepted again, with every case run once more.
         story.drop("decision-1")
         ready = checks.check_ready(story.state(), story.checkout(), story.upstream, story.now, level="formal")
         self.assert_codes(ready)
-        story.verify("run-2", artifact=sha("artifact 2"), candidate="candidate-2")
-        story.show("preview-2", artifact=sha("artifact 2"), candidate="candidate-2")
+        story.received.update({"run-2": "14:30", "preview-2": "14:40", "decision-1": "15:00"})
+        story.verify("run-2", artifact=sha("artifact 2"), candidate="candidate-2", start="14:00")
+        story.show("preview-2", artifact=sha("artifact 2"), candidate="candidate-2", start="14:35")
         story.decide(run="run-2", artifact_sha256=sha("artifact 2"))
         self.assert_codes(self.result(story))
 
@@ -1372,6 +1430,13 @@ class S32Decision(Flow):
                 story = self.completed()
                 story.body("decision-1")[name] = value
                 self.assert_codes(self.result(story), "DECISION_STALE")
+
+    def test_accepted_before_the_run_was_recorded(self):
+        story = self.completed()
+        story.received["decision-1"] = "12:24"
+        report = self.result(story)
+        self.assert_codes(report, "DECISION_STALE")
+        self.assert_names(report, "DECISION_STALE", "入库")
 
     def test_an_older_run_was_accepted(self):
         story = self.run_story()
@@ -1448,7 +1513,7 @@ class Samples(Flow):
     EXPECTED = {
         # name: (ready, result, verdict)
         "normal": ((), (), "pass"),
-        "wrong-version": ((), ("RUN_STALE", "DECISION_STALE"), "pass"),
+        "wrong-version": ((), ("RUN_STALE", "DECISION_STALE"), "incomplete"),
         "missing": (("PUSH_UNPROVEN", "CI_MISSING", "ARTIFACT_MISMATCH", "CALIBRATION_MISSING"),
                     ("PUSH_UNPROVEN", "CI_MISSING", "ARTIFACT_MISMATCH", "CALIBRATION_MISSING", "CASE_MISSING",
                      "PREVIEW_MISMATCH", "DECISION_MISSING"), "incomplete"),
@@ -1543,6 +1608,7 @@ class Entries(Flow):
         story.verify()
         story.show()
         fixture.signed(story, self.root)
+        own.show(story.final)
         own.git("remote", "add", "origin", REPOSITORY_URL + ".git")
         own.git("update-ref", "refs/remotes/origin/main", story.main)
         self.site = self.root / "site"
@@ -1551,7 +1617,8 @@ class Entries(Flow):
         self.write("site/site.json", {
             "schema": records.SITE_SCHEMA, "keeper_account": "nobody", "records": str(self.root / "records.git"),
             "heads": str(self.root / "heads"),
-            "projects": [{"project": PROJECT, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}]})
+            "projects": [{"project": PROJECT, "repository": REPOSITORY_URL, "evidence": "site/check-1",
+                          "bundle_versions": ["1.0.0"]}]})
         self.write("host-access-broker.json", {"projects": [{"project_id": PROJECT, "repository": "goods-receipt"}]})
         self.write("gitea-governance.json", {"base_url": "http://gitea.example.test", "owner": "owner"})
         self.write("upstream.json", story.upstream)
@@ -1608,7 +1675,7 @@ class Entries(Flow):
     def test_an_issue_without_a_declaration_is_not_enabled(self):
         plain = fixture.summary_text().replace("acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n", "")
         own = self.flow.repository
-        own.git("update-ref", "HEAD", own.commit({SUMMARY_PATH: plain}, [self.flow.final], "去掉声明"))
+        own.show(own.commit({SUMMARY_PATH: plain}, [self.flow.final], "去掉声明"))
         (self.root / "heads" / PROJECT / str(ISSUE)).unlink()
         own_store = self.root / "records.git"
         subprocess.run(("git", "-C", str(own_store), "update-ref", "-d", f"refs/heads/{PROJECT}/{ISSUE}"), check=True)
@@ -1629,10 +1696,12 @@ class Merged(Flow):
         story.fetched_main = merged
         return merged
 
-    def complete(self, story, merge, level="formal", now="2026-12-24T20:00:00Z", originals=None):
+    def complete(self, story, merge, level="formal", now="2026-12-24T20:00:00Z", originals=None, **pull):
         chain = records.Chain(PROJECT, ISSUE, None, story.records_at(), (), "confirmed")
         originals = originals or (story.upstream["progress"], story.upstream["originals"])
-        return checks.check_complete(chain, story.checkout(), merge, now, level=level, originals=originals)
+        merged = {"number": PR_NUMBER, "commit": merge, "head": story.final, "branch": BRANCH, "target_branch": "main",
+                  **pull}
+        return checks.check_complete(chain, story.checkout(), merged, now, level=level, originals=originals)
 
 
 class S39Merge(Merged):
@@ -1687,7 +1756,7 @@ class S39Merge(Merged):
                 story.add("revocation", "revocation-1",
                           {"approval": "approval-1", "actions": actions, "reason": "停止"})
                 report = self.complete(story, self.merge_commit(story))
-                self.assert_codes(report, "REVOKED")
+                self.assert_codes(report, "REVOKED", "DECISION_STALE")
                 self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
 
     def test_closing_the_preview_afterwards_changes_nothing(self):
@@ -1700,7 +1769,7 @@ class S39Merge(Merged):
         story.add("revocation", "revocation-1", {"approval": "approval-1", "actions": ["all"], "reason": "停止"})
         story.approve("approval-2")
         report = self.complete(story, self.merge_commit(story))
-        self.assert_codes(report, "REVOKED")
+        self.assert_codes(report, "DECISION_STALE")
         self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
 
     def test_a_commit_after_the_backfill_that_nobody_accounts_for(self):
@@ -1713,7 +1782,28 @@ class S39Merge(Merged):
     def test_without_the_originals_nothing_shows_what_was_pushed(self):
         story = self.accepted()
         report = self.complete(story, self.merge_commit(story), originals=(None, {}))
-        self.assert_codes(report, "H0_UNVERIFIED", "PUSH_UNPROVEN")
+        self.assert_codes(report, "H0_UNVERIFIED", "PUSH_UNPROVEN", "PR_UNPROVEN")
+        self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
+
+    def test_what_was_merged_is_not_the_pull_request_of_the_candidate(self):
+        story = self.accepted()
+        merge = self.merge_commit(story)
+        for label, change in {"编号": {"number": PR_NUMBER + 1}, "分支": {"branch": "change/7-other"},
+                              "最终提交": {"head": story.first}, "目标分支": {"target_branch": "release"}}.items():
+            with self.subTest(label):
+                report = self.complete(story, merge, **change)
+                self.assert_codes(report, "PR_MISMATCH")
+                self.assert_names(report, "PR_MISMATCH", label)
+                self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
+
+    def test_a_second_pull_request_was_created(self):
+        """Reading one by its number never shows that there is another one."""
+        story = self.accepted()
+        story.log("create_pull", "started", call="pull-2")
+        story.log("create_pull", "done", call="pull-2", pr_number=PR_NUMBER + 1)
+        self.assert_codes(self.result(story), "PR_UNPROVEN")
+        report = self.complete(story, self.merge_commit(story))
+        self.assert_codes(report, "PR_UNPROVEN")
         self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
 
     def test_without_an_acceptance(self):
@@ -1749,6 +1839,88 @@ class S39Merge(Merged):
         report = self.complete(story, self.merge_commit(story), now="2026-12-24T09:00:00Z")
         self.assert_codes(report, "CLOCK_UNTRUSTED")
         self.assertEqual(checks.terminal_reason(report), "acceptance-records-unavailable")
+
+
+class S39OneJudgement(Merged):
+    """Whether an acceptance counts does not depend on who asks: the result before the merge
+    and the check after it agree on what the owner approved, withdrew and approved again."""
+
+    def revoke(self, story, approval="approval-1", *actions):
+        count = sum(item["kind"] == "revocation" for item in story.submissions)
+        story.add("revocation", f"revocation-{count + 1}", {
+            "approval": approval, "actions": list(actions or ("all",)), "reason": "停止"})
+
+    def judged(self, story):
+        """(codes of the result, codes after the merge), in this order: merging moves the main line."""
+        result = self.result(story)
+        return self.codes(result), self.codes(self.complete(story, self.merge_commit(story)))
+
+    def test_an_acceptance_that_ended_stays_ended(self):
+        def later_one_revoked(story):
+            story.approve("approval-2")
+            self.revoke(story, "approval-2")
+            story.approve("approval-3")
+
+        def later_verify_revoked(story):
+            story.approve("approval-2")
+            self.revoke(story, "approval-2", "verify")
+            story.approve("approval-3")
+
+        def older_one_revoked(story):
+            story.approve("approval-2")
+            self.revoke(story, "approval-1")
+
+        def same_one_revoked(story):
+            self.revoke(story)
+            story.approve("approval-2")
+
+        for change in (later_one_revoked, later_verify_revoked, older_one_revoked, same_one_revoked):
+            with self.subTest(change.__name__):
+                story = self.accepted()
+                change(story)
+                self.assertEqual(self.judged(story), (["DECISION_STALE"], ["DECISION_STALE"]))
+
+    def test_accepted_without_a_valid_approval(self):
+        def revoked(story):
+            self.revoke(story)
+
+        def verify_revoked(story):
+            self.revoke(story, "approval-1", "verify")
+
+        def ran_out(story):
+            story.body("approval-1")["expires_at"] = fixture.clock("12:50")
+
+        def verify_ran_out(story):
+            story.body("approval-1")["grants"]["verify"]["expires_at"] = fixture.clock("12:50")
+
+        for change in (revoked, verify_revoked, ran_out, verify_ran_out):
+            with self.subTest(change.__name__):
+                story = self.accepted()
+                story.drop("decision-1")
+                change(story)
+                story.decide()
+                story.approve("approval-2")
+                result, complete = self.judged(story)
+                self.assertEqual(result, ["DECISION_STALE"])
+                self.assertIn("DECISION_STALE", complete)
+
+    def test_an_acceptance_that_still_counts(self):
+        def approved_again(story):
+            story.approve("approval-2")
+
+        def preview_closed(story):
+            self.revoke(story, "approval-1", "preview")
+
+        def accepted_again(story):
+            self.revoke(story)
+            story.approve("approval-2")
+            story.decide("decision-2")
+
+        for change in (approved_again, preview_closed, accepted_again):
+            with self.subTest(change.__name__):
+                story = self.accepted()
+                change(story)
+                self.assertEqual(self.judged(story), ([], []))
 
 
 class S35Terminal(Merged):
@@ -1820,6 +1992,8 @@ class World:
     """One signed normal story, built once; a test gets its own copy of everything."""
 
     DECIDED = True
+    REGISTERED = {"project": PROJECT, "repository": REPOSITORY_URL, "evidence": "site/check-1",
+                  "bundle_versions": ["1.0.0"]}
 
     @classmethod
     def setUpClass(cls):
@@ -1841,6 +2015,7 @@ class World:
         if cls.DECIDED:
             story.decide()
         fixture.signed(story, cls.template)
+        own.show(story.final)
         own.git("remote", "add", "origin", REPOSITORY_URL + ".git")
         own.git("update-ref", "refs/remotes/origin/main", story.main)
 
@@ -1853,23 +2028,30 @@ class World:
         self.site = self.root / "site"
         self.site.mkdir()
         (self.root / "allowed_signers").rename(self.site / "allowed_signers")
-        self.write_site([{"project": PROJECT, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}])
+        self.write_site([self.REGISTERED])
         self.write("host-access-broker.json", {"projects": [{"project_id": PROJECT, "repository": "goods-receipt"}]})
         self.write("gitea-governance.json", {"base_url": "http://gitea.example.test", "owner": "owner"})
         self.tools = self.root / "tools"
         self.answers = self.root / "answers"
         self.tools.mkdir()
         self.answers.mkdir()
-        for name in ("host-access-broker.sh", "aisoft-access"):
-            (self.tools / name).write_text(
+        self.broker = self.root / "installed-broker"
+        for path in (self.tools / "host-access-broker.sh", self.tools / "aisoft-access", self.broker):
+            path.write_text(
                 "#!/bin/sh\n"
-                f"printf '%s\\n' \"{name} $*\" >>'{self.root}/broker.log'\n"
-                f"env >>'{self.root}/env.log'\n"
+                f"printf '%s\\n' \"{path.name} $*\" >>'{self.root}/broker.log'\n"
+                f"{{ env; echo \"started in $(pwd -P)\"; }} >>'{self.root}/env.log'\n"
                 "while [ $# -gt 0 ]; do [ \"$1\" = --operation ] && operation=$2; shift; done\n"
                 f"cat \"{self.answers}/$operation.json\"\n")
-            (self.tools / name).chmod(0o755)
+            path.chmod(0o755)
         self.answer(pull=LiveAnswers.pull(self.story), status=LiveAnswers.status(self.story),
                     protection=LiveAnswers.protection())
+
+    def own(self):
+        """The project checkout of this test."""
+        own = Repository.__new__(Repository)
+        own.path, own.contracts, own.references = self.repo, {}, 0
+        return own
 
     def write(self, name, value):
         (self.root / name).write_text(pretty(value), encoding="utf-8")
@@ -1909,7 +2091,7 @@ class Public(World, unittest.TestCase):
     def command(self, *arguments, site=True, originals=True):
         options = ["--repo", str(self.repo), "--tools", str(self.tools), "--json"]
         if site:
-            options += ["--site", str(self.site), "--registry", str(self.root)]
+            options += ["--site", str(self.site), "--registry", str(self.root), "--broker", str(self.broker)]
         given = ([] if "--sample" in arguments else [str(ISSUE)])
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
@@ -1934,8 +2116,13 @@ class S34Live(Public):
                 code, value, error = self.command(stage)
                 self.assertEqual((code, self.codes(value), error), (1, codes, ""))
                 self.assertEqual(value["level"], "diagnostic")
-        self.assertEqual({line.split()[0] for line in self.log()}, {"host-access-broker.sh"})
         self.assertTrue(all("--project goods-receipt" in line for line in self.log()))
+
+    def test_the_site_is_read_through_the_installed_entry_only(self):
+        """A script next to the tools or a file in the project cannot stand in for it."""
+        self.command("ready")
+        self.assertEqual({line.split()[0] for line in self.log()}, {"installed-broker"})
+        self.assertEqual(set(re.findall(r"(?m)^started in (.*)$", (self.root / "env.log").read_text())), {"/"})
 
     def test_until_upstream_keeps_originals_they_are_a_gap(self):
         code, value, _ = self.command("ready", originals=False)
@@ -1953,6 +2140,20 @@ class S34Live(Public):
             "CI is of another commit": ({"status": LiveAnswers.status(self.story, sha=self.story.main)},
                                         ["CI_MISSING"]),
             "the requirements cannot be read": ({"protection": None}, ["CI_MISSING"]),
+            "nobody can tell whether checks are required": (
+                {"protection": LiveAnswers.protection(enable_status_check=None)}, ["CI_MISSING"]),
+            "the switch is a word": (
+                {"protection": LiveAnswers.protection(enable_status_check="false")}, ["CI_MISSING"]),
+            "the switch is missing": ({"protection": {"status_check_contexts": [fixture.CHECK]}}, ["CI_MISSING"]),
+            "the list of required checks is null": (
+                {"protection": LiveAnswers.protection(status_check_contexts=None)}, ["CI_MISSING"]),
+            "the list of required checks is missing": ({"protection": {"enable_status_check": True}}, ["CI_MISSING"]),
+            "the list is missing next to a switch that is off": (
+                {"protection": {"enable_status_check": False}}, ["CI_MISSING"]),
+            "a required check has no name": (
+                {"protection": LiveAnswers.protection(status_check_contexts=[fixture.CHECK, None])}, ["CI_MISSING"]),
+            "the results are null": ({"status": LiveAnswers.status(self.story, statuses=None, total_count=0)},
+                                     ["CI_MISSING"]),
         }
         normal = {"pull": LiveAnswers.pull(self.story), "status": LiveAnswers.status(self.story),
                   "protection": LiveAnswers.protection()}
@@ -1983,7 +2184,8 @@ class S34Live(Public):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), patch.object(cli, "_upstream_originals", self.originals):
             code = cli.main(["acceptance", "ready", str(ISSUE), "--repo", str(self.repo), "--tools", str(self.tools),
-                             "--json", "--site", str(self.site), "--registry", str(empty)])
+                             "--json", "--site", str(self.site), "--registry", str(empty),
+                             "--broker", str(self.broker)])
         value = json.loads(out.getvalue())
         # The requirements cannot be read there; the registered manual evidence has to be
         # committed on the main line, so a file that was only dropped in the worktree is not it.
@@ -1991,16 +2193,41 @@ class S34Live(Public):
         self.assertEqual({line.split()[0] for line in self.log()}, {"aisoft-access"})
         self.assertNotIn("--project", " ".join(self.log()))
 
+    def test_required_checks_that_were_read(self):
+        def read(**changes):
+            return checks.read_required(lambda operation: LiveAnswers.protection(**changes))
+        self.assertEqual(read(), [fixture.CHECK])
+        self.assertEqual(read(enable_status_check=False), [])
+        for changes in ({"enable_status_check": None}, {"enable_status_check": 1}, {"status_check_contexts": None},
+                        {"status_check_contexts": fixture.CHECK}, {"status_check_contexts": [""]}):
+            with self.subTest(changes):
+                self.assertIsNone(read(**changes))
+
+    def test_manual_evidence_has_to_be_what_the_project_registers(self):
+        declaration = {"repository": "owner/goods-receipt", "status_check_contexts": [fixture.CHECK],
+                       "protection_evidence": 3}
+        for label, changes in {
+                "no number": {"protection_evidence": 0}, "a negative number": {"protection_evidence": -3},
+                "true": {"protection_evidence": True}, "no check": {"status_check_contexts": []},
+                "a blank check": {"status_check_contexts": [" "]}, "no list": {"status_check_contexts": fixture.CHECK},
+                "another owner": {"repository": "else/goods-receipt"}, "no repository": {"repository": None}}.items():
+            with self.subTest(label), tempfile.TemporaryDirectory() as directory:
+                own = Repository(Path(directory) / "own")
+                own.git("update-ref", "refs/remotes/origin/main", own.commit(
+                    {".aisoft/project.json": json.dumps({**declaration, **changes}) + "\n"}, [own.main], "声明"))
+                self.assertIsNone(cli._manual_evidence(own.path, "refs/remotes/origin/main", REPOSITORY_URL))
+
     def test_manual_evidence_of_a_self_declared_project_is_read_from_the_main_line(self):
         own = Repository(self.root / "own")
         declaration = json.dumps({"repository": "owner/goods-receipt", "status_check_contexts": [fixture.CHECK],
                                   "protection_evidence": 3}) + "\n"
         main = own.commit({".aisoft/project.json": declaration}, [own.main], "声明")
         own.git("update-ref", "refs/remotes/origin/main", main)
-        manual = cli._manual_evidence(own.path, "refs/remotes/origin/main")
+        manual = cli._manual_evidence(own.path, "refs/remotes/origin/main", REPOSITORY_URL)
         self.assertEqual(manual["checks"], [fixture.CHECK])
         self.assertIn("#3", manual["original"]["location"])
-        self.assertIsNone(cli._manual_evidence(own.path, "refs/remotes/origin/nowhere"))
+        self.assertIsNone(cli._manual_evidence(own.path, "refs/remotes/origin/nowhere", REPOSITORY_URL))
+        self.assertIsNone(cli._manual_evidence(own.path, "refs/remotes/origin/main", REPOSITORY_URL + "-2"))
 
     def test_the_answer_in_short_lines(self):
         out = io.StringIO()
@@ -2021,7 +2248,7 @@ class S34Downgraded(Public):
     def formal_inside(self):
         return (patch.object(records, "observe_source", lambda *args, **kwargs: records.SourceFacts(*[True] * 7)),
                 patch.object(records, "SITE_DIRECTORY", self.site),
-                patch.object(cli, "INSTALLED_REGISTRY", self.root))
+                patch.multiple(cli, INSTALLED_REGISTRY=self.root, SITE_BROKER=self.broker))
 
     def test_the_installed_way_is_formal_here(self):
         """The baseline of this class: without any override the inner answer is formal."""
@@ -2038,7 +2265,18 @@ class S34Downgraded(Public):
             "given records": ("--records", str(copy_of_records)),
             "a named site": ("--site", str(self.site)),
             "a named registration": ("--registry", str(self.root)),
+            "a named entry of the site": ("--broker", str(self.broker)),
         }
+        self.write("upstream.json", self.story.upstream)
+        for stage in ("ready", "result"):
+            with self.subTest("given upstream facts", stage=stage), first, second, third:
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = cli.main(["acceptance-" + stage, str(ISSUE), "--repo", str(self.repo), "--target-ref",
+                                     "refs/remotes/origin/main", "--upstream", str(self.root / "upstream.json")])
+                value = json.loads(out.getvalue())
+                self.assertEqual((code, value["level"], value["missing"], value["signable"]),
+                                 (1, "diagnostic", ["site-source"], False))
         for label, options in overrides.items():
             with self.subTest(label), first, second, third:
                 for stage, expected in (("ready", 1), ("result", 1), ("show", 0)):
@@ -2079,11 +2317,21 @@ class S37NotEnabled(Public):
     def remove_declaration(self):
         plain = fixture.summary_text().replace(
             "acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n", "")
-        own = Repository.__new__(Repository)
-        own.path, own.contracts, own.references = self.repo, {}, 0
-        own.git("update-ref", "HEAD", own.commit({SUMMARY_PATH: plain}, [self.story.final], "去掉声明"))
+        own = self.own()
+        own.show(own.commit({SUMMARY_PATH: plain}, [self.story.final], "去掉声明"))
         (self.root / "heads" / PROJECT / str(ISSUE)).unlink()
         own.git("--git-dir", str(self.root / "records.git"), "update-ref", "-d", f"refs/heads/{PROJECT}/{ISSUE}")
+
+    def test_a_declaration_that_was_never_committed_stops(self):
+        self.remove_declaration()
+        (self.repo / SUMMARY_PATH).write_text(fixture.summary_text(), encoding="utf-8")
+        for stage in ("ready", "result"):
+            code, value, error = self.command(stage)
+            self.assertEqual((code, value), (2, None))
+            self.assertNotIn("这张票没有启用", error)
+            self.assertIn("工作树", error)
+        code, value, _ = self.command("show")
+        self.assertEqual((code, value["applicability"]), (0, "stopped"))
 
     def test_a_host_without_a_site_configuration(self):
         shutil.rmtree(self.site)
@@ -2098,6 +2346,20 @@ class S37NotEnabled(Public):
         self.assertEqual((code, value["level"]), (1, "diagnostic"))
         self.assertIn("enabled-version", value["missing"])
         self.assertEqual(self.command("show")[0], 0)
+
+    def test_another_repository_with_the_same_name_stops(self):
+        """Another owner or host, or the same place under another name: not this project."""
+        for label, registered in {
+                "another owner": {"repository": "http://gitea.example.test/else/goods-receipt"},
+                "another host": {"repository": "http://other.example.test/owner/goods-receipt"},
+                "another name for this address": {"project": "receiving"}}.items():
+            self.write_site([{**self.REGISTERED, **registered}])
+            for stage in ("show", "ready", "result"):
+                with self.subTest(label, stage=stage):
+                    code, value, error = self.command(stage)
+                    self.assertEqual((code, value), (2, None))
+                    self.assertIn("地址", error)
+        self.assertEqual(self.log(), [])
 
     def test_a_project_that_cannot_be_recognized_stops(self):
         self.write("host-access-broker.json", {"projects": []})
@@ -2115,13 +2377,11 @@ class S35Gate(World, unittest.TestCase):
         return records.SourceFacts(*[True] * 7)
 
     def merge(self, parents=None, files=None):
-        story = self.story
-        own = Repository.__new__(Repository)
-        own.path, own.contracts, own.references = self.repo, {}, 0
+        story, own = self.story, self.own()
         parents = [story.main, story.final] if parents is None else parents
         merged = own.commit(files or {}, parents, "合并 PR 41", tree=own.merged_tree(story.main, story.final))
         own.git("update-ref", "refs/remotes/origin/main", merged)
-        own.git("update-ref", "HEAD", merged)
+        own.show(merged)
         self.answer(pull=LiveAnswers.pull(story, state="closed", merged=True, merge_commit_sha=merged,
                                           base={"ref": "main", "sha": merged}))
         return merged
@@ -2129,8 +2389,9 @@ class S35Gate(World, unittest.TestCase):
     def gate(self, observe=None, originals=True, **options):
         reader = self.originals if originals else cli._upstream_originals
         with patch.object(cli, "_upstream_originals", reader):
-            return cli.terminal_gate(self.repo, ISSUE, self.tools, site_directory=self.site, registry=self.root,
-                                     observe=observe or self.formal, **options)
+            return cli.terminal_gate(self.repo, ISSUE, self.tools, **{
+                "writes_to": REPOSITORY_URL + ".git", "site_directory": self.site, "registry": self.root,
+                "broker": self.broker, "observe": observe or self.formal, **options})
 
     def outcome(self, **options):
         value = self.gate(**options)
@@ -2140,6 +2401,22 @@ class S35Gate(World, unittest.TestCase):
         self.merge()
         value = self.gate()
         self.assertEqual((value["gate"], value["reason"], value["declared"]), ("complete", "acceptance-accepted", True))
+        self.assertEqual({line.split()[0] for line in self.log()}, {"installed-broker"})
+        # The caller writes through what was read from here, and to this repository.
+        self.assertEqual(value["target"], {"source": "site", "project": PROJECT, "repository": REPOSITORY_URL,
+                                           "entry": str(self.broker)})
+
+    def test_the_label_would_go_to_another_repository(self):
+        self.merge()
+        for label, address in {"another owner": "http://gitea.example.test/else/goods-receipt",
+                               "another host": "http://other.example.test/owner/goods-receipt", "nobody says": None,
+                               "with a password": "http://reader:hunter2@gitea.example.test/owner/goods-receipt"}.items():
+            with self.subTest(label):
+                value = self.gate(writes_to=address)
+                self.assertEqual((value["gate"], value["reason"]), ("skip", "acceptance-records-unavailable"))
+                self.assertIn("不是同一个仓库", value["detail"])
+                self.assertNotIn("hunter2", value["detail"])
+        self.assertEqual(self.log(), [])
 
     def test_until_upstream_keeps_originals_the_owner_has_to_settle(self):
         self.merge()
@@ -2172,13 +2449,23 @@ class S35Gate(World, unittest.TestCase):
         self.drop_store()
         self.assertEqual(self.outcome(), ("skip", "acceptance-records-unavailable"))
 
+    def test_the_merged_pull_request_held_another_commit(self):
+        merged = self.merge()
+        self.answer(pull=LiveAnswers.pull(self.story, state="closed", merged=True, merge_commit_sha=merged,
+                                          head={"ref": BRANCH, "sha": self.story.first}))
+        value = self.gate()
+        self.assertEqual((value["gate"], value["reason"]), ("skip", "acceptance-undecided"))
+        self.assertIn("PR_MISMATCH", value["detail"])
+
     def test_the_merge_result_was_not_read_back(self):
-        self.merge()
+        merged = self.merge()
         answers = {
             "the pull request cannot be read": None,
             "it is not merged": LiveAnswers.pull(self.story),
             "the merge commit is not here": LiveAnswers.pull(
                 self.story, state="closed", merged=True, merge_commit_sha="1" * 40),
+            "another pull request was answered": LiveAnswers.pull(
+                self.story, number=PR_NUMBER + 1, state="closed", merged=True, merge_commit_sha=merged),
             "it is another branch": LiveAnswers.pull(
                 self.story, state="closed", merged=True, merge_commit_sha=self.story.final,
                 head={"ref": "change/8-other", "sha": self.story.final}),
@@ -2192,6 +2479,12 @@ class S35Gate(World, unittest.TestCase):
         self.merge([self.story.main])
         self.assertEqual(self.outcome(), ("skip", "acceptance-tree-mismatch"))
 
+    def test_the_worktree_says_something_else_than_the_commit(self):
+        self.merge()
+        path = self.repo / SUMMARY_PATH
+        path.write_text(path.read_text(encoding="utf-8").replace("criteria.json", "other.json"), encoding="utf-8")
+        self.assertEqual(self.outcome(), ("skip", "acceptance-declaration-changed"))
+
     def test_the_declaration_is_gone_while_the_approval_stays(self):
         plain = fixture.summary_text().replace(
             "acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n", "")
@@ -2201,10 +2494,7 @@ class S35Gate(World, unittest.TestCase):
         self.assertEqual((value["gate"], value["reason"]), ("skip", "acceptance-declaration-changed"))
 
     def settle(self, merge, **changes):
-        own = Repository.__new__(Repository)
-        own.path = self.repo
-        story = self.story.copy()
-        story.submissions = copy.deepcopy(self.story.submissions)
+        own, story = self.own(), self.story.copy()
         story.add("settlement", "settlement-1", {
             "merge_commit": merge, "merge_tree": own.tree(merge), "original_commit": story.final,
             "reason": "负责人处置", "allow_terminal": True, **changes})
@@ -2214,7 +2504,7 @@ class S35Gate(World, unittest.TestCase):
         records.append(records.GitStore(self.root / "records.git", self.root / "heads"), self.site / "allowed_signers",
                        records.canonical(value), source="keeper",
                        seal=records.ssh_signer(self.root / "keeper", records.SEAL_NAMESPACE),
-                       clock=lambda: fixture.moment(len(story.submissions)), checkout=_RegisteredCheckout(self))
+                       clock=lambda: story.times()[-1], checkout=_RegisteredCheckout(self))
 
     def test_the_owner_settles_it(self):
         merge = self.merge([self.story.main])
@@ -2245,12 +2535,12 @@ class S36Undeclared(World, unittest.TestCase):
     def undeclared(self):
         plain = fixture.summary_text().replace(
             "acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n", "")
-        own = Repository.__new__(Repository)
-        own.path, own.contracts, own.references = self.repo, {}, 0
-        own.git("update-ref", "HEAD", own.commit({SUMMARY_PATH: plain}, [self.story.final], "没有声明"))
+        own = self.own()
+        own.show(own.commit({SUMMARY_PATH: plain}, [self.story.final], "没有声明"))
 
     def gate(self):
-        return cli.terminal_gate(self.repo, ISSUE, self.tools, site_directory=self.site, registry=self.root)
+        return cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=REPOSITORY_URL, site_directory=self.site,
+                                 registry=self.root, broker=self.broker)
 
     def test_records_without_an_approval_leave_it_as_before(self):
         self.undeclared()
@@ -2258,6 +2548,27 @@ class S36Undeclared(World, unittest.TestCase):
         subprocess.run(("git", "-C", str(self.root / "records.git"), "update-ref", "-d",
                         f"refs/heads/{PROJECT}/{ISSUE}"), check=True)
         self.assertEqual(self.gate(), {"gate": "none", "declared": False})
+
+    def nothing_recorded(self):
+        (self.root / "heads" / PROJECT / str(ISSUE)).unlink()
+        subprocess.run(("git", "-C", str(self.root / "records.git"), "update-ref", "-d",
+                        f"refs/heads/{PROJECT}/{ISSUE}"), check=True)
+
+    def test_a_declaration_that_was_never_committed(self):
+        self.undeclared()
+        self.nothing_recorded()
+        (self.repo / SUMMARY_PATH).write_text(fixture.summary_text(), encoding="utf-8")
+        value = self.gate()
+        self.assertEqual((value["gate"], value.get("reason"), value["declared"]),
+                         ("skip", "acceptance-declaration-changed", True))
+
+    def test_the_directory_of_the_latest_positions_is_gone(self):
+        """Nothing shows then that there are no records of this Issue."""
+        self.undeclared()
+        self.nothing_recorded()
+        shutil.rmtree(self.root / "heads")
+        value = self.gate()
+        self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
 
     def test_records_that_cannot_be_read_are_reported(self):
         self.undeclared()
@@ -2269,8 +2580,9 @@ class S36Undeclared(World, unittest.TestCase):
 class S37Gate(World, unittest.TestCase):
     """A project that is not enabled goes the old way, whatever the Issue says."""
 
-    def gate(self, site=None):
-        return cli.terminal_gate(self.repo, ISSUE, self.tools, site_directory=site or self.site, registry=self.root)
+    def gate(self, site=None, writes_to=REPOSITORY_URL):
+        return cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=writes_to, site_directory=site or self.site,
+                                 registry=self.root, broker=self.broker)
 
     def test_no_site_configuration_and_no_declaration(self):
         self.assertEqual(self.gate(self.root / "nowhere")["gate"], "skip")  # declared: diagnostic only
@@ -2286,6 +2598,16 @@ class S37Gate(World, unittest.TestCase):
         # Not being registered settles it without looking at the records.
         self.drop_store()
         self.assertEqual(self.gate(), {"gate": "none", "declared": False})
+
+    def test_a_project_that_is_not_registered_would_write_into_one_that_is(self):
+        """The judgement is about one repository and the label would land in another."""
+        S36Undeclared.undeclared(self)
+        elsewhere = "http://gitea.example.test/owner/enabled"
+        self.write_site([{**self.REGISTERED, "project": "enabled", "repository": elsewhere}])
+        self.assertEqual(self.gate(), {"gate": "none", "declared": False})
+        self.assertEqual(self.gate(writes_to="http://gitea.example.test/owner/third"), {"gate": "none", "declared": False})
+        value = self.gate(writes_to=elsewhere)
+        self.assertEqual((value["gate"], value["reason"]), ("skip", "acceptance-records-unavailable"))
 
     def test_a_registration_that_cannot_be_read_stops_everything(self):
         S36Undeclared.undeclared(self)

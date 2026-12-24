@@ -73,11 +73,13 @@ UPSTREAM = {
         "number": "number", "url": "text", "state": "name", "merged": "bool", "branch": "text",
         "head_commit": "object", "target_branch": "text", "base_commit": "object"}),
     "required_checks": {"repository": ("null", ["text"]),
-                        "manual": ("null", {"checks": ["text"], "original": records.ORIGINAL})},
+                        "manual": ("null", {"checks": ("some", "text"), "original": records.ORIGINAL})},
     "checks": ("null", [{"id": "number", "commit": "object", "name": "text", "state": "name", "at": "time"}]),
     "progress": ("null", [PROGRESS]),
     "originals": ("map", "text", "document"),
 }
+# What reading a merged pull request gives, compared with the accepted candidate.
+MERGED = {"number": "number", "commit": "object", "head": "object", "branch": "text", "target_branch": "text"}
 SAMPLE = {
     "schema": "text", "title": "text", "about": "text", "project": "project", "issue": "number",
     "target_branch": "target", "now": "time", "route_policy_sha256": "sha256", "ready_records": "number",
@@ -158,7 +160,7 @@ class Report:
     level: str
     missing: Tuple[str, ...]
     findings: Tuple[Finding, ...]
-    verdict: Optional[str]
+    verdict: Optional[str]  # of the current version; what an outdated run itself showed is in the details
     details: Dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -224,8 +226,15 @@ def _fits(spec: Any, value: Any) -> Any:
     return value
 
 
-def read_pull(call: Call, number: int) -> Optional[Dict[str, Any]]:
+def _pull(call: Call, number: int) -> Any:
+    """The answer about one pull request; None when it is about another one."""
     value = call("gitea.pull.read", "--number", str(number))
+    named = value.get("number") if isinstance(value, dict) else None
+    return value if type(named) is int and named == number else None
+
+
+def read_pull(call: Call, number: int) -> Optional[Dict[str, Any]]:
+    value = _pull(call, number)
     try:
         pull = {"number": value["number"], "url": value["html_url"], "state": value["state"],
                 "merged": value["merged"], "branch": value["head"]["ref"], "head_commit": value["head"]["sha"],
@@ -238,15 +247,15 @@ def read_pull(call: Call, number: int) -> Optional[Dict[str, Any]]:
 
 def read_merged(call: Call, number: int) -> Optional[Dict[str, Any]]:
     """What merging the pull request left behind; None while nothing says it is merged."""
-    value = call("gitea.pull.read", "--number", str(number))
+    value = _pull(call, number)
     try:
         if value["merged"] is not True:
             return None
-        merged = {"commit": value["merge_commit_sha"], "head": value["head"]["sha"],
+        merged = {"number": value["number"], "commit": value["merge_commit_sha"], "head": value["head"]["sha"],
                   "branch": value["head"]["ref"], "target_branch": value["base"]["ref"]}
     except (KeyError, TypeError):
         return None
-    return _fits({"commit": "object", "head": "object", "branch": "text", "target_branch": "text"}, merged)
+    return _fits(MERGED, merged)
 
 
 def _utc(value: str) -> str:
@@ -258,8 +267,9 @@ def read_checks(call: Call, commit: str) -> Optional[List[Dict[str, Any]]]:
     """The newest result of every check on one commit, or None when the list is not whole."""
     value = call("gitea.commit.status.read", "--sha", commit)
     try:
-        statuses = value["statuses"] or []
-        if value["sha"] != commit or value["total_count"] != len(statuses):
+        statuses = value["statuses"]
+        if type(statuses) is not list or type(value["total_count"]) is not int \
+                or value["sha"] != commit or value["total_count"] != len(statuses):
             return None
         found = [{"id": item["id"], "commit": commit, "name": item["context"], "state": item["status"],
                   "at": _utc(item["updated_at"])} for item in statuses]
@@ -269,13 +279,18 @@ def read_checks(call: Call, commit: str) -> Optional[List[Dict[str, Any]]]:
 
 
 def read_required(call: Call) -> Optional[List[str]]:
-    """The checks the repository requires now; None when that cannot be read."""
+    """The checks the repository requires now; None when that cannot be read.
+
+    A switch that is not true or false, or a list that is not there, says nothing about
+    the requirements. Taking it for "none are required" would drop them.
+    """
     value = call("gitea.protection.read")
-    try:
-        names = sorted(value["status_check_contexts"] or []) if value["enable_status_check"] else []
-    except (KeyError, TypeError):
+    answer = _fits({"enable_status_check": "bool", "status_check_contexts": ["text"]}, {
+        name: value.get(name) for name in ("enable_status_check", "status_check_contexts")
+    } if isinstance(value, dict) else None)
+    if answer is None:
         return None
-    return _fits(["text"], names)
+    return sorted(answer["status_check_contexts"]) if answer["enable_status_check"] else []
 
 
 def live_upstream(call: Call, number: Optional[int], final: Optional[str], manual: Optional[Dict[str, Any]],
@@ -290,19 +305,32 @@ def live_upstream(call: Call, number: Optional[int], final: Optional[str], manua
 
 # --- after the merge --------------------------------------------------------------
 
-def _withdrawn(state: records.State, decision: records.Record) -> bool:
-    """Whether the approval the owner accepted under was taken back afterwards. A new
-    approval does not bring an acceptance back that was already void."""
-    then = [record for record in state.kind("approval") if record.seq < decision.seq]
-    return bool(then) and any(
-        record.seq > decision.seq and record.body["approval"] == then[-1].id
-        and set(record.body["actions"]) & {"all", "verify"} for record in state.kind("revocation"))
+def lapsed(state: records.State, decision: records.Record) -> List[str]:
+    """Why an acceptance does not count, from everything recorded before and after it.
+
+    The result before the merge and the check after it both ask this, with all records, so
+    they cannot disagree. A valid approval must have been in force when the owner accepted.
+    Taking back a whole approval or its `verify` afterwards ends the acceptance for good,
+    whichever approval that names: a new approval allows new work, not the old decision.
+    """
+    before = records.derive(records.Chain("", 0, None, state.records[:decision.seq - 1], (), "confirmed"))
+    # Whether the contract is still the approved one is judged on its own.
+    problems = ["接受当时没有有效的批准: " + item.detail
+                for item in records.authorize(before, "verify", None, decision.at)
+                if item.code not in ("CONTRACT_CHANGED", "WRITES_FROZEN")]
+    later = state.records[decision.seq:]
+    if any(record.kind == "revocation" and set(record.body["actions"]) & {"all", "verify"} for record in later):
+        problems.append("接受之后撤销过批准，重新批准也不恢复")
+    if None in (before.candidate, state.candidate) or before.candidate.id != state.candidate.id:
+        problems.append("接受当时没有候选，或之后又登记了别的候选")
+    return problems
 
 
-def check_complete(chain: records.Chain, checkout: Any, merge_commit: str, now: str, *,
+def check_complete(chain: records.Chain, checkout: Any, merged: Dict[str, Any], now: str, *,
                    level: str = "diagnostic", missing: Tuple[str, ...] = (),
                    originals: Tuple[Optional[List[Dict[str, Any]]], Dict[str, str]] = (None, {})) -> Report:
-    """Did the accepted version, and nothing else, reach the main line.
+    """Did the accepted version, and nothing else, reach the main line. `merged` is what
+    read_merged gave.
 
     The accepted conclusion is judged again as it stood when the owner accepted: an
     approval or an exception that ran out later changes nothing. Whatever was written
@@ -329,12 +357,11 @@ def check_complete(chain: records.Chain, checkout: Any, merge_commit: str, now: 
     then = records.derive(records.Chain(chain.project, chain.issue, chain.tip, chain.records[:accepted.seq],
                                         (), "confirmed"))
     check = _Check(then, checkout, upstream, accepted.at, level)
+    check.whole = state
     check.findings.extend(Finding(item.code, item.detail, item.position, "授权") for item in late)
-    check.history(merge_commit)
-    if state.revoked & {"all", "verify"} or _withdrawn(state, accepted):
-        check.stop("REVOKED", "批准", "接受之后批准撤销了")
-    if state.candidate is None or check.candidate is None or state.candidate.id != check.candidate.id:
-        check.stop("DECISION_STALE", "候选", "接受之后又登记了别的候选")
+    check.history(merged)
+    if state.revoked & {"all", "verify"} and "REVOKED" not in {item.code for item in check.findings}:
+        check.stop("REVOKED", "批准", "现在的批准已经撤销")
     return check.report("complete", missing)
 
 
@@ -383,6 +410,11 @@ def _short(value: Any) -> Any:
     return records.printable(value, 80) if type(value) is str else None
 
 
+def _place(value: Any) -> Any:
+    """An address for output, without what it may carry to get in."""
+    return records.plain_location(value) if type(value) is str else value
+
+
 def _part(value: Any, *names: str) -> Optional[Dict[str, Any]]:
     return {name: _short(value.get(name)) for name in names} if isinstance(value, dict) else None
 
@@ -410,6 +442,7 @@ class _Check:
 
     def __init__(self, state: records.State, checkout: Any, upstream: Dict[str, Any], now: str, level: str) -> None:
         self.state, self.checkout, self.now, self.level = state, checkout, now, level
+        self.whole = state  # after the merge, everything recorded since the decision as well
         self.upstream = _typed(UPSTREAM, UPSTREAM_SCHEMA, upstream, "上游事实")
         self.repository, self.path = checkout.repository, checkout.repository.repo
         self.main = checkout.main()  # read once, so that every comparison means the same commit
@@ -421,6 +454,7 @@ class _Check:
         self.pushes: List[Dict[str, Any]] = []
         self.cases: List[Dict[str, Any]] = []
         self.verdict: Optional[str] = None
+        self.run_verdict: Optional[str] = None  # what the run itself showed, whatever version it tested
         self.candidate = state.candidate
         self.absent: List[str] = []  # Git objects the candidate needs and this repository lacks
         self.tree: Optional[str] = None  # what merging the candidate gives, computed here
@@ -441,6 +475,7 @@ class _Check:
             "project": self.checkout.project, "issue": self.checkout.issue,
             "candidate": self.candidate and self.candidate.id, "artifact": self.artifact and self.artifact.id,
             "criteria": self.frozen and self.frozen.id, "run": self.run and self.run.id,
+            "run_verdict": self.run_verdict,
             "decision": self.state.decision and self.state.decision.body["outcome"],
             "pushes": self.pushes, "cases": self.cases,
             "exceptions": sorted({entry["exception"] for entry in self.cases if entry["exempted"]}),
@@ -499,9 +534,9 @@ class _Check:
         self.judge_criteria()
         self.judge_artifact()
 
-    def history(self, merge_commit: str) -> None:
+    def history(self, merged: Dict[str, Any]) -> None:
         """The accepted version judged from records and Git, then the commit that merged it."""
-        final = None
+        final, merge_commit = None, merged["commit"]
         if self.candidate is not None:
             body = self.candidate.body
             final, self.registered_base = body["final_commit"], body["base_commit"]
@@ -522,6 +557,8 @@ class _Check:
         else:
             self.transfers()
             self.first_push()
+            self.merged_pull(merged)
+            self.only_pull()
             if not self.absent:
                 self.granted_paths()
                 self.backfill()
@@ -534,6 +571,16 @@ class _Check:
         self.decision()
         if not self.absent:
             self.merge(merge_commit)
+
+    def merged_pull(self, merged: Dict[str, Any]) -> None:
+        """What was merged is the pull request of the accepted candidate, at its final commit."""
+        body = self.candidate.body
+        facts = {"编号": (merged["number"], body["pr_number"]), "分支": (merged["branch"], self.candidate.branch),
+                 "最终提交": (merged["head"], body["final_commit"]),
+                 "目标分支": (merged["target_branch"], self.state.approval.body["target_branch"])}
+        problems = [f"{label}是 {seen}，应当是 {item}" for label, (seen, item) in facts.items() if seen != item]
+        if problems:
+            self.stop("PR_MISMATCH", f"PR {body['pr_number']}", "合并的不是候选: " + "；".join(problems), self.candidate)
 
     def merge(self, merge_commit: str) -> None:
         """An ordinary merge commit: the registered main line first, then the accepted commit."""
@@ -557,6 +604,7 @@ class _Check:
         self.transfers()
         self.first_push()
         self.pull_request()
+        self.only_pull()
         self.required_checks()
         self.base()
         for name in self.absent:
@@ -575,8 +623,8 @@ class _Check:
 
     def original(self, reference: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
         """The content of an upstream original, or None and why it cannot be used."""
-        location = reference["location"]
-        text = self.upstream["originals"].get(location)
+        location = _place(reference["location"])
+        text = self.upstream["originals"].get(reference["location"])
         if text is None:
             return None, f"读不到原件 {location}"
         data = text.encode("utf-8")
@@ -740,14 +788,19 @@ class _Check:
                 "分支": (pull["branch"], self.candidate.branch), "最终提交": (pull["head_commit"], body["final_commit"]),
                 "目标分支": (pull["target_branch"], self.state.approval.body["target_branch"]),
                 "状态": ("merged" if pull["merged"] else pull["state"], "open")}
-            problems = [f"{label}是 {seen}，应当是 {item}" for label, (seen, item) in facts.items() if seen != item]
+            problems = [f"{label}是 {_place(seen)}，应当是 {_place(item)}"
+                        for label, (seen, item) in facts.items() if seen != item]
             if problems:
                 self.stop("PR_MISMATCH", name, "；".join(problems), self.candidate)
+
+    def only_pull(self) -> None:
+        """Reading a pull request by its number shows that it exists, not that it is the only one."""
+        body = self.candidate.body
         lines = [line for line in self.progress or () if line["step"] == "create_pull"]
         created = {line.get("pr_number") for line in lines if line["outcome"] == "done"}
         finished = {line.get("call") for line in lines if line["outcome"] == "done"}
         if created != {body["pr_number"]} or {line.get("call") for line in lines} != finished:
-            self.stop("PR_UNPROVEN", name, "上游的创建记录证明不了这是唯一的 PR", self.candidate)
+            self.stop("PR_UNPROVEN", f"PR {body['pr_number']}", "上游的创建记录证明不了这是唯一的 PR", self.candidate)
 
     def required_checks(self) -> None:
         """The newest result of every required check on the final commit is a success."""
@@ -1050,6 +1103,7 @@ class _Check:
                 problems.append("判据和验收运行的不同")
             if body["data_target"]["identity"] == self.run.body["instance"]["database"]["identity"]:
                 problems.append("数据目标和验收用的是同一个数据库")
+        problems.extend(records.timing_problems("preview", body, preview.at))
         for problem in problems:
             self.stop("PREVIEW_MISMATCH", f"preview {preview.id}", problem, preview)
 
@@ -1074,9 +1128,13 @@ class _Check:
         stale = []
         if run is not None:
             current.update({name: run.body[name] for name in BASIS if name not in current})
-            holding = [records.canonical(item) for item in run.body["instance"]["assumptions"]]
-            stale = ["适用假设 " + item["name"] for item in body["assumptions"]
-                     if records.canonical(item) not in holding]
+            held = run.body["instance"]["assumptions"]
+            # With two values for one name nothing holds; looking for one of them would find it.
+            stale = [f"适用假设 {name} 在运行里有两个值" for name in records.equivocal(held)]
+            values = {item["name"]: item["value"] for item in held}
+            stale += ["适用假设 " + item["name"] for item in body["assumptions"]
+                      if item["name"] not in values or not _same(values[item["name"]], item["value"])]
+        stale += [f"适用假设 {name} 在校准里有两个值" for name in records.equivocal(body["assumptions"])]
         stale = [BASIS[name] for name, digest in current.items() if body[name] != digest] + stale
         if stale:
             self.stop("CALIBRATION_STALE", case["id"], "校准以后变了: " + "、".join(stale), record)
@@ -1120,26 +1178,38 @@ class _Check:
             stale.append("制品")
         frozen = self.frozen.body if self.frozen is not None else body
         other_criteria = [BASIS[name] for name in ("criteria_sha256", "driver_sha256") if body[name] != frozen[name]]
-        if stale or other_criteria:
-            self.stop("RUN_STALE", f"run {run.id}", "不是当前版本: " + "、".join(stale + other_criteria), run)
         config = self.content_of(body["criteria_sha256"]).get("acceptance_config")
-        for problem in self.instance_problems(body["instance"], body["artifact_sha256"], config):
+        for problem in (self.instance_problems(body["instance"], body["artifact_sha256"], config)
+                        + records.timing_problems("run", body, run.at)):
             self.stop("INSTANCE_MISMATCH", f"run {run.id}", problem, run)
-        if self.content is None or other_criteria:
-            return  # nothing frozen says what this run should have shown
+        if self.content is not None and not other_criteria:
+            self.run_verdict = self.conclusion(run)
+        if stale or other_criteria:
+            # What it showed stays visible, but it is no conclusion about the current version.
+            own = f"那次运行自己的结论是 {self.run_verdict}" if self.run_verdict \
+                else f"它不是按冻结的判据和驱动跑的，没有重算，记录写的是 {body['verdict']}"
+            self.stop("RUN_STALE", f"run {run.id}",
+                      "不是当前版本: " + "、".join(stale + other_criteria) + "；" + own, run)
+        else:
+            self.verdict = self.run_verdict or "incomplete"
+
+    def conclusion(self, run: records.Record) -> str:
+        """The verdict of one run by the frozen criteria, compared with the one it recorded."""
         judged = self.judge_cases(run, self.now)
         self.findings.extend(judged.findings)
         self.cases = judged.cases
         before = len(self.findings)
         self.calibrations(run)
         self.proven(run, judged)
+        verdict = "incomplete"
         if "failed" in judged.outcomes:
-            self.verdict = "fail"
+            verdict = "fail"
         elif len(self.findings) == before and judged.outcomes <= {"passed", "exempted"}:
-            self.verdict = "pass"
+            verdict = "pass"
         self.first_failure(run)
-        if self.verdict != body["verdict"]:
-            self.stop("VERDICT_MISMATCH", f"run {run.id}", f"记录写的是 {body['verdict']}，重算是 {self.verdict}", run)
+        if verdict != run.body["verdict"]:
+            self.stop("VERDICT_MISMATCH", f"run {run.id}", f"记录写的是 {run.body['verdict']}，重算是 {verdict}", run)
+        return verdict
 
     def judge_cases(self, run: records.Record, now: str) -> _Judged:
         """Compare the results of a run with the expectations, never with its own verdict."""
@@ -1233,6 +1303,9 @@ class _Check:
     def proven(self, run: records.Record, judged: _Judged) -> None:
         """An assertion that never passes on the normal version proves nothing when it fails.
 
+        It passes when the case got the frozen result, not when the driver says so, and an
+        exception for it lets the case go but does not make it pass.
+
         A case that is already reported says why its assertion has no pass; it is not
         reported a second time here.
         """
@@ -1244,7 +1317,7 @@ class _Check:
                 # Only the case that owns the assertion froze its expectation. One that was
                 # computed on the spot compares the system with itself.
                 if assertion["id"] == case["assertion"] and _same(assertion["expected"], case["expected"]) \
-                        and not _failed(assertion):
+                        and not _failed(assertion) and not self.wrong(case, item):
                     passed.add(assertion["id"])
                 elif assertion["id"] == case["assertion"] or _failed(assertion):
                     doubtful.add(assertion["id"])
@@ -1296,14 +1369,16 @@ class _Check:
             problems.append(f"指向的 {body['run']} 不是当前的验收运行")
         elif body["artifact_sha256"] != self.run.body["artifact_sha256"]:
             problems.append("制品不是验收运行用的那份")
-        if self.verdict != "pass":
+        elif decision.at < self.run.at:
+            problems.append(f"时间说不通: 接受在 {decision.at}，那次运行在 {self.run.at} 才入库")
+        stale = "RUN_STALE" in {item.code for item in self.findings}
+        if stale:
+            problems.append("那次运行不是当前版本")
+        if self.run_verdict != "pass" and (self.run_verdict or not stale):
             problems.append("那次运行没有通过")
         if self.level != "formal":
             problems.append("那次运行的结论只是诊断")
-        problems.extend({"REVOKED": "批准已经撤销", "RUN_STALE": "那次运行不是当前版本"}[code]
-                        for code in ("REVOKED", "RUN_STALE") if code in {item.code for item in self.findings})
-        if _withdrawn(self.state, decision) and "批准已经撤销" not in problems:
-            problems.append("批准已经撤销")
+        problems.extend(lapsed(self.whole, decision))
         if problems:
             self.stop("DECISION_STALE", name, "；".join(problems), decision)
 

@@ -49,6 +49,20 @@ SUBMISSIONS = "7-partial-receipt/"
 # 2026-12-24T09:00:00Z. With a fixed author and time the same content gives the same commit.
 COMMIT_TIME = "1798102800 +0000"
 COMMIT_NAME, COMMIT_MAIL = "Sample", "sample@example.invalid"
+# When the keeper receives each kind of record in a normal flow on that day. The first push
+# and the pull request happen from 10:00 on, the run from 12:05 to 12:20.
+RECEIVED = {"approval": "09:10", "criteria": "09:20", "candidate": "10:30", "artifact": "11:00",
+            "calibration": "11:20", "run": "12:25", "preview": "12:35", "decision": "13:00"}
+
+
+def minutes(text):
+    return int(text[:2]) * 60 + int(text[3:])
+
+
+def clock(value):
+    """A time of that day, from "12:05" or from minutes after midnight."""
+    value = minutes(value) if isinstance(value, str) else value
+    return f"2026-12-24T{value // 60:02d}:{value % 60:02d}:00Z"
 
 
 def sha(value):
@@ -283,6 +297,11 @@ class Repository:
     def tree(self, commit):
         return self.git("rev-parse", commit + "^{tree}")
 
+    def show(self, commit):
+        """Make a commit the current one, in the worktree as well."""
+        self.git("update-ref", "HEAD", commit)
+        self.git("reset", "-q", "--hard")
+
     def text(self, commit, path):
         return self.git("cat-file", "blob", f"{commit}:{path}") + "\n"
 
@@ -369,11 +388,13 @@ class Story:
         self.target_ref = repository.reference()
         self.approver = {"approver": "session-review-1", "approver_provider": "codex", "exception": None}
         self.now, self.policy = NOW, ROUTE_POLICY
+        self.upstream_minute = minutes("10:00")  # each line upstream writes takes one
+        self.received = {}  # by record id, where the usual time of the kind does not fit
 
     def copy(self):
         """Another story on the same commits, free to change."""
         other = copy.copy(self)
-        for name in ("submissions", "upstream", "later", "approver"):
+        for name in ("submissions", "upstream", "later", "approver", "received"):
             setattr(other, name, copy.deepcopy(getattr(self, name)))
         return other
 
@@ -461,25 +482,27 @@ class Story:
                 "original": kept(f"run/{fact['id']}.json"), **changes}
 
     @staticmethod
-    def instance(name, config, artifact=ARTIFACT):
-        seen = {"instance": name + "-1", "account": name + "-runner", "started_at": "2026-12-24T12:00:00Z"}
+    def instance(name, config, artifact, start):
+        seen = {"instance": name + "-1", "account": name + "-runner", "started_at": clock(start)}
         return {"launch": {**seen, "original": kept(f"{name}/launch.json")},
                 "process": {**seen, "artifact_sha256": artifact, "config_sha256": config["sha256"]}}
 
-    def verify(self, identifier="run-1", verdict="pass", artifact=ARTIFACT, candidate="candidate-1", **changes):
-        """The verdict is always written by the test, never computed here."""
-        instance = {**self.instance("acceptance", ACCEPTANCE_CONFIG, artifact),
+    def verify(self, identifier="run-1", verdict="pass", artifact=ARTIFACT, candidate="candidate-1", start="12:00",
+               **changes):
+        """The verdict is always written by the test, never computed here. `start` is when the
+        instance starts; the cases begin five minutes later and take a quarter of an hour."""
+        instance = {**self.instance("acceptance", ACCEPTANCE_CONFIG, artifact, start),
                     "database": {"name": "receipt_acceptance", "identity": "cluster-7001/16384"},
                     "assumptions": [{"name": "unit_conversion", "value": "off"}]}
         return self.add("run", identifier, {
             "candidate": candidate, "artifact_sha256": artifact, **self.digests(), "instance": instance,
             "results": [self.result(fact) for fact in self.facts], "first_failure": None, "verdict": verdict,
-            "started_at": "2026-12-24T12:05:00Z", "finished_at": "2026-12-24T12:20:00Z", **changes})
+            "started_at": clock(minutes(start) + 5), "finished_at": clock(minutes(start) + 20), **changes})
 
-    def show(self, identifier="preview-1", artifact=ARTIFACT, candidate="candidate-1", **changes):
+    def show(self, identifier="preview-1", artifact=ARTIFACT, candidate="candidate-1", start="12:30", **changes):
         return self.add("preview", identifier, {
             "artifact_sha256": artifact, "candidate": candidate, "criteria_sha256": self.digests()["criteria_sha256"],
-            "config": PREVIEW_CONFIG, "instance": self.instance("preview", PREVIEW_CONFIG, artifact),
+            "config": PREVIEW_CONFIG, "instance": self.instance("preview", PREVIEW_CONFIG, artifact, start),
             "data_target": {"name": "receipt_preview", "identity": "cluster-7002/16384"},
             "reset_basis": {"method": "从固定基线重新装入", "original": kept("preview/baseline.sql")},
             "expires_at": "2026-12-31T00:00:00Z", **changes})
@@ -518,16 +541,21 @@ class Story:
         for number, line in enumerate(self.upstream["progress"], 1):
             line["seq"] = number
 
+    def tick(self):
+        """The time of the next thing that happens upstream."""
+        self.upstream_minute += 1
+        return clock(self.upstream_minute - 1)
+
     def log(self, step, outcome, **extra):
         progress = self.upstream["progress"]
-        progress.append({"seq": len(progress) + 1, "at": "2026-12-24T10:00:00Z", "session": SESSION, "step": step,
+        progress.append({"seq": len(progress) + 1, "at": self.tick(), "session": SESSION, "step": step,
                          "outcome": outcome, **extra})
 
     def pin(self, number, commit):
         reference = self.keep(f"candidate-{number}.json", {
             "round": number, "repository": REPOSITORY_URL, "issue": ISSUE, "branch": BRANCH, "session": SESSION,
             "commit": commit, "main": self.main, "reviewed_commit": commit, "pending": [],
-            "tool_version": "1.32.0", "at": "2026-12-24T10:00:00Z"})
+            "tool_version": "1.32.0", "at": clock(self.upstream_minute)})
         self.log("pin_candidate", "done", round=number)
         return reference
 
@@ -568,8 +596,7 @@ class Story:
 
     def check(self, commit, state="success", name=CHECK):
         checks = self.upstream["checks"]
-        checks.append({"id": len(checks) + 1, "commit": commit, "name": name, "state": state,
-                       "at": "2026-12-24T11:00:00Z"})
+        checks.append({"id": len(checks) + 1, "commit": commit, "name": name, "state": state, "at": self.tick()})
 
     def add_later(self, commit, call="push-3", step="later_push", reason="修正 CI 环境", **changes):
         """Register one commit after the backfill, with its own receipt."""
@@ -585,12 +612,21 @@ class Story:
         self.repository.git("update-ref", "HEAD", self.final)
         return Checkout(self.repository.path, self.target_ref, self.policy, self.repository.contracts)
 
+    def times(self):
+        """When each record is received: at the usual time of its kind, never before the last one."""
+        found = [0]
+        for item in self.submissions:
+            usual = minutes(RECEIVED.get(item["kind"], "00:00"))
+            named = self.received.get(item["id"])
+            found.append(max(usual, found[-1] + 5) if named is None else minutes(named))
+        return [clock(value) for value in found[1:]]
+
     def records_at(self, count=None):
         """Records with numbers and times, but unsigned: verifying a chain is not this ticket."""
         listed, previous = [], None
-        for number, item in enumerate(self.submissions[:count], 1):
+        for number, (item, at) in enumerate(zip(self.submissions[:count], self.times()), 1):
             data = {**copy.deepcopy(item), "signature": None, "seal": None, "seq": number, "prev": previous,
-                    "at": moment(number)}
+                    "at": at}
             records.check(records.RECORD, data, "记录")
             records.check(records.KINDS[data["kind"]]["body"], data["body"], data["kind"])
             previous = sha(records.canonical(data))
@@ -606,10 +642,6 @@ class Story:
                     len(self.submissions))
 
 
-def moment(number):
-    return f"2026-12-24T{10 + number // 12:02d}:{number % 12 * 5:02d}:00Z"
-
-
 # --- the four samples --------------------------------------------------------------
 
 def normal_story(repository):
@@ -623,6 +655,8 @@ def wrong_version_story(repository):
     story.verify()
     story.show()
     accepted = {"final_commit": story.final, "merge_tree": story.merged()}
+    story.upstream_minute = minutes("13:00")
+    story.received = {"candidate-2": "13:20", "artifact-2": "13:40", "decision-1": "14:00"}
     story.main = story.fetched_main = repository.commit({"README.md": "收货演示，第二版\n"}, [story.main], "主干前进")
     story.final = repository.merge(story.backfill, story.main)
     story.add_later(story.final, reason="整合主干")
@@ -712,7 +746,7 @@ def signed(story, root):
     (root / "heads").mkdir()
     store = records.GitStore(root / "records.git", root / "heads")
     receipts = []
-    for number, item in enumerate(story.submissions, 1):
+    for item, at in zip(story.submissions, story.times()):
         value = {**item, "signature": None}
         if value["writer"] == "owner":
             value["signature"] = records.ssh_signer(root / "owner", records.OWNER_NAMESPACE)(
@@ -721,7 +755,7 @@ def signed(story, root):
             store, root / "allowed_signers", records.canonical(value),
             source="keeper" if value["writer"] == "owner" else value["writer"],
             seal=records.ssh_signer(root / "keeper", records.SEAL_NAMESPACE),
-            clock=lambda: moment(number), checkout=story.checkout()))
+            clock=lambda: at, checkout=story.checkout()))
     chain = records.read_chain(store, PROJECT, ISSUE, root / "allowed_signers")
     return lines, [record.data for record in chain.records], receipts
 
