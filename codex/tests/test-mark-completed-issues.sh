@@ -827,10 +827,11 @@ fi
 
 # The check itself: isolated, with nothing of the caller's, its own runtime first,
 # and told which repository the label would land in.
-jq -e --arg runtime "$(cd -- "$TMP/runtime" && pwd)" --arg address "$FIXTURE_BASE_URL/$FIXTURE_OWNER/ExplicitDeployRepository" '
+jq -e --arg runtime "$(cd -- "$TMP/runtime" && pwd)" '
   .isolated == 1 and .path[0] == $runtime
-  and ([.environment[] | select(test("^(AISOFT_|PYTHONPATH$|MOCK_ROOT$|HOME$)"))] == [])
-  and .arguments[(.arguments | index("--writes-to")) + 1] == $address' "$TMP/check.json" >/dev/null
+  and ([.environment[] | select(test("^(AISOFT_|PYTHONPATH$|MOCK_ROOT$|HOME$)"))] == [])' "$TMP/check.json" >/dev/null
+jq -e --arg address "$FIXTURE_BASE_URL/$FIXTURE_OWNER/ExplicitDeployRepository" \
+  '.arguments[(.arguments | index("--writes-to")) + 1] == $address' "$TMP/check.json" >/dev/null
 
 # A project that declares itself is written through its own entry, from its checkout.
 GATE="${GATE/\"source\":\"site\"/\"source\":\"project\"}"
