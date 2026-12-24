@@ -83,13 +83,16 @@ updated: 2026-12-24
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| T01–T06 | NOT RUN | 合同未批准，尚未实施 |
+| T01 一次性 YAML 与分组核对，改前 | FAIL（预期） | 缺 `concurrency`，3 项 FAIL，rc=1 |
+| T01 同一核对，改后 | PASS | workflow 名、job key、事件不变；组名与 spec D6 逐字一致；同一 PR 两个提交组名相同，另一 PR 与两个主干提交各不相同，rc=0。按 `a \|\| b` 语义代入，不是 Gitea 实跑 |
+| T01 `env -u GIT_EDITOR bash codex/tests/smoke.sh` | PASS | rc=0，`Ran 1039 tests in 487.169s`，末行 `Codex platform static smoke checks passed.` |
+| T02–T06 | NOT RUN | 待接手会话实施 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | 尚未实施 |
+| AC-1 | PASS | T01 三行结果；真实取消属 AC-2，未运行 |
 | AC-2 | NOT RUN | 尚未实施 |
 | AC-3 | NOT RUN | 尚未实施 |
 | AC-4 | NOT RUN | 尚未实施 |
@@ -108,3 +111,97 @@ updated: 2026-12-24
 | 合同-1 | Claude（合同作者） | Codex，gpt-6.3-astra / high，只读 | `3a73ddc0dcec0dbebaa51d71c2c5982ed7c546c1` | FAIL | P1 两项、P2 六项、P3 两项，全部接受，在 `edde6d33fe256cf3f14dcefb4fccd6f6cc2fc098` 修订 |
 | 合同-2 | Claude（合同作者） | 同一会话 | `edde6d33fe256cf3f14dcefb4fccd6f6cc2fc098` | FAIL | 首轮的 P2、P3 与自动恢复风险判为已解决，其中 P2-3 的异常处置仍需统一。新发现 P1 两项（再次切换漏掉恢复接单、禁用前在途的领取请求）、P2 一项（异常处置前后不一致），已按建议修订，修订后的文本未再审，交负责人在确认点 1 裁决 |
 | 1 | 待填写 | 待填写 | 待填写 | NOT RUN | 待填写 |
+
+## T01 执行记录
+
+- 提交 `6499ccfd4b0e9f240576a6bed1aab7698aa7f6c5`，只改 `.gitea/workflows/ci.yml`。会话元数据读回型号 claude-opus-5-6、推理强度 xhigh，比路由卡的 high 高一档。
+- 使用技能：issue-session-flow，以及按 executing-plans、verification-before-completion 的要求逐票执行和核验（两者未单独加载）。
+- 治理步骤已独立提交，本会话按合同停止实施，后续由新会话重读合同、治理 diff 与规则后接手。
+
+```aisoft-execution
+{
+  "change_base": "89565f1791b8bc2555d5f55c3a4e98a2ad6f0119",
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 489,
+          "branch": "change/489-per-repo-ci-runners",
+          "owner": "local_c7447628-f352-4cdb-aeac-c62ab8b2710b",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-489-per-repo-ci-runners",
+          "provider": "claude",
+          "plan_path": "docs/changes/489-per-repo-ci-runners/plan-per-repo-ci-runners-261224.md",
+          "semantic_hash": "b0967c008aba6010814d0fb40293485a0c03e627e1a24ee77c0be2bf4f692ca6"
+        },
+        "ticket": "T01",
+        "ticket_base": "4a02baaea54a8522cec4a7b5d0bbdc9099c2ec58",
+        "raw_plan_sha256": "37650a3e2602859e96c35533bf9f6ff759cb5281b6d5f59404d9d0f61324821b",
+        "scope": [
+          "docs/changes/489-per-repo-ci-runners/summary-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/spec-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/plan-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/verification-per-repo-ci-runners-261224.md",
+          ".gitea/workflows/ci.yml",
+          "codex/tools/repo-runner.sh",
+          "codex/tests/test-repo-runner.sh",
+          "codex/tests/smoke.sh",
+          "01-基础设施-VM-Gitea-Runner.md",
+          "06-运维手册与踩坑集.md",
+          "README.md",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/489/issue-489-c6f955b05d541539-b0967c008aba6010.md",
+        "scratch": ".superpowers/sdd/issue-489-c6f955b05d541539-b0967c008aba6010",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "4a02baaea54a8522cec4a7b5d0bbdc9099c2ec58",
+      "head": "6499ccfd4b0e9f240576a6bed1aab7698aa7f6c5",
+      "semantic_hash": "b0967c008aba6010814d0fb40293485a0c03e627e1a24ee77c0be2bf4f692ca6",
+      "validation_sha256": "7f914fdd8e903097fa53f63d06def7e5434127b44706424bc726bbceb7709c98",
+      "ac": {
+        "AC-1": "PASS"
+      },
+      "checks": [
+        {
+          "command": "bash codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "以 env -u GIT_EDITOR 运行，rc=0，Ran 1039 tests in 487.169s，末行 Codex platform static smoke checks passed.；运行时工作树只多出随后原样提交为 6499ccfd 的 ci.yml 改动"
+        }
+      ]
+    }
+  }
+}
+```
