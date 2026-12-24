@@ -53,11 +53,23 @@ updated: 2026-12-24
 }
 ```
 
+## 实现约定
+
+下面几条由总控按 Spec 第 4 节的步骤表定，没有改合同：
+
+- 参数缺失、多余、重复、缩写或混写别的操作名，`code` 用 `ARGUMENT_MISMATCH`。`branch` 或 `sha` 的值格式不对，用 `ARGUMENT_INVALID`。`stage` 都是 `arguments`。
+- `stage` 按抛出错误的那一步填。历史检查时发现候选不含主干，是 `local`。临发送前重读主干发现前进了，是 `remote`。`ORIGINAL_REMOTE_UNKNOWN` 是 `remote`。传输前的 `HEAD_MOVED` 是 `local`。
+- 不是写者的会话，`push.expected_head` 照样回显它自己填的值，不说明对不对，也不带本地的版本。
+
+G0 的规则文字由总控对照合同逐条核对过。Codex 的核对并到 T01 的审查里一起做，此时尚未进行。
+
 ## 执行结果
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| 待执行 | NOT RUN | 实施尚未开始 |
+| `git diff --check`（G0 两笔提交各一次） | PASS | 退出 0 |
+| `env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract tests.test_project_leak`（G0 两笔提交各一次） | PASS | 各 47 项 |
+| `bash codex/tests/smoke.sh`（G0 第一笔的内容，提交前跑） | PASS | 退出 0，含运行时单测 1032 项，使用包基线是 change_base。第二笔只加两行登记，没有重跑 |
 
 ## Acceptance criteria 结果
 
