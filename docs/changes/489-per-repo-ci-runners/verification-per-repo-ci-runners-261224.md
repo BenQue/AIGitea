@@ -14,7 +14,7 @@ depends_on: []
 status: pending
 branch: change/489-per-repo-ci-runners
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Verification · #489 每仓 runner 与自动取消
@@ -86,7 +86,65 @@ updated: 2026-12-24
 | T01 一次性 YAML 与分组核对，改前 | FAIL（预期） | 缺 `concurrency`，3 项 FAIL，rc=1 |
 | T01 同一核对，改后 | PASS | workflow 名、job key、事件不变；组名与 spec D6 逐字一致；同一 PR 两个提交组名相同，另一 PR 与两个主干提交各不相同，rc=0。按 `a \|\| b` 语义代入，不是 Gitea 实跑 |
 | T01 `env -u GIT_EDITOR bash codex/tests/smoke.sh` | PASS | rc=0，`Ran 1039 tests in 487.169s`，末行 `Codex platform static smoke checks passed.` |
-| T02–T06 | NOT RUN | 待接手会话实施 |
+| T03 只读盘点（各仓远端引用、runner 与 Gitea 日志、上游源码） | 部分完成 | 见「T03 仓库盘点」。清单与 runner 日志一致，未发现必须先处置的跨仓冲突 |
+| T03 负责人在管理页核对 | NOT RUN | 要核对的四项见「T03 仓库盘点」末尾 |
+| T02、T04–T06 | NOT RUN | 尚未实施 |
+
+## T03 仓库盘点（2026-12-25 只读）
+
+业务仓用代号。A 到 D 按「改前基线」中 2026-12-10 以来领取的任务数对应：A 为 145 个、B 为 16 个、C 为 13 个、D 为 10 个，
+平台仓为 25 个。E 是注册表里有 workflow、近期没有任务的业务仓。仓名对照由会话直接告诉负责人，不写进本仓。
+
+### 清单与取舍
+
+| 仓库 | 结论 | 会匹配 `ubuntu-latest` 的 workflow | 依据（远端引用取回时间、最后一次推送） |
+|---|---|---|---|
+| 平台仓 | 纳入 | `ci.yml` | 12-24 23:52 取回；最近任务 12-24 23:58 |
+| A | 纳入 | `ci.yml` | 12-24 23:58 取回；有 1 个未合并分支，同样只有 `ci.yml` |
+| B | 纳入 | `ci.yml` 两个 job、`release-tag.yml`、两个手动触发的部署与发布 workflow | 12-17 取回；最后推送 12-11 |
+| C | 纳入 | `ci.yml` | 12-17 22:57 取回；最后推送 12-17 22:50。用项目自带声明接入，不在注册表 |
+| D | 纳入 | `ci.yml` | 12-20 11:14 取回；最后推送 12-20 11:00 |
+| E | 纳入 | `ci.yml`、`deploy.yml`（推 `main` 时打包） | 12-17 取回；11-20 以来没有推送，也没有任务。不纳入的话，下一次提交会一直排队 |
+| 注册表中的两个测试仓 | 暂定排除，待负责人确认 | 未能读取 | 匿名读取为 404，broker 没有可用凭据。11-20 以来 Gitea 日志里没有它们的访问 |
+| 另一个配了平台 remote 的本地仓 | 排除 | 无 | 匿名读取为 404，本地没有取回过任何平台引用，日志无访问，仓内也没有 workflow 目录 |
+
+- runner 日志从 2026-11-21 起有记录，领取过任务的正好是平台仓与 A 到 D。Gitea 访问日志从 2026-11-20 起有记录，
+  出现过 git 访问的仓库是这五个加 E，没有别的所有者或仓库。
+- Gitea 1.26.4 只取 `WORKFLOW_DIRS` 里第一个存在的目录，缺省先 `.gitea/workflows`。B、C、E 另有 `.github/workflows`，
+  在本机不会触发。没有仓库使用定时触发。`app.ini` 无权限读取，缺省值是否被改过未核实。
+- B 的 `runs-on` 是「仓库变量，未设时用 `ubuntu-latest`」。它近期的任务都由共用 runner 领取，与变量未设一致，但变量本身没有读到。
+  B 另有两个手动 workflow 指定专用标签，且条件限定在别的 Gitea 上运行，不会匹配本机标签。
+
+### 冲突检查
+
+| 仓库 | 固定端口 | 固定共用目录 | `$HOME` 下的共用写目录 | 写死的 runner 路径 |
+|---|---|---|---|---|
+| 平台仓 | 无 | 无 | `.cache/aisoft-ci` | 无 |
+| A | 无。测试库端口由系统分配 | 无。实例目录在 `$RUNNER_TEMP` | `.npm` | 无 |
+| B | 无。测试库端口由系统分配 | 无。工具缓存在 `$RUNNER_TOOL_CACHE` | `.npm`、`.pub-cache`、Prisma 引擎缓存 | `PUB_CACHE: /opt/act-runner/.pub-cache` |
+| C | 无 | `/tmp` 下若干固定名，只有本仓使用 | `.nuget`、`.bun`、PowerShell 缓存 | 无 |
+| D | 3411；E2E 用 30000–39999 与 42000–51999，按进程号推算 | `/tmp/<仓名>-ci-uploads`、`/opt/artifacts/<仓名>`、一个长期存在的 CI 数据库 | pnpm 存储目录 | CI 不用；运维脚本把 `/opt/act-runner` 当作 `$HOME` |
+| E | 3210、3212 | `/tmp/<仓名>-ci-<run 编号>.db` | `.npm`、浏览器缓存、Prisma 引擎缓存 | 无 |
+
+- **固定端口与目录**：各仓互不重复，也不与虚拟机现有监听（80、1025、3000、4873、5432、8025）重复。同一仓库仍然一次只跑一个任务，
+  所以仓内的固定目录、固定端口和 D 的 CI 数据库与现在一样安全。
+- **写死的工作目录**：没有仓库写死 `/opt/act-runner/.cache/act`。B 写死的 `.pub-cache` 在 D4 下位置不变。
+- **共用写目录**：表中按 workflow 用到的工具与其缺省位置列出，`/opt/act-runner` 无权限读取，实际目录没有逐个核对。两个以上仓库会写的只有 `.npm`（A、B、E）和 Prisma 引擎缓存（B、E）。npm 的缓存库说明写明支持无锁的高并发访问；
+  Prisma 两仓锁定的引擎提交不同，预计落在不同的子目录，这一条是推断。
+- **清理动作**：CI 路径上没有按进程名批量杀进程、写全局 git 或 npm 配置、清空共用缓存的命令。
+- **工具缓存会冷启动**：上游 v1.0.7 的 `act/runner/run_context.go` 把 `RUNNER_TEMP` 与 `RUNNER_TOOL_CACHE` 都建在 `host.workdir_parent` 之下，
+  所以会随实例分开。B 切换后的第一次任务要重新编译一份 PostgreSQL、重新下载命令行工具，会明显变慢并依赖外网。T04 统计耗时要排除这一次。
+- **剩余的小概率冲突**：D 的 E2E 端口区间与系统临时端口段 32768–60999 重叠，A、B 的测试库又是「先问系统要端口、关闭、再启动」。
+  以前同一时刻只有一个任务，以后可能偶然撞上。D 与测试库撞上时会报端口占用而失败，重跑即可，不会静默出错。建议接受，不改业务仓。
+
+### 负责人要核对的四项（NOT RUN）
+
+1. 站点管理的仓库总表：除上表外，有没有开启 Actions 且含 workflow 的仓库；两个测试仓是否还在、是否需要纳入。
+2. 站点管理的 runner 列表，以及用户级 runner：是否只有共用的这一个带 `ubuntu-latest` 标签。
+3. 当时排队中的任务：所属仓库是否都在清单内。
+4. B 的 Actions 变量：指定 runner 标签的那个变量是否确实没有设置。
+
+全部核对完之前 AC-5 不判 PASS，T03 不记为完成，也不进入 T04。
 
 ## Acceptance criteria 结果
 
@@ -96,7 +154,7 @@ updated: 2026-12-24
 | AC-2 | NOT RUN | 尚未实施 |
 | AC-3 | NOT RUN | 尚未实施 |
 | AC-4 | NOT RUN | 尚未实施 |
-| AC-5 | NOT RUN | 尚未实施 |
+| AC-5 | NOT RUN | 盘点表已写成，负责人尚未核对，不能判 PASS |
 | AC-6 | NOT RUN | 尚未实施 |
 | AC-7 | NOT RUN | 尚未实施 |
 | AC-8 | NOT RUN | 尚未实施 |

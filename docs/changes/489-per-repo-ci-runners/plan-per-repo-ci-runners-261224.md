@@ -13,7 +13,7 @@ risk_flags:
 depends_on: []
 branch: change/489-per-repo-ci-runners
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Implementation plan · #489 每仓 runner 与自动取消
@@ -36,7 +36,7 @@ updated: 2026-12-24
 |---|---|---|---|
 | T01 | 平台 `ci.yml` 自动取消（治理步骤，独立提交后停止） | - | done |
 | T02 | `repo-runner.sh`、测试与 smoke 接入 | T01 | pending |
-| T03 | 仓库盘点与冲突检查，负责人核对 | T01 | pending |
+| T03 | 仓库盘点与冲突检查，负责人核对 | T01 | in-progress |
 | T04 | 现场准备、注册、切换、回退演练与实测 | T02, T03 | pending |
 | T05 | `01`、`06`、README 的 as-built 与缺口登记 | T04 | pending |
 | T06 | 全量闸门、整票审查、确认点 2 候选 | T05 | pending |
@@ -131,6 +131,7 @@ updated: 2026-12-24
 
 <!-- execution-evidence:start -->
 T01 完成，记录见 verification 的执行围栏。
+T03 的只读盘点已写入 verification，等负责人在管理页核对，核对前不记为完成。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
