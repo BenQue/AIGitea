@@ -1439,11 +1439,16 @@ class S32Decision(Flow):
                 self.assert_codes(self.result(story), "DECISION_STALE")
 
     def test_accepted_before_the_run_was_recorded(self):
-        story = self.completed()
-        story.received["decision-1"] = "12:24"
+        """A minute earlier is within what the clock may drift, so only this comparison sees it."""
+        story = self.run_story()
+        story.verify()
+        story.show(start="12:20")
+        story.decide()
+        story.received.update({"preview-1": "12:26", "decision-1": "12:24"})
         report = self.result(story)
         self.assert_codes(report, "DECISION_STALE")
         self.assert_names(report, "DECISION_STALE", "入库")
+        self.assertNotIn("授权不成立", " ".join(finding.detail for finding in report.findings))
 
     def test_an_older_run_was_accepted(self):
         story = self.run_story()
@@ -2626,9 +2631,12 @@ class S37Gate(World, unittest.TestCase):
         self.own().git("remote", "set-url", "origin", address)
         (self.repo / ".aisoft").mkdir()
         (self.repo / ".aisoft/project.json").write_text(json.dumps({"repository": "Owner/Goods-Receipt"}))
-        value = cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=address, site_directory=self.site,
-                                  registry=empty, broker=self.broker)
-        self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
+        for name in (PROJECT, "receiving"):  # the site may know it by a name of its own
+            with self.subTest(name):
+                self.write_site([{**self.REGISTERED, "project": name}])
+                value = cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=address, site_directory=self.site,
+                                          registry=empty, broker=self.broker)
+                self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
 
     def test_a_project_that_is_not_registered_would_write_into_one_that_is(self):
         """The judgement is about one repository and the label would land in another."""

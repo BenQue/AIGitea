@@ -315,7 +315,7 @@ def lapsed(state: records.State, decision: records.Record) -> List[str]:
     """
     before = records.derive(records.Chain("", 0, None, state.records[:decision.seq - 1], (), "confirmed"))
     # Whether the contract is still the approved one is judged on its own.
-    problems = ["接受当时没有有效的批准: " + item.detail
+    problems = ["接受当时的授权不成立: " + item.detail
                 for item in records.authorize(before, "verify", None, decision.at)
                 if item.code not in ("CONTRACT_CHANGED", "WRITES_FROZEN")]
     later = state.records[decision.seq:]
