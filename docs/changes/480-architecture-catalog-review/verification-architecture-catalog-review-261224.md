@@ -11,6 +11,7 @@ risk_flags:
   - functional-change
   - shared-core
   - external-contract
+  - platform-governance
 depends_on: []
 status: pending
 branch: change/480-architecture-catalog-review
@@ -40,11 +41,13 @@ updated: 2026-12-24
 | 级联范围 | 副本里只换目录和 profiles 时，架构测试 101 条中大面积失败，涉及 spec `git_scope` 列出的夹具和测试 |
 | 基线架构测试 | `Ran 101 tests in 14.229s`，`OK` |
 | npm 官方公告批量接口 | `next@16.3.0` 命中 19 条，其中 critical 5 条；`fastify@5.12.3` 命中 2 条；查询的 `next@16.5.3`、`fastify@5.12.10` 未命中 |
+| 在 scratch 克隆里提交存档、新 revision 并模拟发布 1.31.0（只换 revision 和日期，未换组件版本） | `usage-bundle.sh --verify`、`test-usage-bundle.sh`、`test-aisoft-entry.sh`、`test-installer-source-guard.sh`、`test-platform-readiness.sh` 退出 0；`check-project-leak.py` 因存档 3 处命中未登记失败；`test-project-check.sh`、`test-architecture-install.sh` 因固定 revision 与日期失败；`test-installed-drift.sh` 到 110 秒限时前 30 个用例通过、无失败，未跑完 |
+| 用该克隆的 `aisoft-project-check.sh` 检查两个真实检出 | LocalWMS `PASS: architecture-lock` 并提示固定 `2026.09.0`；SFMDigitalBoard `GAP: architecture-lock — DOCKERFILE_DECLARATION_REQUIRED`；两者另有与本票无关的 GAP |
 | 官方版本读数 | 见 spec D4。来源：nodejs.org、npm 与 NuGet 官方源、dotnet/core 发布清单、postgresql.org、sqlite.org、nginx.org、GitHub 官方发布页、Docker Hub 官方镜像、Ubuntu 与 Microsoft 官方页 |
 
 LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，SFMDigitalBoard 检出停在 `3bb6b78`。
 
-`to-spec`、`to-tickets` 是只能由人触发的技能，本会话无法调用，spec 与 plan 按平台模板写成。
+`to-spec`、`to-tickets` 带 `disable-model-invocation`，只能由人触发，本会话没有调用，spec 与 plan 按平台模板写成。这一替代随确认点 1 提请负责人确认。
 
 ## 方案核对
 
@@ -52,7 +55,20 @@ LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，
 
 | 轮次 | 审查方 | 核对对象 | 结论 | 发现与处置 |
 |---|---|---|---|---|
-| 1 | 待填写 | 待填写 | NOT RUN | 待填写 |
+| 1 | Codex `gpt-6.3-astra` / high（Herdr `t1nb`，只读，工具读回相符） | `42a9aa09b6708725d0e92b7705ff2219815d3a44` | FAIL | 7 条阻断、5 条非阻断，全部采纳，处置见下 |
+
+第 1 轮处置：
+
+- F01 提醒票的必测依赖未发布的使用包：原 T02、T03 合并为一票，依赖使用包的测试只在发布后跑。
+- F02 重写旧参考 lock 违反 ADR 0007：参考文件不动，改由存档目录校验，四个文件移出 `git_scope`。
+- F03 缺治理步骤：新增 G0 独立提交并停止，补 `platform-governance`。原 D7「去掉目录里的项目名」取消，避免第二次治理改动。
+- F04 2027-01-31 的时间上限：AC-1 分开真实日期与固定日期，AC-2 写明截止日，真实日期终验归 T02。
+- F05 整体 revert 违反发布历史只追加：改为向前修复。
+- F06 「只剩」不准确：改为首个诊断，并写明之后还有 `LOCK_DRIFT`。
+- F07 两个必用技能由模板替代：写进 `override_reason`，提请负责人在确认点 1 确认。
+- F08 到 F12：改掉裸 `git show`，补发布参数与 ShellCheck 命令，写清组件系列与状态的区别、异常路径、提醒覆盖范围和下游边界。
+
+审查方没有网络，spec D4 的官方版本与期限未经第二方核实，实施当天重读，代码审查时抽查。
 
 ## 执行结果
 
