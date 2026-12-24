@@ -141,7 +141,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "b28e8649036dd67b7d07290bd6a1c094ea4b9ed8",
-      "head": "47c99ab810f0a8bf64cd5ce0e09d145ac208f495",
+      "head": "b889bbaae69235c5dbc5990cbf1798f460a5a12d",
       "semantic_hash": "2ad35f4918fa8d100340f729b8f86a1e881ed8e9a6937627c0c25314d8c620f8",
       "validation_sha256": "05f6052f624a1355a6a16392570cd5716e45869a5c9d073a01173e8d3c27010d",
       "ac": {
@@ -164,7 +164,7 @@ updated: 2026-12-25
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime",
           "result": "PASS",
-          "evidence": "1056 个用例通过，退出 0，前面加 env -u GIT_EDITOR"
+          "evidence": "1060 个用例通过，退出 0，前面加 env -u GIT_EDITOR"
         },
         {
           "command": "bash codex/tools/aisoft check-change-documents",
@@ -184,13 +184,17 @@ updated: 2026-12-25
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "末行 smoke checks passed，退出 0"
+          "evidence": "末行 Codex platform static smoke checks passed.，退出 0"
         }
       ]
     }
   }
 }
 ```
+
+## 第一步：规则文字
+
+G0 由会话 `12289380-7a71-4327-bb95-9c944744b497` 完成，提交是 `92c1a6c9b9cec149a3ae70ca4cb874922e90671f`。型号和强度从会话记录读回：84 条回复全部是 `claude-opus-5-6` / high，时间从 2026-12-24 22:59 到 2026-12-25 00:04，与 Plan 的预期一致。
 
 ## 第二步：读表和归档
 
@@ -218,20 +222,55 @@ T01 第一次登记完成时的代码候选是 `7499c0100371afe55a4b631bc42a8f2e
 
 改法是旧合同的判断对 D6 除了 `approved`，也认 `PR_BEARING_STATUSES` 里的 `pr-open`、`completed`、`deployed`。D3 仍只认 `approved`。先补 S08 的状态，确认只红在开 PR 以后的状态，再改代码。使用包从 `change_base` 的内容重发 1.32.0，和上次相比只有 `route_policy.py` 的摘要和包摘要不同。
 
-下面的结果都是在新的代码候选上重跑的，包括全部必测、六条反向证明和开发阶段的 24 次对比。S12 的逐处改回没有重跑，规则文字和它的测试都没有变。
+这次补充的代码候选是 `47c99ab810f0a8bf64cd5ce0e09d145ac208f495`，全部必测、六条反向证明和开发阶段的 24 次对比当时都重跑过。整票第 1 轮返修以后又全部重跑，下面「执行结果」写的是返修以后的结果。
+
+## 整票第 1 轮返修
+
+整票第 1 轮审查结论是 FAIL，四处阻断。返修分两笔：
+
+| 提交 | 会话 | 内容 |
+|---|---|---|
+| `45810b1406dcf593481b49e65abb908ce6e08bf3` | `49afa75d-dda2-4f7e-9cef-ca8c32b41d74` | 两个兼容技能的三句文字。`gitea-implement-change` 写明旧合同直接按 Spec 做，生产 small 默认跳过代码审查，合同点名 `code-review` 的才做。`gitea-development-loop` 写明合成 `T01` 只用来选任务，`prepare-ticket` 不给旧的生产 small 发回执 |
+| `b889bbaae69235c5dbc5990cbf1798f460a5a12d` | `f275fddb-afd2-4bfd-a2a2-167c80837b4f`，读回 `taken-over` | 代码、测试和使用包。型号和强度从会话记录读回，是 `claude-opus-5-6` / high |
+
+这两个技能不是使用包成员。使用包重发是因为 `ticket_execution.py`、`acceptance_evidence.py` 和 `contract.py` 变了，和上次的 1.32.0 相比只有这三个摘要和包摘要不同。
+
+| 发现 | 复现 | 改法 |
+|---|---|---|
+| B1 开始回执 | Summary 和 Issue 已批准，`required_docs` 没有 Plan，`documents` 映射了一份合法的 Plan。文档预检报缺 Plan，`prepare-ticket` 却给出回执。映射的 Plan 没有票图时，报的是票图错误，也没说是旧合同 | D6 先用 `approved_without_plan` 判断，是旧合同就拒绝，不再先看映射。D3 照旧执行映射里的 Plan，另加一个用例钉住 |
+| B1 证据检查 | 同样的合同，单票证据检查读了映射里的 Plan，报它的方法表有歧义，不按 Spec 核对 | D6 的旧合同去掉映射里的 Plan 再读文档，输出「D6免Plan，按S核对」。开发阶段和 D3 不变 |
+| B2 | 已批准、没有声明 Plan 的 D3，`load_contract` 接受，`change_base` 拒绝 | 豁免只对 D6 生效。新用例核对 `approved`、`pr-open`、`completed` 三种状态都拒绝，说法和 `change_base` 相同 |
+| B4 | 上一笔的三句文字没有测试看着 | 加进「规则文字逐处改回要变红」的那组测试，三句各去掉一次，每次都变红 |
+
+仓库里现有的 221 项变更，没有一项是映射了 Plan 却没有声明的。
+
+### B3 不改
+
+审查方要求 D6 的 Plan 缺「接口/约束」，或者票图的 Delivers 是空的，也要拒绝。这里不改。Spec 第 2 节写的是「拒绝，和 complex 现在一样」，而 complex 现在也不查这两项，两者用同一个 `parse_plan`。只让 small 更严，就成了另一套格式。连 complex 一起改，又超出本票范围。
+
+`prepare-ticket` 读 Plan 时查这些。各字段逐项删除、清空后实测，依赖一致和没有循环两项是对照代码看的：
+
+| 项目 | 现在 |
+|---|---|
+| 票图恰好一张，不能是空的，编号和正文一一对应 | 查 |
+| 票图的 Blocked by 和正文一致，没有循环，Status 是三个取值之一 | 查 |
+| 正文的「交付/范围」「blocked_by」「AC」「验证」「Expected」「停止条件」 | 查，缺少或是空的都拒绝 |
+| 正文的「接口/约束」，票图的 Delivers，Plan 的「全局约束与接口」一节 | 不查 |
+
+不查的几项由确认点 1 的负责人和审核方看。要不要对 small 和 complex 一起加严，由负责人另行决定。
 
 ## 执行结果
 
-T01 的候选代码是 `47c99ab810f0a8bf64cd5ce0e09d145ac208f495`。开工后主干前进到 `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119`，所以必测都在独立克隆里跑，克隆的 `origin/main` 固定为 `change_base`，`AISOFT_USAGE_BASELINE_REF` 也设成 `change_base`。跑完克隆的工作树干净。这不代替整合主干以后的验证。
+T01 的候选代码是 `b889bbaae69235c5dbc5990cbf1798f460a5a12d`。开工后主干前进到 `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119`，所以必测都在三份独立克隆里并行跑，每份克隆的 `origin/main` 固定为 `change_base`，`AISOFT_USAGE_BASELINE_REF` 也设成 `change_base`。跑完克隆的工作树干净。这不代替整合主干以后的验证。
 
 | Command / check | Result | Evidence |
 |---|---|---|
 | `git diff --check` | PASS | `change_base` 到候选提交，退出 0 |
-| 全量单测 | PASS | 1056 个用例，303 秒，退出 0 |
+| 全量单测 | PASS | 1060 个用例，313 秒，退出 0 |
 | `check-change-documents` | PASS | 221 项变更，0 个缺口，退出 0 |
 | `test-usage-bundle.sh` | PASS | 9 秒，退出 0 |
-| `usage-bundle.sh --verify` | PASS | `VERIFIED 1.32.0 sha256:08c14b160cbc401f41677d7b9137b0c3d15752873930db167e7a99be52f2e6d5`，退出 0 |
-| `smoke.sh` | PASS | 650 秒，退出 0 |
+| `usage-bundle.sh --verify` | PASS | `VERIFIED 1.32.0 sha256:350d9c9aca4ff271a7b5cd08abe379f5250ee3415ae17070242c00c6fd77eea1`，退出 0 |
+| `smoke.sh` | PASS | 634 秒，退出 0 |
 | 旧发布记录逐字节比较 | PASS | 从基线和候选的原文里切出每个版本，40 个旧版本全部相同，拼接后的 SHA-256 都是 `5506a4b1d998fc056b72e602a0439b535560a468c5d03390318ae310333ee386`，只多出 1.32.0 |
 
 ### 样例
@@ -247,11 +286,11 @@ T01 的候选代码是 `47c99ab810f0a8bf64cd5ce0e09d145ac208f495`。开工后主
 | S05 | PASS | 有没有 Plan 都先说没有批准。状态不对一条说明，标签和关闭共用一条 |
 | S06 | PASS | Claude 和 Codex 两个 provider 都给出回执并绑定 Plan、写者和路由表摘要，中断后能接着做，记在 Summary 后认出已完成。只写在 Plan 里的回执不认。候选包没有审查轴，合同写明 `code-review` 的有两条 |
 | S07 | PASS | 先跑第二张被拒，说明 T01 没完成 |
-| S08 | PASS | `prepare-ticket` 说明是旧合同、按 Spec 直接做。读合同和单票证据检查在 `approved`、`pr-open`、`completed` 三种状态下都不报缺 Plan。没有批准的照样报 |
+| S08 | PASS | `prepare-ticket` 说明是旧合同、按 Spec 直接做。读合同和单票证据检查在 `approved`、`pr-open`、`completed` 三种状态下都不报缺 Plan。没有批准的照样报。映射了 Plan 却没有声明的结果相同，不管映射的 Plan 有没有票图 |
 | S09 | PASS | 221 项变更，0 个缺口。单票证据检查对这 221 项逐项跑，改动前后结果相同 |
 | S10 | PASS | 同一个检出、同一个模拟远端，用改动前后的工具各跑一遍 `resolve-route`、`classify`（含文档预检）、`classify --verify` 和 `prepare-ticket`。四种合同状态共 24 次对比，退出码、标准输出和错误输出逐字节相同，只遮去路由表的摘要和路径 |
 | S11 | PASS | small 拒绝并指出 `confirm`，complex 拒绝并指出 `process, method, skills, confirm`。写明覆盖的 small 放行 |
-| S12 | PASS | 21 份现行文档没有不分阶段的说法，`USER-GUIDE.md` 不再有「待治1」。扫描在 `change_base` 的原文里能找出 17 句旧说法。把 G0 对这些文档的 37 处改动逐处改回，每处都变红 |
+| S12 | PASS | 21 份现行文档没有不分阶段的说法，`USER-GUIDE.md` 不再有「待治1」。扫描在 `change_base` 的原文里能找出 17 句旧说法。把这些文档相对 `change_base` 的 38 处改动逐处改回，每处都变红，返修新加的三句又单独各去掉一次 |
 
 ### 反向证明
 
@@ -261,13 +300,16 @@ T01 的候选代码是 `47c99ab810f0a8bf64cd5ce0e09d145ac208f495`。开工后主
 |---|---|---|---|
 | M1 | S01、S02 两种 | `'row': 'D5'` 对 `'row': 'D6'` | S10 三个通过 |
 | M2 | S03 | `Lists differ: [] != ['summary required_docs 缺 plan` | S05、S06 通过 |
-| M3 | S08 三个 | `route policy requires a mapped plan (文档义务 D6)`、`route minimum roles: plan`、`缺少必需 plan` | S03、S06 通过 |
+| M3 | S08 五个 | `route policy requires a mapped plan (文档义务 D6)`、`route minimum roles: plan`、`缺少必需 plan`，映射了没声明的两个是 `ContractError not raised` 和找不到 `D6免Plan，按S核对` | S03、S06 通过 |
 | M4 | S10 的 `prepare-ticket` | `ContractError not raised` | S06 通过 |
 | M5 | S02 的第二种 | `'row': 'D5'` 对 `'row': 'D6'` | S01、S02 的第一种通过 |
 | M6 | S06 里 Codex 的候选包 | `Lists differ: ['Standards', 'Spec'] != []` | S06 的其余 5 个通过 |
-| 补充 | 去掉「D6 另认开 PR 以后的状态」：S08 的读合同、单票证据检查 | `route minimum roles: plan`、`缺少必需 plan`，都带 `status='pr-open'` | S08 的 `prepare-ticket`、S03、S06 通过 |
+| 补充 | 去掉「D6 另认开 PR 以后的状态」：S08 的读合同、两个单票证据检查 | `route minimum roles: plan`、`缺少必需 plan`、找不到 `D6免Plan，按S核对`，都带 `status='pr-open'` | S08 的两个 `prepare-ticket`、S03、S06 通过 |
+| B1 开始回执 | 改回先看有没有映射：S08 映射了没声明的 `prepare-ticket` | `ContractError not raised` | S08 其余四个、S06、D3 执行映射的 Plan 通过 |
+| B1 证据检查 | 去掉「旧合同不读映射的 Plan」：S08 映射了没声明的单票证据检查 | 找不到 `D6免Plan，按S核对` | S08 其余四个、S06 通过 |
+| B2 | 豁免不限 D6：D3 的 `load_contract` | `ContractError not raised`，带 `status='approved'` | S08 五个通过 |
 
-第一次跑时，六条失守的用例就和写下的相同，但 M1、M4、M5 的断言原文没有对上。M1 和 M5 是脚本里把字典打印的键序写错，已改。M4 的用例先红在远端解析，没有直接说明票被放行，所以把进程内的断言提到前面，预期改成 `ContractError not raised`。改后重跑，六条都对上。
+返修以后，表里十条都重跑过，一次对上。T01 第一次跑时，六条失守的用例就和写下的相同，但 M1、M4、M5 的断言原文没有对上。M1 和 M5 是脚本里把字典打印的键序写错，已改。M4 的用例先红在远端解析，没有直接说明票被放行，所以把进程内的断言提到前面，预期改成 `ContractError not raised`。改后重跑，六条都对上。
 
 ## Acceptance criteria 结果
 
@@ -275,11 +317,11 @@ T01 的候选代码是 `47c99ab810f0a8bf64cd5ce0e09d145ac208f495`。开工后主
 |---|---|---|
 | AC-1 | PASS | S01、S02、M1、M5 |
 | AC-2 | PASS | S03、S04、M2 |
-| AC-3 | PASS | S04 到 S07、M4、M6 |
-| AC-4 | PASS | S08、S09、M3 |
+| AC-3 | PASS | S04 到 S08、M4、M6、B1 |
+| AC-4 | PASS | S08、S09、M3、B1 |
 | AC-5 | PASS | S10、M4 |
 | AC-6 | PASS | S11 |
-| AC-7 | PASS | S12。审查方逐条核对规则文字还没做 |
+| AC-7 | PASS | S12。整票-1 核对过 G0 的规则文字，返修新加的三句等第 2 轮核对 |
 | AC-8 | PASS | `test_policy_history` 通过，原有归档没有改动 |
 | AC-9 | PASS | 使用包核对、旧版本比较、全量单测和 smoke |
 
@@ -289,6 +331,19 @@ T01 的候选代码是 `47c99ab810f0a8bf64cd5ce0e09d145ac208f495`。开工后主
 |---|---|---|---|---|---|
 | 方案-1 | Claude（合同） | Codex `gpt-6.3-astra` / high（只读，Herdr `t1nx`） | `f4b5ede75f3844fe9d9004cc9159603a9c57ae28` | FAIL | 7 处阻断，逐条对照代码核实都成立，已改，见下。原文 SHA-256 `3129cad6633e4bf51206e7571e6494cefc1a3e37de84f95c9e1fe3444d4654e8` |
 | 方案-2 | Claude（合同） | Codex `gpt-6.3-astra` / high（同一只读会话） | `825a0bca826aac2e6719c48736aacd93f28bcf03` | PASS | 方案-1 的 7 处阻断都已解决，没有新的阻断。审查方撤回了归档来源的旧建议，同意用读表代码那一笔。2 条非阻断建议都已采纳：例外只限 `confirm` 不同的 small 卡，旧合同在读到 Summary 以后才判断。原文 SHA-256 `6ded7b232e0f12dac73bae03fde08dd2270e178f565bfaac35e68c65fcad12ec` |
+| 整票-1 | Claude（`claude-opus-5-6` / high） | Codex `gpt-6.3-astra` / high（只读，Herdr `t1p7`） | `4ccaabce597f909617e4895cd3ba63e20cb8f277` | FAIL | 4 处阻断，B1、B2、B4 已改，B3 不改。2 条非阻断都已处理，见下。原文 SHA-256 `17a3faf38911c08d4361c977bda8981be02ce1f97edfd40ab593c9b37769cae6` |
+
+### 整票-1 的处置
+
+| 发现 | 处置 |
+|---|---|
+| B1 没有声明 Plan 的生产 small 能拿到开始回执 | 已改。开工和单票证据检查都先按 `required_docs` 判断旧合同，S08 补了反例 |
+| B2 开发阶段 D3 的 `load_contract` 变了 | 已改回 `change_base` 的行为，补了回归测试 |
+| B3 Plan 缺「接口/约束」或 Delivers 是空的也能拿到回执 | 不改，理由和现在查哪些字段见「B3 不改」，请第 2 轮判断 |
+| B4 `gitea-implement-change` 和旧合同、审查规则冲突 | 已改技能文字，并加进逐处改回的测试 |
+| 非阻断：合成 `T01` 容易被当成能拿到回执 | 已在 `gitea-development-loop` 写明只用来选任务 |
+| 非阻断：没有 G0 会话的型号记录 | 已补在「第一步：规则文字」 |
+| 审查方同意的两处：D6 开 PR 以后继续豁免，已批准的旧合同预检仍报缺 Plan | 保留，不改 |
 
 ### 方案-1 的处置
 
@@ -307,12 +362,12 @@ T01 的候选代码是 `47c99ab810f0a8bf64cd5ce0e09d145ac208f495`。开工后主
 
 ## 遗留风险与未完成项
 
-- 整张票的审查、审查索引本票一行、主干整合、合并和安装都没有做。
+- 整张票的第 2 轮审查、审查索引本票一行、主干整合、合并和安装都没有做。
 - 交 PR 前在 Claude 和 Codex 里各实际跑一遍，还没有做。S06 是用两个 provider 参数在测试检出里跑的，不是两个真实会话。
 - 没有覆盖真实项目的升级和采用。
 
 请审查方留意：
 
-- 读合同也共用了这个判断，所以已批准、没有声明 Plan 的 D3 旧合同，`load_contract` 现在接受，以前拒绝。运行时没有命令调用这个函数，只有测试在用。总控决定保留，由整张票的审查判断。
-- 确认点 1 的文档预检不看旧合同，对已批准的旧生产 small 仍显示缺 Plan，和 #444 对 D3 的做法相同，总控决定保留。
-- 兼容技能 `gitea-development-loop` 里的合成 `T01` 说的是把没有票图的合同当成一件事来选，不是 `prepare-ticket` 的回执，总控决定不改。
+- 返修只看两笔：`45810b14` 的技能文字，`b889bbaa` 的代码、测试和使用包。B3 没有改，理由在「B3 不改」。
+- 确认点 1 的文档预检不看旧合同，对已批准的旧生产 small 仍显示缺 Plan，和 #444 对 D3 的做法相同，总控决定保留，整票-1 同意。
+- 兼容技能 `gitea-development-loop` 里的合成 `T01` 原来决定不改，整票-1 指出有歧义，已经写明它只用来选任务，不能拿它去要回执。
