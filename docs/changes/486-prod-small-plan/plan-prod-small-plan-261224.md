@@ -15,7 +15,7 @@ risk_flags:
 depends_on: []
 branch: change/486-prod-small-plan
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # #486 · 实施与验收计划
@@ -100,7 +100,7 @@ index fb2a785e..2462268b 100644
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 生产的小改动没有批准的 Plan 就开不了工，旧合同照常做完，发布新使用包 | - | pending |
+| T01 | 生产的小改动没有批准的 Plan 就开不了工，旧合同照常做完，发布新使用包 | - | done |
 
 ## T01：开工核对、旧合同和发布
 
@@ -167,7 +167,7 @@ index fb2a785e..2462268b 100644
 ## 执行证据
 
 <!-- execution-evidence:start -->
-尚未执行。回执、命令结果、样例对照、反向证明和各轮审查记在本票 Verification。
+T01 已完成。回执、命令结果、样例对照、反向证明和各轮审查记在本票 Verification。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
