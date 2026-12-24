@@ -297,6 +297,158 @@ updated: 2026-12-25
           "evidence": "见「T02 反向证明」。都在 677177e4 的副本上，没改的副本 171 项全过，每次失守的用例与事先写下的相同，写下的断言都出现。"
         }
       ]
+    },
+    "T03": {
+      "start": {
+        "identity": {
+          "issue": 478,
+          "branch": "change/478-independent-acceptance",
+          "owner": "73bab678-c179-490e-a2eb-d55f4c05a8d5",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-478-independent-acceptance",
+          "provider": "claude",
+          "plan_path": "docs/changes/478-independent-acceptance/plan-independent-acceptance-261224.md",
+          "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709"
+        },
+        "ticket": "T03",
+        "ticket_base": "3d679e4f76ab1f27ab01a29a774665b18c0cb22c",
+        "raw_plan_sha256": "9fe1739f208b56af0f38b7e16c963adca777ea1735a1329149c4302acb1c911f",
+        "scope": [
+          "02-CI与自动部署流水线.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "GLOSSARY.md",
+          "skills/aisoft-platform/SKILL.md",
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "skills/aisoft-platform/references/independent-acceptance.md",
+          "skills/aisoft-platform/references/onboarding-runbook.md",
+          "skills/issue-session-flow/SKILL.md",
+          "usage/CONTRACT.md",
+          "usage/bundle.json",
+          "usage/samples/independent-acceptance/normal.json",
+          "usage/samples/independent-acceptance/wrong-version.json",
+          "usage/samples/independent-acceptance/missing.json",
+          "usage/samples/independent-acceptance/compound-failure.json",
+          "codex/runtime/aisoft_loop/contract.py",
+          "codex/runtime/aisoft_loop/cli.py",
+          "codex/runtime/aisoft_loop/acceptance_records.py",
+          "codex/runtime/aisoft_loop/independent_acceptance.py",
+          "codex/tools/aisoft",
+          "codex/tools/mark-completed-issues.sh",
+          "codex/tests/smoke.sh",
+          "codex/tests/test-aisoft-entry.sh",
+          "codex/tests/test-mark-completed-issues.sh",
+          "codex/tests/test-usage-bundle.sh",
+          "codex/runtime/tests/test_contract.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "codex/runtime/tests/test_acceptance_records.py",
+          "codex/runtime/tests/test_independent_acceptance.py",
+          "codex/runtime/tests/independent_acceptance_fixture.py",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/478-independent-acceptance/summary-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/spec-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/plan-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/verification-independent-acceptance-261224.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/478/issue-478-4503c4a72a2902ea-12ab27ab98538d1c.md",
+        "scratch": ".superpowers/sdd/issue-478-4503c4a72a2902ea-12ab27ab98538d1c",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider+security",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "3d679e4f76ab1f27ab01a29a774665b18c0cb22c",
+      "head": "b6cfd1e3473f121dd107047a7d383ff73a268709",
+      "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
+      "validation_sha256": "278265ab7f12c79f878ffd2c27e0b3ae7e811eb32d6cc70455a4b6ccfa72568b",
+      "ac": {
+        "AC-13": "PASS",
+        "AC-14": "PASS",
+        "AC-15": "PASS",
+        "AC-16": "PASS",
+        "AC-17": "PASS",
+        "AC-18": "NOT RUN"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "在 b6cfd1e3 上退出 0，change_base 到 HEAD 的整段差异也查过。"
+        },
+        {
+          "command": "bash -n codex/tools/aisoft",
+          "result": "PASS",
+          "evidence": "退出 0。"
+        },
+        {
+          "command": "bash -n codex/tools/mark-completed-issues.sh",
+          "result": "PASS",
+          "evidence": "退出 0。"
+        },
+        {
+          "command": "shellcheck codex/tools/aisoft codex/tools/mark-completed-issues.sh",
+          "result": "PASS",
+          "evidence": "退出 0。"
+        },
+        {
+          "command": "bash codex/tests/test-aisoft-entry.sh",
+          "result": "PASS",
+          "evidence": "退出 0，test-aisoft-entry: PASS，项目入口在拒读平台检出的沙箱里运行。"
+        },
+        {
+          "command": "bash codex/tests/test-mark-completed-issues.sh",
+          "result": "PASS",
+          "evidence": "退出 0，mark-completed tests passed。"
+        },
+        {
+          "command": "bash codex/tests/test-usage-bundle.sh",
+          "result": "PASS",
+          "evidence": "退出 0，test-usage-bundle: PASS。"
+        },
+        {
+          "command": "bash codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "退出 0，changes=220 pass=2 gap=0。"
+        },
+        {
+          "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref \"${AISOFT_USAGE_BASELINE_REF:-origin/main}\"",
+          "result": "PASS",
+          "evidence": "AISOFT_USAGE_BASELINE_REF 设为 change_base bea0489f76acbaf5eff1d4a8db1edc21f909dc2f，VERIFIED 1.32.0。"
+        },
+        {
+          "command": "bash codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "同一基线下退出 0，用时 618 秒，单测 1392 项全过。运行时 GIT_EDITOR 已去掉。"
+        }
+      ]
     }
   }
 }
@@ -361,6 +513,10 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | T02，`/usr/bin/python3`（3.9.6）跑 `tests.test_independent_acceptance` 和 `tests.test_acceptance_records`，在 `677177e4` 上 | PASS | 308 项 OK |
 | T02，相邻模块 `test_import_hygiene`、`test_project_leak`、`test_session_contract`、`test_documents`、`test_change_audit`、`test_contract`、`test_ticket_execution`，在 `677177e4` 上 | PASS | 163 项 OK |
 | `bash codex/tests/smoke.sh`（T02） | NOT RUN | 同 T01 |
+| T03 的九条静态、入口、终态、使用包和文档命令，在 `b6cfd1e3` 上 | PASS | 逐条见执行记录 |
+| `bash codex/tests/smoke.sh`（T03），在 `b6cfd1e3` 上 | PASS | 退出 0，618 秒，单测 1392 项 |
+| `bash codex/tests/smoke.sh`（改动前，`bea0489f` 的克隆上） | PASS | 退出 0，567 秒 |
+| T01、T02 模块整体复跑（T03 改动过程中） | PASS | 两个模块加相邻模块共 431 项 |
 
 ## Acceptance criteria 结果
 
@@ -378,12 +534,12 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | AC-10 | PASS | S28、S29。七条业务事实各一正一反，有四条出处是 Spec 正文 |
 | AC-11 | PASS | S30。七种情况各记原因，都是 `CASE_INCONCLUSIVE` |
 | AC-12 | PASS | S31、S32。换版以后旧运行和旧决定失效，新版本全部重跑后能再次通过 |
-| AC-13 | NOT RUN | 等 T03 |
-| AC-14 | NOT RUN | 等 T03 |
-| AC-15 | NOT RUN | 等 T03 |
-| AC-16 | 部分 | T01 只核对 S15：格式错误过不了预检，声明、批准和登记互相核对。终态和兼容组合在 T03 |
-| AC-17 | NOT RUN | 等 T03 |
-| AC-18 | NOT RUN | 等 T03 |
+| AC-13 | PASS | S33、S34。四类样例的三个命令经平台入口和隔离导出的项目入口，输出逐字节相同、退出码相同。现场读取层用模拟的站点 broker 和项目访问入口测。两端技能目录里是同一份约定 |
+| AC-14 | PASS | S35、S36、S39。规则文字在 G0，已由 Codex 审过 |
+| AC-15 | PASS | S19（事实分别记录）、S38（短行输出里四种情形各自的事实，没有重推、重建或补签的建议） |
+| AC-16 | PASS | S15、S36、S37。旧包读到声明和旧开始回执两行另在 change_base 的导出上实测，见「T03 兼容组合」 |
+| AC-17 | PASS | 40 个旧发布记录按原文切出逐字节相同，全量单测、smoke、版本核对通过，没启用的输出对照见下。漂移检查属于安装后，不在本票 |
+| AC-18 | NOT RUN | 约定和四类样例已进发布包并在隔离导出里可用。S40「没有上下文的新会话只读约定和四类样例」由总控安排，还没做 |
 
 ## T01 实施证据
 
@@ -647,6 +803,111 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 | 判据文件不合格式时不给结论，退出 2 | 没法判断 |
 | `SELF_REPORTED` 在核对时按写入方判断。开发侧写的运行在入库时就已被拒绝 | 平时走不到这一步，多一道核对 |
 
+## T03 实施证据
+
+- 实现方会话 `73bab678-c179-490e-a2eb-d55f4c05a8d5`，由总控派出。从会话原始记录读回的型号和强度与 Plan 的 T03 一致。接管时 HEAD 是 `3d679e4f76ab1f27ab01a29a774665b18c0cb22c`，工作树干净。
+- 按路由执行 `executing-plans`、`test-driven-development` 和 `verification-before-completion`。技能里的收尾审查没有做，理由同 T01。
+- 运行代码的单元测试先写后实现，看到因为功能缺失而失败。三个 shell 测试里的用例是实现之后写的，第一次就通过，它们没有单独做反向证明。S38 两项核对的是已有行为，也是第一次就通过。
+- 使用包发过两次 1.32.0：第一次（`69308ff9`）之后自动安全检查要改两个成员，按 Plan 用单独一笔提交（`9bed3b79`）撤回这条未发布的记录，修完重新发版（`50e6e638`）。主干上从未有过第一条。整合主干时版本号照旧要顺延。
+
+### 做了什么
+
+- `aisoft acceptance show|ready|result`，接在 `codex/tools/aisoft`，两个入口共用。用清空过的环境和 `python3 -I` 启动。`--upstream` 只留在内部入口。
+- 现场读取：`gitea.pull.read`、`gitea.commit.status.read`、`gitea.protection.read`，经站点 broker 或项目的 `aisoft-access`，子进程环境固定，不继承调用方变量。
+- 合并后核对和终态门：`check_complete`、`terminal_reason`、处置单，`mark-completed-issues.sh` 对声明票按它放行。
+- `smoke.sh` 里两个验收模块按测试类分进程，连同其余单测最多四个进程同时跑，跑到的数量和发现的数量对不上就失败。
+- 使用包成员加两个模块、约定文件（三个工具落点）和四类样例，版本 1.32.0（minor）。
+
+### T03 样例对照
+
+测试在 `codex/runtime/tests/test_independent_acceptance.py`，shell 测试另注。
+
+| 样例 | 结论 | 看到什么 |
+|---|---|---|
+| S33 | PASS | `test-aisoft-entry.sh`：四类样例的 `show`、`ready`、`result` 在两个入口的 `--json` 输出逐字节相同，`show` 退出 0，另两个退出 1，级别都是诊断 |
+| S34 | PASS | 模拟读回正常时现场读取部分没有原因码。PR 已关闭、读不到、形状不对是 `PR_MISMATCH`。CI 失败、读不到、列表不全、是别的提交、读不到要求是 `CI_MISSING`。不换来源。调用方的变量传不进读取进程。内部全部正式时，样例、`--records`、测试站点、测试登记一律诊断。“指定时间”只有样例自带的时间这一种。限制见「拿不准的地方」第 1 条 |
+| S35 | PASS | 正式接受且文件树相同写 `completed`。没有决定、只有诊断、记录库读不到、合并结果没读回、声明被删、压缩合入依次是约定的原因码。处置写明允许的写并注明不是验收通过，不允许的照原因跳过。`test-mark-completed-issues.sh`：六个原因都不写标签，已带 `deployed` 的另外指出 |
+| S36 | PASS | 能读到且没有批准时走原路径，记录库读不到时跳过 |
+| S37 | PASS | 没启用时业务命令和终态输出见下面的逐字节对照。其余几行见「T03 兼容组合」 |
+| S38 | PASS | 回执全部丢失、远端同版没有证明、已写入后检查失败、传输和记账都失败，都不通过，各自的事实分别打印，没有建议 |
+| S39 | PASS | 父提交次序颠倒、第一父提交不同、压缩或变基、快进、文件树不同都是 `MERGE_MISMATCH`。接受后批准到期照常。合并后撤销、撤销后重批、退回、没有决定、合同变了、缺提交、时钟落后各得约定结果 |
+| S40 | NOT RUN | 由总控安排，位置在本行 |
+
+第 7 到第 10 节的原因码现在全部有样例命中，`MERGE_MISMATCH` 由 S39 命中。
+
+### T03 反向证明
+
+在 `50e6e638` 的 `git archive` 副本里每次只去掉一条规则，跑 `tests.test_independent_acceptance` 全模块。应当失守的用例和断言片段先写进脚本再跑。四次都与写下的完全相同，断言原文出现。没改的副本 224 项全过。
+
+| 编号 | 去掉的规则 | 样例 | 变红的用例 | 断言 |
+|---|---|---|---|---|
+| M23 | 公开命令强制降为诊断（样例两处、覆盖参数一处、`show` 样例一处） | S34 降级 | `test_every_override_is_diagnostic`、`test_the_answer_in_short_lines`、`test_each_sample_leads_to_its_conclusion`、`test_a_sample_can_be_shown` | `Tuples differ: (0, 'formal') != (1, 'diagnostic')`<br>`'level: diagnostic' not found`<br>`('formal', []) != ('diagnostic', ['site-source'])` |
+| M24 | 终态只认正式结论 | S35 诊断结论 | `test_only_a_diagnostic_conclusion`、`test_a_settlement_is_no_use_without_formal_records`、`test_a_diagnostic_conclusion_is_never_accepted` | `('complete', 'acceptance-accepted') != ('skip', 'acceptance-diagnostic-only')`<br>`('complete', 'acceptance-settlement') != ('skip', 'acceptance-diagnostic-only')` |
+| M25 | 已启用项目读不到记录库就跳过 | S36 后一种 | `test_records_that_cannot_be_read_are_reported`、`test_the_records_cannot_be_read` | `('none', None) != ('skip', 'acceptance-records-unavailable')` |
+| M26 | 启用登记的判断 | S37 | `test_a_project_that_is_not_registered` | `{'gate': 'skip', ...} != {'gate': 'none', 'declared': False}` |
+
+之后只在测试里加了 S38 两项（`b6cfd1e3`），运行代码没有变。
+
+### 没启用时的输出对照
+
+两套对照都以 `change_base` 的导出为基准，同一套调用在基准和候选上各跑一遍，落盘后 `diff`。改代码之前先在基准上录好，并核对过同一棵树重跑结果一致。
+
+| 对照 | 调用次数 | 结果 |
+|---|---|---|
+| 终态工具：`test-mark-completed-issues.sh`（基准版）的每次调用，记录 stdout、stderr、退出码和 broker 调用日志 | 52 | 逐字节相同 |
+| 项目入口业务命令：`test-aisoft-entry.sh`（基准版）的每次调用，候选用新发版的导出 | 42 | 34 次逐字节相同。版本号、摘要和提交号归一后 40 次相同。剩下两次：`--help` 多了 `acceptance` 一段（合同除外帮助文本）。故意删掉一个模块的坏项目打出的堆栈里，`cli.py` 的行号由 12 变 16 |
+
+合计 94 次调用。提交号不同是因为合成项目把 `.aisoft/lib` 一起提交，发版内容变了。两套对照在改完安全检查的问题以后又在最终代码上重跑一次。
+
+### T03 兼容组合
+
+- 旧包读到声明：用 `change_base` 的导出建一张带声明的合成票。`resolve-documents`、`resolve-route`、`prepare-ticket`、`backfill-pr-url`、`--evidence` 退出 2，`check-change-documents` 报 GAP，终态和判级跳过、broker 没有任何写调用。
+- 升级前的开始回执：用 `change_base` 的工具在合成仓库发 `prepare-ticket` 回执，再用本票工具 `--resume`，接受。
+- 项目固定旧包：项目入口跑它自己的副本，即上面的基准导出。
+
+### Gitea 的 PR base 实测
+
+2026-12-25 经已安装的站点 broker 只读读取：`gitea.pull.read` 469、481、488（都已合并），`gitea.pulls.read --state open`（当时没有开着的 PR），另读了一次 `gitea.commit.status.read` 和 `gitea.protection.read` 核对字段名。没有任何写调用。
+
+- 三个 PR 的 `base.sha` 都是 `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119`，即读取时主干的尖端。它们建 PR 和合并的时间不同，`merge_base` 分别是 `2bd448c7`、`e8a31437`、`13d9fc89`。**结论：`base.sha` 是目标分支现在的最新提交，不是建 PR 时的。** 开着的 PR 当时没有，没有直接实测。
+- 用法：交验前和看结果时拿它和本地已取回主干、候选登记主干三者比较，语义正好。合并后它指向合并结果之后的主干，不能用，合并后核对看合并提交的两个父提交。
+- 现场读取用到的字段：PR 的 `number`、`html_url`、`state`、`merged`、`merge_commit_sha`、`head.ref`、`head.sha`、`base.ref`、`base.sha`。状态的 `sha`、`total_count`、`statuses[]` 里的 `id`、`context`、`status`、`updated_at`（带时区，转成 UTC）。保护的 `enable_status_check`、`status_check_contexts`。
+
+### 测试用时
+
+同一台机器、当时负载相近。`smoke.sh` 改动前 567 秒，改动后 618 秒，增加 51 秒。总控量的验收两个模块单类耗时合计约 506 秒，串行放进原步骤会让流水线翻倍。现在按类并行，其余单测本身约 241 秒，盖住了并行部分。没有删测试，没有为提速改 T01、T02 的任何测试，真实的签名、加封和 Git 引用事务都没有换成假的。M1 到 M22 去掉的规则所在的函数这次没有改动（为合并后核对改过的 `decision()` 和 `integrated_main` 不在其中，M1 到 M12 所在模块只加了一个原因码），所以没有重跑。CI 机器核数更少时增加会更多，没有在 CI 上量过。
+
+### T03 自查和自动安全检查
+
+| 发现 | 处置 |
+|---|---|
+| 接受之后撤销当时的批准、再签新批准，合并前和合并后都漏掉那次撤销 | 采纳。按接受时生效的批准查后来的撤销。`decision()` 一并改，这是 T02 的代码 |
+| 合并后没有查回填后每笔提交的来由，也没有重读首推核验和推送回执 | 采纳。这三项只靠记录、Git 和上游原件，合并后照查。PR 状态、CI 和当时主干仍是决定时的条件，不重查 |
+| 安全检查另提：追加接受决定时要求 `result` 可签收，或把结果摘要写进决定 | 没有采纳。前者和授权表「负责人记录照常」冲突，后者要改记录格式。列在下面「拿不准的地方」第 2 条 |
+| 声明票从没批准或没登记候选时，终态误报成合并结果没读回 | 自查发现，改为 `acceptance-undecided` |
+
+### T03 里定下的做法
+
+| 做法 | 理由 |
+|---|---|
+| 首推核验、推送回执和进度记录没有受控读取入口，公开命令和终态一律按读不到处理 | #464 和它的 Broker 配套还没实现，任务书要求不用本地文件顶替。原件位置的协议没有定，不自己造 |
+| 合并后重读原件，决定时的 PR、CI、主干不重查 | 原件按保留期保存，PR 状态和主干已经过去。合同的「三套条件」允许第三套不同 |
+| 接受后撤销当时批准，即使重批也仍然失效 | 合同：接受之后又撤销批准，接受就失效 |
+| `--records` 只换记录库，签名人和最新位置仍取站点配置 | 签名人和位置另存是防截尾和换旧副本的依据，从指定目录取就没有意义 |
+| `--site`、`--registry` 保留为测试配置参数，帮助里不写，用了一律诊断 | S34 要测「测试配置」的降级，不能靠环境变量 |
+| 仓库要求的检查读分支保护。项目自声明来源读不到，用主干上 `.aisoft/project.json` 的 `status_check_contexts` 和 `protection_evidence` 当人工读回证据。站点项目没有第二个来源 | 只有已并入主干的声明才算登记过 |
+| 终态门在没有站点配置时只看票有没有 `acceptance` 键，不解析项目 | 明确知道没启用，原路径不受影响。有配置而认不出项目就停 |
+| 合并提交从现场 PR 读回，要求本地已取回 | 工具只读，不 fetch |
+| 已带 `deployed` 只在声明票被跳过时另查一次标签 | 只有这时它有意义 |
+
+### 拿不准的地方
+
+1. **启用前声明票过不了终态。** 原件没有读取入口，现场 `ready` 和 `result` 现在必然报 `H0_UNVERIFIED`、`PUSH_UNPROVEN`、`PR_UNPROVEN`，合并后的终态也会跳过（`acceptance-undecided`），要负责人处置单。这和 Spec 第 13 节「没到位时报 H0_UNVERIFIED、PUSH_UNPROVEN」一致。S34「正常的没有原因码」是用替身提供原件、只证明现场读取这一层做到的，不是公开命令在现场能做到的。
+2. **决定之前的结果没有由程序强制。** `append` 不要求 `result` 可签收才收接受决定。合并后能补查的都补了，PR、CI、当时主干这三项靠合并前跑 `result`。要收紧需要改记录格式或授权表。
+3. 开着的 PR 的 `base.sha` 没有直接实测（当时没有开着的 PR），结论来自已合并的三个。
+4. 约定文件写样例在 `usage/samples/`，项目里实际落在 `.aisoft/lib/usage/samples/`。`--sample NAME` 两处都能用，文字没有改。S40 的读者若按路径找需要留意。
+5. PR 是不是唯一只能由上游创建记录证明，现场读取做不到。
+
 ## 交叉审查
 
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
@@ -757,7 +1018,7 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 ## 遗留风险与未完成项
 
-T01 按代码-3 返修完成。最后这一处放到整张票审查里核对，不再单独审。T02 已完成，没有单独审，和 T03 一起放进整张票审查。T03、整张票审查、合并、安装和现场启用都没有开始。
+T01 按代码-3 返修完成。最后这一处放到整张票审查里核对，不再单独审。T02 和 T03 已完成，没有单独审，三张一起放进整张票审查。整张票审查、S40、审查索引行、整合主干、推送、合并、安装和现场启用都没有开始。
 
 留给 T03 和启用时确认的：
 
