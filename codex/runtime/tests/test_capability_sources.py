@@ -41,6 +41,15 @@ class CapabilitySourcesTests(unittest.TestCase):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
 
+    def manifest_fixture(self, name, **overrides):
+        # Read the shared synthetic input, then stage a test-specific copy in
+        # the temporary checkout layout. Never read the live configuration.
+        fixtures = Path(__file__).resolve().parents[2] / 'tests/fixtures/manifests'
+        fixture = fixtures / name
+        data = json.loads(fixture.read_text())
+        data.update(overrides)
+        self.write(Path('codex') / 'config' / fixture.name, json.dumps(data))
+
     def commit(self, message):
         self.git('add', '.')
         self.git('commit', '-qm', message)
@@ -248,11 +257,11 @@ class CapabilitySourcesTests(unittest.TestCase):
             p = self.repo / 'codex/runtime/aisoft_capabilities' / name
             p.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(runtime / 'aisoft_capabilities' / name, p)
-        self.write('codex/config/host-access-broker.json', json.dumps({
-            'site': {'platform_checkout_mac': str(self.repo), 'gitea_url': 'http://fixture.invalid'},
-            'projects': [{'repository': 'unused', 'mac_checkout': None},
-                         {'repository': 'platform', 'mac_checkout': str(self.repo)}]}))
-        self.write('codex/config/gitea-governance.json', json.dumps({'owner': 'fixture'}))
+        self.manifest_fixture('host-access-broker.json',
+            site={'platform_checkout_mac': str(self.repo), 'gitea_url': 'http://fixture.invalid'},
+            projects=[{'repository': 'unused', 'mac_checkout': None},
+                      {'repository': 'platform', 'mac_checkout': str(self.repo)}])
+        self.manifest_fixture('gitea-governance.json', owner='fixture')
         if not self.git('remote').strip():
             self.git('remote', 'add', 'origin', 'http://fixture.invalid/fixture/platform.git')
         env = dict(os.environ, PYTHONPATH=str(runtime), **(extra_env or {}))
@@ -439,8 +448,8 @@ class CapabilitySourcesTests(unittest.TestCase):
             self.write(marker.relative_to(root).as_posix(), marker.read_text())
         for marker in (root / 'codex/vendor').glob('*/*/manifest.json'):
             self.write(marker.relative_to(root).as_posix(), marker.read_text())
-        self.write('codex/config/gitea-governance.json', json.dumps({'repositories': [
-            {'name': 'platform', 'change_control': 'production'}]}))
+        self.manifest_fixture('gitea-governance.json', owner='fixture',
+            repositories=[{'name': 'platform', 'change_control': 'production'}])
         directory, names = self.change()
         summary = self.repo / directory / names['summary']
         metadata = {'change_type': 'feature', 'requested_complexity': 'auto', 'assessed_complexity': 'complex',
