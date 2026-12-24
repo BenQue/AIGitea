@@ -96,6 +96,8 @@ REASONS = {
     # The owner's decision.
     "DECISION_MISSING": OWNER,
     "DECISION_STALE": OWNER,
+    # After the merge.
+    "MERGE_MISMATCH": OWNER,
 }
 
 

@@ -276,8 +276,61 @@ bash "$ROOT/sync/tests/test-install.sh"
 # bug 正是因此潜伏到有人换了调用方式才暴露（#205）。加 -t 让 CI 本身以严格模块名
 # 运行整套测试，覆盖的不只是 test_import_hygiene.py 的 AST 扫描认得的写法。
 # 两种调用发现并执行的 538 条测试逐条一致，见 #205 的 verification 记录。
-PYTHONPATH="$ROOT/codex/runtime" python3 -m unittest discover \
-  -s "$ROOT/codex/runtime/tests" -t "$ROOT/codex/runtime" -v
+# #478: the acceptance modules sign, seal and commit real records, and one after another
+# with the rest they would triple this step. Each of their test classes runs in a process
+# of its own beside the one that runs everything else, at most four at a time. The list is
+# still what discovery finds (same top level as above), and the counts have to add up.
+PYTHONPATH="$ROOT/codex/runtime" python3 - "$ROOT/codex/runtime" <<'PY_UNIT'
+import concurrent.futures
+import os
+import re
+import subprocess
+import sys
+import unittest
+
+top = sys.argv[1]
+loader = unittest.TestLoader()
+found = loader.discover(top + "/tests", top_level_dir=top)
+if loader.errors:
+    sys.exit("\n".join(loader.errors))
+
+
+def walk(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from walk(item)
+        else:
+            yield item
+
+
+HEAVY = {"tests.test_acceptance_records", "tests.test_independent_acceptance"}
+together, alone, total = [], [], 0
+for test in walk(found):
+    total += 1
+    module = type(test).__module__
+    unit = f"{module}.{type(test).__qualname__}" if module in HEAVY else module
+    units = alone if module in HEAVY else together
+    if unit not in units:
+        units.append(unit)
+
+
+def run(names):
+    return names, subprocess.run([sys.executable, "-m", "unittest", "-v", *names], capture_output=True, text=True)
+
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+    results = list(pool.map(run, [together] + [[name] for name in alone]))
+ran, failed = 0, []
+for names, result in results:
+    sys.stderr.write(result.stdout + result.stderr)
+    match = re.search(r"(?m)^Ran (\d+) tests? in", result.stderr)
+    ran += int(match[1]) if match else 0
+    if result.returncode:
+        failed.append(names[0] if len(names) == 1 else "the other modules")
+if failed or ran != total:
+    sys.exit(f"unit tests: {ran} of {total} ran; failed: {', '.join(failed) or 'none'}")
+print(f"unit tests: {ran} of {total} ran and passed")
+PY_UNIT
 
 # The change document front matter gate, applied to this repository itself
 # (#142). Every change directory must resolve through resolve-documents, and no

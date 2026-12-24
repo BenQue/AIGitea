@@ -270,6 +270,33 @@ for issue in "${issues[@]}"; do
       "shared resolver returned invalid required document JSON for Issue #$issue" false ''
     continue
   fi
+  # #478: an Issue that uses independent acceptance reaches completed only through
+  # the check after its merge, and waits for no deployment. Everything that is
+  # clearly not enabled goes on exactly as before; what cannot be proven either way
+  # is skipped with a reason.
+  gate=""
+  if ! gate="$(
+    python3 -m aisoft_loop.cli acceptance-complete "$issue" --repo "$repo" --tools "$tool_dir" 2>/dev/null
+  )" || ! jq -e '.gate == "none" or .gate == "skip" or .gate == "complete"' <<<"$gate" >/dev/null 2>&1; then
+    emit "$issue" skip acceptance-records-unavailable \
+      "the independent acceptance check for Issue #$issue did not run, so it cannot be told whether it is enabled" \
+      false ''
+    continue
+  fi
+  gate_kind="$(jq -r '.gate' <<<"$gate")"
+  if [ "$gate_kind" = skip ]; then
+    gate_detail="$(jq -r '.detail // ""' <<<"$gate")"
+    # A declared Issue that a deployment already labelled is not finished work.
+    if [ "$(jq -r '.declared' <<<"$gate")" = true ] && { [ -n "$broker" ] || [ "$AISOFT_ACCESS_SOURCE" = project ]; }; then
+      if labels="$(aisoft_access_invoke "$broker" --operation gitea.issue.labels.read --number "$issue" 2>/dev/null)" &&
+        jq -e '[.. | objects | .name? // empty] | index("deployed") != null' <<<"$labels" >/dev/null 2>&1; then
+        gate_detail="$gate_detail; this Issue already carries deployed without a formal acceptance, so it is not complete"
+      fi
+    fi
+    emit "$issue" skip "$(jq -r '.reason' <<<"$gate")" "$gate_detail" false ''
+    continue
+  fi
+
   # Two questions, and before #163 this one condition was made to answer both.
   # "Does this change owe a verification document?" is what required_docs says.
   # "Will a deployment write deployed for this merge?" is not a property of the
@@ -287,7 +314,10 @@ for issue in "${issues[@]}"; do
   # already deployed Issue to completed.
   completed_reason=""
   completed_detail=""
-  if grep -Fxq 'verification' <<<"$required_docs"; then
+  if [ "$gate_kind" = complete ]; then
+    completed_reason="$(jq -r '.reason' <<<"$gate")"
+    completed_detail="$(jq -r '.detail' <<<"$gate")"
+  elif grep -Fxq 'verification' <<<"$required_docs"; then
     case "$lifecycle_branch" in
       every-merge)
         emit "$issue" skip requires-deployment \

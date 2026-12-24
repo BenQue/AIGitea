@@ -10,11 +10,14 @@ Three places go the whole way with throwaway keys: S17, the sample files and the
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +25,7 @@ import unittest
 from unittest.mock import patch
 
 from aisoft_loop import acceptance_records as records
+from aisoft_loop import cli
 from aisoft_loop import independent_acceptance as checks
 from aisoft_loop.documents import backfill_pr_url
 from tests import independent_acceptance_fixture as fixture
@@ -1603,6 +1607,659 @@ class Entries(Flow):
         self.assertIn("没有启用", error)
 
 
+class Merged(Flow):
+    """The third point in time: the owner accepted, and the pull request was merged."""
+
+    def accepted(self, **options):
+        return self.completed(**options)
+
+    def merge_commit(self, story, parents=None, files=None, tree=None):
+        parents = [story.main, story.final] if parents is None else parents
+        merged = story.repository.commit(files or {}, parents, "合并 PR 41", tree=tree or story.merged())
+        story.fetched_main = merged
+        return merged
+
+    def complete(self, story, merge, level="formal", now="2026-12-24T20:00:00Z"):
+        chain = records.Chain(PROJECT, ISSUE, None, story.records_at(), (), "confirmed")
+        return checks.check_complete(chain, story.checkout(), merge, now, level=level)
+
+
+class S39Merge(Merged):
+    def test_an_ordinary_merge_commit(self):
+        story = self.accepted()
+        report = self.complete(story, self.merge_commit(story))
+        self.assert_codes(report)
+        self.assertEqual(report.verdict, "pass")
+        self.assertIsNone(checks.terminal_reason(report))
+
+    def test_every_other_way_to_merge(self):
+        story = self.accepted()
+        moved = story.repository.commit({"NOTES.md": "主干另一笔\n"}, [story.main], "主干")
+        squash = self.merge_commit(story, [story.main])
+        ways = {
+            "parents in the other order": [story.final, story.main],
+            "another first parent": [moved, story.final],
+            "squash or rebase": None,
+            "fast forward": "final",
+        }
+        for label, parents in ways.items():
+            with self.subTest(label):
+                merge = squash if parents is None else story.final if parents == "final" \
+                    else self.merge_commit(story, parents)
+                report = self.complete(story, merge)
+                self.assert_codes(report, "MERGE_MISMATCH")
+                self.assertEqual(checks.terminal_reason(report), "acceptance-tree-mismatch")
+
+    def test_the_merged_tree_is_another_one(self):
+        story = self.accepted()
+        merge = self.merge_commit(story, files={"receiving/extra.py": "x = 1\n"})
+        report = self.complete(story, merge)
+        self.assert_codes(report, "MERGE_MISMATCH")
+        self.assertIn("文件树", " ".join(finding.detail for finding in report.findings))
+
+    def test_an_approval_that_ran_out_afterwards(self):
+        story = self.accepted()
+        story.body("approval-1")["expires_at"] = "2026-12-25T00:00:00Z"
+        self.assert_codes(self.complete(story, self.merge_commit(story), now="2027-03-01T00:00:00Z"))
+
+    def test_an_approval_that_had_run_out_at_the_decision(self):
+        story = self.accepted()
+        story.body("approval-1")["expires_at"] = "2026-12-24T09:00:00Z"
+        report = self.complete(story, self.merge_commit(story))
+        self.assertIn("EXPIRED", self.codes(report))
+        self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
+
+    def test_revoked_after_the_merge(self):
+        for actions in (["all"], ["verify"]):
+            with self.subTest(actions):
+                story = self.accepted()
+                story.add("revocation", "revocation-1",
+                          {"approval": "approval-1", "actions": actions, "reason": "停止"})
+                report = self.complete(story, self.merge_commit(story))
+                self.assert_codes(report, "REVOKED")
+                self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
+
+    def test_closing_the_preview_afterwards_changes_nothing(self):
+        story = self.accepted()
+        story.add("revocation", "revocation-1", {"approval": "approval-1", "actions": ["preview"], "reason": "试用结束"})
+        self.assert_codes(self.complete(story, self.merge_commit(story)))
+
+    def test_without_an_acceptance(self):
+        story = self.accepted()
+        story.drop("decision-1")
+        report = self.complete(story, self.merge_commit(story))
+        self.assert_codes(report, "DECISION_MISSING")
+        self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
+        story.decide(outcome="defer")
+        self.assert_codes(self.complete(story, self.merge_commit(story)), "DECISION_MISSING")
+
+    def test_returned_after_the_acceptance(self):
+        story = self.accepted()
+        story.decide("decision-2", "return")
+        report = self.complete(story, self.merge_commit(story))
+        self.assert_codes(report, "DECISION_STALE")
+        self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
+
+    def test_the_contract_is_another_one(self):
+        story = self.accepted()
+        story.body("approval-1")["spec_sha256"] = sha("another spec")
+        report = self.complete(story, self.merge_commit(story))
+        self.assertIn("CONTRACT_CHANGED", self.codes(report))
+        self.assertEqual(checks.terminal_reason(report), "acceptance-declaration-changed")
+
+    def test_a_merge_commit_that_is_not_there(self):
+        story = self.accepted()
+        report = self.complete(story, "1" * 40)
+        self.assert_codes(report, "OBJECT_MISSING")
+
+    def test_the_clock_is_behind_the_records(self):
+        story = self.accepted()
+        report = self.complete(story, self.merge_commit(story), now="2026-12-24T09:00:00Z")
+        self.assert_codes(report, "CLOCK_UNTRUSTED")
+        self.assertEqual(checks.terminal_reason(report), "acceptance-records-unavailable")
+
+
+class S35Terminal(Merged):
+    """What the terminal tool makes of the check, and the owner's way out."""
+
+    def test_a_diagnostic_conclusion_is_never_accepted(self):
+        story = self.accepted()
+        report = self.complete(story, self.merge_commit(story), level="diagnostic")
+        self.assertEqual(checks.terminal_reason(report), "acceptance-diagnostic-only")
+
+    def settle(self, story, merge, **changes):
+        story.add("settlement", "settlement-1", {
+            "merge_commit": merge, "merge_tree": story.repository.tree(merge), "original_commit": story.final,
+            "reason": "负责人处置", "allow_terminal": True, **changes})
+        return records.derive(records.Chain(PROJECT, ISSUE, None, story.records_at(), (), "confirmed"))
+
+    def settled(self, state, story, merge):
+        return checks.settlement_for(state, merge, story.repository.tree(merge), story.final)
+
+    def test_a_settlement_that_allows_the_terminal_label(self):
+        story = self.accepted()
+        merge = self.merge_commit(story, [story.main])
+        state = self.settle(story, merge)
+        self.assertEqual(self.settled(state, story, merge).id, "settlement-1")
+
+    def test_a_settlement_that_does_not_allow_it_or_names_something_else(self):
+        story = self.accepted()
+        merge = self.merge_commit(story, [story.main])
+        for changes in ({"allow_terminal": False}, {"merge_commit": "1" * 40}, {"merge_tree": "1" * 40},
+                        {"original_commit": "1" * 40}):
+            with self.subTest(changes):
+                copy_ = story.copy()
+                self.assertIsNone(self.settled(self.settle(copy_, merge, **changes), copy_, merge))
+
+    def test_the_newest_settlement_counts(self):
+        story = self.accepted()
+        merge = self.merge_commit(story, [story.main])
+        self.settle(story, merge)
+        story.add("settlement", "settlement-2", {
+            "merge_commit": merge, "merge_tree": story.repository.tree(merge), "original_commit": story.final,
+            "reason": "改主意", "allow_terminal": False})
+        state = records.derive(records.Chain(PROJECT, ISSUE, None, story.records_at(), (), "confirmed"))
+        self.assertIsNone(self.settled(state, story, merge))
+
+
+class LiveAnswers:
+    """What the site broker and the project access entry would answer, as files a mock serves."""
+
+    OPERATIONS = ("gitea.pull.read", "gitea.commit.status.read", "gitea.protection.read")
+
+    @staticmethod
+    def pull(story, **changes):
+        return {"number": PR_NUMBER, "html_url": PR_URL, "state": "open", "merged": False,
+                "merge_commit_sha": None, "head": {"ref": BRANCH, "sha": story.final},
+                "base": {"ref": "main", "sha": story.main}, **changes}
+
+    @staticmethod
+    def status(story, state="success", **changes):
+        return {"sha": story.final, "total_count": 1, "statuses": [
+            {"id": 7, "context": fixture.CHECK, "status": state, "updated_at": "2026-12-24T19:00:00+08:00"}],
+            **changes}
+
+    @staticmethod
+    def protection(**changes):
+        return {"enable_status_check": True, "status_check_contexts": [fixture.CHECK], **changes}
+
+
+class World:
+    """One signed normal story, built once; a test gets its own copy of everything."""
+
+    DECIDED = True
+
+    @classmethod
+    def setUpClass(cls):
+        cls._directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._directory.cleanup)
+        cls.template = Path(cls._directory.name).resolve() / "template"
+        cls.template.mkdir()
+        own = Repository(cls.template / "repository")
+        story = cls.story = Story(own, SAMPLE_FACTS)
+        story.policy = sha((ROOT / "skills/aisoft-platform/references/route-policy.md").read_bytes())
+        story.approve(expires_at="2999-01-01T00:00:00Z")
+        story.freeze()
+        story.propose()
+        story.build()
+        for fact in story.facts:
+            story.calibrate(fact)
+        story.verify()
+        story.show()
+        if cls.DECIDED:
+            story.decide()
+        fixture.signed(story, cls.template)
+        own.git("remote", "add", "origin", REPOSITORY_URL + ".git")
+        own.git("update-ref", "refs/remotes/origin/main", story.main)
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve() / "world"
+        shutil.copytree(self.template, self.root, symlinks=True)
+        self.repo = self.root / "repository"
+        self.site = self.root / "site"
+        self.site.mkdir()
+        (self.root / "allowed_signers").rename(self.site / "allowed_signers")
+        self.write_site([{"project": PROJECT, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}])
+        self.write("host-access-broker.json", {"projects": [{"project_id": PROJECT, "repository": "goods-receipt"}]})
+        self.write("gitea-governance.json", {"base_url": "http://gitea.example.test", "owner": "owner"})
+        self.tools = self.root / "tools"
+        self.answers = self.root / "answers"
+        self.tools.mkdir()
+        self.answers.mkdir()
+        for name in ("host-access-broker.sh", "aisoft-access"):
+            (self.tools / name).write_text(
+                "#!/bin/sh\n"
+                f"printf '%s\\n' \"{name} $*\" >>'{self.root}/broker.log'\n"
+                f"env >>'{self.root}/env.log'\n"
+                "while [ $# -gt 0 ]; do [ \"$1\" = --operation ] && operation=$2; shift; done\n"
+                f"cat \"{self.answers}/$operation.json\"\n")
+            (self.tools / name).chmod(0o755)
+        self.answer(pull=LiveAnswers.pull(self.story), status=LiveAnswers.status(self.story),
+                    protection=LiveAnswers.protection())
+
+    def write(self, name, value):
+        (self.root / name).write_text(pretty(value), encoding="utf-8")
+
+    def write_site(self, projects):
+        self.write("site/site.json", {
+            "schema": records.SITE_SCHEMA, "keeper_account": "nobody", "records": str(self.root / "records.git"),
+            "heads": str(self.root / "heads"), "projects": projects})
+
+    def answer(self, **values):
+        names = {"pull": "gitea.pull.read", "status": "gitea.commit.status.read",
+                 "protection": "gitea.protection.read", "labels": "gitea.issue.labels.read"}
+        for key, value in values.items():
+            path = self.answers / (names[key] + ".json")
+            if value is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_text(json.dumps(value) + "\n", encoding="utf-8")
+
+    def drop_store(self):
+        shutil.rmtree(self.root / "records.git")
+
+    def log(self):
+        path = self.root / "broker.log"
+        return path.read_text().splitlines() if path.exists() else []
+
+    def originals(self, _candidate):
+        """What upstream would keep once it offers a way to read it."""
+        return self.story.upstream["progress"], self.story.upstream["originals"]
+
+
+class Public(World, unittest.TestCase):
+    """`aisoft acceptance show|ready|result`, in the process of the command line entry."""
+
+    maxDiff = None
+
+    def command(self, *arguments, site=True, originals=True):
+        options = ["--repo", str(self.repo), "--tools", str(self.tools), "--json"]
+        if site:
+            options += ["--site", str(self.site), "--registry", str(self.root)]
+        given = ([] if "--sample" in arguments else [str(ISSUE)])
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                patch.object(cli, "_upstream_originals", self.originals if originals else cli._upstream_originals):
+            code = cli.main(["acceptance", arguments[0], *given, *arguments[1:], *options])
+        value = out.getvalue()
+        return code, json.loads(value) if value else None, err.getvalue()
+
+    @staticmethod
+    def codes(value):
+        return sorted({item["code"] for item in value["current"]})
+
+
+class S34Live(Public):
+    """The facts of the pull request and CI, read now through the controlled entry."""
+
+    DECIDED = False  # once accepted, no further run may start
+
+    def test_normal_answers_leave_nothing_to_report(self):
+        for stage, codes in (("ready", []), ("result", ["DECISION_MISSING"])):
+            with self.subTest(stage):
+                code, value, error = self.command(stage)
+                self.assertEqual((code, self.codes(value), error), (1, codes, ""))
+                self.assertEqual(value["level"], "diagnostic")
+        self.assertEqual({line.split()[0] for line in self.log()}, {"host-access-broker.sh"})
+        self.assertTrue(all("--project goods-receipt" in line for line in self.log()))
+
+    def test_until_upstream_keeps_originals_they_are_a_gap(self):
+        code, value, _ = self.command("ready", originals=False)
+        self.assertEqual((code, self.codes(value)), (1, ["H0_UNVERIFIED", "PR_UNPROVEN", "PUSH_UNPROVEN"]))
+
+    def test_each_reading_that_goes_wrong_gives_its_own_code(self):
+        closed = LiveAnswers.pull(self.story, state="closed")
+        cases = {
+            "the pull request was closed": ({"pull": closed}, ["PR_MISMATCH"]),
+            "the pull request cannot be read": ({"pull": None}, ["PR_MISMATCH"]),
+            "the pull request has another shape": ({"pull": {"number": PR_NUMBER}}, ["PR_MISMATCH"]),
+            "CI failed": ({"status": LiveAnswers.status(self.story, "failure")}, ["CI_MISSING"]),
+            "CI cannot be read": ({"status": None}, ["CI_MISSING"]),
+            "CI is cut off": ({"status": LiveAnswers.status(self.story, total_count=30)}, ["CI_MISSING"]),
+            "CI is of another commit": ({"status": LiveAnswers.status(self.story, sha=self.story.main)},
+                                        ["CI_MISSING"]),
+            "the requirements cannot be read": ({"protection": None}, ["CI_MISSING"]),
+        }
+        normal = {"pull": LiveAnswers.pull(self.story), "status": LiveAnswers.status(self.story),
+                  "protection": LiveAnswers.protection()}
+        for label, (answers, codes) in cases.items():
+            with self.subTest(label):
+                self.answer(**{**normal, **answers})
+                code, value, _ = self.command("ready")
+                self.assertEqual((code, self.codes(value)), (1, codes), value["current"])
+
+    def test_the_caller_cannot_steer_what_is_read(self):
+        with patch.dict(os.environ, {"AISOFT_ACCESS_MANIFEST": "/nowhere", "BASH_ENV": "/nowhere",
+                                     "GIT_DIR": "/nowhere", "HTTPS_PROXY": "http://evil.invalid",
+                                     "PYTHONPATH": "/nowhere"}):
+            code, value, _ = self.command("ready")
+        self.assertEqual((code, self.codes(value)), (1, []))
+        seen = (self.root / "env.log").read_text()
+        for name in ("AISOFT_ACCESS_MANIFEST", "BASH_ENV", "GIT_DIR", "HTTPS_PROXY", "PYTHONPATH"):
+            self.assertNotRegex(seen, rf"(?m)^{name}=")
+
+    def test_a_project_that_declares_itself_is_read_through_its_own_entry(self):
+        empty = self.root / "empty-registry"
+        empty.mkdir()
+        (self.repo / ".aisoft").mkdir()
+        (self.repo / ".aisoft/project.json").write_text(json.dumps(
+            {"repository": "owner/goods-receipt", "git_remote_name": "origin", "status_check_contexts": [fixture.CHECK],
+             "protection_evidence": 3}), encoding="utf-8")
+        self.answer(protection=None)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(cli, "_upstream_originals", self.originals):
+            code = cli.main(["acceptance", "ready", str(ISSUE), "--repo", str(self.repo), "--tools", str(self.tools),
+                             "--json", "--site", str(self.site), "--registry", str(empty)])
+        value = json.loads(out.getvalue())
+        # The requirements cannot be read there; the registered manual evidence has to be
+        # committed on the main line, so a file that was only dropped in the worktree is not it.
+        self.assertEqual((code, self.codes(value)), (1, ["CI_MISSING"]))
+        self.assertEqual({line.split()[0] for line in self.log()}, {"aisoft-access"})
+        self.assertNotIn("--project", " ".join(self.log()))
+
+    def test_manual_evidence_of_a_self_declared_project_is_read_from_the_main_line(self):
+        own = Repository(self.root / "own")
+        declaration = json.dumps({"repository": "owner/goods-receipt", "status_check_contexts": [fixture.CHECK],
+                                  "protection_evidence": 3}) + "\n"
+        main = own.commit({".aisoft/project.json": declaration}, [own.main], "声明")
+        own.git("update-ref", "refs/remotes/origin/main", main)
+        manual = cli._manual_evidence(own.path, "refs/remotes/origin/main")
+        self.assertEqual(manual["checks"], [fixture.CHECK])
+        self.assertIn("#3", manual["original"]["location"])
+        self.assertIsNone(cli._manual_evidence(own.path, "refs/remotes/origin/nowhere"))
+
+    def test_the_answer_in_short_lines(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["acceptance", "result", "--sample", "compound-failure", "--repo", str(self.repo),
+                             "--tools", str(self.tools)])
+        text = out.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("level: diagnostic", text)
+        self.assertIn("verdict: fail", text)
+        self.assertRegex(text, r"(?m)^  PUSH_UNPROVEN .*由 developer")
+
+
+class S34Downgraded(Public):
+    """Whatever did not come from the installed configuration is diagnostic, even when
+    every inner judgement says formal."""
+
+    def formal_inside(self):
+        return (patch.object(records, "observe_source", lambda *args, **kwargs: records.SourceFacts(*[True] * 7)),
+                patch.object(records, "SITE_DIRECTORY", self.site),
+                patch.object(cli, "INSTALLED_REGISTRY", self.root))
+
+    def test_the_installed_way_is_formal_here(self):
+        """The baseline of this class: without any override the inner answer is formal."""
+        first, second, third = self.formal_inside()
+        with first, second, third:
+            code, value, _ = self.command("result", site=False)
+        self.assertEqual((code, value["level"], value["current"], value["verdict"]), (0, "formal", [], "pass"))
+
+    def test_every_override_is_diagnostic(self):
+        copy_of_records = self.root / "restored.git"
+        shutil.copytree(self.root / "records.git", copy_of_records)
+        first, second, third = self.formal_inside()
+        overrides = {
+            "given records": ("--records", str(copy_of_records)),
+            "a named site": ("--site", str(self.site)),
+            "a named registration": ("--registry", str(self.root)),
+        }
+        for label, options in overrides.items():
+            with self.subTest(label), first, second, third:
+                for stage, expected in (("ready", 1), ("result", 1), ("show", 0)):
+                    code, value, _ = self.command(stage, *options, site=False)
+                    self.assertEqual((code, value["level"]), (expected, "diagnostic"), (stage, value))
+                    self.assertIn("site-source", value["missing"])
+        with first, second, third:
+            for name in checks.SAMPLES:
+                code, value, _ = self.command("result", "--sample", name, site=False)
+                self.assertEqual((code, value["level"]), (1, "diagnostic"), name)
+
+
+class S34Show(Public):
+    def test_what_a_new_session_reads_back(self):
+        code, value, error = self.command("show")
+        self.assertEqual((code, error), (0, ""))
+        self.assertEqual((value["level"], value["applicability"]), ("diagnostic", "enabled"))
+        self.assertEqual(value["pr_number"], PR_NUMBER)
+        self.assertEqual(value["decision"]["body"]["outcome"], "accept")
+
+    def test_a_sample_can_be_shown(self):
+        code, value, _ = self.command("show", "--sample", "normal", site=False)
+        self.assertEqual((code, value["level"], value["issue"]), (0, "diagnostic", ISSUE))
+
+
+class S37NotEnabled(Public):
+    DECIDED = False
+
+    def test_an_issue_without_a_declaration_is_said_to_be_not_enabled(self):
+        self.remove_declaration()
+        for stage in ("show", "ready", "result"):
+            with self.subTest(stage):
+                code, value, error = self.command(stage)
+                self.assertEqual((code, value), (2, None))
+                self.assertIn("没有启用", error)
+        self.assertEqual(self.log(), [])
+
+    def remove_declaration(self):
+        plain = fixture.summary_text().replace(
+            "acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n", "")
+        own = Repository.__new__(Repository)
+        own.path, own.contracts, own.references = self.repo, {}, 0
+        own.git("update-ref", "HEAD", own.commit({SUMMARY_PATH: plain}, [self.story.final], "去掉声明"))
+        (self.root / "heads" / PROJECT / str(ISSUE)).unlink()
+        own.git("--git-dir", str(self.root / "records.git"), "update-ref", "-d", f"refs/heads/{PROJECT}/{ISSUE}")
+
+    def test_a_host_without_a_site_configuration(self):
+        shutil.rmtree(self.site)
+        code, value, error = self.command("ready")
+        self.assertEqual((code, value), (2, None))
+        self.assertIn("没有启用", error)
+        self.assertEqual(self.log(), [])
+
+    def test_a_declared_issue_in_a_project_that_is_not_enabled_gets_a_diagnosis(self):
+        self.write_site([])
+        code, value, _ = self.command("ready")
+        self.assertEqual((code, value["level"]), (1, "diagnostic"))
+        self.assertIn("enabled-version", value["missing"])
+        self.assertEqual(self.command("show")[0], 0)
+
+    def test_a_project_that_cannot_be_recognized_stops(self):
+        self.write("host-access-broker.json", {"projects": []})
+        code, value, error = self.command("ready")
+        self.assertEqual((code, value), (2, None))
+        self.assertNotIn("没有启用", error)
+
+
+class S35Gate(World, unittest.TestCase):
+    """What `aisoft complete` does with a declared Issue, with the check itself mocked formal."""
+
+    maxDiff = None
+
+    def formal(self, *arguments, **options):
+        return records.SourceFacts(*[True] * 7)
+
+    def merge(self, parents=None, files=None):
+        story = self.story
+        own = Repository.__new__(Repository)
+        own.path, own.contracts, own.references = self.repo, {}, 0
+        parents = [story.main, story.final] if parents is None else parents
+        merged = own.commit(files or {}, parents, "合并 PR 41", tree=own.merged_tree(story.main, story.final))
+        own.git("update-ref", "refs/remotes/origin/main", merged)
+        own.git("update-ref", "HEAD", merged)
+        self.answer(pull=LiveAnswers.pull(story, state="closed", merged=True, merge_commit_sha=merged,
+                                          base={"ref": "main", "sha": merged}))
+        return merged
+
+    def gate(self, observe=None, **options):
+        return cli.terminal_gate(self.repo, ISSUE, self.tools, site_directory=self.site, registry=self.root,
+                                 observe=observe or self.formal, **options)
+
+    def outcome(self, **options):
+        value = self.gate(**options)
+        return value["gate"], value.get("reason")
+
+    def test_a_formal_acceptance_and_the_same_tree(self):
+        self.merge()
+        value = self.gate()
+        self.assertEqual((value["gate"], value["reason"], value["declared"]), ("complete", "acceptance-accepted", True))
+
+    def test_only_a_diagnostic_conclusion(self):
+        self.merge()
+        self.assertEqual(self.outcome(observe=records.observe_source), ("skip", "acceptance-diagnostic-only"))
+
+    def test_no_decision(self):
+        self.merge()
+        subprocess.run(("git", "-C", str(self.root / "records.git"), "update-ref", f"refs/heads/{PROJECT}/{ISSUE}",
+                        f"refs/heads/{PROJECT}/{ISSUE}~1"), check=True)
+        head = self.root / "heads" / PROJECT / str(ISSUE)
+        chain = records.read_chain(records.GitStore(self.root / "records.git", self.root / "heads"),
+                                   PROJECT, ISSUE, self.site / "allowed_signers")
+        value = json.loads(head.read_text())
+        head.write_bytes(records.canonical({**value, "seq": len(chain.records), "sha256": chain.records[-1].digest}))
+        self.assertEqual(self.outcome(), ("skip", "acceptance-undecided"))
+
+    def test_a_declared_issue_that_was_never_approved(self):
+        self.merge()
+        (self.root / "heads" / PROJECT / str(ISSUE)).unlink()
+        subprocess.run(("git", "-C", str(self.root / "records.git"), "update-ref", "-d",
+                        f"refs/heads/{PROJECT}/{ISSUE}"), check=True)
+        self.assertEqual(self.outcome(), ("skip", "acceptance-undecided"))
+
+    def test_the_records_cannot_be_read(self):
+        self.merge()
+        self.drop_store()
+        self.assertEqual(self.outcome(), ("skip", "acceptance-records-unavailable"))
+
+    def test_the_merge_result_was_not_read_back(self):
+        self.merge()
+        answers = {
+            "the pull request cannot be read": None,
+            "it is not merged": LiveAnswers.pull(self.story),
+            "the merge commit is not here": LiveAnswers.pull(
+                self.story, state="closed", merged=True, merge_commit_sha="1" * 40),
+            "it is another branch": LiveAnswers.pull(
+                self.story, state="closed", merged=True, merge_commit_sha=self.story.final,
+                head={"ref": "change/8-other", "sha": self.story.final}),
+        }
+        for label, answer in answers.items():
+            with self.subTest(label):
+                self.answer(pull=answer)
+                self.assertEqual(self.outcome(), ("skip", "acceptance-merge-unread"))
+
+    def test_a_squash_is_another_tree(self):
+        self.merge([self.story.main])
+        self.assertEqual(self.outcome(), ("skip", "acceptance-tree-mismatch"))
+
+    def test_the_declaration_is_gone_while_the_approval_stays(self):
+        plain = fixture.summary_text().replace(
+            "acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n", "")
+        merged = self.merge(files={SUMMARY_PATH: plain})
+        self.assertIsNotNone(merged)
+        value = self.gate()
+        self.assertEqual((value["gate"], value["reason"]), ("skip", "acceptance-declaration-changed"))
+
+    def settle(self, merge, **changes):
+        own = Repository.__new__(Repository)
+        own.path = self.repo
+        story = self.story.copy()
+        story.submissions = copy.deepcopy(self.story.submissions)
+        story.add("settlement", "settlement-1", {
+            "merge_commit": merge, "merge_tree": own.tree(merge), "original_commit": story.final,
+            "reason": "负责人处置", "allow_terminal": True, **changes})
+        value = {**story.submissions[-1], "signature": None}
+        value["signature"] = records.ssh_signer(self.root / "owner", records.OWNER_NAMESPACE)(
+            records.signed_content(value))
+        records.append(records.GitStore(self.root / "records.git", self.root / "heads"), self.site / "allowed_signers",
+                       records.canonical(value), source="keeper",
+                       seal=records.ssh_signer(self.root / "keeper", records.SEAL_NAMESPACE),
+                       clock=lambda: fixture.moment(len(story.submissions)), checkout=_RegisteredCheckout(self))
+
+    def test_the_owner_settles_it(self):
+        merge = self.merge([self.story.main])
+        self.settle(merge)
+        value = self.gate()
+        self.assertEqual((value["gate"], value["reason"]), ("complete", "acceptance-settlement"))
+        self.assertIn("不是验收通过", value["detail"])
+
+    def test_a_settlement_that_does_not_allow_it(self):
+        merge = self.merge([self.story.main])
+        self.settle(merge, allow_terminal=False)
+        self.assertEqual(self.outcome(), ("skip", "acceptance-tree-mismatch"))
+
+    def test_a_settlement_is_no_use_without_formal_records(self):
+        merge = self.merge([self.story.main])
+        self.settle(merge)
+        self.assertEqual(self.outcome(observe=records.observe_source), ("skip", "acceptance-diagnostic-only"))
+
+
+class _RegisteredCheckout(cli.AcceptanceCheckout):
+    def __init__(self, world):
+        super().__init__(world.repo, ISSUE, "refs/remotes/origin/main", world.root)
+
+
+class S36Undeclared(World, unittest.TestCase):
+    """A project that is enabled, and an Issue that does not declare anything."""
+
+    def undeclared(self):
+        plain = fixture.summary_text().replace(
+            "acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n", "")
+        own = Repository.__new__(Repository)
+        own.path, own.contracts, own.references = self.repo, {}, 0
+        own.git("update-ref", "HEAD", own.commit({SUMMARY_PATH: plain}, [self.story.final], "没有声明"))
+
+    def gate(self):
+        return cli.terminal_gate(self.repo, ISSUE, self.tools, site_directory=self.site, registry=self.root)
+
+    def test_records_without_an_approval_leave_it_as_before(self):
+        self.undeclared()
+        (self.root / "heads" / PROJECT / str(ISSUE)).unlink()
+        subprocess.run(("git", "-C", str(self.root / "records.git"), "update-ref", "-d",
+                        f"refs/heads/{PROJECT}/{ISSUE}"), check=True)
+        self.assertEqual(self.gate(), {"gate": "none", "declared": False})
+
+    def test_records_that_cannot_be_read_are_reported(self):
+        self.undeclared()
+        self.drop_store()
+        value = self.gate()
+        self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
+
+
+class S37Gate(World, unittest.TestCase):
+    """A project that is not enabled goes the old way, whatever the Issue says."""
+
+    def gate(self, site=None):
+        return cli.terminal_gate(self.repo, ISSUE, self.tools, site_directory=site or self.site, registry=self.root)
+
+    def test_no_site_configuration_and_no_declaration(self):
+        self.assertEqual(self.gate(self.root / "nowhere")["gate"], "skip")  # declared: diagnostic only
+        S36Undeclared.undeclared(self)
+        self.assertEqual(self.gate(self.root / "nowhere"), {"gate": "none", "declared": False})
+
+    def test_a_project_that_is_not_registered(self):
+        self.write_site([])
+        value = self.gate()
+        self.assertEqual((value["gate"], value["reason"]), ("skip", "acceptance-diagnostic-only"))
+        S36Undeclared.undeclared(self)
+        self.assertEqual(self.gate(), {"gate": "none", "declared": False})
+        # Not being registered settles it without looking at the records.
+        self.drop_store()
+        self.assertEqual(self.gate(), {"gate": "none", "declared": False})
+
+    def test_a_registration_that_cannot_be_read_stops_everything(self):
+        S36Undeclared.undeclared(self)
+        (self.site / "site.json").write_text("{}\n")
+        self.assertEqual(self.gate()["reason"], "acceptance-records-unavailable")
+
+    def test_a_project_that_cannot_be_recognized_stops(self):
+        S36Undeclared.undeclared(self)
+        self.write("host-access-broker.json", {"projects": []})
+        self.assertEqual(self.gate()["reason"], "acceptance-records-unavailable")
+
+
 class ReasonCodes(unittest.TestCase):
     """Every reason code of sections 7 to 10 is really produced by a named sample."""
 
@@ -1639,15 +2296,14 @@ class ReasonCodes(unittest.TestCase):
         "EXCEPTION_INVALID": (S27Run, "test_an_exception_that_ran_out"),
         "DECISION_MISSING": (S32Decision, "test_no_decision"),
         "DECISION_STALE": (S32Decision, "test_returned_after_the_acceptance"),
+        "MERGE_MISMATCH": (S39Merge, "test_every_other_way_to_merge"),
     }
-    # The third point in time, after the merge, comes with the terminal tool in T03.
-    LATER = {"MERGE_MISMATCH"}
 
     def test_the_codes_match_the_convention(self):
         text = CONVENTION.read_text(encoding="utf-8")
         sections = text.split("## 7 上游事实和候选")[1].split("## 11 ")[0]
         documented = set(re.findall(r"`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`", sections))
-        self.assertEqual(documented - self.LATER, set(self.HIT_BY))
+        self.assertEqual(documented, set(self.HIT_BY))
         self.assertLessEqual(set(self.HIT_BY), set(records.REASONS))
 
     def test_each_code_is_produced_by_its_sample(self):

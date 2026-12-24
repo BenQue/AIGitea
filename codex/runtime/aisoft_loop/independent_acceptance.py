@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 import hashlib
 from pathlib import Path
 import re
 import subprocess
 import tempfile
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from aisoft_main_integration import GitError, git_environment
 
@@ -206,6 +207,157 @@ def check_result(state: records.State, checkout: Any, upstream: Dict[str, Any], 
     return check.report("result", missing)
 
 
+# --- reading what is live ----------------------------------------------------------
+
+# `call(operation, *arguments)` goes through the controlled entry of the project's own
+# source and returns the decoded answer, or None when nothing usable came back. What
+# cannot be read stays a gap: no other source and no local file stands in for it.
+Call = Callable[..., Any]
+
+
+def _fits(spec: Any, value: Any) -> Any:
+    """`value` when it has the shape that is read from upstream, else None."""
+    try:
+        records.check(spec, value, "上游事实")
+    except records.InputError:
+        return None
+    return value
+
+
+def read_pull(call: Call, number: int) -> Optional[Dict[str, Any]]:
+    value = call("gitea.pull.read", "--number", str(number))
+    try:
+        pull = {"number": value["number"], "url": value["html_url"], "state": value["state"],
+                "merged": value["merged"], "branch": value["head"]["ref"], "head_commit": value["head"]["sha"],
+                # Gitea answers with the target branch as it is now, not as it was at creation.
+                "target_branch": value["base"]["ref"], "base_commit": value["base"]["sha"]}
+    except (KeyError, TypeError):
+        return None
+    return _fits(UPSTREAM["pull_request"], pull)
+
+
+def read_merged(call: Call, number: int) -> Optional[Dict[str, Any]]:
+    """What merging the pull request left behind; None while nothing says it is merged."""
+    value = call("gitea.pull.read", "--number", str(number))
+    try:
+        if value["merged"] is not True:
+            return None
+        merged = {"commit": value["merge_commit_sha"], "head": value["head"]["sha"],
+                  "branch": value["head"]["ref"], "target_branch": value["base"]["ref"]}
+    except (KeyError, TypeError):
+        return None
+    return _fits({"commit": "object", "head": "object", "branch": "text", "target_branch": "text"}, merged)
+
+
+def _utc(value: str) -> str:
+    moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def read_checks(call: Call, commit: str) -> Optional[List[Dict[str, Any]]]:
+    """The newest result of every check on one commit, or None when the list is not whole."""
+    value = call("gitea.commit.status.read", "--sha", commit)
+    try:
+        statuses = value["statuses"] or []
+        if value["sha"] != commit or value["total_count"] != len(statuses):
+            return None
+        found = [{"id": item["id"], "commit": commit, "name": item["context"], "state": item["status"],
+                  "at": _utc(item["updated_at"])} for item in statuses]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    return _fits(UPSTREAM["checks"], found)
+
+
+def read_required(call: Call) -> Optional[List[str]]:
+    """The checks the repository requires now; None when that cannot be read."""
+    value = call("gitea.protection.read")
+    try:
+        names = sorted(value["status_check_contexts"] or []) if value["enable_status_check"] else []
+    except (KeyError, TypeError):
+        return None
+    return _fits(["text"], names)
+
+
+def live_upstream(call: Call, number: Optional[int], final: Optional[str], manual: Optional[Dict[str, Any]],
+                  originals: Tuple[Optional[List[Dict[str, Any]]], Dict[str, str]]) -> Dict[str, Any]:
+    """The facts for one judgement. `originals` is the upstream progress log and its files."""
+    progress, documents = originals
+    return {"schema": UPSTREAM_SCHEMA, "pull_request": None if number is None else read_pull(call, number),
+            "required_checks": {"repository": read_required(call), "manual": manual},
+            "checks": None if final is None else read_checks(call, final), "progress": progress,
+            "originals": documents}
+
+
+# --- after the merge --------------------------------------------------------------
+
+# What was read upstream while the pull request was open is gone by now; the history is
+# judged from the records and Git alone.
+NOTHING_READ = {"schema": UPSTREAM_SCHEMA, "pull_request": None,
+                "required_checks": {"repository": None, "manual": None}, "checks": None, "progress": None,
+                "originals": {}}
+
+
+def check_complete(chain: records.Chain, checkout: Any, merge_commit: str, now: str, *,
+                   level: str = "diagnostic", missing: Tuple[str, ...] = ()) -> Report:
+    """Did the accepted version, and nothing else, reach the main line.
+
+    The accepted conclusion is judged again as it stood when the owner accepted: an
+    approval or an exception that ran out later changes nothing. Whatever was written
+    afterwards is looked at for a withdrawal. The pull request, CI and the upstream
+    originals were conditions of the decision and are not read again.
+    """
+    state = records.derive(chain)
+    accepted = state.decision
+    if state.findings:
+        check = _Check(state, checkout, NOTHING_READ, now, level)
+        check.findings.extend(Finding(item.code, item.detail, item.position, "记录库") for item in state.findings)
+        return check.report("complete", missing)
+    late = records._clock_findings(state, now)
+    if accepted is None or accepted.body["outcome"] != "accept":
+        check = _Check(state, checkout, NOTHING_READ, now, level)
+        code = "DECISION_STALE" if any(item.body["outcome"] == "accept" for item in state.kind("decision")) \
+            else "DECISION_MISSING"
+        check.stop(code, "本人决定", "合并后没有合法的接受决定", accepted)
+        return check.report("complete", missing)
+    then = records.derive(records.Chain(chain.project, chain.issue, chain.tip, chain.records[:accepted.seq],
+                                        (), "confirmed"))
+    check = _Check(then, checkout, NOTHING_READ, accepted.at, level)
+    check.findings.extend(Finding(item.code, item.detail, item.position, "授权") for item in late)
+    check.history(merge_commit)
+    if state.revoked & {"all", "verify"}:
+        check.stop("REVOKED", "批准", "接受之后批准撤销了")
+    if state.candidate is None or check.candidate is None or state.candidate.id != check.candidate.id:
+        check.stop("DECISION_STALE", "候选", "接受之后又登记了别的候选")
+    return check.report("complete", missing)
+
+
+def terminal_reason(report: Report) -> Optional[str]:
+    """Why the terminal tool skips an Issue; None when it may write completed."""
+    codes = {finding.code for finding in report.findings}
+    if codes & UNJUDGED:
+        return "acceptance-records-unavailable"
+    if report.level != "formal":
+        return "acceptance-diagnostic-only"
+    if codes & {"DECISION_MISSING", "DECISION_STALE"}:
+        return "acceptance-undecided"
+    if "CONTRACT_CHANGED" in codes:
+        return "acceptance-declaration-changed"
+    if "MERGE_MISMATCH" in codes:
+        return "acceptance-tree-mismatch"
+    return "acceptance-undecided" if codes or report.verdict != "pass" else None
+
+
+def settlement_for(state: records.State, merge_commit: str, merge_tree: str,
+                   original_commit: str) -> Optional[records.Record]:
+    """The owner's newest settlement, when it names exactly this merge and allows the label."""
+    found = state.kind("settlement")
+    if not found:
+        return None
+    body = found[-1].body
+    named = (body["merge_commit"], body["merge_tree"], body["original_commit"])
+    return found[-1] if named == (merge_commit, merge_tree, original_commit) and body["allow_terminal"] else None
+
+
 # --- small comparisons -----------------------------------------------------------
 
 def _same(one: Any, other: Any) -> bool:
@@ -338,6 +490,54 @@ class _Check:
         self.judge_candidate()
         self.judge_criteria()
         self.judge_artifact()
+
+    def history(self, merge_commit: str) -> None:
+        """The accepted version judged from records and Git, then the commit that merged it."""
+        final = None
+        if self.candidate is not None:
+            body = self.candidate.body
+            final = body["final_commit"]
+            self.absent = self.absent_objects(body["backfill_commit"], body["base_commit"], final, merge_commit)
+        contract = self.checkout.contract(final)
+        for item in records.authorize(self.state, "verify", contract, self.now):
+            if item.code != "WRITES_FROZEN":  # the decision freezes writing, not the history
+                self.findings.append(Finding(item.code, item.detail, item.position, "授权"))
+        if (UNJUDGED | {"NO_APPROVAL"}) & {item.code for item in self.findings}:
+            return
+        self.read_criteria()
+        for name in self.absent:
+            self.stop("OBJECT_MISSING", name, "本地没有这个 Git 对象")
+        if self.candidate is None:
+            self.stop("DECISION_STALE", "候选", "没有登记过候选")
+        elif not self.absent:
+            body = self.candidate.body
+            scopes = self.state.approval.body["paths"]
+            outside = [path for path in self.checkout.changed_paths(body["final_commit"], body["base_commit"])
+                       if not records.inside(path, scopes)]
+            if outside:
+                self.stop("PATH_OUTSIDE_GRANT", body["final_commit"], "超出批准范围: " + ", ".join(outside[:20]))
+            self.backfill()
+            self.integration()
+        self.judge_criteria()
+        self.judge_artifact()
+        self.judge_run()
+        self.preview()
+        self.decision()
+        if not self.absent:
+            self.merge(merge_commit)
+
+    def merge(self, merge_commit: str) -> None:
+        """An ordinary merge commit: the registered main line first, then the accepted commit."""
+        commit = self.repository.commit(merge_commit)
+        body = self.candidate.body if self.candidate is not None else None
+        parents = None if body is None else (body["base_commit"], body["final_commit"])
+        problems = []
+        if commit.parents != parents:
+            problems.append("两个父提交应当依次是登记的主干和最终提交，只能用普通合并提交合入")
+        if commit.tree != self.state.decision.body["merge_tree"]:
+            problems.append("文件树和接受的合并结果树不同")
+        if problems:
+            self.stop("MERGE_MISMATCH", merge_commit, "；".join(problems), self.state.decision)
 
     # -- upstream facts and the candidate -------------------------------------------
 

@@ -130,6 +130,40 @@ if grep -Eq 'No such file|not found|unavailable' "$TMP/out"; then
 fi
 [[ -z "$(git -C "$project" status --porcelain)" ]] || fail 'the tool wrote into the project checkout'
 
+# #478 (S33): a bundled sample leads to the same answer through the project's
+# export and through the platform entry: same bytes, same exit code.
+run_tool "$project" 0 acceptance --help
+expect_contains '  acceptance show|ready|result N'
+for sample in normal wrong-version missing compound-failure; do
+  for stage in show:0 ready:1 result:1; do
+    command="${stage%:*}" expected="${stage#*:}"
+    run_tool "$project" "$expected" acceptance "$command" --sample "$sample" --json
+    cp "$TMP/out" "$TMP/project-answer"
+    status=0
+    bash "$ROOT/codex/tools/aisoft" --repo "$project" acceptance "$command" --sample "$sample" --json \
+      >"$TMP/platform-answer" 2>&1 || status=$?
+    [[ "$status" == "$expected" ]] || fail "platform entry: $command $sample ended with $status"
+    cmp "$TMP/project-answer" "$TMP/platform-answer" || fail "the two entries differ: $command $sample"
+    grep -Fq '"level": "diagnostic"' "$TMP/project-answer" || fail "a sample must read as diagnostic: $sample"
+  done
+done
+run_tool "$project" 1 acceptance result --sample compound-failure
+expect_contains 'verdict: fail'
+# Without the installed site configuration nothing is enabled, and it says so.
+if [[ ! -e /usr/local/etc/aisoft/acceptance ]]; then
+  run_tool "$project" 2 acceptance ready 7
+  expect_contains '没有启用'
+fi
+
+# Both tool landings point to one and the same convention, shipped with the bundle.
+for base in .claude/skills .agents/skills; do
+  grep -Fq 'independent-acceptance.md' "$project/$base/aisoft-platform/SKILL.md" ||
+    fail "$base does not point to the acceptance convention"
+  cmp "$ROOT/skills/aisoft-platform/references/independent-acceptance.md" \
+    "$project/$base/aisoft-platform/references/independent-acceptance.md" ||
+    fail "$base ships another acceptance convention"
+done
+
 # Success paths of the two broker-backed commands. The broker is a mock placed
 # where the wrapped tools look first (the same directory), the manifests are
 # the synthetic fixtures copied out of the platform tree and named through the

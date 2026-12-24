@@ -105,6 +105,10 @@
       "mode": "skill"
     },
     {
+      "source": "skills/aisoft-platform/references/independent-acceptance.md",
+      "mode": "skill"
+    },
+    {
       "source": "skills/aisoft-platform/references/getting-started.md",
       "mode": "skill"
     },
@@ -220,6 +224,18 @@
       "source": "codex/runtime/aisoft_loop/acceptance_evidence.py",
       "mode": "exact",
       "target": ".aisoft/lib/codex/runtime/aisoft_loop/acceptance_evidence.py",
+      "check": "tool-provenance"
+    },
+    {
+      "source": "codex/runtime/aisoft_loop/acceptance_records.py",
+      "mode": "exact",
+      "target": ".aisoft/lib/codex/runtime/aisoft_loop/acceptance_records.py",
+      "check": "tool-provenance"
+    },
+    {
+      "source": "codex/runtime/aisoft_loop/independent_acceptance.py",
+      "mode": "exact",
+      "target": ".aisoft/lib/codex/runtime/aisoft_loop/independent_acceptance.py",
       "check": "tool-provenance"
     },
     {
@@ -548,6 +564,30 @@
       "source": "codex/runtime/aisoft_loop/review_candidate.py",
       "mode": "exact",
       "target": ".aisoft/lib/codex/runtime/aisoft_loop/review_candidate.py",
+      "check": "tool-provenance"
+    },
+    {
+      "source": "usage/samples/independent-acceptance/normal.json",
+      "mode": "exact",
+      "target": ".aisoft/lib/usage/samples/independent-acceptance/normal.json",
+      "check": "tool-provenance"
+    },
+    {
+      "source": "usage/samples/independent-acceptance/wrong-version.json",
+      "mode": "exact",
+      "target": ".aisoft/lib/usage/samples/independent-acceptance/wrong-version.json",
+      "check": "tool-provenance"
+    },
+    {
+      "source": "usage/samples/independent-acceptance/missing.json",
+      "mode": "exact",
+      "target": ".aisoft/lib/usage/samples/independent-acceptance/missing.json",
+      "check": "tool-provenance"
+    },
+    {
+      "source": "usage/samples/independent-acceptance/compound-failure.json",
+      "mode": "exact",
+      "target": ".aisoft/lib/usage/samples/independent-acceptance/compound-failure.json",
       "check": "tool-provenance"
     }
   ],

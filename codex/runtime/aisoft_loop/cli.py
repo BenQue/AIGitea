@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
+import pwd
+import re
 import subprocess
 import sys
 from typing import Optional
@@ -19,7 +22,8 @@ from .analysis import AnalysisError, AnalysisResult, analyze_route, route_labels
 from .change_audit import audit_change_documents
 from .change_control import resolve_change_control
 from .contract import (
-    ContractError, committed_contract, resolve_documents, resolve_required_documents,
+    ContractError, committed_contract, committed_summary, parse_front_matter, resolve_documents,
+    resolve_required_documents, resolve_summary, validate_acceptance,
 )
 from .documents import backfill_pr_url, publish_plan, publish_spec
 from .gitea import GiteaClient, GiteaError
@@ -169,6 +173,26 @@ def main(argv: list[str] | None = None) -> int:
         check.add_argument("--site", type=Path, help="defaults to the installed site directory")
         check.add_argument("--registry", type=Path, help="test only; the result is diagnostic")
 
+    # The public, read-only commands (`aisoft acceptance ...`). There is no way to hand them
+    # upstream facts: those are read now. Whatever names another source is diagnostic.
+    public = subparsers.add_parser(
+        "acceptance", help="show, ready or result of one Issue's independent acceptance (read only)")
+    public.add_argument("what", choices=("show", "ready", "result"))
+    public.add_argument("issue", type=int, nargs="?")
+    public.add_argument("--repo", required=True, type=Path)
+    public.add_argument("--tools", required=True, type=Path, help=argparse.SUPPRESS)
+    public.add_argument("--json", action="store_true", help="the full structure instead of short lines")
+    public.add_argument("--records", type=Path, help="read this record store, for example a restored copy")
+    public.add_argument("--sample", help="judge one bundled sample instead")
+    public.add_argument("--site", type=Path, help=argparse.SUPPRESS)
+    public.add_argument("--registry", type=Path, help=argparse.SUPPRESS)
+
+    terminal = subparsers.add_parser(
+        "acceptance-complete", help="what the terminal tool has to do with one Issue, read now")
+    terminal.add_argument("issue", type=int)
+    terminal.add_argument("--repo", required=True, type=Path)
+    terminal.add_argument("--tools", required=True, type=Path)
+
     for command, help_text in (
         ("publish-spec", "publish to the Issue's mapped spec path"),
         ("publish-plan", "publish to the Issue's mapped plan path"),
@@ -254,6 +278,16 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(json.dumps(report.as_dict(), ensure_ascii=False, sort_keys=True))
         return report.exit_code
+    if args.command == "acceptance":
+        from .acceptance_records import RecordsUnavailable, printable
+        try:
+            return _acceptance_public(args)
+        except (ValueError, RecordsUnavailable, OSError) as exc:  # InputError and GitError are ValueErrors
+            print("acceptance: " + printable(exc), file=sys.stderr)
+            return 2
+    if args.command == "acceptance-complete":
+        print(json.dumps(terminal_gate(args.repo, args.issue, args.tools), ensure_ascii=False, sort_keys=True))
+        return 0
     if args.command == "backfill-pr-url":
         return _backfill_pr_url(args.repo, args.issue, args.pr_url)
     if args.command == "check-change-documents":
@@ -364,21 +398,34 @@ class SampleCheckout(AcceptanceCheckout):
 INSTALLED_REGISTRY = Path("/usr/local/share/aisoft")
 
 
-def _registered_project(repo: Path, registry: Optional[Path]) -> str:
-    """The project id this repository is registered as, from the one shared resolver.
+# The project id, the source that serves it and the remote it is reached through, from
+# the same library every other tool uses. Where the site registration matches, the
+# declaration is not even read: it is a file in the worktree and must not rename a
+# registered project or stop its records.
+_TARGET_SCRIPT = r"""
+source "$1"; tools="$2"; repo="$3"; remote=""; source_name=site; entry=""
+if aisoft_resolve_site_target "$tools" "$repo" ""; then
+  while IFS= read -r name; do
+    url="$(aisoft_project_target_normalize_url "$(git -C "$repo" remote get-url "$name" 2>/dev/null)")"
+    if [ "$url" = "$AISOFT_PROJECT_TARGET_URL" ]; then remote="$name"; break; fi
+  done < <(git -C "$repo" remote)
+else
+  [ -n "$AISOFT_PROJECT_TARGET_MISS" ] && aisoft_resolve_project_target "$tools" "$repo" "" || exit 2
+  source_name="$AISOFT_ACCESS_SOURCE"; entry="$AISOFT_ACCESS_ENTRY"
+  declared="$(aisoft_project_declared_repository "$repo")" || exit 2
+  remote="${declared#*$'\t'}"; remote="${remote%%$'\t'*}"
+fi
+printf '%s\n' "$AISOFT_PROJECT_ID" "$source_name" "$remote" "$entry"
+"""
 
-    It matches the Git remote against the site registration, or against the project's
-    own declaration, and fails when neither names exactly one project. Where the site
-    registration matches, the declaration is not even read: it is a file in the worktree
-    and must not rename a registered project or stop its records.
+
+def _access_target(repo: Path, tools: Path, registry: Optional[Path]) -> dict[str, str]:
+    """Who this repository is, or a ContractError when nothing names exactly one project.
 
     The registration is the installed one. `registry` names another directory for tests;
     whoever uses it has to report the result as diagnostic.
     """
     from .route_policy import ROOT
-    script = ('source "$1"; if ! aisoft_resolve_site_target "$2" "$3" ""; then '
-              '[ -n "$AISOFT_PROJECT_TARGET_MISS" ] && aisoft_resolve_project_target "$2" "$3" "" || exit 2; fi; '
-              'printf "%s" "$AISOFT_PROJECT_ID"')
     # Nothing is inherited: a caller's variables could name another registration, another
     # tool or a shell start-up file. git_environment() is a fixed set of its own.
     from aisoft_main_integration import git_environment
@@ -388,15 +435,21 @@ def _registered_project(repo: Path, registry: Optional[Path]) -> str:
                    "AISOFT_GOVERNANCE_MANIFEST": str(directory / "gitea-governance.json")}
     try:
         result = subprocess.run(
-            ("/bin/bash", "--noprofile", "--norc", "-c", script, "aisoft-acceptance",
-             str(ROOT / "codex/agent/aisoft-project-target.sh"),
-             str(ROOT / "codex/tools"), str(repo)),
+            ("/bin/bash", "--noprofile", "--norc", "-c", _TARGET_SCRIPT, "aisoft-acceptance",
+             str(ROOT / "codex/agent/aisoft-project-target.sh"), str(tools), str(repo)),
             capture_output=True, text=True, env=environment, timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ContractError("the project registration cannot be read") from exc
-    if result.returncode != 0 or not result.stdout:
+    lines = result.stdout.split("\n")
+    if result.returncode != 0 or len(lines) < 4 or not lines[0]:
         raise ContractError("the repository is not registered as exactly one project")
-    return result.stdout
+    return dict(zip(("project", "source", "remote", "entry"), lines))
+
+
+def _registered_project(repo: Path, registry: Optional[Path]) -> str:
+    """The project id this repository is registered as."""
+    from .route_policy import ROOT
+    return _access_target(repo, ROOT / "codex/tools", registry)["project"]
 
 
 def _acceptance_site(records, directory: Optional[Path]):
@@ -462,6 +515,295 @@ def _acceptance_check(args: argparse.Namespace, stage: str):
     level, missing = records.judge_level(records.observe_source(
         site, checkout.project, chain, bundle["releases"][-1]["version"], overridden=checkout.registry_overridden))
     return judge(records.derive(chain), checkout, upstream, records.system_clock(), level=level, missing=missing)
+
+
+# --- live reading --------------------------------------------------------------------
+
+SITE_BROKER = Path("/usr/local/libexec/aisoft/host-access-broker")
+
+
+def _live_environment() -> dict[str, str]:
+    """What the controlled entry is started with; nothing of the caller's reaches it."""
+    return {"HOME": pwd.getpwuid(os.geteuid()).pw_dir, "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
+            "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def _access_call(target: dict[str, str], tools: Path, repo: Path):
+    """Read operations through the source that serves this project, and no other."""
+    def call(operation: str, *arguments: str):
+        if target["source"] == "project":
+            command = [target["entry"], "--operation", operation, *arguments]
+        else:
+            beside = tools / "host-access-broker.sh"
+            broker = beside if os.access(beside, os.X_OK) else SITE_BROKER
+            command = [str(broker), "--project", target["project"], "--operation", operation, *arguments]
+        try:
+            result = subprocess.run(command, cwd=repo, env=_live_environment(), capture_output=True, text=True,
+                                    timeout=120, check=False)
+            return json.loads(result.stdout) if result.returncode == 0 else None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return None
+
+    return call
+
+
+def _upstream_originals(candidate) -> tuple[None, dict[str, str]]:
+    """The progress log and the originals a candidate names.
+
+    Nothing upstream offers a controlled way to read them yet (#464 and its broker
+    counterpart), so they are a gap. A local file is never taken in their place.
+    """
+    return None, {}
+
+
+def _commit_id(repo: Path, name: str) -> str:
+    """The full id behind a name, read without the caller's Git settings."""
+    from aisoft_main_integration import git_environment
+    found = subprocess.run(("git", "-C", str(repo), "rev-parse", "--verify", "--end-of-options", name + "^{commit}"),
+                           capture_output=True, text=True, env=git_environment(), timeout=60, check=False)
+    return found.stdout.strip()
+
+
+def _manual_evidence(repo: Path, target_ref: str) -> Optional[dict[str, object]]:
+    """What a self-declared project registered about its required checks, as it stands
+    on the main line: a file that was only changed in a worktree says nothing."""
+    from .contract import committed_bytes
+    try:
+        commit = _commit_id(repo, target_ref)
+        data = committed_bytes(repo, commit, ".aisoft/project.json")
+        value = json.loads(data)
+        checks, issue = value["status_check_contexts"], value["protection_evidence"]
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return None
+    if type(issue) is not int or type(checks) is not list or not all(type(name) is str for name in checks):
+        return None
+    return {"checks": checks, "original": {
+        "location": f".aisoft/project.json@{commit} protection_evidence #{issue}",
+        "sha256": hashlib.sha256(data).hexdigest(), "readers": "项目成员", "recovery": "Git 历史"}}
+
+
+def _bundle_version() -> str:
+    from .route_policy import ROOT
+    return json.loads((ROOT / "usage" / "bundle.json").read_text(encoding="utf-8"))["releases"][-1]["version"]
+
+
+def _summary_front(repo: Path, issue: int, committed: bool) -> Optional[dict[str, object]]:
+    """The Summary header of the Issue at HEAD or in the worktree; None when unreadable."""
+    try:
+        if committed:
+            return parse_front_matter(committed_summary(repo, issue, _commit_id(repo, "HEAD"))[1])
+        return resolve_summary(repo, issue)[1]
+    except (OSError, ValueError, subprocess.TimeoutExpired):  # ContractError is a ValueError
+        return None
+
+
+def _declares(repo: Path, issue: int) -> bool:
+    return any("acceptance" in (_summary_front(repo, issue, committed) or {}) for committed in (True, False))
+
+
+# --- the public commands -------------------------------------------------------------
+
+def _acceptance_public(args: argparse.Namespace) -> int:
+    from . import acceptance_records as records, independent_acceptance as checks
+    repo, what = args.repo, args.what
+    stage = "ready" if what == "ready" else "result"
+    judge = checks.check_ready if what == "ready" else checks.check_result
+    if args.sample is not None:
+        if args.issue is not None or any(item is not None for item in (args.records, args.site, args.registry)):
+            raise records.InputError("--sample 自带记录、上游事实和时间，不和票号、--records 一起用")
+        with checks.open_sample(args.sample, stage) as sample:
+            chain = records.read_chain(sample, sample.project, sample.issue, sample.signers)
+            checkout = SampleCheckout(sample)
+            if what == "show":
+                applies = records.applicability("registered", checkout.contract(None), chain)
+                return _shown(args, records.view(chain, checkout.contract(None), sample.now),
+                              "diagnostic", ("site-source",), applies)
+            report = judge(records.derive(chain), checkout, sample.upstream, sample.now, level="formal")
+            return _reported(args, report.downgraded("site-source"))
+    if args.issue is None:
+        raise records.InputError("要给出票号，或者用 --sample")
+    overridden = any(item is not None for item in (args.records, args.site, args.registry))
+    site = records.load_site(args.site or records.SITE_DIRECTORY)
+    if site is None:
+        declared = "；它写了声明，只能出诊断，但这台主机没有签名人名单，读不了记录" if _declares(repo, args.issue) else ""
+        raise records.InputError("这张票没有启用独立验收: 这台主机没有站点配置" + declared)
+    target = _access_target(repo, args.tools, args.registry)
+    store = records.GitStore(args.records or site.records, site.heads)
+    chain = records.read_chain(store, target["project"], args.issue, site.signers)
+    state = records.derive(chain)
+    if not target["remote"]:
+        raise records.InputError("找不到指向这个项目的 Git 远端")
+    branch = "main" if state.approval is None else state.approval.body["target_branch"]
+    target_ref = f"refs/remotes/{target['remote']}/{branch}"
+    checkout = AcceptanceCheckout(repo, args.issue, target_ref, args.registry)
+    contract = checkout.contract(None)
+    applies = records.applicability(records.registration(site, checkout.project), contract, chain)
+    declared = _declares(repo, args.issue)
+    if applies.status == "not-declared" or (applies.status == "project-not-enabled" and not declared):
+        raise records.InputError(f"这张票没有启用独立验收: {applies.detail}")
+    level, missing = records.judge_level(records.observe_source(
+        site, checkout.project, chain, _bundle_version(), overridden=overridden))
+    if overridden:
+        level, missing = "diagnostic", tuple(dict.fromkeys(("site-source", *missing)))
+    if what == "show":
+        return _shown(args, records.view(chain, contract, records.system_clock()), level, missing, applies)
+    if applies.status == "stopped":
+        raise records.InputError(f"证明不了这张票有没有启用独立验收，停下: {applies.detail}")
+    candidate = state.candidate
+    upstream = checks.live_upstream(
+        _access_call(target, args.tools, repo),
+        None if candidate is None else candidate.body["pr_number"],
+        None if candidate is None else candidate.body["final_commit"],
+        _manual_evidence(repo, target_ref) if target["source"] == "project" else None,
+        _upstream_originals(candidate))
+    return _reported(args, judge(state, checkout, upstream, records.system_clock(), level=level, missing=missing))
+
+
+def _reported(args: argparse.Namespace, report) -> int:
+    value = report.as_dict()
+    if args.json:
+        print(json.dumps(value, ensure_ascii=False, sort_keys=True))
+    else:
+        missing = f" (缺 {', '.join(value['missing'])})" if value["missing"] else ""
+        print(f"acceptance {args.what} #{value['issue']} · {value['project']}")
+        print(f"level: {value['level']}{missing}")
+        print(f"verdict: {value['verdict'] or '-'} · 现在能签收: {'是' if value['signable'] else '否'}")
+        print("current: " + ("成立" if not value["current"] else f"{len(value['current'])} 项不成立"))
+        for item in value["current"]:
+            where = "-" if item["position"] is None else f"第 {item['position']} 条"
+            print(f"  {item['code']} 对象 {item['object']} · 记录 {where} · 由 {item['by']} 补: {item['detail']}")
+    return report.exit_code
+
+
+def _shown(args: argparse.Namespace, view: dict, level: str, missing, applies) -> int:
+    from .acceptance_records import printable
+    value = {**view, "level": level, "missing": list(missing), "applicability": applies.status,
+             "applicability_detail": applies.detail}
+    if args.json:
+        print(json.dumps(value, ensure_ascii=False, sort_keys=True))
+        return 0
+    approval, candidate, decision = value["approval"], value["candidate"], value["decision"]
+    rounds = value["rounds"]
+    lines = [
+        f"acceptance show #{value['issue']} · {value['project']}",
+        f"level: {level}" + (f" (缺 {', '.join(missing)})" if missing else ""),
+        f"启用: {applies.status} — {applies.detail}",
+        "批准: " + ("没有" if approval is None else f"{approval['id']} 于 {approval['at']}"
+                    + (f"，已撤销 {', '.join(value['revoked'])}" if value["revoked"] else "")),
+        f"返修轮次: 已用 {rounds['used']} / {rounds['max']}，打开中 {', '.join(rounds['open']) or '无'}",
+        "判据: " + ("没有" if value["criteria"] is None else value["criteria"]["id"]),
+        "候选: " + ("没有" if candidate is None else
+                    f"{candidate['id']} 最终提交 {candidate['body']['final_commit']} PR {value['pr_number'] or '-'}"),
+        "运行: " + (", ".join(f"{run['id']}={run['verdict']}" for run in value["runs"]) or "没有"),
+        f"首错: {value['first_failure'] or '无'}",
+        "本人决定: " + ("没有" if decision is None else f"{decision['body']['outcome']} ({decision['id']})"),
+    ]
+    lines += [f"结果未明: {item['id']} {item['description']} — {item['advice']}" for item in value["unfinished"]]
+    lines += [f"矛盾: {item['detail']}" for item in value["conflicts"]]
+    lines += [f"缺口: {item['code']} 由 {item['by']} 补: {item['detail']}" for item in value["findings"]]
+    print("\n".join(printable(line, 600) for line in lines))
+    return 0
+
+
+# --- the terminal tool ---------------------------------------------------------------
+
+def terminal_gate(repo: Path, issue: int, tools: Path, *, site_directory: Optional[Path] = None,
+                  registry: Optional[Path] = None, observe=None, now: Optional[str] = None) -> dict[str, object]:
+    """What `aisoft complete` has to do with one Issue: nothing new, write, or skip.
+
+    "none" means the project or the Issue is clearly not enabled. Whatever cannot be
+    proven either way is a skip. The other arguments are for tests only; the command
+    line takes the installed configuration and the local clock.
+    """
+    from . import acceptance_records as records, independent_acceptance as checks
+    declared = _declares(repo, issue)
+
+    def answer(gate: str, reason: Optional[str] = None, detail: str = "") -> dict[str, object]:
+        value: dict[str, object] = {"gate": gate, "declared": declared}
+        if reason is not None:
+            value.update(reason=reason, detail=records.printable(detail, 600))
+        return value
+
+    def not_enabled(why: str) -> dict[str, object]:
+        if not declared:
+            return answer("none")
+        return answer("skip", "acceptance-diagnostic-only", f"{why}；有声明的票在没启用的项目里只能出诊断，不能写终态")
+
+    try:
+        site = records.load_site(site_directory or records.SITE_DIRECTORY)
+    except records.RecordsUnavailable as exc:
+        return answer("skip", "acceptance-records-unavailable", f"读不出启用登记: {exc}")
+    if site is None:
+        return not_enabled("这台主机没有站点配置")
+    try:
+        target = _access_target(repo, tools, registry)
+    except ContractError as exc:
+        return answer("skip", "acceptance-records-unavailable", f"认不出这个仓库是哪个项目: {exc}")
+    project = target["project"]
+    if records.registration(site, project) != "registered":
+        return not_enabled("项目没有登记启用")
+    try:
+        chain = records.read_chain(records.GitStore(site.records, site.heads), project, issue, site.signers)
+    except (records.RecordsUnavailable, OSError, ValueError) as exc:
+        return answer("skip", "acceptance-records-unavailable", f"记录库读不到: {exc}")
+    front = _summary_front(repo, issue, True)
+    try:
+        contract = None if front is None else {"declaration": validate_acceptance(front)}
+    except ContractError:
+        contract = None
+    applies = records.applicability("registered", contract, chain)
+    if applies.status == "not-declared":
+        return answer("none")
+    if chain.findings:
+        return answer("skip", "acceptance-records-unavailable",
+                      "记录库不可信: " + "；".join(f"{item.code} {item.detail}" for item in chain.findings))
+    state = records.derive(chain)
+    level, missing = records.judge_level((observe or records.observe_source)(
+        site, project, chain, _bundle_version(), overridden=registry is not None or site_directory is not None))
+    if level != "formal":
+        return answer("skip", "acceptance-diagnostic-only", "缺 " + "、".join(missing))
+    approval = state.approval
+    branch = (front or {}).get("branch") if approval is None else approval.branch
+    main = "main" if approval is None else approval.body["target_branch"]
+    # Without a candidate the Summary still names the pull request the owner may settle.
+    number = None if state.candidate is None else state.candidate.body["pr_number"]
+    if number is None:
+        named = re.search(r"/pulls/([1-9][0-9]*)$", str((front or {}).get("pr_url") or ""))
+        number = None if named is None else int(named[1])
+    merged = None if number is None else checks.read_merged(_access_call(target, tools, repo), number)
+    if merged is None or not target["remote"] or merged["branch"] != branch or merged["target_branch"] != main:
+        if approval is None and number is None:
+            return answer("skip", "acceptance-undecided", "没有批准，也没有登记过候选")
+        return answer("skip", "acceptance-merge-unread", "读不到这张票的 PR 的合并结果")
+    target_ref = f"refs/remotes/{target['remote']}/{main}"
+    try:
+        checkout = AcceptanceCheckout(repo, issue, target_ref, registry)
+        tree = checkout.repository.commit(merged["commit"]).tree
+    except (ContractError, ValueError, OSError) as exc:
+        return answer("skip", "acceptance-merge-unread", f"本地读不到合并提交，先取回主干: {exc}")
+    # A declaration that was removed or changed after the approval is the owner's to judge.
+    if approval is None:
+        reason, detail = "acceptance-undecided", "没有批准"
+    elif contract is None or contract["declaration"] != approval.body["declaration"]:
+        reason, detail = "acceptance-declaration-changed", "当前提交里的声明和批准时不同"
+    else:
+        try:
+            report = checks.check_complete(chain, checkout, merged["commit"], now or records.system_clock(),
+                                           level=level, missing=missing)
+        except (records.RecordsUnavailable, OSError, ValueError) as exc:
+            return answer("skip", "acceptance-records-unavailable", f"核对没有做完: {exc}")
+        reason = checks.terminal_reason(report)
+        detail = "；".join(f"{item.code} {item.detail}" for item in report.findings)
+    if reason is None:
+        return answer("complete", "acceptance-accepted",
+                      f"负责人接受的版本由普通合并提交 {merged['commit']} 合入，文件树与接受的相同")
+    if reason in ("acceptance-undecided", "acceptance-tree-mismatch", "acceptance-declaration-changed"):
+        settled = checks.settlement_for(state, merged["commit"], tree, merged["head"])
+        if settled is not None:
+            return answer("complete", "acceptance-settlement",
+                          f"按负责人的合并后处置 {settled.id} 写入，这不是验收通过（原本应当跳过: {reason}）")
+    return answer("skip", reason, detail)
 
 
 def _backfill_pr_url(repo: Path, issue: int, pr_url: str) -> int:
