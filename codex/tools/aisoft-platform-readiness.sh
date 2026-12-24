@@ -8,12 +8,13 @@ project="aisoft-platform"
 target_home="$HOME"
 broker="${AISOFT_HOST_ACCESS_BROKER:-/usr/local/libexec/aisoft/host-access-broker}"
 credential_root=""
+today=""
 render_readme=0
 
 usage() {
   cat <<'EOF'
 Usage: aisoft-platform-readiness.sh [--repo PATH] [--project ID] [--home PATH] [--broker PATH]
-                                    [--credential-root PATH]
+                                    [--credential-root PATH] [--today YYYY-MM-DD]
        aisoft-platform-readiness.sh --render-readme [--repo PATH]
 
 Reports sanitized SOURCE, INSTALLED_CODEX, INSTALLED_CLAUDE, LIVE_REPO,
@@ -26,6 +27,12 @@ of each manifest-declared Mac credential against the 180-day rotation period,
 from its rotation receipt or else its creation marker; it never reads a token
 and never changes the exit code.
 
+CATALOG_REVIEW (#480) is the review deadline of the architecture catalog and its
+sources: a NOTE from 30 days before it, a GAP once it has passed, because every
+declaration on the current revision then fails. It does not cover component EOL,
+migration deadlines or project exceptions. --today fixes the date for tests; the
+default is the current UTC date.
+
 --render-readme prints the README status table from source files only (#403):
 it reads the checkout, never the broker, installed surfaces or the network, and
 exits 1 when a source fact is unreadable. It runs on any host.
@@ -34,7 +41,7 @@ EOF
 
 while (($#)); do
   case "$1" in
-    --repo | --project | --home | --broker | --credential-root)
+    --repo | --project | --home | --broker | --credential-root | --today)
       (($# >= 2)) || {
         usage >&2
         exit 2
@@ -45,6 +52,14 @@ while (($#)); do
         --home) target_home="$2" ;;
         --broker) broker="$2" ;;
         --credential-root) credential_root="$2" ;;
+        --today)
+          # An empty value is a mistake, not a request for the default date.
+          [[ "$2" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
+            usage >&2
+            exit 2
+          }
+          today="$2"
+          ;;
       esac
       shift 2
       ;;
@@ -73,6 +88,12 @@ if ((render_readme == 0)) && [[ "$host_os" != Darwin ]]; then
   echo "HOST ERROR host-mismatch os=${host_os:-unknown}"
   echo 'HOST NOTE readiness runs on the Mac only (it reads the VM through the broker);' \
     'on the VM run codex/tools/check-installed-drift.sh --host vm'
+  exit 2
+fi
+
+if [[ -n "$today" ]] &&
+  ! python3 -I -c 'import sys; from datetime import date; date.fromisoformat(sys.argv[1])' "$today" >/dev/null 2>&1; then
+  usage >&2
   exit 2
 fi
 
@@ -147,6 +168,24 @@ if [[ -n "$source_sha" && -f "$label_manifest" ]] &&
   echo "SOURCE PASS sha=${source_sha:0:12} types=10 labels=27"
 else
   echo 'SOURCE GAP invalid-sha-or-label-contract'
+  overall=1
+fi
+
+# #480: the deadline is computed once, by the architecture CLI. The report only
+# maps its answer: anything unreadable is a GAP, never a silent pass.
+review_args=(review-status --catalog "$repo/architecture/catalog.json")
+if [[ -n "$today" ]]; then
+  review_args+=(--today "$today")
+fi
+if review="$(PYTHONDONTWRITEBYTECODE=1 "$repo/architecture/bin/aisoft-architecture" "${review_args[@]}" 2>/dev/null)" &&
+  review_line="$(jq -er '
+    (if .status == "ok" then "PASS" elif .status == "due-soon" then "NOTE due-soon"
+     elif .status == "overdue" then "GAP overdue" else error("status") end)
+    + " revision=\(.catalog_revision) review_by=\(.review_by) days_left=\(.days_left)"' <<<"$review" 2>/dev/null)"; then
+  echo "CATALOG_REVIEW $review_line"
+  [[ "$review_line" != GAP* ]] || overall=1
+else
+  echo 'CATALOG_REVIEW GAP unreadable'
   overall=1
 fi
 

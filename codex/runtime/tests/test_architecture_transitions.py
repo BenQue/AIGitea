@@ -13,7 +13,7 @@ from aisoft_architecture.validator import validate_catalog, validate_profile
 
 ROOT = Path(__file__).resolve().parents[3]
 ARCH = ROOT / "architecture"
-TODAY = date(2026, 9, 5)
+TODAY = date(2026, 12, 24)
 
 
 class ArchitectureTransitionTests(unittest.TestCase):
@@ -52,8 +52,8 @@ class ArchitectureTransitionTests(unittest.TestCase):
         transition_id: str,
         *,
         migration_issue: str = "https://gitea.example/projects/app/issues/101",
-        created_at: str = "2026-08-04",
-        expires_at: str = "2026-12-01",
+        created_at: str = "2026-12-01",
+        expires_at: str = "2027-01-31",
     ) -> None:
         component = self._component(transition_id)
         declaration = {
@@ -123,7 +123,7 @@ class ArchitectureTransitionTests(unittest.TestCase):
             "https://gitea.example/projects/app/issues/101",
         )
         self.assertEqual(component["exception_id"], "ARCH-EX-2026-001")
-        self.assertEqual(component["exception_expires_at"], "2026-12-01")
+        self.assertEqual(component["exception_expires_at"], "2027-01-31")
         self.assertEqual(lock["exception_ids"], ["ARCH-EX-2026-001"])
         self.assertEqual(canonical_bytes(lock), canonical_bytes(self._build()))
 
@@ -249,8 +249,8 @@ class ArchitectureTransitionTests(unittest.TestCase):
                 "reason": "Ambiguity fixture.",
                 "risk": "Two components could resolve one slot.",
                 "controls": ["Validator must reject before lock generation."],
-                "created_at": "2026-08-04",
-                "expires_at": "2026-12-01",
+                "created_at": "2026-12-01",
+                "expires_at": "2027-01-31",
                 "migration_issue": "https://gitea.example/projects/app/issues/101",
             }
         )
@@ -292,8 +292,8 @@ class ArchitectureTransitionTests(unittest.TestCase):
                     "reason": "Multiple transition ambiguity fixture.",
                     "risk": "Two components could resolve one slot.",
                     "controls": ["Validator must reject before lock generation."],
-                    "created_at": "2026-08-04",
-                    "expires_at": "2026-12-01",
+                    "created_at": "2026-12-01",
+                    "expires_at": "2027-01-31",
                     "migration_issue": issue,
                 }
             )
@@ -401,15 +401,17 @@ class ArchitectureTransitionTests(unittest.TestCase):
         self._declare_transition(
             "database.postgresql.18",
             "database.postgresql.16",
-            expires_at="2027-02-01",
+            expires_at="2027-06-01",
         )
         self._assert_error("EXCEPTION_DURATION_EXCEEDED")
 
+        # Prisma 5's migrate_by (2026-11-02) is behind the current catalog, so
+        # even an exception that lasts one day is refused.
         self.setUp()
         self._declare_transition(
             "orm.prisma.7",
             "orm.prisma.5",
-            expires_at="2026-11-03",
+            expires_at="2026-12-25",
         )
         self._assert_error("EXCEPTION_AFTER_MIGRATE_BY")
 
@@ -417,9 +419,45 @@ class ArchitectureTransitionTests(unittest.TestCase):
         self._declare_transition(
             "database.postgresql.18",
             "database.postgresql.16",
-            expires_at="2026-08-04",
+            expires_at="2026-12-24",
         )
         self._assert_error("EXCEPTION_EXPIRED")
+
+    def test_exception_may_reach_migrate_by_but_not_pass_it(self) -> None:
+        """Exact boundary on the revision that was current before the deadline."""
+        release = ARCH / "catalog-releases/2026.09.0"
+        self.catalog = load_json(release / "catalog.json")
+        self.profile = load_json(release / "profiles/linux-node-postgres-v1.json")
+        preferred = {item["id"]: item for item in self.catalog["components"]}
+        baseline = deepcopy(self.project)
+        for declared in baseline["components"]:
+            component = preferred[declared["component_id"]]
+            declared["version"] = component["version"]
+            if "digest" in declared:
+                declared["digest"] = component["pin"]["value"]
+        for expires_at, code in (("2026-11-02", None), ("2026-11-03", "EXCEPTION_AFTER_MIGRATE_BY")):
+            with self.subTest(expires_at=expires_at):
+                self.project = deepcopy(baseline)
+                self._sync_project_identity()
+                self._declare_transition(
+                    "orm.prisma.7",
+                    "orm.prisma.5",
+                    created_at="2026-08-04",
+                    expires_at=expires_at,
+                )
+                with self.assertRaises(ArchitectureError) as caught:
+                    build_lock(
+                        self.catalog,
+                        self.catalog_schema,
+                        self.profile,
+                        self.profile_schema,
+                        self.project,
+                        self.project_schema,
+                        date(2026, 9, 5),
+                    )
+                # Without repo_root a declaration that passes every date rule
+                # stops at the Dockerfile check that follows them.
+                self.assertEqual(caught.exception.diagnostic.code, code or "DOCKERFILE_ROOT_REQUIRED")
 
 
 if __name__ == "__main__":

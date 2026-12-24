@@ -3,7 +3,7 @@
   "schema_version": "1.0",
   "profile_id": "example-node-react-postgres-pm2-v1",
   "version": "1.0.0",
-  "catalog_revision": "2026.09.0",
+  "catalog_revision": "2026.12.0",
   "status": "active",
   "description": "Synthetic project-owned profile: Node API, React web client, PostgreSQL and PM2 delivery behind Nginx.",
   "required_components": [

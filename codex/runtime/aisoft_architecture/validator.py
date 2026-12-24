@@ -158,14 +158,24 @@ def revision_key(revision: str) -> tuple[int, int, int]:
     return int(year), int(month), int(number)
 
 
+def catalog_review_by(catalog: dict[str, Any]) -> date:
+    """The last day a catalog validates: the earliest review_by it carries.
+
+    A source that is due before the catalog itself already fails validation
+    (SOURCE_REVIEW_OVERDUE), so the catalog's own date alone is not the
+    deadline. This is the only place the deadline is computed (#480).
+    """
+    dates = [_as_date(catalog["review_by"], "$.review_by")]
+    dates += [
+        _as_date(component["provenance"]["review_by"], "$.components.provenance.review_by")
+        for component in catalog["components"]
+    ]
+    return min(dates)
+
+
 def catalog_review_overdue(catalog: dict[str, Any], today: date) -> bool:
     """Whether a catalog or any of its sources is past review_by."""
-    if _as_date(catalog["review_by"], "$.review_by") < today:
-        return True
-    return any(
-        _as_date(component["provenance"]["review_by"], "$.components.provenance.review_by") < today
-        for component in catalog["components"]
-    )
+    return catalog_review_by(catalog) < today
 
 
 def validate_catalog(

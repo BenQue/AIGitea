@@ -11,16 +11,18 @@ from aisoft_architecture.lockfile import build_lock, validate_lock
 
 
 ARCH = Path(__file__).resolve().parents[3] / "architecture"
+# The historical profiles name catalog 2026.09.0, so they are judged against its
+# published snapshot on a date inside its review period.
 TODAY = date(2026, 9, 5)
 
 
 class ProfileChecksumTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.catalog = load_json(ARCH / "catalog.json")
+        self.catalog = load_json(ARCH / "catalog-releases/2026.09.0/catalog.json")
         self.catalog_schema = load_json(ARCH / "schemas/catalog-v1.schema.json")
         self.profile_schema = load_json(ARCH / "schemas/profile-v1.schema.json")
         self.project_schema = load_json(ARCH / "schemas/project-architecture-v1.schema.json")
-        self.project = load_json(ARCH / "fixtures/valid/node-sqlite-native-project.json")
+        self.project = load_json(ARCH / "fixtures/profile-checksum/project.json")
         self.before = load_json(ARCH / "fixtures/profile-checksum/before-prose.json")
         self.after = load_json(ARCH / "fixtures/profile-checksum/after-prose.json")
 
