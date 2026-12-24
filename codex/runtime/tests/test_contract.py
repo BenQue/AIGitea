@@ -474,9 +474,10 @@ class ContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "symlink"):
             resolve_documents(self.repo, 57)
         (directory / "criteria.json").unlink()
-        (directory / "criteria.json").write_text("mode: yaml\n")
-        with self.assertRaisesRegex(ContractError, "JSON"):
-            resolve_documents(self.repo, 57)
+        for text in ("mode: yaml\n", '{"a": NaN}\n', '{"a": -Infinity}\n'):
+            (directory / "criteria.json").write_text(text)
+            with self.assertRaisesRegex(ContractError, "JSON"):
+                resolve_documents(self.repo, 57)
         (directory / "criteria.json").write_text("{}\n")
         resolve_documents(self.repo, 57)
 
@@ -501,6 +502,10 @@ class ContractTests(unittest.TestCase):
         self.assertRegex(facts["route_policy_sha256"], r"^[0-9a-f]{64}$")
         with self.assertRaisesRegex(ContractError, "58"):
             committed_contract(self.repo, 58, head)
+        with self.assertRaises(ContractError) as missing:
+            committed_contract(self.repo, 57, "0" * 40)
+        self.assertTrue(str(missing.exception).isprintable())
+        self.assertLessEqual(len(str(missing.exception)), 300)
         # Neither a replace reference nor the caller's Git settings change what is read.
         subprocess.run(("git", "commit", "-qam", "changed"), cwd=self.repo, check=True)
         subprocess.run(("git", "replace", head, "HEAD"), cwd=self.repo, check=True)

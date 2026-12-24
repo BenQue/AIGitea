@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from typing import Optional
 
@@ -141,7 +142,6 @@ def main(argv: list[str] | None = None) -> int:
     read_records = subparsers.add_parser(
         "acceptance-read", help="read one Issue's acceptance records and what they allow")
     read_records.add_argument("issue", type=int)
-    read_records.add_argument("--project", required=True)
     append_record = subparsers.add_parser(
         "acceptance-append", help="keeper account only: check, seal and record one submission")
     append_record.add_argument("--submission", required=True, type=Path)
@@ -221,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         except (acceptance_records.InputError, acceptance_records.RecordsUnavailable, ContractError,
                 GitError, OSError) as exc:
-            print(f"acceptance records: {exc}", file=sys.stderr)
+            print("acceptance records: " + acceptance_records.printable(exc), file=sys.stderr)
             return 2
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
@@ -261,10 +261,11 @@ class AcceptanceCheckout:
     """What a project repository says about a commit, for the acceptance records.
 
     Everything is read from Git objects. The main line is the fetched reference, never
-    a commit that a submission names.
+    a commit that a submission names. The project is the one the repository is registered
+    as, never a name that a caller passes.
     """
 
-    def __init__(self, repo: Path, project: str, issue: int, target_ref: str) -> None:
+    def __init__(self, repo: Path, issue: int, target_ref: str) -> None:
         parts = target_ref.split("/", 3)
         if parts[:2] != ["refs", "remotes"] or len(parts) != 4:
             raise ContractError("--target-ref must be refs/remotes/<remote>/<branch>")
@@ -272,15 +273,19 @@ class AcceptanceCheckout:
         self.repository = GitRepository(repo)
         # Refuses replaced or grafted objects and configuration that runs commands.
         self.repository.assert_supported()
-        self.project, self.issue = project, issue
+        self.project, self.issue = _registered_project(self.repository.repo), issue
         self.target_ref, self.target_branch = target_ref, parts[3]
 
     def _commit(self, name: str) -> str:
         return self.repository.text("rev-parse", "--verify", "--end-of-options", name + "^{commit}")
 
-    def contract(self, commit: Optional[str]) -> dict[str, object]:
-        return {**committed_contract(self.repository.repo, self.issue, commit or self._commit("HEAD")),
-                "project": self.project, "target_branch": self.target_branch}
+    def contract(self, commit: Optional[str]) -> Optional[dict[str, object]]:
+        """The bound facts at a commit, or None when they cannot be read there."""
+        try:
+            return {**committed_contract(self.repository.repo, self.issue, commit or self._commit("HEAD")),
+                    "project": self.project, "target_branch": self.target_branch}
+        except (OSError, ValueError):  # ContractError, GitError and undecodable text are ValueErrors
+            return None
 
     def changed_paths(self, final: str) -> tuple[str, ...]:
         base = self.repository.text("merge-base", self._commit(self.target_ref), final)
@@ -306,6 +311,28 @@ class AcceptanceCheckout:
             raise
 
 
+def _registered_project(repo: Path) -> str:
+    """The project id this repository is registered as, from the one shared resolver.
+
+    It matches the Git remote against the site registration, or against the project's
+    own declaration, and fails when neither names exactly one project.
+    """
+    from .route_policy import ROOT
+    script = ('source "$1"; aisoft_resolve_project_target "$2" "$3" "" || exit 2; '
+              'printf "%s" "$AISOFT_PROJECT_ID"')
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    try:
+        result = subprocess.run(
+            ("bash", "-c", script, "aisoft-acceptance", str(ROOT / "codex/agent/aisoft-project-target.sh"),
+             str(ROOT / "codex/tools"), str(repo)),
+            capture_output=True, text=True, env=environment, timeout=60, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ContractError("the project registration cannot be read") from exc
+    if result.returncode != 0 or not result.stdout:
+        raise ContractError("the repository is not registered as exactly one project")
+    return result.stdout
+
+
 def _acceptance_site(records, directory: Optional[Path]):
     directory = directory or records.SITE_DIRECTORY
     site = records.load_site(directory)
@@ -317,13 +344,13 @@ def _acceptance_site(records, directory: Optional[Path]):
 def _acceptance_read(args: argparse.Namespace, records) -> dict[str, object]:
     from .route_policy import ROOT
     site, store = _acceptance_site(records, args.site)
-    chain = records.read_chain(store, args.project, args.issue, site.signers)
-    checkout = AcceptanceCheckout(args.repo, args.project, args.issue, args.target_ref)
+    checkout = AcceptanceCheckout(args.repo, args.issue, args.target_ref)
+    chain = records.read_chain(store, checkout.project, args.issue, site.signers)
     bundle = json.loads((ROOT / "usage" / "bundle.json").read_text(encoding="utf-8"))
     contract = checkout.contract(None)
-    applies = records.applicability(records.registration(site, args.project), contract["declaration"], chain)
+    applies = records.applicability(records.registration(site, checkout.project), contract, chain)
     level, missing = records.judge_level(records.observe_source(
-        site, args.project, chain, bundle["releases"][-1]["version"]))
+        site, checkout.project, chain, bundle["releases"][-1]["version"]))
     return {"level": level, "missing": list(missing), "applicability": applies.status,
             "applicability_detail": applies.detail, **records.view(chain, contract, records.system_clock())}
 
@@ -335,7 +362,7 @@ def _acceptance_append(args: argparse.Namespace, records) -> dict[str, object]:
     receipt = records.append(
         store, site.signers, data, source=args.source,
         seal=records.ssh_signer(args.seal_key, records.SEAL_NAMESPACE),
-        checkout=AcceptanceCheckout(args.repo, value["project"], value["issue"], args.target_ref))
+        checkout=AcceptanceCheckout(args.repo, value["issue"], args.target_ref))
     return {"seq": receipt.seq, "sha256": receipt.sha256, "added": receipt.added}
 
 

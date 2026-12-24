@@ -375,8 +375,11 @@ def validate_acceptance(front_matter: Mapping[str, object], repo: Path | None = 
 
 
 def _require_json(data: bytes, name: str) -> None:
+    def reject(constant: str) -> None:
+        raise ValueError("NaN and infinity are not JSON")
+
     try:
-        json.loads(data)
+        json.loads(data, parse_constant=reject)
     except (ValueError, RecursionError) as exc:
         raise ContractError("acceptance.criteria is not JSON: " + name) from exc
 
@@ -435,7 +438,8 @@ def _git_output(repo: Path | str, *arguments: str) -> bytes:
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ContractError("Git read failed: git is unavailable") from exc
     if result.returncode != 0:
-        raise ContractError("Git read failed: " + result.stderr.decode(errors="replace").strip())
+        reason = re.sub(r"[^\x20-\x7e]+", " ", result.stderr.decode(errors="replace"))
+        raise ContractError("Git read failed: " + reason.strip()[:200])
     return result.stdout
 
 

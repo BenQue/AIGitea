@@ -9,7 +9,6 @@ state are a later ticket, and nothing here proves real account separation.
 from __future__ import annotations
 
 import hashlib
-import inspect
 import json
 import os
 from pathlib import Path
@@ -20,6 +19,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 from aisoft_main_integration import GitError
 from aisoft_loop import acceptance_records as records
@@ -71,6 +71,8 @@ issue: 7
 - **constraints**: none
 """
 DOCS = "docs/changes/7-sample-ticket/"
+OTHER_DOCS = "docs/changes/8-sample-ticket/"
+OTHER_BRANCH = "change/8-sample-ticket"
 
 keys = None
 project = None
@@ -84,13 +86,19 @@ class ProjectRepository:
         self.path = Path(root).resolve() / "project"
         self.path.mkdir()
         self.git("init", "-q", "-b", BRANCH)
-        self.main = self.commit({"README.md": "main\n", "src/app.txt": "one\ntwo\nthree\n"}, [])
+        other = {name: text.replace("issue: 7", "issue: 8").replace("issues/7", "issues/8")
+                 .replace(BRANCH, OTHER_BRANCH) for name, text in
+                 (("summary", SUMMARY), ("spec", SPEC), ("plan", PLAN))}
+        self.main = self.commit({
+            "README.md": "main\n", "src/app.txt": "one\ntwo\nthree\n", "acceptance/criteria.json": "{}\n",
+            **{f"{OTHER_DOCS}{name}-sample-ticket-261224.md": text for name, text in other.items()},
+        }, [])
         self.git("update-ref", MAIN_REF, self.main)
+        self.git("remote", "add", "origin", "http://gitea.test/owner/sample.git")
         self.contract = self.commit({
             DOCS + "summary-sample-ticket-261224.md": SUMMARY,
             DOCS + "spec-sample-ticket-261224.md": SPEC,
             DOCS + "plan-sample-ticket-261224.md": PLAN,
-            "acceptance/criteria.json": "{}\n",
         }, [self.main])
         self.first = self.commit({"src/app.txt": "ONE\ntwo\nthree\n"}, [self.contract])
         self.git("update-ref", "refs/heads/" + BRANCH, self.first)
@@ -136,6 +144,17 @@ def setUpModule():
         path = root / name
         subprocess.run(("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", str(path)), check=True)
         keys[name] = path
+    # The project identity comes from the site registration and the Git remote.
+    registered = {"host-access-broker.json": {"projects": [
+        {"project_id": PROJECT, "repository": "sample"}, {"project_id": "other-project", "repository": "other"}]},
+        "gitea-governance.json": {"base_url": "http://gitea.test", "owner": "owner"}}
+    for name, value in registered.items():
+        (root / name).write_text(json.dumps(value))
+    environment = patch.dict(os.environ, {
+        "AISOFT_ACCESS_MANIFEST": str(root / "host-access-broker.json"),
+        "AISOFT_GOVERNANCE_MANIFEST": str(root / "gitea-governance.json")})
+    environment.start()
+    unittest.addModuleCleanup(environment.stop)
     project = ProjectRepository(root)
 
 
@@ -206,13 +225,13 @@ class World(unittest.TestCase):
         self.clock = Clock()
         self.seal = records.ssh_signer(keys["keeper"], records.SEAL_NAMESPACE)
         self.checkout = self.checkout_for()
-        self.contract = {**self.checkout.contract(project.first), "project": PROJECT, "target_branch": "main"}
+        self.contract = self.checkout.contract(project.first)
 
     def trust(self, *lines):
         self.signers.write_text("".join(line + "\n" for line in lines))
 
     def checkout_for(self, issue=ISSUE):
-        return cli.AcceptanceCheckout(project.path, PROJECT, issue, MAIN_REF)
+        return cli.AcceptanceCheckout(project.path, issue, MAIN_REF)
 
     # -- submissions ------------------------------------------------------
 
@@ -243,9 +262,12 @@ class World(unittest.TestCase):
         data = value if isinstance(value, bytes) else records.canonical(value)
         if source is None:
             source = "keeper" if isinstance(value, bytes) or value["writer"] == "owner" else value["writer"]
+        if checkout is None:
+            issue = ISSUE if isinstance(value, bytes) else value["issue"]
+            checkout = self.checkout if issue == ISSUE else self.checkout_for(issue)
         return records.append(
             store or self.store, self.signers, data, source=source, seal=seal or self.seal,
-            clock=self.clock, checkout=checkout or self.checkout)
+            clock=self.clock, checkout=checkout)
 
     def add(self, kind, body, identifier=None, *, store=None, **options):
         return self.send(self.submission(kind, body, identifier, **options), store=store)
@@ -397,7 +419,7 @@ class S01ReadBack(World):
         add("decision", {**decision_body("accept"), "run": "run-2"}, "decision-1")
         add("revocation", {"approval": "approval-1", "actions": ["preview"], "reason": "试用结束"},
             "revocation-1")
-        add("settlement", {"merge_commit": final, "merge_tree": project.tree(final),
+        add("settlement", {"merge_commit": final, "merge_tree": project.tree(final), "original_commit": final,
                            "candidate": "candidate-2", "reason": "合并的树不同", "allow_terminal": True},
             "settlement-1")
 
@@ -429,6 +451,25 @@ class S01ReadBack(World):
         self.add("round", round_body())
         with self.refused("PR_MISMATCH"):
             self.add("candidate", candidate_body(round_id="round-1", pr_number=42), "candidate-2")
+
+    def test_nothing_may_use_a_candidate_with_another_pull_request(self):
+        self.approve()
+        self.add("candidate", candidate_body(), "candidate-1")
+        self.add("candidate", candidate_body(pr_number=42), "candidate-42")
+        self.add("run", run_body("pass"))
+        self.assertEqual(self.view()["conflicts"], [], "it was registered before the number was fixed")
+        self.assertEqual(self.view()["candidate"]["id"], "candidate-1")
+        preview = {"artifact_sha256": SHA["artifact"], "candidate": "candidate-42", "criteria_sha256": SHA["criteria"],
+                   "config": {}, "instance": {}, "data_target": {}, "reset_basis": {},
+                   "expires_at": "2027-01-01T00:00:00Z"}
+        settlement = {"merge_commit": project.first, "merge_tree": project.tree(project.first),
+                      "original_commit": project.first, "candidate": "candidate-42", "reason": "x",
+                      "allow_terminal": False}
+        for kind, body in (("run", run_body(candidate="candidate-42")), ("preview", preview),
+                           ("round", round_body(candidate="candidate-42", pr_number=42)),
+                           ("settlement", settlement)):
+            with self.subTest(kind=kind), self.refused("PR_MISMATCH"):
+                self.add(kind, body, kind + "-42")
 
 
 class S02LimitComesFromTheApproval(World):
@@ -471,9 +512,22 @@ class S03SameIdentifier(World):
             self.approve(rounds=5)
         self.assertEqual(len(self.chain().records), 1)
 
+    def test_values_python_calls_equal_are_still_different(self):
+        self.approve()
+        self.add("candidate", {**candidate_body(), "first_push_evidence": {"checked": True}})
+        with self.assertRaisesRegex(records.InputError, "candidate-1"):
+            self.add("candidate", {**candidate_body(), "first_push_evidence": {"checked": 1}})
+        values = self.raw()
+        double = json.loads(json.dumps(values[1]))
+        double["seq"], double["body"]["first_push_evidence"] = 3, {"checked": 1}
+        values = self.relink(values + [double], 2)
+        self.reseal(values[2])
+        self.rewrite(values)
+        self.assertEqual([item["records"] for item in self.view()["conflicts"]], [[2, 3]])
+
     def test_two_issues_keep_their_own_record(self):
         self.approve()
-        other = self.submission("approval", self.approval_body(), issue=8, branch="change/8-sample-ticket")
+        other = self.submission("approval", self.approval_body(), issue=8, branch=OTHER_BRANCH)
         self.assertEqual(self.send(other).seq, 1)
         self.assertEqual([len(self.chain(issue).records) for issue in (7, 8)], [1, 1])
 
@@ -553,6 +607,69 @@ class S04SixRequestsForTheLastRound(World):
         self.assertEqual(self.store.load(PROJECT, ISSUE).tip, before)
 
 
+class S04LastCheckBeforeWriting(World):
+    """Three places between the first judgement and the moment the reference moves."""
+
+    PLACES = ("before sealing", "after the commit is written", "before the last check")
+
+    def happening(self, place, happen):
+        """Store, seal and checkout that let something happen once at one place."""
+        pending = [happen]
+
+        def fire():
+            if pending:
+                pending.pop()()
+
+        class Store(records.GitStore):
+            def write(self, *arguments):
+                commit = super().write(*arguments)
+                fire()
+                return commit
+
+        class Checkout(cli.AcceptanceCheckout):
+            reads = 0
+
+            def contract(self, commit):
+                self.reads += 1
+                if self.reads == 2:
+                    fire()
+                return super().contract(commit)
+
+        def seal(data):
+            fire()
+            return self.seal(data)
+
+        options = {}
+        if place == self.PLACES[0]:
+            options["seal"] = seal
+        elif place == self.PLACES[1]:
+            options["store"] = Store(self.store.records, self.store.heads)
+        else:
+            options["checkout"] = Checkout(project.path, ISSUE, MAIN_REF)
+        return options
+
+    def request(self, place, happen):
+        value = self.submission("intent", {"action": "develop", "description": "推送"}, writer="developer")
+        self.send(value, **self.happening(place, happen))
+
+    def test_a_permission_that_expires(self):
+        self.approve()
+        for place in self.PLACES:
+            self.clock.now = START
+            with self.subTest(place), self.refused("EXPIRED"):
+                self.request(place, lambda: setattr(self.clock, "now", "2027-01-31T00:00:00Z"))
+
+    def test_a_contract_that_changes(self):
+        self.approve()
+        changed = project.commit({DOCS + "spec-sample-ticket-261224.md": SPEC + "\n改了\n"}, [project.first])
+        branch = "refs/heads/" + BRANCH
+        self.addCleanup(project.git, "update-ref", branch, project.first)
+        for place in self.PLACES:
+            project.git("update-ref", branch, project.first)
+            with self.subTest(place), self.refused("CONTRACT_CHANGED"):
+                self.request(place, lambda: project.git("update-ref", branch, changed))
+
+
 class S05SealBroken(World):
     def setUp(self):
         super().setUp()
@@ -624,6 +741,14 @@ class S06ChainBroken(World):
         self.bare("update-ref", reference, empty)
         self.only_finding(self.chain(), "RECORD_BROKEN", 4)
 
+    def test_a_tree_that_names_a_file_twice(self):
+        reference = f"refs/heads/{PROJECT}/{ISSUE}"
+        tree = subprocess.run(("git", "-C", str(self.root / "records.git"), "cat-file", "tree", reference + "^{tree}"),
+                              check=True, capture_output=True).stdout
+        double = self.bare("hash-object", "-t", "tree", "-w", "--stdin", "--literally", data=tree + tree[-39:])
+        self.bare("update-ref", reference, self.bare("commit-tree", double, "-p", reference + "^", "-m", "double"))
+        self.only_finding(self.chain(), "RECORD_BROKEN", 3)
+
     def test_bytes_that_are_not_canonical(self):
         values = self.raw()
         self.rewrite(values[:2] + [records.canonical(values[2]).replace(b'{"at"', b'{ "at"')], head=False)
@@ -692,14 +817,14 @@ class S07LatestPosition(World):
         self.assertEqual([record.kind for record in self.chain().records][3:], ["round", "candidate"])
 
     def test_an_append_interrupted_at_the_first_record_is_completed(self):
-        value = self.submission("approval", self.approval_body(), issue=8, branch="change/8-sample-ticket")
+        value = self.submission("approval", self.approval_body(), issue=8, branch=OTHER_BRANCH)
         self.send(value)
         path = self.root / "heads" / PROJECT / "8"
         path.write_bytes(records.canonical({"schema": records.HEAD_SCHEMA, "project": PROJECT, "issue": 8,
                                             "seq": 0, "sha256": None}))
         self.assertEqual([finding.code for finding in self.chain(8).findings], ["TAIL_UNCONFIRMED"])
         self.send(self.submission("approval", self.approval_body(), "approval-2", issue=8,
-                                  branch="change/8-sample-ticket"))
+                                  branch=OTHER_BRANCH))
         self.assertEqual(self.chain(8).findings, ())
         self.assertEqual(len(self.chain(8).records), 2)
 
@@ -1042,10 +1167,12 @@ class S13Recovery(World):
     def command(self, *arguments, cwd):
         return subprocess.run(
             (sys.executable, "-B", "-m", "aisoft_loop.cli", *arguments), cwd=str(cwd), capture_output=True,
-            text=True, env={"PATH": os.environ["PATH"], "HOME": str(cwd), "PYTHONPATH": str(ROOT / "codex/runtime")})
+            text=True, env={"PATH": os.environ["PATH"], "HOME": str(cwd), "PYTHONPATH": str(ROOT / "codex/runtime"),
+                            **{name: os.environ[name] for name in
+                               ("AISOFT_ACCESS_MANIFEST", "AISOFT_GOVERNANCE_MANIFEST")}})
 
     def read(self, cwd):
-        return self.command("acceptance-read", str(ISSUE), "--project", PROJECT, "--repo", str(project.path),
+        return self.command("acceptance-read", str(ISSUE), "--repo", str(project.path),
                             "--target-ref", MAIN_REF, "--site", str(self.site), cwd=cwd)
 
     def test_a_fresh_directory_reads_the_same_content(self):
@@ -1083,6 +1210,117 @@ class S13Recovery(World):
         self.assertIn("先读回", unfinished[0]["advice"])
         self.add("run", run_body(intent="intent-1"))
         self.assertEqual(self.view()["unfinished"], [])
+
+    def test_only_the_matching_result_of_the_same_writer_ends_an_action(self):
+        self.approve()
+        self.add("candidate", candidate_body())
+        for action in ("verify", "preview", "rework"):
+            self.add("intent", {"action": action, "description": "动作"}, action, writer="keeper")
+        self.add("intent", {"action": "develop", "description": "推送"}, "develop", writer="developer")
+        wrong = (("candidate", {**candidate_body(), "intent": "verify"}), ("run", run_body(intent="develop")),
+                 ("run", run_body(intent="preview")), ("run", run_body(intent="rework")),
+                 ("round", round_body(intent="verify")))
+        for kind, body in wrong:
+            with self.subTest(kind=kind, intent=body["intent"]), self.assertRaisesRegex(records.InputError, "动作"):
+                self.add(kind, body, kind + "-x")
+        self.assertEqual(len(self.view()["unfinished"]), 4)
+        self.add("candidate", {**candidate_body(), "intent": "develop"}, "candidate-2")
+        self.add("run", run_body(intent="verify"))
+        self.add("round", round_body(intent="rework"))
+        self.assertEqual([item["id"] for item in self.view()["unfinished"]], ["preview"])
+
+    def test_nobody_announces_an_action_whose_result_they_cannot_write(self):
+        self.approve()
+        for writer, action in (("developer", "verify"), ("developer", "rework"), ("keeper", "develop")):
+            with self.subTest(writer=writer), self.assertRaisesRegex(records.InputError, "动作"):
+                self.add("intent", {"action": action, "description": "动作"}, writer=writer)
+
+    def test_a_mismatched_result_in_the_chain_does_not_hide_the_action(self):
+        self.approve()
+        self.add("candidate", candidate_body())
+        self.add("intent", {"action": "verify", "description": "启动"}, "intent-1", writer="keeper")
+        values = self.raw()
+        value = self.submission("candidate", {**candidate_body(), "intent": "intent-1"}, "candidate-2")
+        value.update({"seq": 4, "prev": None, "at": START, "seal": None})
+        values = self.relink(values + [value], 3)
+        self.reseal(values[3])
+        self.rewrite(values)
+        self.assertEqual([item["id"] for item in self.view()["unfinished"]], ["intent-1"])
+        self.assertEqual([item["records"] for item in self.view()["conflicts"]], [[3, 4]])
+
+    def test_a_note_can_explain_an_action_that_was_revoked_halfway(self):
+        self.approve()
+        self.add("candidate", candidate_body())
+        self.add("intent", {"action": "verify", "description": "启动"}, "intent-1", writer="keeper")
+        self.add("revocation", {"approval": "approval-1", "actions": ["all"], "reason": "停止"})
+        with self.refused("REVOKED"):
+            self.add("run", run_body(intent="intent-1"))
+        self.add("correction", {"target_kind": "intent", "target_id": "intent-1", "note": "已停，原件在 keeper/7/1"},
+                 writer="keeper")
+        self.assertEqual([item["id"] for item in self.view()["unfinished"]], ["intent-1"])
+        self.assertEqual(self.view()["runs"], [])
+
+    def contradict(self, kind, identifier, **changes):
+        """Seal a second record with the same identifier and another content."""
+        values = self.raw()
+        double = json.loads(json.dumps(next(item for item in values if (item["kind"], item["id"]) == (kind, identifier))))
+        double["seq"] = len(values) + 1
+        double["body"].update(changes)
+        if double["writer"] == "owner":
+            double["signature"] = owner_sign(double)
+        values = self.relink(values + [double], len(values))
+        self.rewrite(values[:-1] + [self.reseal(values[-1])])
+
+    def test_a_contradiction_about_the_authorization_stops_its_actions(self):
+        self.with_a_run()
+        self.add("round", round_body())
+        base = self.raw()
+        everything = {action: "NO_APPROVAL" for action in records.ACTIONS}
+        cases = (
+            ("approval", "approval-1", {"risks": []}, everything),
+            ("round", "round-1", {"reason": "另一个事由"}, {"rework": "LIMIT_UNKNOWN"}),
+            ("candidate", "candidate-1", {"later_commits": [1]},
+             {"rework": "CONTRACT_CHANGED", "verify": "CONTRACT_CHANGED", "preview": "CONTRACT_CHANGED"}),
+            ("run", "run-1", {"verdict": "pass"}, {}),
+        )
+        for kind, identifier, changes, stopped in cases:
+            with self.subTest(kind=kind):
+                self.rewrite(base)
+                self.contradict(kind, identifier, **changes)
+                self.assertEqual({action: self.blocked(action) for action in records.ACTIONS},
+                                 {action: [stopped[action]] if action in stopped else [] for action in records.ACTIONS})
+                if stopped:
+                    detail = records.authorize(records.derive(self.chain()), "rework", self.contract, START)[0].detail
+                    self.assertIn("第 5 条", detail)
+
+    def test_an_older_contradicting_candidate_cannot_be_tested(self):
+        self.approve()
+        self.add("candidate", candidate_body())
+        self.contradict("candidate", "candidate-1", later_commits=[1])
+        self.add("candidate", candidate_body(), "candidate-2")
+        self.assertEqual(self.blocked("verify"), [])
+        with self.refused("CONTRACT_CHANGED") as refusal:
+            self.add("run", run_body())
+        self.assertIn("第 2 条和第 3 条", refusal.findings[0].detail)
+        self.assertTrue(self.add("run", run_body(candidate="candidate-2")).added)
+
+    def test_a_contradicting_pull_request_stops_the_work(self):
+        self.with_a_run()
+        values = self.raw()
+        value = self.submission("candidate", candidate_body(pr_number=42), "candidate-42")
+        value.update({"seq": 4, "prev": None, "at": START, "seal": None})
+        values = self.relink(values + [value], 3)
+        self.reseal(values[3])
+        self.rewrite(values)
+        for action in records.ACTIONS:
+            self.assertEqual(self.blocked(action), ["PR_MISMATCH"])
+
+    def test_a_new_approval_ends_a_contradiction_about_the_old_one(self):
+        self.approve()
+        self.contradict("approval", "approval-1", risks=[])
+        self.approve("approval-2")
+        self.assertEqual(self.blocked("develop"), [])
+        self.assertEqual(len(self.view()["conflicts"]), 1)
 
     def test_two_contradicting_records_are_named(self):
         self.with_a_run()
@@ -1142,6 +1380,55 @@ class S13Recovery(World):
                                  env=records.git_environment(), capture_output=True)
         self.assertNotEqual(refused.returncode, 0, "the control must be stopped by the owner check")
         self.assertEqual(len(self.chain().records), 1)
+        # The very same command line is stopped at any other repository.
+        other = self.root / "other.git"
+        subprocess.run(("git", "init", "-q", "--bare", str(other)), check=True)
+        for path, allowed in ((self.store.records, True), (other, False)):
+            command = [str(path) if part == str(self.store.records) else part
+                       for part in self.store.command("for-each-ref")]
+            result = subprocess.run(command, env=records.git_environment(), capture_output=True)
+            self.assertEqual(result.returncode == 0, allowed, path)
+
+    def test_only_a_plain_bare_repository_is_a_store(self):
+        self.approve()
+        heads = self.root / "heads"
+        for path in (project.path, project.path / ".git", self.root):
+            with self.subTest(path=path.name), self.assertRaises(records.RecordsUnavailable):
+                records.GitStore(path, heads).load(PROJECT, ISSUE)
+        self.assertEqual(len(self.chain().records), 1)
+        for name, value in (("core.sshCommand", "touch /tmp/x"), ("include.path", "/dev/null"),
+                            ("core.bare", "false"), ("extensions.worktreeConfig", "true")):
+            with self.subTest(name):
+                copy = self.root / (name + ".git")
+                shutil.copytree(self.root / "records.git", copy)
+                subprocess.run(("git", "config", "--file", str(copy / "config"), name, value), check=True)
+                with self.assertRaises(records.RecordsUnavailable):
+                    records.GitStore(copy, heads).load(PROJECT, ISSUE)
+        alternates = self.root / "alternates.git"
+        shutil.copytree(self.root / "records.git", alternates)
+        (alternates / "objects/info/alternates").write_text(str(project.path / ".git/objects") + "\n")
+        with self.assertRaises(records.RecordsUnavailable):
+            records.GitStore(alternates, heads).load(PROJECT, ISSUE)
+        for name in ("objects", "refs"):
+            with self.subTest(linked=name):
+                linked = self.root / ("linked-" + name + ".git")
+                shutil.copytree(self.root / "records.git", linked)
+                shutil.move(str(linked / name), str(self.root / ("moved-" + name)))
+                (linked / name).symlink_to(self.root / ("moved-" + name))
+                with self.assertRaises(records.RecordsUnavailable):
+                    records.GitStore(linked, heads).load(PROJECT, ISSUE)
+
+    def test_a_symbolic_reference_is_neither_read_nor_followed(self):
+        self.approve()
+        tip = self.store.load(PROJECT, ISSUE).tip
+        reference, elsewhere = f"refs/heads/{PROJECT}/{ISSUE}", "refs/heads/elsewhere"
+        self.bare("update-ref", elsewhere, tip)
+        self.bare("symbolic-ref", reference, elsewhere)
+        with self.assertRaises(records.RecordsUnavailable):
+            self.chain()
+        new = self.bare("commit-tree", tip + "^{tree}", "-p", tip, "-m", "new")
+        self.store.swap(PROJECT, ISSUE, new, tip)
+        self.assertEqual(self.bare("rev-parse", elsewhere), tip)
 
     def test_the_append_entry_writes_and_reads_back(self):
         self.write_site()
@@ -1175,6 +1462,37 @@ class S13Recovery(World):
         result = self.command(*arguments, cwd=self.root)
         self.assertEqual((result.returncode, result.stdout), (1, ""))
         self.assertIn("REVOKED", result.stderr)
+
+
+    def test_the_entries_report_a_contract_they_cannot_read(self):
+        self.write_site()
+        body = self.approval_body(expires_at="2999-01-01T00:00:00Z")
+        self.clock.now = records.system_clock()
+        self.add("approval", body)
+        project.git("update-ref", "refs/heads/" + BRANCH, project.main)  # no change directory there
+        self.addCleanup(project.git, "update-ref", "refs/heads/" + BRANCH, project.first)
+        path = self.root / "submission.json"
+
+        def send(value, source):
+            path.write_bytes(records.canonical(value))
+            return self.command(
+                "acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF, "--site", str(self.site),
+                "--source", source, "--seal-key", str(keys["keeper"]), "--submission", str(path), cwd=self.root)
+
+        intent = self.submission("intent", {"action": "develop", "description": "推送"}, writer="developer")
+        for value, source in ((intent, "developer"), (self.submission("approval", body, "approval-2"), "keeper")):
+            result = send(value, source)
+            self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+            self.assertEqual([item["code"] for item in json.loads(result.stderr)], ["CONTRACT_CHANGED"])
+        result = self.read(self.root)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        seen = json.loads(result.stdout)
+        self.assertEqual({action: [item["code"] for item in found] for action, found in seen["actions"].items()},
+                         {action: ["CONTRACT_CHANGED"] for action in records.ACTIONS})
+        self.assertEqual(seen["applicability"], "stopped")
+        # The owner can always stop the work.
+        revocation = {"approval": "approval-1", "actions": ["all"], "reason": "停止"}
+        self.assertEqual(send(self.submission("revocation", revocation), "keeper").returncode, 0)
 
 
 class S14FormalLevel(World):
@@ -1236,8 +1554,8 @@ class S15Declaration(World):
     REVOKE_ALL = {"approval": "approval-1", "actions": ["all"], "reason": "停止"}
 
     def status(self, registration="registered", declaration=DECLARATION, chain="read"):
-        result = records.applicability(
-            registration, declaration, self.chain() if chain == "read" else None)
+        contract = None if declaration == "unreadable" else {**self.contract, "declaration": declaration}
+        result = records.applicability(registration, contract, self.chain() if chain == "read" else None)
         return result.status, [finding.code for finding in result.findings]
 
     def test_a_project_that_is_not_registered(self):
@@ -1260,6 +1578,32 @@ class S15Declaration(World):
         # Revoking one action is not revoking the approval.
         self.add("revocation", {**self.REVOKE_ALL, "actions": list(records.ACTIONS)})
         self.assertEqual(self.status(declaration=None), ("stopped", ["CONTRACT_CHANGED"]))
+
+    def test_an_unreadable_declaration_stops(self):
+        self.assertEqual(self.status(declaration="unreadable"), ("stopped", ["CONTRACT_CHANGED"]))
+
+    def test_every_record_belongs_to_the_registered_project_and_the_whole_branch(self):
+        self.assertEqual(self.checkout.project, PROJECT)
+        other = "change/7-other-ticket"
+        with self.refused("CONTRACT_CHANGED"):
+            self.add("approval", self.approval_body(), branch=other)
+        stranger = self.submission("approval", self.approval_body(), sign=False)
+        stranger["project"] = "other-project"
+        stranger["signature"] = owner_sign(stranger)
+        with self.refused("CONTRACT_CHANGED"):
+            self.send(stranger)
+        self.approve()
+        for kind, body, options in (("candidate", candidate_body(), {}), ("revocation", self.REVOKE_ALL, {}),
+                                    ("correction", {"target_kind": "approval", "target_id": "approval-1",
+                                                    "note": "x"}, {"writer": "owner"})):
+            with self.subTest(kind), self.refused("CONTRACT_CHANGED"):
+                self.add(kind, body, branch=other, **options)
+
+    def test_a_repository_that_is_not_registered_has_no_identity(self):
+        project.git("remote", "set-url", "origin", "http://gitea.test/owner/unknown.git")
+        self.addCleanup(project.git, "remote", "set-url", "origin", "http://gitea.test/owner/sample.git")
+        with self.assertRaises(ContractError):
+            self.checkout_for()
 
     def test_work_without_the_declaration_is_stopped(self):
         self.approve()
@@ -1432,11 +1776,30 @@ class S16CanonicalBytes(World):
         for label, body in wrong.items():
             with self.subTest(label), self.assertRaises(records.InputError):
                 self.add("approval", body)
-        accept = {**decision_body("accept"), "run": None}
-        with self.assertRaises(records.InputError):
-            self.add("decision", accept)
+        for outcome in records.DECISIONS:
+            for name in ("final_commit", "merge_tree", "artifact_sha256", "run"):
+                with self.subTest(outcome=outcome, null=name), self.assertRaises(records.InputError):
+                    self.add("decision", {**decision_body(outcome), name: None})
+        settlement = {"merge_commit": project.first, "merge_tree": project.tree(project.first),
+                      "original_commit": project.first, "reason": "x", "allow_terminal": False}
+        for body in ({**settlement, "original_commit": None}, {**settlement, "candidate": None},
+                     {name: settlement[name] for name in settlement if name != "original_commit"}):
+            with self.subTest(settlement=sorted(body)), self.assertRaises(records.InputError):
+                self.add("settlement", body)
         self.approve()
-        self.assertTrue(self.add("decision", {**accept, "outcome": "defer"}).added)
+        self.assertTrue(self.add("settlement", settlement).added)
+
+    def test_messages_stay_short_and_do_not_repeat_the_input(self):
+        body = {**self.approval_body(), "hunter2_token": "x"}
+        with self.assertRaises(records.InputError) as unknown:
+            self.add("approval", body)
+        with self.assertRaises(records.InputError) as spelled:
+            records.parse(b'{"Hunter2":1}\n')
+        for error in (unknown.exception, spelled.exception):
+            self.assertNotIn("unter2", str(error))
+        finding = records.Finding("PATH_OUTSIDE_GRANT", "a\x1b[31m\nb" + "长" * 5000)
+        self.assertLessEqual(len(finding.detail), 301)
+        self.assertTrue(finding.detail.isprintable())
 
     def test_a_reference_must_exist(self):
         self.approve()
@@ -1468,14 +1831,24 @@ class S16CanonicalBytes(World):
 
 
 class ReasonCodes(unittest.TestCase):
-    """Every reason code of sections 4 and 6 exists and is hit by a named sample."""
+    """Every reason code of sections 4 and 6 is really produced by a named sample."""
 
     HIT_BY = {
-        "RECORD_BROKEN": S06ChainBroken, "SIGNATURE_INVALID": S05SealBroken, "TAIL_UNCONFIRMED": S07LatestPosition,
-        "NO_APPROVAL": S08OwnerSignature, "CONTRACT_CHANGED": S10Refusals, "NOT_GRANTED": S10Refusals,
-        "PATH_OUTSIDE_GRANT": S10Refusals, "REVOKED": S09Revocation, "EXPIRED": S10Refusals,
-        "LIMIT_REACHED": S04SixRequestsForTheLastRound, "LIMIT_UNKNOWN": S10Refusals,
-        "ROUND_REQUIRED": S12RoundForANewCandidate, "WRITES_FROZEN": S11Frozen, "CLOCK_UNTRUSTED": S10Refusals,
+        "RECORD_BROKEN": (S06ChainBroken, "test_a_merge_commit"),
+        "SIGNATURE_INVALID": (S08OwnerSignature, "test_no_signature"),
+        "TAIL_UNCONFIRMED": (S07LatestPosition, "test_the_whole_chain_is_gone"),
+        "NO_APPROVAL": (S08OwnerSignature, "test_without_an_approval"),
+        "CONTRACT_CHANGED": (S15Declaration, "test_another_criteria_path_stops"),
+        "NOT_GRANTED": (S10Refusals, "test_an_action_that_was_not_granted"),
+        "PATH_OUTSIDE_GRANT": (S10Refusals, "test_a_file_outside_the_granted_paths"),
+        "REVOKED": (S11Frozen, "test_a_return_does_not_skip_the_authorization"),
+        "EXPIRED": (S10Refusals, "test_expired"),
+        "LIMIT_REACHED": (S02LimitComesFromTheApproval,
+                          "test_numbers_in_the_candidate_and_the_pull_request_change_nothing"),
+        "LIMIT_UNKNOWN": (S10Refusals, "test_a_missing_upper_limit"),
+        "ROUND_REQUIRED": (S12RoundForANewCandidate, "test_a_round_that_is_unknown_or_closed"),
+        "WRITES_FROZEN": (S11Frozen, "test_accept_defer_and_terminate_freeze_writing"),
+        "CLOCK_UNTRUSTED": (S10Refusals, "test_the_clock_runs_backwards"),
     }
 
     def test_the_codes_match_the_convention(self):
@@ -1485,8 +1858,21 @@ class ReasonCodes(unittest.TestCase):
                                     "\n".join(re.findall(r"^\| (`[A-Z_`、]+) \|", sections, re.M))))
         self.assertEqual(documented, set(self.HIT_BY))
         self.assertLessEqual(documented, set(records.REASONS))
-        for code, sample in self.HIT_BY.items():
-            self.assertIn(f'"{code}"', inspect.getsource(sample))
+
+    def test_each_code_is_produced_by_its_sample(self):
+        original = records.Finding
+        for code, (sample, name) in self.HIT_BY.items():
+            with self.subTest(code):
+                seen, result = set(), unittest.TestResult()
+
+                def finding(code, *arguments, **options):
+                    seen.add(code)
+                    return original(code, *arguments, **options)
+
+                with patch.object(records, "Finding", finding):
+                    sample(name).run(result)
+                self.assertEqual((result.testsRun, result.errors, result.failures), (1, [], []))
+                self.assertIn(code, seen)
 
 
 if __name__ == "__main__":
