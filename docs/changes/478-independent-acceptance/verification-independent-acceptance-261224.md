@@ -142,7 +142,7 @@ updated: 2026-12-24
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "f959c875ff3463c313a82b62a5ec124267e25587",
-      "head": "470502a955350a38f2c94754201f80f8fa2d9a2a",
+      "head": "086cafe7449dff7d7825e525c1ca1a75127a25d3",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "424fc9e3142398885799c76879c40c8746665aca683c69a9bb7217646259e2d9",
       "ac": {
@@ -156,12 +156,12 @@ updated: 2026-12-24
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 470502a9 上退出 0。"
+          "evidence": "在 086cafe7 上退出 0。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_acceptance_records tests.test_contract tests.test_ticket_execution",
           "result": "PASS",
-          "evidence": "在 470502a9 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，204 项 OK，退出 0。"
+          "evidence": "在 086cafe7 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，212 项 OK，退出 0。"
         },
         {
           "command": "样例 S01 到 S16 逐项核对",
@@ -171,7 +171,7 @@ updated: 2026-12-24
         {
           "command": "反向证明 M1 到 M12，M9 分四次",
           "result": "PASS",
-          "evidence": "见「T01 反向证明」。在 470502a9 上重跑受影响的 M5、M6、M7、M10、M11、M12，没改的副本 174 项通过。其余九次在 7aa42401 上跑过，所涉函数逐字节没变。每次都只有写明的样例失守。"
+          "evidence": "见「T01 反向证明」。在 086cafe7 上重跑受影响的 M5、M6、M7、M11，没改的副本 182 项通过。M10、M12 在 470502a9 上，其余九次在 7aa42401 上跑过，所涉函数没变。每次都只有写明的样例失守。"
         }
       ]
     }
@@ -228,6 +228,9 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | 代码-1 返修后，T01 的两条必测命令，在 `470502a9` 上 | PASS | `git diff --check` 退出 0。单元测试 204 项 OK |
 | 代码-1 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records`，在 `470502a9` 上 | PASS | 128 项 OK |
 | 代码-1 返修后，同样六个相邻模块，在 `470502a9` 上 | PASS | 122 项 OK |
+| 代码-2 返修后，T01 的两条必测命令，在 `086cafe7` 上 | PASS | `git diff --check` 退出 0。单元测试 212 项 OK，用时 334 秒 |
+| 代码-2 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records`，在 `086cafe7` 上 | PASS | 136 项 OK |
+| 代码-2 返修后，同样六个相邻模块，在 `086cafe7` 上 | PASS | 122 项 OK |
 | `bash codex/tests/smoke.sh`（T01） | NOT RUN | 使用包要等 T03 发布，按 Plan 这张票不跑 |
 
 ## Acceptance criteria 结果
@@ -267,10 +270,10 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 
 | 样例 | 结论 | 看到什么 |
 |---|---|---|
-| S01 | PASS | 14 种记录各写一条，信封和内容的每个字段都读回，PR 编号由第一条验收运行所用的候选定下。定下以后，验收运行、预览、轮次和处置引用别的 PR 的候选都是 `PR_MISMATCH`，更早登记的也一样 |
+| S01 | PASS | 14 种记录各写一条，信封和内容的每个字段都读回，PR 编号由第一条验收运行所用的候选定下。定下以后，验收运行、预览、轮次和处置引用别的 PR 的候选都是 `PR_MISMATCH`，更早登记的也一样。候选不能借用别的 PR 的轮次。后来冒出的同标识候选改不了已定的编号 |
 | S02 | PASS | 候选文件和文档里写五轮，上限仍是 3，第四轮 `LIMIT_REACHED`。候选里多写 `max_rounds` 拒绝入库 |
 | S03 | PASS | 内容相同返回原编号，重新签名也一样。内容不同拒绝。两张 Issue 各记各的。`true` 和 `1` 这样 Python 认为相等的值，也算不同内容 |
-| S04 | PASS | 六个线程在更新引用之前会合，只有一个成功，其余 `LIMIT_REACHED`。会合处插进撤销，六个都是 `REVOKED`。会合处许可到期，六个都是 `EXPIRED`，记录库没有新增。另在加封之前、写好提交之后、最后一次重查之前三处，各试许可到期和合同改动，都拦住 |
+| S04 | PASS | 六个请求一起争同一个引用的锁，最先拿到锁的停在提交之前，等其余五个都到了再继续：只有一个成功，其余 `LIMIT_REACHED`。同一位置许可到期，六个都是 `EXPIRED`，记录库没有新增，另在加封时和抢锁前各试一次。锁住以后别人写不进来，所以撤销在加封时和抢锁前插入，六个都是 `REVOKED`。单个请求另在加封之前、写好提交之后、重读合同时、锁住引用之后四处，各试许可到期和合同改动，都拦住。代码-2 之前，许可到期只试到最后一次判断之前，没有覆盖判断和换引用之间的空档 |
 | S05 | PASS | 四种改法都是 `SIGNATURE_INVALID`，并指出是哪一条。另加一种，用签名的命名空间冒充加封 |
 | S06 | PASS | 只断编号、只断摘要、合并提交都是 `RECORD_BROKEN`，指出位置。另加空提交和非规范字节。同一个文件名出现两次的清单也是 `RECORD_BROKEN` |
 | S07 | PASS | 五种都是 `TAIL_UNCONFIRMED`，四个动作都停。中断的由下一次追加补上，指向另一条链的不动。读取的一方不修 |
@@ -280,26 +283,31 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | S11 | PASS | 接受、暂缓、终止之后 `WRITES_FROZEN`。退回之后能打开一轮，接受之后能关闭已打开的一轮 |
 | S12 | PASS | 没引用轮次和夹带改动是 `ROUND_REQUIRED`，其余放行，重试不再占轮。合进来的不是主干也拦下 |
 | S13 | PASS | 两个空目录读回相同，结果未明提示先读回，矛盾的两条写出编号，缺记录库时写出路径，换密钥后旧记录仍能核对。动作登记只由同一写入方、对得上类型的结果了结。牵涉授权依据的矛盾停对应动作并写明是哪几条。普通工作树、多出来的配置、借用别处对象和符号引用都不当记录库 |
-| S14 | PASS | 四条全满足是正式，逐条去掉是诊断并写明缺哪条。没有加封的记录搬进来是 `SIGNATURE_INVALID` |
-| S15 | PASS | 各种情形和格式错误的结果都符合 Plan。信封、批准和仓库合同的项目或分支不同，任何写入方的记录都是 `CONTRACT_CHANGED`。真实入口读不出合同时也是，负责人的撤销仍能写入 |
+| S14 | PASS | 四条全满足是正式，逐条去掉是诊断并写明缺哪条。没有加封的记录搬进来是 `SIGNATURE_INVALID`。用了测试登记的读取降为诊断，也不能拿它写正式记录库 |
+| S15 | PASS | 各种情形和格式错误的结果都符合 Plan。信封、批准和仓库合同的项目或分支不同，任何写入方的记录都是 `CONTRACT_CHANGED`。真实入口读不出合同时也是，负责人的撤销仍能写入。调用方的环境变量换不掉项目登记，逐个变量试过。批准只看当前提交，例外只看自己写的提交 |
 | S16 | PASS | 四条测试向量的字节数和摘要与约定相同，约定列出的写法和另加的几种都拒绝。更正夹带计数或结论、开发侧写别人的类型都拒绝入库。四种决定缺任何一项都拒绝，处置缺原候选提交也拒绝 |
 
 读取别的账户的记录库，用 Git 自带的测试变量模拟「所有者不同」：不放行时 Git 拒绝，放行后读得到。同一条命令换成另一个仓库，照样被拒。真实账户由 #479 验证。
 
 ### T01 反向证明
 
-代码-1 返修后重跑了受影响的六条。在 `470502a955350a38f2c94754201f80f8fa2d9a2a` 的 `git archive` 副本里每次只去掉一条规则，跑 `tests.test_acceptance_records` 和 `tests.test_contract` 共 174 项。没改的副本全过。
+代码-2 返修后重跑了受影响的四条，不沿用前两版的结果。在 `086cafe7449dff7d7825e525c1ca1a75127a25d3` 的 `git archive` 副本里每次只去掉一条规则，跑 `tests.test_acceptance_records` 和 `tests.test_contract` 共 182 项。没改的副本全过。
 
 | 编号 | 去掉的规则 | 样例 | 变红的用例 | 断言 |
 |---|---|---|---|---|
 | M5 | 同一标识的去重 | S03 | `test_same_content_returns_the_original_number` | `Tuples differ: (3, True) != (1, False)` |
-| M6 | 写入前重查授权 | S04 | `test_a_contract_that_changes`、`test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPI[15 chars]], 0`<br>`accepted, expected ['CONTRACT_CHANGED']`<br>`accepted, expected ['EXPIRED']` |
-| M7 | 比较引用的旧值 | S04 | `test_only_one_request_gets_the_last_round` | `Tuples differ: (['added', 'added', 'added', 'added', 'added', 'added'], 1) != (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_R[50 chars]], 1)` |
-| M10 | 接受之后冻结写入 | S11 | `test_accept_defer_and_terminate_freeze_writing` | `Lists differ: [] != ['WRITES_FROZEN']`<br>`Tuples differ: (1, [], [(<unittest.case._SubTest testMethod=runTe[1670 chars]n')]) != (1, [], [])` |
+| M6 | 写入前重查授权 | S04 | `test_a_contract_that_changes`、`test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED',`<br>`Tuples differ: (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_R[50 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED'[22 char`<br>`accepted, expected ['EXPIRED']` |
+| M7 | 比较引用的旧值 | S04 | `test_a_refusal_under_the_lock_leaves_no_trace`、`test_a_revocation_inserted_in_between_stops_all_six`、`test_only_one_request_gets_the_last_round` | `True is not false : the old value is another one`<br>`Tuples differ: (["RecordsUnavailable('第 4 条已经写入，最新位置没有更新，下[251 chars]], 1) != (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_[51 chars`<br>`Tuples differ: (["RecordsUnavailable('第 4 条已经写入，最新位置没有更新，下[299 chars]], 1) != (['REVOKED', 'REVOKED', 'REVOKED', 'REVOKED[23 chars` |
 | M11 | 新候选要引用轮次 | S12 | `test_a_new_candidate_without_a_round` | `accepted, expected ['ROUND_REQUIRED']` |
-| M12 | 声明、批准和启用登记的互相核对 | S15 | `test_a_removed_declaration_stops` | `Tuples differ: ('not-declared', []) != ('stopped', ['CONTRACT_CHANGED'])` |
 
-每次变红的用例都只属于写明的样例。原因码覆盖表会重跑一遍样例，样例失守时它也跟着变红，这次有 M10。
+每次变红的用例都只属于写明的样例。M7 去掉后，抢占和插入撤销都失守，两者都靠比较旧值。原因码覆盖表会重跑一遍样例，样例失守时它也跟着变红，这次有 0 条。
+
+M10 和 M12 在 `470502a9` 上跑过，去掉的规则在 `authorize` 和 `applicability` 里，这次没有改动。当时共 174 项，没改的副本全过。M10 去掉后原因码覆盖表也跟着变红：
+
+| 编号 | 去掉的规则 | 样例 | 变红的用例 | 断言 |
+|---|---|---|---|---|
+| M10 | 接受之后冻结写入 | S11 | `test_accept_defer_and_terminate_freeze_writing` | `Lists differ: [] != ['WRITES_FROZEN']`<br>`Tuples differ: (1, [], [(<unittest.case._SubTest testMethod=runTe[1670 chars]n')]) != (1, [], [])` |
+| M12 | 声明、批准和启用登记的互相核对 | S15 | `test_a_removed_declaration_stops` | `Tuples differ: ('not-declared', []) != ('stopped', ['CONTRACT_CHANGED'])` |
 
 M1 到 M4、M8 和 M9 没有重跑。它们去掉的规则在 `_verify_entry`、`read_chain`、`SIGNED_FIELDS` 和 `judge_level` 里，连同用到的 `_tail`、`advance_head` 和签名核对，和返修前逐字节相同。原来的结果：
 
@@ -319,20 +327,36 @@ M1 到 M4、M8 和 M9 没有重跑。它们去掉的规则在 `_verify_entry`、
 
 M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一个用例。另外试了六条 Plan 没列的规则：负责人签名、文件范围、时钟、合入的必须是主干、PR 编号、写入渠道。去掉后也只有对应的用例失守。
 
-另外给代码-1 的每处修复各去掉一次，在同一个 `470502a9` 上，确认新测试真的在拦：
+另外给两轮审查的每处修复各去掉一次，在同一个 `086cafe7` 上，确认新测试真的在拦：
+
+| 编号 | 去掉的修复 | 样例 | 变红的用例 | 断言 |
+|---|---|---|---|---|
+| N3 | 代码-1 B3 重读合同 | S04 | `test_a_contract_that_changes`、`test_a_permission_that_expires` | `accepted, expected ['CONTRACT_CHANGED']`<br>`accepted, expected ['EXPIRED']` |
+| N7 | 代码-1 B7 更新时不解引用 | S13 | `test_a_symbolic_reference_is_neither_read_nor_followed` | `'5e88b70d9f24774ea7f6af16e163621885b945fc' != '3be27167e7556bb08bd88f5727190f7db716c7a7'` |
+| N9 | 按记录说到的提交核对合同 | S10、S15 | `test_an_approval_is_held_against_the_current_commit_and_an_exception_against_its_own`、`test_each_record_is_judged_by_the_commit_it_speaks_about` | `InputError: exception exception-1 已经记录为第 4 条，内容不同`<br>`Refused: CONTRACT_CHANGED: 和批准时不同: spec_sha256`<br>`accepted, expected ['CONTRACT_CHANGED']` |
+| N10 | 站点登记决定项目标识 | S15 | `test_a_file_in_the_worktree_cannot_rename_a_registered_project` | `'sample' != 'sample-project'`<br>`ContractError: the repository is not registered as exactly one project` |
+| P1 | 代码-2 B1 不继承环境 | S15 | `test_the_environment_cannot_choose_the_registration` | `'chosen-by-caller' != 'sample-project'`<br>`ContractError: the repository is not registered as exactly one project` |
+| P8 | 代码-2 B1 测试登记降为诊断 | S15 | `test_the_entries_mark_a_named_registration` | `'site-source' not found in ['account-separation', 'enabled-version']` |
+| P9 | 代码-2 B1 测试登记不能写正式记录库 | S15 | `test_the_entries_mark_a_named_registration` | `0 != 2` |
+| P2 | 代码-2 B3 拿到锁以后再取时间 | S04 | `test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED',`<br>`Tuples differ: (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_R[50 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED'[22 char`<br>`accepted, expected ['EXPIRED']` |
+| P3 | 代码-2 B5 轮次和候选同一个 PR | S01 | `test_a_candidate_cannot_borrow_the_round_of_another_pull_request` | `accepted, expected ['PR_MISMATCH']` |
+| P4 | 代码-2 B5 只看当时的候选 | S01 | `test_a_later_double_cannot_change_the_fixed_pull_request` | `None != 41` |
+| P5 | 代码-2 B8 批准看当前提交 | S15 | `test_an_approval_is_held_against_the_current_commit_and_an_exception_against_its_own` | `accepted, expected ['CONTRACT_CHANGED']` |
+| P6 | 代码-2 B8 例外看自己的提交 | S15 | `test_an_approval_is_held_against_the_current_commit_and_an_exception_against_its_own` | `InputError: exception exception-1 已经记录为第 4 条，内容不同`<br>`accepted, expected ['CONTRACT_CHANGED']` |
+| P7 | 代码-2 不回显自定义键名 | S16 | `test_messages_stay_short_and_do_not_repeat_the_input` | `'unter2' unexpectedly found in 'approval.limits.verify.hunter2_budget 不是合法的 count'` |
+
+P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住，所以没有出现在里面。它们两个的反例在改代码之前已经看到失败。
+
+代码-1 的另外六处在 `470502a9` 上跑过，去掉的规则所在的函数这次没有改动：
 
 | 编号 | 去掉的修复 | 样例 | 变红的用例 | 断言 |
 |---|---|---|---|---|
 | N1 | B1 项目和分支核对 | S13、S15 | `test_every_record_belongs_to_the_registered_project_and_the_whole_branch`、`test_the_entries_report_a_contract_they_cannot_read` | `Tuples differ: (0, '{"added": true, "seq": 2, "sha256": "[65 chars]}\n') != (1, '')`<br>`accepted, expected ['CONTRACT_CHANGED']` |
 | N2 | B2 动作和结果对应 | S13 | `test_only_the_matching_result_of_the_same_writer_ends_an_action` | `"动作" does not match "run run-x 已经记录为第 8 条，内容不同"`<br>`InputError not raised` |
-| N3 | B3 最后重读合同 | S04 | `test_a_contract_that_changes`、`test_a_permission_that_expires` | `accepted, expected ['CONTRACT_CHANGED']`<br>`accepted, expected ['EXPIRED']` |
 | N4 | B4 比较规范字节 | S03 | `test_values_python_calls_equal_are_still_different` | `InputError not raised` |
 | N5 | B5 引用的候选核对 PR | S01 | `test_nothing_may_use_a_candidate_with_another_pull_request` | `accepted, expected ['PR_MISMATCH']` |
 | N6 | B7 配置白名单 | S13 | `test_only_a_plain_bare_repository_is_a_store` | `RecordsUnavailable not raised` |
-| N7 | B7 更新时不解引用 | S13 | `test_a_symbolic_reference_is_neither_read_nor_followed` | `'dfeebe9ca4d7b092f680f87f62078cb9eb0eafa8' != 'aa10c608c3f810bbfb71f9a3518864a995bfbf91'` |
 | N8 | 矛盾停对应动作 | S13 | `test_a_contradicting_pull_request_stops_the_work`、`test_a_contradiction_about_the_authorization_stops_its_actions` | `Lists differ: [] != ['PR_MISMATCH']`<br>`{'dev[17 chars]k': [], 'verify': [], 'preview': []} != {'dev[17 chars]k': ['CONTRACT_CHANGED'], 'verify': ['CONTRACT[39 chars]ED']}`<br>`{'develop': [], 'rework': [], 'verify': [], 'preview': []} != {'develop': [], 'rework': ['LIMIT_UNKNOWN'], 'verify': [], 'preview': []}` |
-| N9 | 按记录说到的提交核对合同 | S10 | `test_each_record_is_judged_by_the_commit_it_speaks_about` | `Refused: CONTRACT_CHANGED: 和批准时不同: spec_sha256`，本该放行的轮次被拒 |
-| N10 | 站点登记决定项目标识 | S15 | `test_a_file_in_the_worktree_cannot_rename_a_registered_project` | `'sample' != 'sample-project'` |
 
 ### 审查安排的变化
 
@@ -353,14 +377,15 @@ M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一�
 |---|---|
 | 制品和校准算在 `verify` 许可里 | 授权表没有单列它们，它们都由保管账户在验收前产生 |
 | 返修后的候选同时要 `develop` 和 `rework` | 登记候选要 `develop`。只撤 `rework` 时，已打开的轮次里也不能再写 |
-| 「核实过的有效候选」取第一条验收运行所用的那份 | 候选由开发侧写，只算声明。保管账户按它跑过验收才算数。之后不管哪种记录，都不能再引用别的 PR 的候选。更正只附说明，不受这条限制 |
+| 「核实过的有效候选」取第一条验收运行所用的那份，按那条运行之前的记录认 | 候选由开发侧写，只算声明。保管账户按它跑过验收才算数。后来再出现同标识的候选，也改不了已定的编号。之后不管哪种记录，都不能再引用别的 PR 的候选。更正只附说明，不受这条限制 |
 | 第一条记录之前先存一个编号为 0 的最新位置 | 这样第一次写入中断能补，而记录还在、位置却没了时不会被当成中断自动补上 |
 | 互相矛盾的记录，牵涉授权依据的停对应动作 | 总控定。批准两份内容不同，四个动作都是 `NO_APPROVAL`。轮次不清是 `LIMIT_UNKNOWN`。候选两份内容不同，返修、验收和预览是 `CONTRACT_CHANGED`，仍可登记新候选。PR 编号不同是 `PR_MISMATCH`。其余只指出来 |
 | 时钟不可信时，负责人的记录也不入库 | 入库时间由本机时钟写，也决定用哪把公钥核对 |
-| 读不出当前合同时按 `CONTRACT_CHANGED` 停 | 比不了就不能算相同。四个动作和批准、判据、例外都停。代码-1 之前真实入口会抛别的错误，没有做到这一条 |
+| 读不出当前合同时按 `CONTRACT_CHANGED` 停 | 比不了就不能算相同。四个动作和批准、判据、例外都停。代码-1 之前真实入口会抛别的错误。代码-2 之前，已有候选时批准和例外会去看旧候选的合同，当前合同读不出也能通过。现在批准只看当前提交，例外只看自己写的 `final_commit` |
 | 撤销、本人决定、处置、更正和关闭轮次，只核对登记的项目和批准，不核对仓库现在的合同 | 授权表写明它们照常。仓库内容由开发侧提交，不能让改分支名或删合同挡住负责人撤销 |
-| 记录按自己说到的提交核对合同：候选看最终提交，轮次看起点提交，运行和预览看所引用的候选 | 否则旧候选会借用新候选的合同。负责人改合同重新批准后，轮次也会一直打不开 |
+| 记录按自己说到的提交核对合同：批准看当前提交，候选和例外看自己写的最终提交，轮次看起点提交，制品看来源提交，判据看自己的提交，运行和预览看所引用的候选。校准没有写提交，看最新的候选 | 否则旧候选会借用新候选的合同。负责人改合同重新批准后，轮次也会一直打不开 |
 | 站点登记对得上时，用站点的项目标识，不看工作树里的声明 | 声明是仓库里的文件，换了标识会被当成没启用 |
+| 项目登记只从安装位置 `/usr/local/share/aisoft` 读，解析时不继承任何环境变量 | 调用方能用变量换掉登记、工具或 shell 启动文件。测试登记用 `--registry` 指定，读取时降为诊断，不能用来写正式记录库 |
 | 动作只能由写得了它结果的一方登记 | 否则它永远了结不了 |
 | 项目名收大写字母和点 | 自己声明来源的项目，登记的标识就是仓库名 |
 
@@ -375,12 +400,14 @@ M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一�
 | G0 规则文字 | Claude | Codex（gpt-6.3-astra / high，只读） | `fcb8efddf5ee0cd33b484da1d0be5b075232e258` | PASS-WITH-NITS | 没有阻断。十二处措辞意见采纳十一处，另写定时间格式，并把加封限定在正式记录。不采纳一处：兼容表不写「用真实旧回执验证」，那是本票的验证要求，已在 Spec 第 12 节和 S37 |
 | G0 规则文字的复核 | Claude | Codex（gpt-6.3-astra / high，只读，同一会话） | `73c08049d5b06e685a76d0b2bddaf6b8c8a9616f` | PASS | 只核对第二笔改动。都改到位，更早的规则没有删改 |
 | 代码-1 | Claude | Codex（gpt-6.3-astra / high，只读） | `2086568f72cf27c684c1f1cb797e971c0214eff9` | FAIL | T01，三个轴都没过。八处阻断、四条非阻断，全部采纳，处置见「代码-1 的处置」 |
+| 代码-2 | Claude | Codex（gpt-6.3-astra / high，只读，同一会话） | `1a58d896462b2cb84cceaef1233823f5469d08ec` | FAIL | T01 返修。B2、B4、B6、B7 已解决，B1、B3、B5、B8 还有缺口，另有一条非阻断。两处偏离返修单的做法审查方同意。全部采纳，处置见「代码-2 的处置」。两轮用完，要不要再核对由负责人定 |
 
 方案阶段四次的型号、强度和只读权限，都由共用审核工具从审查会话的原始记录读回，与要求一致。原文 SHA-256 依次是 `b90f3054b9ab5d23eb0598ea7e804584e699ca22a5e04eb33e3fdc8b1b42b29b`、`cd1e368848bcbcfe2626b59ba4adaca5accfb550dbfd11fe0665b97cf5496583`、`c47ef5d73aee54c5ad8aa9c92b0c498d74c86dc9f737553cad94fad392f9fde6` 和 `4ee50a5c2b60e1f215fd9784ecf9b08fe358ba668e30475fc08aa544d4b0d6fe`。
 
 G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d40741393b5f5f43be2c18ea781` 和 `1e2f3108a1f04ac9ea1a93d0c409b7e3040bfe437f0275365e6d9ba39f407c93`。型号、强度和只读权限从审查会话的原始记录读回，和要求一致。
 
 代码-1 的原文 SHA-256 是 `bfcb6f661b0ef612122a03890043b856264e404b73288c59d6651ed5c81ade8c`。型号、强度和只读权限按总控的返修单登记。
+代码-2 的原文 SHA-256 是 `17bee7111b93fe241264b6531331177a0d0d088d3d508175fb1576084e4e09e1`。
 
 ### 代码-1 的处置
 
@@ -405,6 +432,18 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 - 工作树里的项目声明不能给站点已登记的项目换标识，写坏了也挡不住它的记录。
 - 开发侧改掉仓库里的分支名，挡不住负责人撤销。
 - 记录按自己说到的提交核对合同。负责人改合同重新批准后，轮次能从新的起点打开。
+
+### 代码-2 的处置
+
+四处缺口都由总控核实成立。每处先写会失败的测试，在真实 Git 仓库和真实入口上看到失败，再改。
+
+| 发现 | 处置 |
+|---|---|
+| B1 调用环境能换掉登记来源 | 采纳。解析项目用写死的最小环境，什么都不继承，登记只取安装位置。测试登记走 `--registry`，用了就降为诊断，也不能写正式记录库。`AISOFT_ACCESS_MANIFEST`、`AISOFT_GOVERNANCE_MANIFEST`、`BASH_ENV`、`PATH`、导出的 shell 函数和 `GIT_DIR` 各一个反例 |
+| B3 最后判断和换引用之间还有空档 | 采纳。换引用改用 Git 的引用事务。`prepare` 拿到锁以后，重读合同、取时间、再判断，通过才 `commit`，不通过就放弃并放锁。六个请求抢占和许可到期的样例都停在拿到锁之后、提交之前 |
+| B5 能借用别的 PR 的轮次，后来的同标识候选能改编号 | 采纳。轮次和候选的 PR 不同就是 `PR_MISMATCH`。编号只看第一条验收运行之前登记的那一份，矛盾照旧报出来并停下四个动作 |
+| B8 批准和例外看错提交 | 采纳。批准只看当前提交，例外只看自己写的 `final_commit`，读不出就是 `CONTRACT_CHANGED` |
+| 非阻断：嵌套预算值不合法时回显键名 | 采纳。只有取值固定的键才写进错误信息 |
 
 ### 第 1 轮的处置
 
@@ -453,4 +492,4 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 ## 遗留风险与未完成项
 
-T01 按代码-1 返修完成，等 Codex 复审。T02、T03、整批审查、合并、安装和现场启用都没有开始。
+T01 按代码-2 返修完成。两轮审查已用完，要不要再核对这四处等负责人定。T02、T03、整批审查、合并、安装和现场启用都没有开始。
