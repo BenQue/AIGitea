@@ -97,7 +97,9 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| 待执行 | NOT RUN | 合同尚未批准 |
+| `git diff --check`（G0 两笔提交各一次） | PASS | 退出 0 |
+| `env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract tests.test_architecture_governance tests.test_project_leak`（G0 两笔提交各一次） | PASS | 各 49 项 |
+| `bash codex/tests/smoke.sh`（G0 第一笔） | FAIL | 退出 1，停在使用包核对：5 个成员和 1.31.0 不一致，要等 T03 发布新版本。它后面的检查没有跑到。第二笔没有重跑 |
 
 ## Acceptance criteria 结果
 
@@ -130,8 +132,12 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | 方案-2 | Claude | Codex（gpt-6.3-astra / high，只读） | `d2e6e95af6a3474553c8c284c69301de3eb2a238`，草稿副本里的提交 | FAIL | 第 1 轮的 16 项里 9 项已解决、7 项部分解决。剩 5 组要在开工前写清，另有措辞和样例建议，处置见第二张表。达到两轮上限，交负责人在确认点 1 裁决 |
 | 方案-2 后的限定核对 | Claude | Codex（gpt-6.3-astra / high，只读，新会话） | `694a1c48b86510a28db5fc087202a6da2c4976b6`，草稿副本里的提交 | FAIL | 只核对第 2 轮之后的改动，负责人 2026-12-24 18:14 同意加这一次。B3、B5 已解决，另有 4 处开工前要改，处置见第三张表 |
 | 限定核对的复核 | Claude | Codex（gpt-6.3-astra / high，只读，同一会话） | `321a2122e081bb9d5220641e33177f239b1aab66`，草稿副本里的提交 | PASS | 只确认上面几处改没改对。全部改对，没有带出新的矛盾。Spec 和 Plan 之后没有再改 |
+| G0 规则文字 | Claude | Codex（gpt-6.3-astra / high，只读） | `fcb8efddf5ee0cd33b484da1d0be5b075232e258` | PASS-WITH-NITS | 没有阻断。十二处措辞意见采纳十一处，另写定时间格式，并把加封限定在正式记录。不采纳一处：兼容表不写「用真实旧回执验证」，那是本票的验证要求，已在 Spec 第 12 节和 S37 |
+| G0 规则文字的复核 | Claude | Codex（gpt-6.3-astra / high，只读，同一会话） | `73c08049d5b06e685a76d0b2bddaf6b8c8a9616f` | PASS | 只核对第二笔改动。都改到位，更早的规则没有删改 |
 
-四次的型号、强度和只读权限，都由共用审核工具从审查会话的原始记录读回，与要求一致。原文 SHA-256 依次是 `b90f3054b9ab5d23eb0598ea7e804584e699ca22a5e04eb33e3fdc8b1b42b29b`、`cd1e368848bcbcfe2626b59ba4adaca5accfb550dbfd11fe0665b97cf5496583`、`c47ef5d73aee54c5ad8aa9c92b0c498d74c86dc9f737553cad94fad392f9fde6` 和 `4ee50a5c2b60e1f215fd9784ecf9b08fe358ba668e30475fc08aa544d4b0d6fe`。
+方案阶段四次的型号、强度和只读权限，都由共用审核工具从审查会话的原始记录读回，与要求一致。原文 SHA-256 依次是 `b90f3054b9ab5d23eb0598ea7e804584e699ca22a5e04eb33e3fdc8b1b42b29b`、`cd1e368848bcbcfe2626b59ba4adaca5accfb550dbfd11fe0665b97cf5496583`、`c47ef5d73aee54c5ad8aa9c92b0c498d74c86dc9f737553cad94fad392f9fde6` 和 `4ee50a5c2b60e1f215fd9784ecf9b08fe358ba668e30475fc08aa544d4b0d6fe`。
+
+G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d40741393b5f5f43be2c18ea781` 和 `1e2f3108a1f04ac9ea1a93d0c409b7e3040bfe437f0275365e6d9ba39f407c93`。型号、强度和只读权限从审查会话的原始记录读回，和要求一致。
 
 ### 第 1 轮的处置
 
