@@ -142,7 +142,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "f959c875ff3463c313a82b62a5ec124267e25587",
-      "head": "f37c9702cffdba55687aff6d7daa9357b80f6678",
+      "head": "75c1d551cd2b6d42505815325c0398162660df65",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "424fc9e3142398885799c76879c40c8746665aca683c69a9bb7217646259e2d9",
       "ac": {
@@ -156,22 +156,22 @@ updated: 2026-12-25
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 f37c9702 上退出 0，change_base 到 HEAD 的整段差异也查过。"
+          "evidence": "在 75c1d551 上退出 0，change_base 到 HEAD 的整段差异也查过。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_acceptance_records tests.test_contract tests.test_ticket_execution",
           "result": "PASS",
-          "evidence": "在 f37c9702 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，222 项 OK，退出 0。"
+          "evidence": "在 75c1d551 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，226 项 OK，退出 0。"
         },
         {
           "command": "样例 S01 到 S16 逐项核对",
           "result": "PASS",
-          "evidence": "见「T01 样例对照」和「整票-1 的返修」。"
+          "evidence": "见「T01 样例对照」「整票-1 的返修」和「整票-2 的返修」。"
         },
         {
           "command": "反向证明 M1 到 M12，M9 分四次",
           "result": "PASS",
-          "evidence": "见「T01 反向证明」。所在函数这次改过的 M5、M6、M12 在 f8a1c6c3 上重跑，其余沿用原来的结果，所在函数没有变。"
+          "evidence": "见「T01 反向证明」。整票-1 时所在函数改过的 M5、M6、M12 在 f8a1c6c3 上重跑，其余沿用原来的结果，所在函数没有变。整票-2 去掉的八处见「整票-2 的返修」。"
         }
       ]
     },
@@ -263,7 +263,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "ec7a646e965c20a64eae7c7b158d5f9e90cf6cdd",
-      "head": "f37c9702cffdba55687aff6d7daa9357b80f6678",
+      "head": "75c1d551cd2b6d42505815325c0398162660df65",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "bbd918f3e1b66f9b858d0dff523d0fbc3619e21d73d8fff2c3cd950f70c32490",
       "ac": {
@@ -279,22 +279,22 @@ updated: 2026-12-25
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 f37c9702 上退出 0。"
+          "evidence": "在 75c1d551 上退出 0。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_independent_acceptance tests.test_acceptance_records tests.test_main_integration tests.test_review_candidate",
           "result": "PASS",
-          "evidence": "在 f37c9702 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，451 项 OK，退出 0。"
+          "evidence": "在 75c1d551 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，461 项 OK，退出 0。"
         },
         {
           "command": "样例 S17 到 S32 逐项核对",
           "result": "PASS",
-          "evidence": "见「T02 样例对照」和「整票-1 的返修」。"
+          "evidence": "见「T02 样例对照」「整票-1 的返修」和「整票-2 的返修」。"
         },
         {
           "command": "反向证明 M13 到 M22",
           "result": "PASS",
-          "evidence": "见「T02 反向证明」。所在函数这次改过的 M17 到 M20 和 M22 在 f8a1c6c3 上重跑，其余沿用原来的结果，所在函数没有变。"
+          "evidence": "见「T02 反向证明」。整票-1 时所在函数改过的 M17 到 M20 和 M22 在 f8a1c6c3 上重跑，其余沿用原来的结果，所在函数没有变。整票-2 去掉的八处见「整票-2 的返修」。"
         }
       ]
     },
@@ -386,7 +386,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "3d679e4f76ab1f27ab01a29a774665b18c0cb22c",
-      "head": "f37c9702cffdba55687aff6d7daa9357b80f6678",
+      "head": "75c1d551cd2b6d42505815325c0398162660df65",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "278265ab7f12c79f878ffd2c27e0b3ae7e811eb32d6cc70455a4b6ccfa72568b",
       "ac": {
@@ -401,7 +401,7 @@ updated: 2026-12-25
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 f37c9702 上退出 0，change_base 到 HEAD 的整段差异也查过。"
+          "evidence": "在 75c1d551 上退出 0，change_base 到 HEAD 的整段差异也查过。"
         },
         {
           "command": "bash -n codex/tools/aisoft",
@@ -446,7 +446,7 @@ updated: 2026-12-25
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "同一基线下退出 0，用时 631 秒，单测 1426 项全过。运行时 GIT_EDITOR 已去掉。"
+          "evidence": "同一基线下退出 0，用时 634 秒，单测 1436 项全过。运行时 GIT_EDITOR 已去掉。"
         }
       ]
     }
@@ -522,6 +522,11 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | 整票-1 返修后，T03 的九条静态、入口、终态、使用包和文档命令，在 `f37c9702` 上 | PASS | 逐条见执行记录 |
 | 整票-1 返修后，`bash codex/tests/smoke.sh`，在 `f37c9702` 上 | PASS | 退出 0，631 秒，单测 1426 项，逐个标识比对相同 |
 | 整票-1 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records` 和 `tests.test_independent_acceptance`，在 `f37c9702` 上 | PASS | 397 项 OK |
+| 整票-2 返修后，T01 的两条必测命令，在 `75c1d551` 上 | PASS | `git diff --check` 退出 0。单元测试 226 项 OK，用时 285 秒 |
+| 整票-2 返修后，T02 的两条必测命令，在 `75c1d551` 上 | PASS | 单元测试 461 项 OK，用时 777 秒 |
+| 整票-2 返修后，T03 的九条静态、入口、终态、使用包和文档命令，在 `75c1d551` 上 | PASS | 逐条见执行记录 |
+| 整票-2 返修后，`bash codex/tests/smoke.sh`，在 `75c1d551` 上 | PASS | 退出 0，634 秒，单测 1436 项，逐个标识比对相同 |
+| 整票-2 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records` 和 `tests.test_independent_acceptance`，在 `75c1d551` 上 | PASS | 407 项 OK |
 
 ## Acceptance criteria 结果
 
@@ -1077,6 +1082,68 @@ Plan 的 M 系列里，所在函数这次改过的也重跑了，跑所属 Ticke
 3. 自己声明来源的项目，读取入口是项目检出里的 `aisoft-access`，这是 #434 的设计，本轮只固定了站点来源。
 4. 主机的别名认不出来，例如远端写成 IP 地址。登记的项目名和仓库名相同时会停下。不同时，自己声明来源的项目会被当成没有登记。
 
+## 整票-2 的返修
+
+- 返修方会话 `20c220d0-0bbc-4cf6-b9cb-b24ec38eb239`，由总控派出。接管时 HEAD 是 `6b17f9dfd4f1c7386861efa42855e0b10185a367`，工作树干净，Spec 的摘要和批准的相同。型号和强度从会话记录读回，是 Opus 5.6 / high。
+- 审查方确认五处解决、七处还有缺口。七处都采纳，另加总控定的主机别名一条。约定、技能、Spec 和 Plan 没有动。
+- 代码截止在 `75c1d551cd2b6d42505815325c0398162660df65`，之后只改本记录。使用包单独撤回、单独重发一次，摘要是 `93d787d88e57858bf696a99bcc8e308bed186a9d096ddab910198b278dcb98ff`，40 个旧版本的记录和 `change_base` 相同。
+- Python 用例先写，放进受审代码的副本里看到失败以后才改。B12 的新参数旧代码不认识，在副本里让它收下但不用，这样看到的是断言失败。
+- 终态工具的 Shell 用例在改完以后写。拿受审的工具跑，停在第一句新断言，即没有把项目告诉核对程序。B11 在受审的工具里没有任何对站点目录的检查，旧用例本身就断言它会写。
+
+### 八处
+
+| 编号 | 怎么复现的 | 怎么改的 | 证明它的用例 |
+|---|---|---|---|
+| B1 | 用 `--site` 指向测试库，加封密钥用正式的那把，追加成功 | 用了测试配置的追加，先用这把密钥签一段固定内容，正式名单认得就拒绝，正式配置在却读不到也拒绝。换一把密钥写的记录搬进正式库，读出来是 `SIGNATURE_INVALID` | S14 `test_what_was_sealed_for_a_test_stays_diagnostic_in_the_installed_store` |
+| B3 | 批准 B 换了 Spec 摘要或缩小范围，接受，批准 C 恢复。看结果没有原因码，合并后报 `CONTRACT_CHANGED` 或 `PATH_OUTSIDE_GRANT` | `lapsed` 拿到候选最终提交里的合同和候选改过的文件，和接受当时的批准比。两个时点都报 `DECISION_STALE` | S39 `test_accepted_under_an_approval_that_does_not_cover_the_candidate`，重新接受仍算数见 `test_an_acceptance_that_still_counts` |
+| B4 | 六种创建记录都没有原因码：别的会话复用编号又没有完成、都缺编号、先完成后开始、换会话完成、完成两次、用了推送的编号 | 按编号分组，每组正好是同一会话的一次开始和之后的一次完成，而且给出这个 PR 编号。编号也不能和别的步骤共用 | S39 `test_creations_that_do_not_pair_up` |
+| B8 | 清单里同一个检查名写两次，仍被采用 | 有重复项就不采用 | S34 `test_manual_evidence_has_to_be_what_the_project_registers` |
+| B10 | 域用户名写法的位置能入库，`show` 和原因说明里带出密码 | 带反斜杠的位置和 PR 地址拒绝入库。旧记录里的只显示「里面有不能显示的内容」。控制字符本来就被类型表拒绝，补了用例 | S16 `test_a_place_that_can_be_read_in_two_ways_is_turned_away`、`test_an_old_record_with_a_backslash_in_a_place_shows_nothing_of_it`，S38 `test_a_place_with_a_backslash_is_not_shown_at_all` |
+| B11 | 见上面第五点 | 调用方给出的运行时说 `none`，而站点配置目录在，就跳过，原因 `acceptance-records-unavailable`。目录查不了也算在 | `test-mark-completed-issues.sh`：目录在、上级目录进不去、是断掉的链接，三种都跳过。目录不在时照旧写 |
+| B12 | 地址一致，要写的项目是已启用的 `site-b`，核对的是没启用的项目，答案是 `none` | 加参数 `--writes-project`，在判断有没有登记之前比较。两者不同而其中一个已启用，或者没说明，就跳过 | S37 `test_the_label_would_be_written_for_another_project`，S35 `test_a_project_that_declares_itself_is_written_by_its_repository`，`test-mark-completed-issues.sh` 两句 |
+| 主机别名 | 站点登记里换一个主机名和项目名，同一个 owner 和仓库被当成没登记 | 读取、核对、追加和终态都停下，说明核对不了是不是同一个仓库。写标签的目标也这样比 | S15 `test_the_same_owner_and_name_on_another_host_is_not_a_project_of_its_own`，S37 `test_the_same_repository_name_on_another_host_stops`、`test_another_repository_with_the_same_name_stops` |
+
+原有用例的预期改了两条，都是 B3 的后果。批准从一开始就不含候选的合同或文件时，看结果除了 `CONTRACT_CHANGED` 或 `PATH_OUTSIDE_GRANT`，还报 `DECISION_STALE`。开始前的核对没有变。
+另有一条 B1 上一轮的用例，测试配置和正式配置原来共用一把加封密钥，改成各用一把。
+
+### 反向证明和重跑
+
+在 `75c1d551` 的 `git archive` 副本里每次只去掉一处，跑 `tests.test_acceptance_records` 和 `tests.test_independent_acceptance` 共 407 项。预期先写进脚本再跑，失守的和写下的完全相同，其余全过。
+
+| 编号 | 去掉的规则 | 变红的用例 | 断言，最多列两条 |
+|---|---|---|---|
+| B1 | 测试配置的追加核对加封密钥 | `test_what_was_sealed_for_a_test_stays_diagnostic_in_the_installed_store` | `0 != 2` |
+| B3 | 接受当时的批准和候选的合同、文件比 | `test_accepted_under_an_approval_that_does_not_cover_the_candidate`、`test_a_contract_that_changed_after_the_approval`、`test_a_narrower_approval_covers_no_file_outside_it` | `([], ['CONTRACT_CHANGED']) != (['DECISION_STALE'], ['CONTRACT_CHANGED', 'DECISION_STALE'])`<br>`['PATH_OUTSIDE_GRANT'] != ['DECISION_STALE', 'PATH_OUTSIDE_GRANT']` |
+| B4 | 按编号逐次核对，换回原来的集合比较 | `test_creations_that_do_not_pair_up` | `([], []) != (['PR_UNPROVEN'], ['PR_UNPROVEN'])` |
+| B8 | 检查名不许重复 | `test_manual_evidence_has_to_be_what_the_project_registers` | `{'checks': ['ci / verify', 'ci / lint', 'ci / verify'], ...} is not None` |
+| B10 | 带反斜杠的位置整个不给 | `test_a_place_that_can_be_read_in_two_ways_is_turned_away`、`test_an_old_record_with_a_backslash_in_a_place_shows_nothing_of_it`、`test_a_place_with_a_backslash_is_not_shown_at_all` | `InputError not raised`<br>`'hunter2' unexpectedly found in` |
+| B12 | 要写的项目和核对的项目比 | `test_the_label_would_be_written_for_another_project`、`test_a_project_that_declares_itself_is_written_by_its_repository` | `('none', None) != ('skip', 'acceptance-records-unavailable')`<br>`('complete', 'acceptance-accepted') != ('skip', 'acceptance-records-unavailable')` |
+| 主机别名 | owner 和仓库名相同就停，登记和写入目标两处 | `test_the_same_owner_and_name_on_another_host_is_not_a_project_of_its_own`、`test_the_same_repository_name_on_another_host_stops`、`test_another_repository_with_the_same_name_stops` | `InputError not raised`<br>`('none', None) != ('skip', 'acceptance-records-unavailable')` |
+
+终态工具的 Shell 部分在同一版本的副本里跑，停点先写下。测试遇到失败就停，后面的断言没有跑到：
+
+| 去掉的规则 | 停在哪一句 |
+|---|---|
+| B11 有站点目录就不采信 `none` | 目录在的那一次，`.action == "skip"` 不成立 |
+| B11 目录查不了也算在，换成 `-e` 判断 | 上级目录进不去的那一次 |
+| B12 把项目告诉核对程序，换成空 | `--writes-project` 后面不是 `explicit-deploy-project` |
+| B12 自己声明来源的项目给出 owner 和仓库名 | `--writes-project` 后面不是 `fixtureowner/OwnRepository` |
+
+Plan 的 M24、M25、M26 所在的函数这次也改过，在同一版本上重跑，失守的和写下的相同。M26 多一条，是这次新加的 S37 用例。其余沿用上一轮的结果。
+
+没启用时的终态对照 52 次重跑，输出、错误、退出码和 broker 调用日志全部逐字节相同。项目入口 42 次也重跑了，差别和上一轮相同。必测命令和 smoke 的结果见「执行结果」。
+
+### 定下的做法和拿不准的地方
+
+1. 自己声明来源的项目，写入口不收项目编号，只认声明里的 owner 和仓库名，所以终态工具告诉核对程序的也是它。照项目编号比，站点登记名和仓库名不同的项目会一直被跳过。
+2. 加封密钥按当前时间核对，和读取时的规则相同。名单里已经过期的旧公钥不算认得，用它写的新记录在正式库里本来就不成立。
+3. 主机别名按最后两段比，所以协议不同，或者前面多一段路径，也停下。
+4. 同时有 `CONTRACT_CHANGED` 和 `DECISION_STALE` 时，终态的原因仍写 `acceptance-declaration-changed`，和返修前一样，因为它说得更具体。两种原因都交负责人。
+5. 合同读不出时，两个时点都报 `CONTRACT_CHANGED` 或 `OBJECT_MISSING`，不另报 `DECISION_STALE`。
+6. 两次创建各有自己的编号、都完成、都给出同一个 PR 编号时，仍算证明了唯一，和返修前一样。
+
+上一节「拿不准的地方」的第 2 条和第 4 条，这次由 B1 和主机别名解决。
+
 ## 交叉审查
 
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
@@ -1092,6 +1159,7 @@ Plan 的 M 系列里，所在函数这次改过的也重跑了，跑所属 Ticke
 | 代码-3（限定核对） | Claude | Codex（gpt-6.3-astra / high，只读，Herdr t1nv） | `8f9226b619f3ef1f2673ad33a739fad91aa45548` | FAIL | 只核对代码-2 的返修。B1、B3、B5、B8 和非阻断那条都已解决。新增一处阻断：用测试登记的追加，换一个配置目录仍能写进正式记录库。采纳，处置见「代码-3 的处置」。这一处放到整张票审查里一起核对，不再单独审 |
 | S40 冷读 | Claude | Codex（gpt-6.3-astra / high，只读）和 Claude（claude-sonnet-5-6 / high，关掉自动记忆）各一个没有上下文的新会话 | 只有约定和四类样例，都是返修之前的版本 | PASS | 只给约定和四类样例，不算代码审查。两家都说对结论和主要原因，也都指出样例时间矛盾、错版的结论会误导、约定几处没写清，都已改 |
 | 整票-1 | Claude | Codex（gpt-6.3-astra / xhigh，只读，Herdr t1pb） | `ee9c84eae2439a1339c879cbf6081ab411c5f9ee` | FAIL | `change_base` 到 HEAD 整张票，合同、规范和安全三个方面都没过。十二处阻断、三条非阻断，全部采纳，处置见「整票-1 的返修」。五处拿不准的地方审查方和总控意见一致，不用动 |
+| 整票-2 | Claude | Codex（gpt-6.3-astra / xhigh，只读，Herdr t1pg） | `6b17f9dfd4f1c7386861efa42855e0b10185a367` | FAIL | 只看修复。十二处阻断里五处解决，七处还有缺口，全部采纳，处置见「整票-2 的返修」。换了会话，因为上一个会话压缩过上下文，审核工具不让续派 |
 
 方案阶段四次的型号、强度和只读权限，都由共用审核工具从审查会话的原始记录读回，与要求一致。原文 SHA-256 依次是 `b90f3054b9ab5d23eb0598ea7e804584e699ca22a5e04eb33e3fdc8b1b42b29b`、`cd1e368848bcbcfe2626b59ba4adaca5accfb550dbfd11fe0665b97cf5496583`、`c47ef5d73aee54c5ad8aa9c92b0c498d74c86dc9f737553cad94fad392f9fde6` 和 `4ee50a5c2b60e1f215fd9784ecf9b08fe358ba668e30475fc08aa544d4b0d6fe`。
 
@@ -1099,7 +1167,7 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 代码-1 的原文 SHA-256 是 `bfcb6f661b0ef612122a03890043b856264e404b73288c59d6651ed5c81ade8c`。型号、强度和只读权限按总控的返修单登记。
 代码-2 的原文 SHA-256 是 `17bee7111b93fe241264b6531331177a0d0d088d3d508175fb1576084e4e09e1`。
-整票-1 的原文 SHA-256 是 `d4cc071470dcfa7e5c6269e0dd4795724320a129615a7b1291d9e8fe7ec8d5ca`。型号、强度和只读权限按总控的返修单登记。
+整票-1 的原文 SHA-256 是 `d4cc071470dcfa7e5c6269e0dd4795724320a129615a7b1291d9e8fe7ec8d5ca`，整票-2 的是 `581019a6faeac54e2f0dc9e872e461ec006c86c59220703444d02e007d7100ba`。型号、强度和只读权限按总控的返修单登记。
 
 ### 代码-1 的处置
 
@@ -1190,7 +1258,7 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 ## 遗留风险与未完成项
 
-三张票都已完成。整张票第 1 轮审查的十二处阻断已经返修，等同一个审查会话只看修复，这是最后一轮。审查索引行、整合主干、推送、合并、安装和现场启用都没有开始。
+三张票都已完成。整张票审了两轮，第 2 轮剩下的七处和主机别名已经返修，等第 2 轮的审查会话只核对这次的改动。审查索引行、整合主干、推送、合并、安装和现场启用都没有开始。
 
 留给 T03 和启用时确认的：
 
