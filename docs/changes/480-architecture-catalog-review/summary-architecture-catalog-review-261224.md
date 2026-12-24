@@ -35,9 +35,9 @@ route:
 confidence: high
 override_reason: effort 由 max 改为 high。负责人 2026-12-24 定「模型档位建议直接使用我们在 codex 的最新的模型选型和推理强度分档结论」，即选型表 V1.0，合同与复杂实现用 Opus 5.6 / high。to-spec 与 to-tickets 只能由人触发，本票按平台模板写 spec 和 plan 代替，负责人 2026-12-24 在确认点 1 批准
 depends_on: []
-status: approved
+status: pr-open
 branch: change/480-architecture-catalog-review
-pr_url:
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/488
 created: 2026-12-24
 updated: 2026-12-24
 ---
