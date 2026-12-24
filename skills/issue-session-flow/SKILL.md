@@ -86,6 +86,7 @@ aisoft scan-worktrees --repo <checkout>
 受调度时，交接说明还须传递原调度目标、直接授权依据、报告责任、固定版本和未完成项，
 以及已发消息、补发次数、送达证据或未核实处。原写者停写、停发。合法接手者复核授权覆盖自己后继承回报进度，
 只补缺项。换写者不重置同一次交付，也不授予新的通信权限。
+Summary 声明了 `acceptance` 时，接手方另跑 `aisoft acceptance show N`，读回批准、余量和没做完的动作。结果未明的动作先读回，不重做。
 
 ## 两种会话
 
@@ -251,6 +252,9 @@ triage、判级与路由要求的 semantic docs 完整、`aisoft classify N` 的
 涉及调度回报时，在已有确认点一并明确合法执行者（含接手者）、原调度目标、允许的消息类别和对应回读范围。
 跨会话任务书、交接地址和工具可用性都不能代替负责人的直接授权。
 
+票声明了独立业务验收（Summary 顶层 `acceptance`）时，候选里另列判据文件和要批准的动作、范围、上限与期限，由负责人在本确认点另签一条批准记录。
+聊天里的同意启动开发，不能代替这条签名。约定见 [独立业务验收](../aisoft-platform/references/independent-acceptance.md)。
+
 只在 summary 绑定了 `roles` 时，在路由行下面加两行：
 
 ```text
@@ -290,6 +294,13 @@ READY_FOR_REVIEW，等待你人工审核并合并。部署不在本次授权内�
 
 候选文本不得包含自动合并 marker。授权绑定 exact Issue 与 branch，不绑定确认时 SHA；部署不在本次授权内。
 PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
+
+声明了独立业务验收的票，在 `READY_FOR_REVIEW` 期间多两步核对，都用命令的真实读回：
+
+- 交验前跑 `aisoft acceptance ready N`，退出 0 才交验。
+- 负责人试用并签了本人决定以后，合并前跑 `aisoft acceptance result N`，退出 0 才请负责人合并，并提醒用普通合并提交合入。
+
+其他退出码按输出的原因码说明缺什么、由谁补，停在原处。不为补验收记录修改候选。
 
 `判级` 一行是**合并前的最后一道自查**，必须填 `aisoft classify --verify N`
 的真实读回，不是印象；用 exact Issue 编号，不用 `--range`。**不是 `projected` 就不要进入待合并**——合并把 Issue 转成 closed，
@@ -332,6 +343,8 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
    requires-deployment` 去等一次必然到来的部署，`none` 与缺省的 `application-deploy-selective`
    都当场到 `completed`（#192）。两个条件都由工具读取，不要自己判断该写 `completed` 还是
    `deployed`；计划里出现你不认识的 `reason` 时读 `detail`，它写着依据，绝不推断已部署。
+   声明了独立业务验收的 Issue，`aisoft complete` 会另外核对本人决定和实际合并结果。读到 `acceptance-` 开头的跳过原因时，
+   按 [独立业务验收](../aisoft-platform/references/independent-acceptance.md) 第 11 节补齐条件或交负责人，不改用其他入口写终态。
 5. 读回 PR 的实际合并 SHA、Issue 关闭情况、终态和对应 CI，区分最终 PR head 的必需检查与合并后的主线检查。
    按现行合同核实结果，回报进度不改变终态标签规则。文档自查时，接入平台的项目跑 `aisoft check-change-documents`。
 6. 重装并读回：平台仓的变更按下方「平台仓重装读回（维护层）」执行；项目仓在报告里写「重装：不适用」。

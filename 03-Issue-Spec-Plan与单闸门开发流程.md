@@ -83,6 +83,7 @@ AISOFT_SESSION_ID=<本会话 id> PYTHONPATH=codex/runtime python3 -m aisoft_loop
 3. 交出方不得再写这个 worktree；旧会话 id 推送会被 `WORKTREE_OWNER_MISMATCH` 拒绝。需要再写时由当前写者按这三步交回。
 
 首票之前可交接；开始执行票以后，在票完成并留下执行记录时交接。接手方从下一票继续，进行中的票不得跨写者 `--resume`。
+声明了独立业务验收的票，接手方另跑 `aisoft acceptance show N` 读回批准、余量和没做完的动作（§7「独立业务验收」）。
 
 #### 闸门拦不到什么，以及因此必须做的一步
 
@@ -435,6 +436,22 @@ PR 里写，不等合并。确认点 2 的候选带一行交叉审查结论。
 只补一条范围的执行细节：首次阶段审查从仓库首个提交开始时，范围包含该提交本身的初始树（按对空树的 diff 审），两个锚点仍写 40 位 SHA。
 生产阶段的 complex 照旧：平台仓按上一节逐票交叉审查；项目仓按路由，R3 按 P1 跑 `code-review`，R4 是 `human-merge`，不新增逐票审查。
 
+### 独立业务验收（可选，按项目启用）
+
+项目在站点配置里登记启用，票也在 Summary 顶层声明 `acceptance` 时，本票另由独立的一方验收。没有启用的项目照原流程工作。
+声明、记录格式、授权、原因码和命令的完整约定见 [独立业务验收](skills/aisoft-platform/references/independent-acceptance.md)，本册只写它和本流程的关系。
+
+- **候选外的证据**：批准、冻结的判据、制品、校准、验收运行、返修计数、预览和本人决定，都放在候选外的记录库。
+  它们不写进 Verification 或 PR 正文，签收后也不为补记录修改候选。开发侧自测照旧写进 Verification，只算自测。
+- **正式和诊断**：工具读取时判断级别，同时满足约定第 3 节的四条才是正式。缺一条就是诊断，写明缺哪条，
+  不能用来交验、放行合并或写终态。
+- **时机**：两个确认点不变。负责人在确认点 1 另签一条批准记录。最终 PR 的必需 CI 通过、制品和校准齐备后跑
+  `aisoft acceptance ready N`，再交验。合并前跑 `aisoft acceptance result N`。合并后由 `aisoft complete` 核对（§11）。
+- **读同一份结果**：交接、PR 核对和终态都读 `aisoft acceptance show N`，不另抄一份结论。
+- **合入方式**：声明过的 Issue 只能用普通合并提交合入。
+
+独立业务验收不替代代码审查、必需 CI 和人的合并，也不授权部署。
+
 ### 治理表回写（平台仓）
 
 平台批次在 `docs/governance/remediation-roadmap.md` 有一行，或要在 `docs/governance/platform-e2e-acceptance.md` 追加、补全一行时，
@@ -456,6 +473,7 @@ main 读回），由把它明确写进合同范围的平台批次追加或补全
 - 旧 Issue 与历史文档不重命名；新 writer 只产生语义 basename，并要求目录、branch、worktree 与同一 slug 一致。
 - `AWAITING_PR_CONFIRMATION` 与 `READY_FOR_REVIEW` 是会话流程的两个持久状态；VM 上没有无人值守的执行引擎（ADR 0002）。
 - source 合并、本机安装、项目采用与现场运行是各自独立的证据层，不能互相推断。
+- 独立业务验收的证据在候选外，只有正式结论可用。诊断结论、CI 通过、应用自报版本和截图都不能代替它（§7「独立业务验收」）。
 
 ## 10. 依赖 Issue
 
@@ -540,6 +558,11 @@ verification 不能作为“含 verification”的有效合同进入此表。
 | 是 | `application-deploy` | 跳过并给出 `requires-deployment`，等部署链路写 `deployed` |
 | 是 | `application-deploy-selective`（**缺省**） | `completed`，`reason` 记为 `deployment-not-guaranteed` |
 | 是 | `none` | `completed`，`reason` 记为 `no-deployment-chain` |
+
+声明了独立业务验收的 Issue 不走上表：只由 `aisoft complete` 在合并后核对通过时写 `completed`，不等部署钩子。
+没有正式接受、合并结果对不上或读不到记录库时跳过并写原因。异常的票要由负责人签一条写明允许写终态的「合并后处置」，
+工具写入时注明是处置，不算验收通过。项目已启用、记录库却读不到时，没声明的票也跳过。
+原因和走法见 [独立业务验收](skills/aisoft-platform/references/independent-acceptance.md) 第 11 节。
 
 两个条件回答两个不同的问题：`required_docs` 说的是「这次变更欠不欠一份验证记录」，
 `deployment_lifecycle` 说的是「这个仓库的部署链路会不会覆盖到本次 merge」。
@@ -678,3 +701,4 @@ broker 因操作表陈旧而拒绝时，工具报 `broker-operation-missing`，d
 | #460 | — | 按 Issue 绑定角色，确认点 1 前审方案，换写者按三步交接，按轮记录方案与代码审查 |
 | #462 | — | 代码审查按风险分档：开发阶段改为阶段审查、首次生产发布前硬性；逐票审查第 3 轮仍 FAIL 交负责人，PASS 后只做记录核对 |
 | #468 | — | 收尾先把本机主 checkout 的 `main` 快进到远端，前置条件不满足就停下报告 |
+| #478 | — | 可选的独立业务验收：证据放在候选外，正式与诊断分开，声明过的 Issue 合并后核对本人决定才到终态 |
