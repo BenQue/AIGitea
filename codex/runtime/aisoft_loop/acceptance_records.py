@@ -24,6 +24,7 @@ import re
 import stat
 import subprocess
 import tempfile
+import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 import unicodedata
@@ -440,7 +441,8 @@ def check(spec: Any, value: Any, where: str) -> None:
             raise InputError(f"{where} 必须是对象")
         for key, item in value.items():
             check(spec[1], key, f"{where} 的键")
-            check(spec[2], item, f"{where}.{key}")
+            # A key from a closed set is ours; any other is input and is not repeated.
+            check(spec[2], item, f"{where}.{key}" if isinstance(TYPES[spec[1]], tuple) else f"{where} 的一项")
     elif spec[0] == "by":
         selected = value.get(spec[1]) if type(value) is dict else None
         if type(selected) is not str or selected not in spec[2]:
@@ -710,11 +712,48 @@ class GitStore:
         return self._git("-c", "user.name=aisoft-acceptance", "-c", "user.email=acceptance@example.invalid",
                          "commit-tree", tree, *parents, "-m", name).stdout.decode().strip()
 
-    def swap(self, project: str, issue: int, new: str, old: Optional[str]) -> bool:
-        """Move the reference only if it still has the value that was judged."""
-        result = self._git("update-ref", "--no-deref", self._reference(project, issue), new, old or "0" * 40,
-                           allowed=None)
-        return result.returncode == 0
+    def swap(self, project: str, issue: int, new: str, old: Optional[str], approve: Callable[[], None]) -> bool:
+        """Move the reference if it still has the value that was judged and approve agrees.
+
+        `approve` runs while Git holds the lock on the reference: nobody can write in
+        between, and only the commit follows. It refuses by raising. False means that
+        somebody else was faster.
+        """
+        update = f"update {self._reference(project, issue)} {new} {old or '0' * 40}"
+        self._check_plain()
+        try:
+            process = subprocess.Popen(self.command("update-ref", "--stdin"), stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                       env=self._git_environment(), start_new_session=True)
+        except OSError as exc:
+            raise RecordsUnavailable("git 不可用") from exc
+        assert process.stdin is not None and process.stdout is not None
+        watchdog = threading.Timer(300, process.terminate)
+        watchdog.start()
+
+        def answers(request: str, expected: bytes) -> bool:
+            try:
+                process.stdin.write(request.encode("ascii"))
+                process.stdin.flush()
+            except BrokenPipeError:
+                return False
+            return process.stdout.readline() == expected
+
+        try:
+            if not (answers("start\n", b"start: ok\n")
+                    and answers(f"option no-deref\n{update}\nprepare\n", b"prepare: ok\n")):
+                return False
+            approve()
+            return answers("commit\n", b"commit: ok\n")
+        finally:
+            # Without a commit the end of the input makes Git abort and drop its lock.
+            try:
+                process.stdin.close()
+            except BrokenPipeError:
+                pass
+            process.wait()
+            process.stdout.close()
+            watchdog.cancel()
 
     def write_head(self, project: str, issue: int, seq: int, digest: Optional[str]) -> None:
         path = self._head_path(project, issue)
@@ -753,16 +792,22 @@ class GitStore:
     def command(self, *arguments: str) -> List[str]:
         # The owner check is lifted for this one path, for this one command.
         return ["git", "-c", f"safe.directory={self.records}", "-c", "core.hooksPath=/dev/null",
-                "-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-C", str(self.records), *arguments]
+                "-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-c", "core.filesRefLockTimeout=60000",
+                "-C", str(self.records), *arguments]
 
-    def _git(self, *arguments: str, data: bytes = b"",
-             allowed: Optional[Tuple[int, ...]] = (0,)) -> "subprocess.CompletedProcess[bytes]":
+    def _git_environment(self) -> Dict[str, str]:
+        # The ceiling keeps Git from finding some other repository above it.
+        return {**git_environment(), "GIT_CEILING_DIRECTORIES": str(self.records.parent)}
+
+    def _check_plain(self) -> None:
         if not self._plain:
             self._require_plain()
             self._plain = True
-        # The ceiling keeps Git from finding some other repository above it.
-        environment = {**git_environment(), "GIT_CEILING_DIRECTORIES": str(self.records.parent)}
-        result = _tool(self.command(*arguments), data, environment)
+
+    def _git(self, *arguments: str, data: bytes = b"",
+             allowed: Optional[Tuple[int, ...]] = (0,)) -> "subprocess.CompletedProcess[bytes]":
+        self._check_plain()
+        result = _tool(self.command(*arguments), data, self._git_environment())
         if allowed is not None and result.returncode not in allowed:
             raise RecordsUnavailable(f"记录库读不到或写不了: {self.records}")
         return result
@@ -772,7 +817,7 @@ class GitStore:
 
         The settings are read as a file, before any command would act on them.
         """
-        environment = {**git_environment(), "GIT_CEILING_DIRECTORIES": str(self.records.parent)}
+        environment = self._git_environment()
         settings = _tool(["git", "-C", "/", "config", "--file", str(self.records / "config"), "--no-includes",
                           "--null", "--list"], b"", environment)
         if settings.returncode != 0:
@@ -961,11 +1006,16 @@ def derive(chain: Chain) -> State:
         conflicts.append({"records": [first.seq, second.seq], "code": code, "actions": list(actions),
                           "detail": f"第 {first.seq} 条和第 {second.seq} 条矛盾: {detail}"})
 
-    candidates = {record.id: record for record in records if record.kind == "candidate"}
+    candidates: Dict[str, Record] = {}
+    for record in records:
+        if record.kind == "candidate":
+            candidates.setdefault(record.id, record)
     runs = [record for record in records if record.kind == "run"]
     # A run is written by the keeper after the candidate passed its checks, so the
     # first one that was tested fixes the pull request. Before that the number is a claim.
-    fixing = next((run for run in runs if run.body["candidate"] in candidates), None)
+    # What counts is the candidate as it stood then; a later double changes nothing.
+    fixing = next((run for run in runs if run.body["candidate"] in candidates
+                   and candidates[run.body["candidate"]].seq < run.seq), None)
     pr_number = None if fixing is None else candidates[fixing.body["candidate"]].body["pr_number"]
     current = _newest_candidate(records, pr_number)
     intents = {record.id: record for record in records if record.kind == "intent"}
@@ -1153,14 +1203,15 @@ def _facts(value: Dict[str, Any], state: State, checkout: Any) -> Facts:
 def _subject_commit(value: Dict[str, Any], state: State) -> Optional[str]:
     """The commit whose contract counts for a record: the one it speaks about.
 
-    None stands for the current commit of the repository. A round is held against its
-    starting point, so that work under a newly approved contract can begin.
+    None stands for the current commit of the repository. An approval speaks about that
+    one, never about an older candidate. A round is held against its starting point, so
+    that work under a newly approved contract can begin.
     """
     kind, body = value["kind"], value["body"]
-    for name in ("start_commit", "source_commit", "commit"):
+    for name in ("start_commit", "source_commit", "commit", "final_commit"):
         if name in body:
             return body[name]
-    if kind == "intent" and body["action"] in ("develop", "rework"):
+    if kind == "approval" or (kind == "intent" and body["action"] in ("develop", "rework")):
         return None
     named = state.find("candidate", body["candidate"]) if "candidate" in body else None
     candidate = named or state.candidate
@@ -1208,8 +1259,11 @@ def _candidate_findings(body: Dict[str, Any], state: State, facts: Facts) -> Lis
     if outside:
         found.append(Finding("PATH_OUTSIDE_GRANT", "超出批准范围: " + ", ".join(outside[:20]), state.approval.seq))
     if "round" in body:
-        if body["round"] not in state.open_rounds:
+        opened = state.find("round", body["round"])
+        if opened is None or body["round"] not in state.open_rounds:
             found.append(Finding("ROUND_REQUIRED", f"轮次 {body['round']} 没有打开"))
+        elif opened.body["pr_number"] != body["pr_number"] and state.pr_number in (None, body["pr_number"]):
+            found.append(Finding("PR_MISMATCH", f"轮次 {opened.id} 属于 PR {opened.body['pr_number']}", opened.seq))
     elif state.kind("run"):
         if facts.integration == "altered":
             found.append(Finding("ROUND_REQUIRED", "整合主干时夹带了别的改动，或合进来的不是主干"))
@@ -1279,9 +1333,9 @@ def append(store: GitStore, signers: Path, data: bytes, *, source: str, seal: Ca
     """Record one submission, or return the number it already has.
 
     Checking the authorization, taking a round and writing the record are one update:
-    everything is judged against one tip. Right before the reference moves, the contract
-    and the tip are read again, then the time, and everything is judged once more. The
-    reference only moves if it still has that tip. Whoever is overtaken starts over.
+    everything is judged against one tip, and the reference only moves if it still has
+    that tip. While it is locked the contract is read again, then the time, and everything
+    is judged once more. Whoever is overtaken starts over.
     """
     value = read_submission(data, source)
     project, issue = value["project"], value["issue"]
@@ -1318,11 +1372,11 @@ def append(store: GitStore, signers: Path, data: bytes, *, source: str, seal: Ca
             _start_head(store, project, issue)
         commit = store.write(chain.tip, record_name(record["seq"]), written)
 
-        facts = _facts(value, state, checkout)
-        if store.tip(project, issue) != chain.tip:
-            continue
-        _refuse(_judge(value, state, facts, clock()))
-        if not store.swap(project, issue, commit, chain.tip):
+        def approve() -> None:
+            facts_now = _facts(value, state, checkout)
+            _refuse(_judge(value, state, facts_now, clock()))
+
+        if not store.swap(project, issue, commit, chain.tip, approve):
             time.sleep(0.02)
             continue
         try:
@@ -1364,8 +1418,9 @@ def applicability(registered: str, contract: Optional[Dict[str, Any]], chain: Op
     """Compare the three places that say whether an Issue uses independent acceptance.
 
     `registered` comes from registration(). `contract` is None when the current contract
-    cannot be read, `chain` is None when the store cannot be read. Whatever cannot be proven to be not enabled stops. A declaration that differs
-    from the approval is caught by contract_changes.
+    cannot be read, `chain` is None when the store cannot be read. Whatever cannot be
+    proven to be not enabled stops. A declaration that differs from the approval is
+    caught by contract_changes.
     """
     if registered == "unreadable":
         return Applicability("stopped", "读不出项目有没有登记启用")

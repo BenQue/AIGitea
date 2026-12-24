@@ -153,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
         entry.add_argument("--target-ref", required=True,
                            help="the fetched main line, refs/remotes/<remote>/<branch>")
         entry.add_argument("--site", type=Path, help="defaults to the installed site directory")
+        entry.add_argument("--registry", type=Path,
+                           help="test only: a directory with other project registrations; the result is diagnostic")
 
     for command, help_text in (
         ("publish-spec", "publish to the Issue's mapped spec path"),
@@ -265,7 +267,7 @@ class AcceptanceCheckout:
     as, never a name that a caller passes.
     """
 
-    def __init__(self, repo: Path, issue: int, target_ref: str) -> None:
+    def __init__(self, repo: Path, issue: int, target_ref: str, registry: Optional[Path] = None) -> None:
         parts = target_ref.split("/", 3)
         if parts[:2] != ["refs", "remotes"] or len(parts) != 4:
             raise ContractError("--target-ref must be refs/remotes/<remote>/<branch>")
@@ -273,7 +275,8 @@ class AcceptanceCheckout:
         self.repository = GitRepository(repo)
         # Refuses replaced or grafted objects and configuration that runs commands.
         self.repository.assert_supported()
-        self.project, self.issue = _registered_project(self.repository.repo), issue
+        self.registry_overridden = registry is not None
+        self.project, self.issue = _registered_project(self.repository.repo, registry), issue
         self.target_ref, self.target_branch = target_ref, parts[3]
 
     def _commit(self, name: str) -> str:
@@ -311,22 +314,35 @@ class AcceptanceCheckout:
             raise
 
 
-def _registered_project(repo: Path) -> str:
+INSTALLED_REGISTRY = Path("/usr/local/share/aisoft")
+
+
+def _registered_project(repo: Path, registry: Optional[Path]) -> str:
     """The project id this repository is registered as, from the one shared resolver.
 
     It matches the Git remote against the site registration, or against the project's
     own declaration, and fails when neither names exactly one project. Where the site
     registration matches, the declaration is not even read: it is a file in the worktree
     and must not rename a registered project or stop its records.
+
+    The registration is the installed one. `registry` names another directory for tests;
+    whoever uses it has to report the result as diagnostic.
     """
     from .route_policy import ROOT
     script = ('source "$1"; if ! aisoft_resolve_site_target "$2" "$3" ""; then '
               '[ -n "$AISOFT_PROJECT_TARGET_MISS" ] && aisoft_resolve_project_target "$2" "$3" "" || exit 2; fi; '
               'printf "%s" "$AISOFT_PROJECT_ID"')
-    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    # Nothing is inherited: a caller's variables could name another registration, another
+    # tool or a shell start-up file. git_environment() is a fixed set of its own.
+    from aisoft_main_integration import git_environment
+    directory = INSTALLED_REGISTRY if registry is None else registry
+    environment = {**git_environment(),
+                   "AISOFT_ACCESS_MANIFEST": str(directory / "host-access-broker.json"),
+                   "AISOFT_GOVERNANCE_MANIFEST": str(directory / "gitea-governance.json")}
     try:
         result = subprocess.run(
-            ("bash", "-c", script, "aisoft-acceptance", str(ROOT / "codex/agent/aisoft-project-target.sh"),
+            ("/bin/bash", "--noprofile", "--norc", "-c", script, "aisoft-acceptance",
+             str(ROOT / "codex/agent/aisoft-project-target.sh"),
              str(ROOT / "codex/tools"), str(repo)),
             capture_output=True, text=True, env=environment, timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -347,25 +363,28 @@ def _acceptance_site(records, directory: Optional[Path]):
 def _acceptance_read(args: argparse.Namespace, records) -> dict[str, object]:
     from .route_policy import ROOT
     site, store = _acceptance_site(records, args.site)
-    checkout = AcceptanceCheckout(args.repo, args.issue, args.target_ref)
+    checkout = AcceptanceCheckout(args.repo, args.issue, args.target_ref, args.registry)
     chain = records.read_chain(store, checkout.project, args.issue, site.signers)
     bundle = json.loads((ROOT / "usage" / "bundle.json").read_text(encoding="utf-8"))
     contract = checkout.contract(None)
     applies = records.applicability(records.registration(site, checkout.project), contract, chain)
     level, missing = records.judge_level(records.observe_source(
-        site, checkout.project, chain, bundle["releases"][-1]["version"]))
+        site, checkout.project, chain, bundle["releases"][-1]["version"],
+        overridden=checkout.registry_overridden))
     return {"level": level, "missing": list(missing), "applicability": applies.status,
             "applicability_detail": applies.detail, **records.view(chain, contract, records.system_clock())}
 
 
 def _acceptance_append(args: argparse.Namespace, records) -> dict[str, object]:
     site, store = _acceptance_site(records, args.site)
+    if args.registry is not None and site.directory.resolve() == records.SITE_DIRECTORY.resolve():
+        raise records.InputError("--registry 只能和测试用的 --site 一起用")
     data = args.submission.read_bytes()
     value = records.read_submission(data, args.source)
     receipt = records.append(
         store, site.signers, data, source=args.source,
         seal=records.ssh_signer(args.seal_key, records.SEAL_NAMESPACE),
-        checkout=AcceptanceCheckout(args.repo, value["issue"], args.target_ref))
+        checkout=AcceptanceCheckout(args.repo, value["issue"], args.target_ref, args.registry))
     return {"seq": receipt.seq, "sha256": receipt.sha256, "added": receipt.added}
 
 

@@ -8,7 +8,9 @@ state are a later ticket, and nothing here proves real account separation.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -76,6 +78,7 @@ OTHER_BRANCH = "change/8-sample-ticket"
 
 keys = None
 project = None
+registry = None
 checkouts = {}
 _module_dir = None
 
@@ -136,7 +139,7 @@ class ProjectRepository:
 
 
 def setUpModule():
-    global keys, project, _module_dir
+    global keys, project, registry, _module_dir
     _module_dir = tempfile.TemporaryDirectory()
     unittest.addModuleCleanup(_module_dir.cleanup)
     root = Path(_module_dir.name).resolve()
@@ -145,17 +148,14 @@ def setUpModule():
         path = root / name
         subprocess.run(("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", str(path)), check=True)
         keys[name] = path
-    # The project identity comes from the site registration and the Git remote.
+    # The project identity comes from the site registration and the Git remote. The tests
+    # name their own registration; without that only the installed one is read.
     registered = {"host-access-broker.json": {"projects": [
         {"project_id": PROJECT, "repository": "sample"}, {"project_id": "other-project", "repository": "other"}]},
         "gitea-governance.json": {"base_url": "http://gitea.test", "owner": "owner"}}
     for name, value in registered.items():
         (root / name).write_text(json.dumps(value))
-    environment = patch.dict(os.environ, {
-        "AISOFT_ACCESS_MANIFEST": str(root / "host-access-broker.json"),
-        "AISOFT_GOVERNANCE_MANIFEST": str(root / "gitea-governance.json")})
-    environment.start()
-    unittest.addModuleCleanup(environment.stop)
+    registry = root
     unittest.addModuleCleanup(checkouts.clear)
     project = ProjectRepository(root)
 
@@ -236,11 +236,11 @@ class World(unittest.TestCase):
     @staticmethod
     def shared_checkout(issue):
         if issue not in checkouts:
-            checkouts[issue] = cli.AcceptanceCheckout(project.path, issue, MAIN_REF)
+            checkouts[issue] = cli.AcceptanceCheckout(project.path, issue, MAIN_REF, registry)
         return checkouts[issue]
 
     def checkout_for(self, issue=ISSUE):
-        return cli.AcceptanceCheckout(project.path, issue, MAIN_REF)
+        return cli.AcceptanceCheckout(project.path, issue, MAIN_REF, registry)
 
     # -- submissions ------------------------------------------------------
 
@@ -461,6 +461,27 @@ class S01ReadBack(World):
         with self.refused("PR_MISMATCH"):
             self.add("candidate", candidate_body(round_id="round-1", pr_number=42), "candidate-2")
 
+    def test_a_candidate_cannot_borrow_the_round_of_another_pull_request(self):
+        self.approve()
+        self.add("candidate", candidate_body(pr_number=42), "candidate-42")
+        self.add("round", round_body(candidate="candidate-42", pr_number=42), "round-42")
+        with self.refused("PR_MISMATCH"):
+            self.add("candidate", candidate_body(round_id="round-42"), "candidate-1")
+        self.add("candidate", candidate_body(), "candidate-1")
+        self.add("run", run_body("fail"))
+        with self.refused("PR_MISMATCH"):
+            self.add("candidate", candidate_body(round_id="round-42"), "candidate-2")
+
+    def test_a_later_double_cannot_change_the_fixed_pull_request(self):
+        self.with_a_run()
+        S13Recovery.contradict(self, "candidate", "candidate-1", pr_number=42)
+        self.assertEqual(self.view()["pr_number"], 41)
+        self.assertIn([3, 4], [item["records"] for item in self.view()["conflicts"]])
+        self.assertIn([2, 4], [item["records"] for item in self.view()["conflicts"]])
+        for action in records.ACTIONS:
+            self.assertIn("PR_MISMATCH", self.blocked(action))
+        self.assertEqual(self.blocked("develop"), ["PR_MISMATCH"])
+
     def test_nothing_may_use_a_candidate_with_another_pull_request(self):
         self.approve()
         self.add("candidate", candidate_body(), "candidate-1")
@@ -542,17 +563,29 @@ class S03SameIdentifier(World):
 
 
 class RacingStore(records.GitStore):
-    """Hold every request right before it replaces the reference, once per thread."""
+    """All requests reach the reference together, once per thread.
 
-    def __init__(self, store, barrier):
+    With `locked` the first request takes the lock on the reference and waits there,
+    before its last check, until every other request is waiting for that lock.
+    """
+
+    def __init__(self, store, action, *, locked):
         super().__init__(store.records, store.heads)
-        self.barrier, self.seen = barrier, threading.local()
+        self.action, self.locked, self.seen = action, locked, threading.local()
+        self.together = threading.Barrier(6, action=None if locked else action)
+        self.once = threading.Lock()
 
-    def swap(self, *arguments):
+    def swap(self, project, issue, new, old, approve):
         if not getattr(self.seen, "waited", False):
             self.seen.waited = True
-            self.barrier.wait(60)
-        return super().swap(*arguments)
+            self.together.wait(60)
+
+        def held():
+            if self.locked and self.once.acquire(blocking=False) and self.action:
+                self.action()
+            approve()
+
+        return super().swap(project, issue, new, old, held)
 
 
 class S04SixRequestsForTheLastRound(World):
@@ -560,18 +593,22 @@ class S04SixRequestsForTheLastRound(World):
         super().setUp()
         self.with_a_run(rounds=1)
 
-    def race(self, *, action=None, at_swap, approval="approval-1"):
-        """Six requests meet between reading and writing; action runs while all six wait there."""
+    def race(self, where, *, action=None, approval="approval-1"):
+        """Six requests meet; the action runs while they are held at that place.
+
+        "sealing" lies between reading and writing, "reference" right before the lock on
+        the reference is taken, "locked" after it is taken and before the commit.
+        """
         barrier = threading.Barrier(6, action=action)
         waited = threading.local()
 
         def sealing(data):
-            if not at_swap and not getattr(waited, "done", False):
+            if where == "sealing" and not getattr(waited, "done", False):
                 waited.done = True
                 barrier.wait(60)
             return self.seal(data)
 
-        store = RacingStore(self.store, barrier) if at_swap else self.store
+        store = self.store if where == "sealing" else RacingStore(self.store, action, locked=where == "locked")
         outcomes = [None] * 6
 
         def request(number):
@@ -596,15 +633,15 @@ class S04SixRequestsForTheLastRound(World):
         self.add("revocation", {"approval": approval, "actions": ["all"], "reason": "暂停"})
 
     def test_only_one_request_gets_the_last_round(self):
-        self.assertEqual(self.race(at_swap=True), (["LIMIT_REACHED"] * 5 + ["added"], 1))
+        self.assertEqual(self.race("locked"), (["LIMIT_REACHED"] * 5 + ["added"], 1))
         # A revocation may overtake just as late: everyone reads and judges again.
         self.approve("approval-2", rounds=2)
-        self.assertEqual(self.race(action=lambda: self.revoke("approval-2"), at_swap=True,
+        self.assertEqual(self.race("reference", action=lambda: self.revoke("approval-2"),
                                    approval="approval-2"), (["REVOKED"] * 6, 1))
         self.assertEqual(self.chain().findings, ())
 
     def test_a_revocation_inserted_in_between_stops_all_six(self):
-        self.assertEqual(self.race(action=self.revoke, at_swap=False), (["REVOKED"] * 6, 0))
+        self.assertEqual(self.race("sealing", action=self.revoke), (["REVOKED"] * 6, 0))
 
     def test_a_permission_that_expires_in_between_stops_all_six(self):
         before = self.store.load(PROJECT, ISSUE).tip
@@ -612,14 +649,18 @@ class S04SixRequestsForTheLastRound(World):
         def expire():
             self.clock.now = "2027-01-31T00:00:00Z"
 
-        self.assertEqual(self.race(action=expire, at_swap=False), (["EXPIRED"] * 6, 0))
-        self.assertEqual(self.store.load(PROJECT, ISSUE).tip, before)
+        for where in ("sealing", "reference", "locked"):
+            self.clock.now = START
+            with self.subTest(where):
+                self.assertEqual(self.race(where, action=expire), (["EXPIRED"] * 6, 0))
+                self.assertEqual(self.store.load(PROJECT, ISSUE).tip, before)
 
 
 class S04LastCheckBeforeWriting(World):
-    """Three places between the first judgement and the moment the reference moves."""
+    """Four places between the first judgement and the moment the reference moves."""
 
-    PLACES = ("before sealing", "after the commit is written", "before the last check")
+    PLACES = ("before sealing", "after the commit is written", "while the contract is read again",
+              "while the reference is locked")
 
     def happening(self, place, happen):
         """Store, seal and checkout that let something happen once at one place."""
@@ -634,6 +675,13 @@ class S04LastCheckBeforeWriting(World):
                 commit = super().write(*arguments)
                 fire()
                 return commit
+
+        class Locked(records.GitStore):
+            def swap(self, project, issue, new, old, approve):
+                def held():
+                    fire()
+                    approve()
+                return super().swap(project, issue, new, old, held)
 
         class Checkout(cli.AcceptanceCheckout):
             reads = 0
@@ -653,8 +701,10 @@ class S04LastCheckBeforeWriting(World):
             options["seal"] = seal
         elif place == self.PLACES[1]:
             options["store"] = Store(self.store.records, self.store.heads)
+        elif place == self.PLACES[3]:
+            options["store"] = Locked(self.store.records, self.store.heads)
         else:
-            options["checkout"] = Checkout(project.path, ISSUE, MAIN_REF)
+            options["checkout"] = Checkout(project.path, ISSUE, MAIN_REF, registry)
         return options
 
     def request(self, place, happen):
@@ -1193,13 +1243,11 @@ class S13Recovery(World):
     def command(self, *arguments, cwd):
         return subprocess.run(
             (sys.executable, "-B", "-m", "aisoft_loop.cli", *arguments), cwd=str(cwd), capture_output=True,
-            text=True, env={"PATH": os.environ["PATH"], "HOME": str(cwd), "PYTHONPATH": str(ROOT / "codex/runtime"),
-                            **{name: os.environ[name] for name in
-                               ("AISOFT_ACCESS_MANIFEST", "AISOFT_GOVERNANCE_MANIFEST")}})
+            text=True, env={"PATH": os.environ["PATH"], "HOME": str(cwd), "PYTHONPATH": str(ROOT / "codex/runtime")})
 
     def read(self, cwd):
         return self.command("acceptance-read", str(ISSUE), "--repo", str(project.path),
-                            "--target-ref", MAIN_REF, "--site", str(self.site), cwd=cwd)
+                            "--target-ref", MAIN_REF, "--site", str(self.site), "--registry", str(registry), cwd=cwd)
 
     def test_a_fresh_directory_reads_the_same_content(self):
         self.write_site()
@@ -1453,8 +1501,24 @@ class S13Recovery(World):
         with self.assertRaises(records.RecordsUnavailable):
             self.chain()
         new = self.bare("commit-tree", tip + "^{tree}", "-p", tip, "-m", "new")
-        self.store.swap(PROJECT, ISSUE, new, tip)
+        self.store.swap(PROJECT, ISSUE, new, tip, lambda: None)
         self.assertEqual(self.bare("rev-parse", elsewhere), tip)
+
+    def test_a_refusal_under_the_lock_leaves_no_trace(self):
+        self.approve()
+        tip = self.store.load(PROJECT, ISSUE).tip
+        new = self.bare("commit-tree", tip + "^{tree}", "-p", tip, "-m", "new")
+
+        def refuse():
+            self.assertTrue((self.root / f"records.git/refs/heads/{PROJECT}/{ISSUE}.lock").exists())
+            raise records.Refused([records.Finding("EXPIRED", "x")])
+
+        with self.assertRaises(records.Refused):
+            self.store.swap(PROJECT, ISSUE, new, tip, refuse)
+        self.assertEqual(self.store.tip(PROJECT, ISSUE), tip)
+        self.assertEqual(list((self.root / "records.git").rglob("*.lock")), [])
+        self.assertFalse(self.store.swap(PROJECT, ISSUE, new, new, lambda: None), "the old value is another one")
+        self.assertTrue(self.store.swap(PROJECT, ISSUE, new, tip, lambda: None))
 
     def test_the_append_entry_writes_and_reads_back(self):
         self.write_site()
@@ -1463,7 +1527,7 @@ class S13Recovery(World):
         path = self.root / "submission.json"
         path.write_bytes(records.canonical(self.submission("approval", body)))
         arguments = ("acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF,
-                     "--site", str(self.site), "--source", "keeper", "--seal-key", str(keys["keeper"]),
+                     "--site", str(self.site), "--registry", str(registry), "--source", "keeper", "--seal-key", str(keys["keeper"]),
                      "--submission", str(path))
         result = self.command(*arguments, cwd=self.root)
         self.assertEqual((result.returncode, result.stderr), (0, ""))
@@ -1503,7 +1567,7 @@ class S13Recovery(World):
             path.write_bytes(records.canonical(value))
             return self.command(
                 "acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF, "--site", str(self.site),
-                "--source", source, "--seal-key", str(keys["keeper"]), "--submission", str(path), cwd=self.root)
+                "--registry", str(registry), "--source", source, "--seal-key", str(keys["keeper"]), "--submission", str(path), cwd=self.root)
 
         intent = self.submission("intent", {"action": "develop", "description": "推送"}, writer="developer")
         for value, source in ((intent, "developer"), (self.submission("approval", body, "approval-2"), "keeper")):
@@ -1625,6 +1689,74 @@ class S15Declaration(World):
             with self.subTest(kind), self.refused("CONTRACT_CHANGED"):
                 self.add(kind, body, branch=other, **options)
 
+    def test_the_environment_cannot_choose_the_registration(self):
+        other = self.root / "other-registry"
+        shutil.copytree(registry, other, ignore=lambda directory, names: [
+            name for name in names if not name.endswith(".json")])
+        access = json.loads((other / "host-access-broker.json").read_text())
+        access["projects"][0]["project_id"] = "chosen-by-caller"
+        (other / "host-access-broker.json").write_text(json.dumps(access))
+        (other / "gitea-governance.json").write_text('{"base_url": "http://elsewhere.test", "owner": "owner"}')
+        startup = self.root / "startup.sh"
+        startup.write_text("source() { :; }\naisoft_resolve_site_target() { AISOFT_PROJECT_ID=chosen-by-caller; }\n")
+        tools = self.root / "tools"
+        tools.mkdir()
+        (tools / "jq").write_text("#!/bin/sh\necho broken; exit 1\n")
+        (tools / "jq").chmod(0o755)
+        cases = {
+            "AISOFT_ACCESS_MANIFEST": str(other / "host-access-broker.json"),
+            "AISOFT_GOVERNANCE_MANIFEST": str(other / "gitea-governance.json"),
+            "BASH_ENV": str(startup),
+            "PATH": f"{tools}:{os.environ['PATH']}",
+            "BASH_FUNC_source%%": "() { AISOFT_PROJECT_ID=chosen-by-caller; }",
+            "GIT_DIR": str(self.root / "nowhere"),
+        }
+        for name, value in cases.items():
+            with self.subTest(name), patch.dict(os.environ, {name: value}):
+                self.assertEqual(self.checkout_for().project, PROJECT)
+
+    def test_without_a_named_registration_only_the_installed_one_is_read(self):
+        chosen = {"AISOFT_ACCESS_MANIFEST": str(registry / "host-access-broker.json"),
+                  "AISOFT_GOVERNANCE_MANIFEST": str(registry / "gitea-governance.json")}
+        self.assertEqual(cli.INSTALLED_REGISTRY, Path("/usr/local/share/aisoft"))
+        with patch.dict(os.environ, chosen), patch.object(cli, "INSTALLED_REGISTRY", self.root / "not-installed"):
+            with self.assertRaises(ContractError):
+                cli.AcceptanceCheckout(project.path, ISSUE, MAIN_REF)
+
+    def test_a_named_registration_is_never_formal(self):
+        S13Recovery.write_site(self)
+        site = records.load_site(self.site)
+        with patch.object(records, "SITE_DIRECTORY", self.site):
+            facts = {named: records.observe_source(site, PROJECT, self.chain(), "1.0.0", overridden=named)
+                     for named in (False, True)}
+        self.assertTrue(facts[False].from_site)
+        self.assertFalse(facts[True].from_site)
+        self.assertTrue(self.checkout.registry_overridden)
+        with patch.object(cli, "INSTALLED_REGISTRY", registry):
+            self.assertFalse(cli.AcceptanceCheckout(project.path, ISSUE, MAIN_REF).registry_overridden)
+
+    def test_the_entries_mark_a_named_registration(self):
+        S13Recovery.write_site(self)
+        with patch.object(records, "SITE_DIRECTORY", self.site), patch.object(cli, "INSTALLED_REGISTRY", registry):
+            arguments = ["acceptance-read", str(ISSUE), "--repo", str(project.path), "--target-ref", MAIN_REF]
+            seen = {}
+            for name, extra in (("installed", []), ("named", ["--registry", str(registry)])):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(cli.main(arguments + extra), 0)
+                seen[name] = json.loads(output.getvalue())["missing"]
+            self.assertNotIn("site-source", seen["installed"])
+            self.assertIn("site-source", seen["named"])
+            # Records of the installed store are never judged by a named registration.
+            path = self.root / "submission.json"
+            path.write_bytes(records.canonical(self.submission("approval", self.approval_body())))
+            with contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(cli.main([
+                    "acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF, "--source", "keeper",
+                    "--registry", str(registry), "--seal-key", str(keys["keeper"]), "--submission", str(path)]), 2)
+            self.assertIn("--registry", errors.getvalue())
+        self.assertEqual(self.chain().records, ())
+
     def test_a_file_in_the_worktree_cannot_rename_a_registered_project(self):
         declaration = project.path / ".aisoft/project.json"
         declaration.parent.mkdir()
@@ -1644,6 +1776,21 @@ class S15Declaration(World):
         with self.refused("CONTRACT_CHANGED"):
             self.add("intent", {"action": "develop", "description": "推送"}, writer="developer")
         self.assertTrue(self.add("revocation", self.REVOKE_ALL).added)
+
+    def test_an_approval_is_held_against_the_current_commit_and_an_exception_against_its_own(self):
+        self.with_a_run()  # the candidate's own commit stays readable throughout
+        exception = {"criteria_sha256": SHA["criteria"], "final_commit": project.first, "scenario": "s1",
+                     "case": "c1", "assertions": ["a1"], "reason": "x", "expires_at": "2027-01-01T00:00:00Z"}
+        for commit in (project.main, "0" * 40):
+            with self.subTest(exception=commit), self.refused("CONTRACT_CHANGED"):
+                self.add("exception", {**exception, "final_commit": commit})
+        project.git("update-ref", "refs/heads/" + BRANCH, project.main)
+        self.addCleanup(project.git, "update-ref", "refs/heads/" + BRANCH, project.first)
+        with self.refused("CONTRACT_CHANGED"):
+            self.approve("approval-2")
+        self.assertTrue(self.add("exception", exception).added)
+        project.git("update-ref", "refs/heads/" + BRANCH, project.first)
+        self.assertTrue(self.approve("approval-2").added)
 
     def test_a_repository_that_is_not_registered_has_no_identity(self):
         project.git("remote", "set-url", "origin", "http://gitea.test/owner/unknown.git")
@@ -1841,7 +1988,9 @@ class S16CanonicalBytes(World):
             self.add("approval", body)
         with self.assertRaises(records.InputError) as spelled:
             records.parse(b'{"Hunter2":1}\n')
-        for error in (unknown.exception, spelled.exception):
+        with self.assertRaises(records.InputError) as nested:
+            self.add("approval", {**self.approval_body(), "limits": {"verify": {"hunter2_budget": -1}}})
+        for error in (unknown.exception, spelled.exception, nested.exception):
             self.assertNotIn("unter2", str(error))
         finding = records.Finding("PATH_OUTSIDE_GRANT", "a\x1b[31m\nb" + "长" * 5000)
         self.assertLessEqual(len(finding.detail), 301)
