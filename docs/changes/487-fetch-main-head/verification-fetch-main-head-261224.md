@@ -1,0 +1,78 @@
+---
+issue: 487
+gitea_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/487
+change_type: platform
+requested_complexity: auto
+assessed_complexity: complex
+effective_complexity: complex
+contract_effect: add
+confidence: high
+risk_flags:
+  - functional-change
+  - shared-core
+  - external-contract
+depends_on:
+  - 483
+status: pending
+branch: change/487-fetch-main-head
+created: 2026-12-24
+updated: 2026-12-24
+---
+
+# #487 验证记录
+
+## 基线与范围
+
+- 起草基线：2026-12-24 经 broker `git.fetch.main` 后，`origin/main` = `13d9fc890319c67758f1c6ff3f6e630550852218`。#483 合并后按 plan 更新为新的 change_base。
+- 环境：本机 Mac，worktree `worktrees/issue-487-fetch-main-head`。
+- 合同起草会话：Claude Code 会话 `ca2c9948-eaeb-4ddb-a42c-202aec4ef35f`，起草期间的原始记录逐条读回 `claude-opus-5-6` / `high`。
+- 本记录证明 AC-1 至 AC-7。实现尚未开始。
+
+## 起草阶段核对
+
+| 事实 | 依据 |
+|---|---|
+| `git.fetch.main` 取回后直接返回，没有提交号 | `broker.py` 的 `_git`，起草基线第 2714 至 2716 行 |
+| 推送路径已有取回、读远端、比较三步，不一致时报 `BASE_BRANCH_STALE` | 同一函数的推送分支与 `_read_main_head` |
+| 项目入口继承同一实现 | `project_source.py` 的操作集合与 `ProjectSourceBroker` |
+| 现有操作中没有能给出主线提交号的只读操作 | `host-access-broker.json` 的操作清单 |
+| 现有测试的假远端对 `ls-remote` 固定返回 change 分支，需要随本票调整 | `test_host_access.py` 的非 `origin` 远端用例 |
+| #483 已批准并在实施，已改 `broker.py` 的 `_git`、两份测试、`06` 和使用包 | 其工作树提交 `cf6bd971` |
+
+## 执行结果
+
+| Command / check | Result | Evidence |
+|---|---|---|
+| G0 与 T01 全部验证 | NOT RUN | 合同未批准，且要等 #483 合并 |
+
+## Acceptance criteria 结果
+
+| AC | 结论 | 证据 |
+|---|---|---|
+| AC-1 | 待核 | 未开始 |
+| AC-2 | 待核 | 未开始 |
+| AC-3 | 待核 | 未开始 |
+| AC-4 | 待核 | 未开始 |
+| AC-5 | 待核 | 未开始 |
+| AC-6 | 待核 | 未开始 |
+| AC-7 | 待核 | 未开始 |
+
+## 交叉审查
+
+| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
+|---|---|---|---|---|---|
+| 1 | Claude | Codex GPT-6.3-Astra / high（计划） | 待填写 | NOT RUN | 实现完成后进行 |
+
+## 执行记录
+
+```aisoft-execution
+{
+  "change_base": "13d9fc890319c67758f1c6ff3f6e630550852218",
+  "tickets": {}
+}
+```
+
+## 遗留风险与未完成项
+
+- 安装、重装后的读回、required CI 均未发生。
+- 起草基线不含 #483。开工前须按 plan 重新核对。
