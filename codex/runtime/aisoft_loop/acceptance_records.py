@@ -1,0 +1,1361 @@
+"""Records and authorization of independent acceptance (#478).
+
+The contract is skills/aisoft-platform/references/independent-acceptance.md,
+sections 2 to 6. This module reads, verifies and appends records, and decides from
+the records alone whether an action is allowed. It never executes anything a record
+says and never looks at candidates, criteria or verdicts beyond their top-level keys.
+
+It is installed on its own for the keeper account, so it uses only the standard
+library, Git and ssh-keygen, imports nothing from this package, and has to run on
+Python 3.9. Facts about the project repository come from the caller (`checkout`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import stat
+import subprocess
+import tempfile
+import time
+from typing import Any, Callable, Dict, List, Optional, Tuple
+import unicodedata
+
+
+RECORD_SCHEMA = "aisoft-acceptance-record/v1"
+HEAD_SCHEMA = "aisoft-acceptance-head/v1"
+SITE_SCHEMA = "aisoft-acceptance-site/v1"
+SITE_DIRECTORY = Path("/usr/local/etc/aisoft/acceptance")
+OWNER_NAMESPACE = "aisoft-acceptance-owner"
+SEAL_NAMESPACE = "aisoft-acceptance-seal"
+# Principals in allowed_signers.
+OWNER, KEEPER, DEVELOPER = "owner", "keeper", "developer"
+MAX_INTEGER = 2 ** 53 - 1
+MAX_RECORD_BYTES = 256 * 1024
+CLOCK_TOLERANCE = timedelta(minutes=5)
+ATTEMPTS = 50
+
+# Reason code -> who has to act. Later tickets add their own codes here.
+REASONS = {
+    "RECORD_BROKEN": KEEPER,
+    "SIGNATURE_INVALID": KEEPER,
+    "TAIL_UNCONFIRMED": KEEPER,
+    "NO_APPROVAL": OWNER,
+    "CONTRACT_CHANGED": OWNER,
+    "NOT_GRANTED": OWNER,
+    "PATH_OUTSIDE_GRANT": DEVELOPER,
+    "REVOKED": OWNER,
+    "EXPIRED": OWNER,
+    "LIMIT_REACHED": OWNER,
+    "LIMIT_UNKNOWN": OWNER,
+    "ROUND_REQUIRED": DEVELOPER,
+    "WRITES_FROZEN": OWNER,
+    "CLOCK_UNTRUSTED": KEEPER,
+    "PR_MISMATCH": DEVELOPER,
+}
+
+
+class InputError(ValueError):
+    """The input is not a valid submission. Nothing was recorded."""
+
+
+class RecordsUnavailable(RuntimeError):
+    """The store, the site configuration or a tool cannot be read."""
+
+
+@dataclass(frozen=True)
+class Finding:
+    code: str
+    detail: str
+    position: Optional[int] = None
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {"code": self.code, "detail": self.detail, "position": self.position,
+                "by": REASONS[self.code]}
+
+
+class Refused(RuntimeError):
+    """A valid input that the records do not allow. Nothing was recorded."""
+
+    def __init__(self, findings) -> None:
+        self.findings = tuple(findings)
+        super().__init__("; ".join(f"{item.code}: {item.detail}" for item in self.findings))
+
+
+# --- canonical bytes ---------------------------------------------------------
+
+_KEY = re.compile(r"[a-z0-9_]+")
+
+
+def canonical(value: Any) -> bytes:
+    """The one allowed spelling: a line of UTF-8 JSON with a final newline."""
+    try:
+        _check_canonical(value)
+        text = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return (text + "\n").encode("utf-8")
+    except (UnicodeError, RecursionError) as exc:
+        raise InputError("内容没有规范写法") from exc
+
+
+def _check_canonical(value: Any) -> None:
+    if value is None or type(value) is bool:
+        return
+    if type(value) is int:
+        if abs(value) > MAX_INTEGER:
+            raise InputError("整数超出范围")
+    elif type(value) is str:
+        if unicodedata.normalize("NFC", value) != value:
+            raise InputError("字符串不是 NFC")
+    elif type(value) is list:
+        for item in value:
+            _check_canonical(item)
+    elif type(value) is dict:
+        for key, item in value.items():
+            if type(key) is not str or not _KEY.fullmatch(key):
+                raise InputError(f"键名不合规: {key!r}")
+            _check_canonical(item)
+    else:
+        raise InputError(f"不支持的类型: {type(value).__name__}")
+
+
+def _unique(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise InputError("有重复的键")
+    return result
+
+
+def _strict_json(data: bytes) -> Any:
+    def reject(text: str) -> None:
+        raise InputError(f"不许使用的数字: {text[:20]}")
+
+    try:
+        return json.loads(data.decode("utf-8"), object_pairs_hook=_unique, parse_float=reject,
+                          parse_constant=reject)
+    except InputError:
+        raise
+    except (ValueError, RecursionError) as exc:
+        raise InputError("不是合法的 UTF-8 JSON") from exc
+
+
+def parse(data: bytes) -> Any:
+    """Read canonical bytes; every other spelling of the same value is refused."""
+    if len(data) > MAX_RECORD_BYTES:
+        raise InputError("内容太大")
+    value = _strict_json(data)
+    if canonical(value) != data:
+        raise InputError("不是规范字节")
+    return value
+
+
+# --- type table --------------------------------------------------------------
+#
+# How to read an entry:
+#   "name"                 a named type from TYPES
+#   "any"                  any value except null; its inner structure is still open
+#   {"key": T, "key?": T}  exactly these keys; a trailing ? marks an optional one
+#   [T]                    a list of T
+#   ("some", T)            a list with at least one T
+#   ("null", T)            T or null
+#   ("map", K, V)          an object with keys of type K and values of type V
+#   ("by", "key", {...})   the value of "key" selects one of several objects
+#
+# An open entry is completed by replacing "any" with a structure. The checker
+# below does not change for that.
+
+ACTIONS = ("develop", "rework", "verify", "preview")
+DECISIONS = ("accept", "return", "defer", "terminate")
+VERDICTS = ("pass", "fail", "incomplete")
+INCONCLUSIVE = ("not-run", "data-missing", "version-mismatch", "permission-denied", "script-crashed",
+                "other-assertion-failed", "defect-absent")
+
+
+def _is_time(value: Any) -> bool:
+    if type(value) is not str or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value):
+        return False
+    try:
+        _moment(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_text(value: Any) -> bool:
+    return (type(value) is str and 0 < len(value) <= 500 and bool(value.strip())
+            and not any(unicodedata.category(char) == "Cc" for char in value))
+
+
+def _is_path(value: Any) -> bool:
+    return (_is_text(value) and "\\" not in value
+            and all(part not in ("", ".", "..") for part in value.split("/")))
+
+
+def _is_scope(value: Any) -> bool:
+    return type(value) is str and _is_path(value[:-1] if value.endswith("/") else value)
+
+
+# Named types: a pattern, a closed set of strings, or a predicate.
+TYPES: Dict[str, Any] = {
+    "record-schema": (RECORD_SCHEMA,),
+    "head-schema": (HEAD_SCHEMA,),
+    "site-schema": (SITE_SCHEMA,),
+    "mode": ("independent",),
+    "writer": (OWNER, KEEPER, DEVELOPER),
+    "action": ACTIONS,
+    "revocable": ("all",) + ACTIONS,
+    "decision": DECISIONS,
+    "verdict": VERDICTS,
+    "inconclusive": INCONCLUSIVE,
+    "id": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}"),
+    "project": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"),
+    "branch": re.compile(r"change/[1-9][0-9]*(?:-[a-z0-9]+)*"),
+    "target": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*"),
+    "account": re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}"),
+    "name": re.compile(r"[a-z0-9_]{1,64}"),
+    "version": re.compile(r"[0-9]+\.[0-9]+\.[0-9]+"),
+    "sha256": re.compile(r"[0-9a-f]{64}"),
+    "object": re.compile(r"[0-9a-f]{40}"),
+    "armor": re.compile(r"-----BEGIN SSH SIGNATURE-----\n[A-Za-z0-9+/=\n]{1,8000}\n-----END SSH SIGNATURE-----\n"),
+    "absolute": re.compile(r"(?:/[^/\x00-\x1f]+)+"),
+    "time": _is_time,
+    "text": _is_text,
+    "path": _is_path,
+    "scope": _is_scope,
+    "bool": lambda value: type(value) is bool,
+    "count": lambda value: type(value) is int and value >= 0,
+    "number": lambda value: type(value) is int and value >= 1,
+}
+
+_DECIDED = {"outcome": "decision", "final_commit": "object", "merge_tree": "object",
+            "artifact_sha256": "sha256", "run": "id"}
+_UNDECIDED = {"outcome": "decision", "final_commit": ("null", "object"), "merge_tree": ("null", "object"),
+              "artifact_sha256": ("null", "sha256"), "run": ("null", "id")}
+
+# Every record kind: who may write it and what its body holds.
+KINDS: Dict[str, Dict[str, Any]] = {
+    "approval": {"writers": (OWNER,), "body": {
+        "spec_sha256": "sha256",
+        "plan_semantic_sha256": ("null", "sha256"),
+        "route_policy_sha256": "sha256",
+        "declaration": {"mode": "mode", "criteria": "path"},
+        "target_branch": "target",
+        "risks": ["text"],
+        "required_checks": ["text"],
+        "expires_at": "time",
+        "grants": ("map", "action", {"expires_at": ("null", "time")}),
+        "paths": ["scope"],
+        "limits": ("map", "action", ("map", "name", "count")),
+        "retain_until": "time",
+    }},
+    "criteria": {"writers": (OWNER,), "body": {
+        "commit": "object",
+        "criteria_path": "path",
+        "criteria_sha256": "sha256",
+        "driver_path": "path",
+        "driver_sha256": "sha256",
+        "approver": "text",
+        "approver_provider": "text",
+        "exception": ("null", "text"),
+        "removed": [{"scenario": "id", "case": ("null", "id"), "reason": "text"}],
+    }},
+    "revocation": {"writers": (OWNER,), "body": {
+        "approval": "id",
+        "actions": ("some", "revocable"),
+        "reason": "text",
+    }},
+    "exception": {"writers": (OWNER,), "body": {
+        "criteria_sha256": "sha256",
+        "final_commit": "object",
+        "scenario": "id",
+        "case": "id",
+        "assertions": ("some", "id"),
+        "reason": "text",
+        "expires_at": "time",
+    }},
+    "decision": {"writers": (OWNER,), "body": ("by", "outcome", {
+        "accept": _DECIDED, "return": _UNDECIDED, "defer": _UNDECIDED, "terminate": _UNDECIDED,
+    })},
+    "settlement": {"writers": (OWNER,), "body": {
+        "merge_commit": "object",
+        "merge_tree": "object",
+        "candidate": ("null", "id"),
+        "reason": "text",
+        "allow_terminal": "bool",
+    }},
+    "candidate": {"writers": (DEVELOPER,), "body": {
+        "first_push_commit": "object",
+        "first_push_evidence": "any",
+        "backfill_commit": "object",
+        "pr_number": "number",
+        "pr_url": "text",
+        "push_receipts": "any",
+        "base_commit": "object",
+        "final_commit": "object",
+        "merge_tree": "object",
+        "later_commits": "any",
+        "round?": "id",
+        "intent?": "id",
+    }},
+    "artifact": {"writers": (KEEPER,), "body": {
+        "artifact_sha256": "sha256",
+        "source_commit": "object",
+        "source_tree": "object",
+        "inputs": "any",
+        "builder_account": "account",
+        "intent?": "id",
+    }},
+    "calibration": {"writers": (KEEPER,), "body": {
+        "criteria_sha256": "sha256",
+        "driver_sha256": "sha256",
+        "executor_sha256": "sha256",
+        "sample_sha256": "sha256",
+        "environment_sha256": "sha256",
+        "assumptions": "any",
+        "case": "id",
+        "observed_defect": "any",
+        "assertions": "any",
+        "evidence": "any",
+        "intent?": "id",
+    }},
+    "run": {"writers": (KEEPER,), "body": {
+        "candidate": "id",
+        "artifact_sha256": "sha256",
+        "criteria_sha256": "sha256",
+        "driver_sha256": "sha256",
+        "executor_sha256": "sha256",
+        "sample_sha256": "sha256",
+        "environment_sha256": "sha256",
+        "instance": "any",
+        "results": "any",
+        "first_failure": ("null", "id"),
+        "verdict": "verdict",
+        "started_at": "time",
+        "finished_at": "time",
+        "intent?": "id",
+    }},
+    "preview": {"writers": (KEEPER,), "body": {
+        "artifact_sha256": "sha256",
+        "candidate": "id",
+        "criteria_sha256": "sha256",
+        "config": "any",
+        "instance": "any",
+        "data_target": "any",
+        "reset_basis": "any",
+        "expires_at": "time",
+        "intent?": "id",
+    }},
+    "round": {"writers": (KEEPER,), "body": ("by", "event", {
+        "open": {"event": "name", "reason": "text", "approval": "id", "pr_number": "number",
+                 "candidate": "id", "start_commit": "object"},
+        "close": {"event": "name", "opened": "id", "end_commit": "object", "result": "text"},
+    })},
+    "intent": {"writers": (DEVELOPER, KEEPER), "body": {
+        "action": "action",
+        "description": "text",
+    }},
+    "correction": {"writers": (OWNER, KEEPER, DEVELOPER), "body": {
+        "target_kind": "name",
+        "target_id": "id",
+        "note": "text",
+    }},
+}
+
+SUBMISSION = {"schema": "record-schema", "project": "project", "issue": "number", "branch": "branch",
+              "kind": "name", "id": "id", "writer": "writer", "body": "any", "signature": ("null", "armor")}
+RECORD = {**SUBMISSION, "seq": "number", "prev": ("null", "sha256"), "at": "time", "seal": ("null", "armor")}
+HEAD = {"schema": "head-schema", "project": "project", "issue": "number", "seq": "count",
+        "sha256": ("null", "sha256")}
+SITE = {"schema": "site-schema", "keeper_account": "account", "records": "absolute", "heads": "absolute",
+        "projects": [{"project": "project", "evidence": "text", "bundle_versions": ("some", "version")}]}
+
+
+def check(spec: Any, value: Any, where: str) -> None:
+    """Check one value against one entry of the type table."""
+    if spec == "any":
+        if value is None:
+            raise InputError(f"{where} 不能是 null")
+    elif isinstance(spec, str):
+        rule = TYPES[spec]
+        if isinstance(rule, tuple):
+            valid = type(value) is str and value in rule
+        elif callable(rule):
+            valid = rule(value)
+        else:
+            valid = type(value) is str and rule.fullmatch(value) is not None
+        if not valid:
+            allowed = "，只能是 " + "、".join(rule) if isinstance(rule, tuple) else ""
+            raise InputError(f"{where} 不是合法的 {spec}{allowed}")
+    elif isinstance(spec, dict):
+        if type(value) is not dict:
+            raise InputError(f"{where} 必须是对象")
+        entries = {key.rstrip("?"): item for key, item in spec.items()}
+        missing = {key for key in spec if not key.endswith("?")} - set(value)
+        unknown = set(value) - set(entries)
+        if missing or unknown:
+            raise InputError(f"{where} 的键不对: 缺 {sorted(missing)}，多 {sorted(unknown)}")
+        for key, item in value.items():
+            check(entries[key], item, f"{where}.{key}")
+    elif isinstance(spec, list) or spec[0] == "some":
+        if type(value) is not list or (not isinstance(spec, list) and not value):
+            raise InputError(f"{where} 必须是{'' if isinstance(spec, list) else '非空'}列表")
+        for index, item in enumerate(value):
+            check(spec[0] if isinstance(spec, list) else spec[1], item, f"{where}[{index}]")
+    elif spec[0] == "null":
+        if value is not None:
+            check(spec[1], value, where)
+    elif spec[0] == "map":
+        if type(value) is not dict:
+            raise InputError(f"{where} 必须是对象")
+        for key, item in value.items():
+            check(spec[1], key, f"{where} 的键 {key}")
+            check(spec[2], item, f"{where}.{key}")
+    elif spec[0] == "by":
+        selected = value.get(spec[1]) if type(value) is dict else None
+        if type(selected) is not str or selected not in spec[2]:
+            raise InputError(f"{where}.{spec[1]} 只能是 {'、'.join(spec[2])}")
+        check(spec[2][selected], value, where)
+    else:  # pragma: no cover - a mistake in the table itself
+        raise AssertionError(f"unknown type entry: {spec!r}")
+
+
+def check_content(value: Dict[str, Any]) -> None:
+    """The rules a submission and a stored record share."""
+    kind = value["kind"]
+    if kind not in KINDS:
+        raise InputError(f"没有这种记录类型: {kind}")
+    if value["writer"] not in KINDS[kind]["writers"]:
+        raise InputError(f"{kind} 的写入方不能是 {value['writer']}")
+    if not re.fullmatch(rf"change/{value['issue']}(?:-.+)?", value["branch"]):
+        raise InputError("工作分支和 Issue 不符")
+    if value["writer"] != OWNER and value["signature"] is not None:
+        raise InputError("只有负责人的记录带本人签名")
+    check(KINDS[kind]["body"], value["body"], kind)
+
+
+# --- signatures --------------------------------------------------------------
+
+# What the owner signs. Without the Issue number a signature could be moved.
+SIGNED_FIELDS = ("schema", "project", "issue", "branch", "kind", "id", "body")
+SUBMITTED_FIELDS = SIGNED_FIELDS + ("writer",)
+
+
+def signed_content(value: Dict[str, Any]) -> bytes:
+    return canonical({name: value[name] for name in SIGNED_FIELDS})
+
+
+def sealed_content(value: Dict[str, Any]) -> bytes:
+    return canonical({name: item for name, item in value.items() if name != "seal"})
+
+
+def _environment() -> Dict[str, str]:
+    return {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
+
+
+def _tool(arguments: List[str], data: bytes, environment: Dict[str, str]) -> "subprocess.CompletedProcess[bytes]":
+    try:
+        # A session of its own has no terminal, so a tool fails instead of asking.
+        return subprocess.run(arguments, input=data, capture_output=True, env=environment, timeout=60,
+                              check=False, start_new_session=True)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RecordsUnavailable(f"{arguments[0]} 不可用") from exc
+
+
+def ssh_signer(key: Path, namespace: str) -> Callable[[bytes], str]:
+    """A function that signs bytes with one private key file."""
+    def sign(data: bytes) -> str:
+        result = _tool(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n", namespace], data, _environment())
+        if result.returncode != 0:
+            raise RecordsUnavailable("签名失败，核对密钥文件")
+        return result.stdout.decode("ascii")
+    return sign
+
+
+def signature_holds(signers: Path, principal: str, namespace: str, data: bytes, signature: str, at: str) -> bool:
+    """Verify with the keys that were valid at the time of the record."""
+    try:
+        with open(signers, "rb"):
+            pass
+    except OSError as exc:
+        raise RecordsUnavailable(f"读不到签名人名单: {signers}") from exc
+    with tempfile.TemporaryDirectory(prefix="aisoft-acceptance-") as directory:
+        path = Path(directory) / "signature"
+        path.write_text(signature, encoding="ascii")
+        moment = re.sub(r"[-:T]", "", at)
+        result = _tool(["ssh-keygen", "-Y", "verify", "-f", str(signers), "-I", principal, "-n", namespace,
+                        "-s", str(path), "-O", f"verify-time={moment}"], data, _environment())
+    return result.returncode == 0
+
+
+def _seal_holds(value: Dict[str, Any], signers: Path) -> bool:
+    return signature_holds(signers, KEEPER, SEAL_NAMESPACE, sealed_content(value), value["seal"], value["at"])
+
+
+def _owner_holds(value: Dict[str, Any], signers: Path, at: str) -> bool:
+    return value["signature"] is not None and signature_holds(
+        signers, OWNER, OWNER_NAMESPACE, signed_content(value), value["signature"], at)
+
+
+# --- time --------------------------------------------------------------------
+
+def _moment(value: str) -> datetime:
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def system_clock() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# --- the store: the only place records are read from or written to ------------
+
+@dataclass(frozen=True)
+class Entry:
+    commit: str
+    name: str = ""
+    data: bytes = b""
+    problem: str = ""
+
+
+@dataclass(frozen=True)
+class Stored:
+    """What the store holds for one Issue, before any check."""
+
+    tip: Optional[str]
+    entries: Tuple[Entry, ...]
+    head: Any  # "absent", "unreadable" or (seq, sha256)
+
+
+def record_name(seq: int) -> str:
+    return f"{seq:06d}.json"
+
+
+def git_environment() -> Dict[str, str]:
+    """No caller, user or system Git settings reach the store."""
+    return {**_environment(), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0",
+            "GIT_OPTIONAL_LOCKS": "0"}
+
+
+class GitStore:
+    """A bare Git repository plus a directory with one latest-position file per Issue."""
+
+    def __init__(self, records: Path, heads: Path) -> None:
+        self.records = Path(records).resolve()
+        self.heads = Path(heads).resolve()
+
+    # reading
+
+    def load(self, project: str, issue: int) -> Stored:
+        # The position first: a writer that finishes in between then shows as a
+        # position that is behind, never as one that is ahead.
+        head = self._read_head(project, issue)
+        tip = self.tip(project, issue)
+        if head == "absent" and tip is not None:
+            # The first record of the Issue may have arrived in between. Position 0 is
+            # always saved before it, so a second look settles it.
+            head, tip = self._read_head(project, issue), self.tip(project, issue)
+        return Stored(tip, () if tip is None else self._entries(tip), head)
+
+    def tip(self, project: str, issue: int) -> Optional[str]:
+        reference = self._reference(project, issue)
+        result = self._git("for-each-ref", "--format=%(objectname) %(refname)", reference)
+        if result.stderr:
+            raise RecordsUnavailable(f"记录库读不到 {reference}: {self.records}")
+        for line in result.stdout.decode().splitlines():
+            commit, name = line.split(" ", 1)
+            if name == reference:
+                return commit
+        return None
+
+    def _entries(self, tip: str) -> Tuple[Entry, ...]:
+        commits = self._git("rev-list", "--first-parent", "--reverse", tip).stdout.decode().split()
+        headers = [self._header(data) for data in self._objects(commits, "commit")]
+        trees = [self._tree(data) for data in self._objects([tree for tree, _ in headers], "tree")]
+        entries, added, before = [], [], {}
+        for commit, (_, parents), after in zip(commits, headers, trees):
+            new = {name: item for name, item in after.items() if before.get(name) != item}
+            problem = ""
+            if len(parents) > 1:
+                problem = "出现合并提交"
+            elif len(new) != 1 or set(before) - set(after) or set(new) & set(before) \
+                    or next(iter(new.values()))[0] != "100644":
+                problem = "提交不是只新增一个记录文件"
+            if problem:
+                entries.append(Entry(commit, problem=problem))
+            else:
+                name, (_, blob) = next(iter(new.items()))
+                added.append((len(entries), blob))
+                entries.append(Entry(commit, name))
+            before = after
+        for (index, _), data in zip(added, self._objects([blob for _, blob in added], "blob")):
+            entries[index] = Entry(entries[index].commit, entries[index].name, data)
+        return tuple(entries)
+
+    @staticmethod
+    def _header(data: bytes) -> Tuple[str, List[str]]:
+        lines = data.split(b"\n\n", 1)[0].decode("utf-8", errors="replace").splitlines()
+        return (next(line[5:] for line in lines if line.startswith("tree ")),
+                [line[7:] for line in lines if line.startswith("parent ")])
+
+    @staticmethod
+    def _tree(data: bytes) -> Dict[str, Tuple[str, str]]:
+        entries, at = {}, 0
+        while at < len(data):
+            end = data.index(b"\0", at)
+            mode, name = data[at:end].split(b" ", 1)
+            entries[name.decode("utf-8", errors="surrogateescape")] = (mode.decode(), data[end + 1:end + 21].hex())
+            at = end + 21
+        return entries
+
+    def _objects(self, names: List[str], kind: str) -> List[bytes]:
+        if not names:
+            return []
+        output = self._git("cat-file", "--batch", data="".join(name + "\n" for name in names).encode()).stdout
+        result, at = [], 0
+        for name in names:
+            end = output.index(b"\n", at)
+            header = output[at:end].decode().split(" ")
+            if len(header) != 3 or header[1] != kind:
+                raise RecordsUnavailable(f"记录库缺对象 {name}: {self.records}")
+            size = int(header[2])
+            result.append(output[end + 1:end + 1 + size])
+            at = end + 2 + size
+        return result
+
+    def _read_head(self, project: str, issue: int) -> Any:
+        try:
+            data = self._head_path(project, issue).read_bytes()
+        except FileNotFoundError:
+            return "absent"
+        except OSError:
+            return "unreadable"
+        try:
+            value = parse(data)
+            check(HEAD, value, "最新位置")
+        except InputError:
+            return "unreadable"
+        if (value["project"], value["issue"]) != (project, issue) or (value["seq"] == 0) != (value["sha256"] is None):
+            return "unreadable"
+        return value["seq"], value["sha256"]
+
+    # writing
+
+    def write(self, tip: Optional[str], name: str, data: bytes) -> str:
+        """Create a commit that adds one record. No reference moves yet."""
+        blob = self._git("hash-object", "-w", "--stdin", data=data).stdout.decode().strip()
+        listing = b"" if tip is None else self._git("ls-tree", tip).stdout
+        listing += f"100644 blob {blob}\t{name}\n".encode()
+        tree = self._git("mktree", data=listing).stdout.decode().strip()
+        parents = () if tip is None else ("-p", tip)
+        return self._git("-c", "user.name=aisoft-acceptance", "-c", "user.email=acceptance@example.invalid",
+                         "commit-tree", tree, *parents, "-m", name).stdout.decode().strip()
+
+    def swap(self, project: str, issue: int, new: str, old: Optional[str]) -> bool:
+        """Move the reference only if it still has the value that was judged."""
+        result = self._git("update-ref", self._reference(project, issue), new, old or "0" * 40, allowed=None)
+        return result.returncode == 0
+
+    def write_head(self, project: str, issue: int, seq: int, digest: Optional[str]) -> None:
+        path = self._head_path(project, issue)
+        data = canonical({"schema": HEAD_SCHEMA, "project": project, "issue": issue, "seq": seq, "sha256": digest})
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".head-", delete=False) as stream:
+            try:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+                os.fchmod(stream.fileno(), 0o644)
+                os.replace(stream.name, path)
+            except BaseException:
+                os.unlink(stream.name)
+                raise
+
+    def lock(self, project: str, issue: int) -> Any:
+        """Serialize updates of one latest position; released when the file is closed."""
+        path = self._head_path(project, issue)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stream = open(path.with_name(path.name + ".lock"), "a", encoding="ascii")
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        return stream
+
+    # helpers
+
+    @staticmethod
+    def _reference(project: str, issue: int) -> str:
+        check("project", project, "项目")
+        check("number", issue, "Issue")
+        return f"refs/heads/{project}/{issue}"
+
+    def _head_path(self, project: str, issue: int) -> Path:
+        self._reference(project, issue)
+        return self.heads / project / str(issue)
+
+    def _git(self, *arguments: str, data: bytes = b"",
+             allowed: Optional[Tuple[int, ...]] = (0,)) -> "subprocess.CompletedProcess[bytes]":
+        # The owner check is lifted for this one path, for this one command.
+        # The ceiling keeps Git from finding some other repository above it.
+        command = ["git", "-c", f"safe.directory={self.records}", "-c", "core.hooksPath=/dev/null",
+                   "-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-C", str(self.records), *arguments]
+        result = _tool(command, data, {**git_environment(), "GIT_CEILING_DIRECTORIES": str(self.records.parent)})
+        if allowed is not None and result.returncode not in allowed:
+            raise RecordsUnavailable(f"记录库读不到或写不了: {self.records}")
+        return result
+
+
+# --- verification ------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Record:
+    data: Dict[str, Any]
+    digest: str
+
+    def __getattr__(self, name: str) -> Any:
+        try:
+            return self.__dict__["data"][name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
+@dataclass(frozen=True)
+class Chain:
+    """The usable records of one Issue and what is wrong with the rest."""
+
+    project: str
+    issue: int
+    tip: Optional[str]
+    records: Tuple[Record, ...]
+    findings: Tuple[Finding, ...]
+    tail: str  # "confirmed", "behind" or "conflict"
+
+
+def read_chain(store: GitStore, project: str, issue: int, signers: Path) -> Chain:
+    """Read and verify. Records after the first problem are not returned."""
+    stored = store.load(project, issue)
+    usable: List[Record] = []
+    findings: List[Finding] = []
+    for position, entry in enumerate(stored.entries, 1):
+        problem, record = _verify_entry(entry, position, usable, project, issue, signers)
+        if problem is not None:
+            findings.append(problem)
+            break
+        usable.append(record)
+    tail = _tail(stored.head, usable)
+    if not findings and tail != "confirmed":
+        findings.append(Finding("TAIL_UNCONFIRMED", "最后一条和另存的最新位置不同，或读不到最新位置", len(usable)))
+    return Chain(project, issue, stored.tip, tuple(usable), tuple(findings), tail)
+
+
+def _verify_entry(entry: Entry, position: int, before: List[Record], project: str, issue: int,
+                  signers: Path) -> Tuple[Optional[Finding], Optional[Record]]:
+    def broken(detail: str) -> Tuple[Finding, None]:
+        return Finding("RECORD_BROKEN", f"第 {position} 条，提交 {entry.commit}: {detail}", position), None
+
+    def invalid(detail: str) -> Tuple[Finding, None]:
+        return Finding("SIGNATURE_INVALID", f"第 {position} 条，提交 {entry.commit}: {detail}", position), None
+
+    if entry.problem:
+        return broken(entry.problem)
+    try:
+        value = parse(entry.data)
+        check(RECORD, value, "记录")
+        check_content(value)
+    except InputError as exc:
+        return broken(str(exc))
+    if (value["project"], value["issue"]) != (project, issue) or entry.name != record_name(value["seq"]):
+        return broken("记录不属于这个位置")
+    if value["seq"] != position:
+        return broken(f"编号是 {value['seq']}，应当是 {position}")
+    if value["prev"] != (before[-1].digest if before else None):
+        return broken("上一条摘要接不上")
+    if value["seal"] is None:
+        return invalid("没有保管账户的加封")
+    if not _seal_holds(value, signers):
+        return invalid("保管账户的加封不成立")
+    if value["writer"] == OWNER and not _owner_holds(value, signers, value["at"]):
+        return invalid("负责人的签名不成立")
+    return None, Record(value, hashlib.sha256(entry.data).hexdigest())
+
+
+def _tail(head: Any, usable: List[Record]) -> str:
+    """Compare the saved latest position with the verified records."""
+    if head == "absent":
+        return "confirmed" if not usable else "conflict"
+    if head == "unreadable":
+        return "conflict"
+    seq, digest = head
+    if seq > len(usable) or (seq > 0 and usable[seq - 1].digest != digest):
+        return "conflict"
+    return "confirmed" if seq == len(usable) else "behind"
+
+
+def advance_head(store: GitStore, project: str, issue: int, signers: Path) -> None:
+    """Bring the latest position forward to the end of a fully verified chain.
+
+    Only a position that is an exact earlier part of the chain moves. It never moves
+    back and a conflicting position is never overwritten.
+    """
+    with store.lock(project, issue):
+        chain = read_chain(store, project, issue, signers)
+        if chain.tail == "behind" and not [item for item in chain.findings if item.code != "TAIL_UNCONFIRMED"]:
+            store.write_head(project, issue, len(chain.records), chain.records[-1].digest)
+        elif chain.findings or chain.tail != "confirmed":
+            raise Refused(chain.findings or [Finding("TAIL_UNCONFIRMED", "最新位置和记录链冲突")])
+
+
+# --- what the records say ----------------------------------------------------
+
+@dataclass(frozen=True)
+class State:
+    findings: Tuple[Finding, ...]
+    records: Tuple[Record, ...]
+    approval: Optional[Record]
+    revoked: frozenset
+    rounds_used: int
+    open_rounds: Tuple[str, ...]
+    decision: Optional[Record]
+    first_failure: Optional[Record]
+    pr_number: Optional[int]
+    unfinished: Tuple[Record, ...]
+    conflicts: Tuple[Dict[str, Any], ...]
+
+    def kind(self, kind: str) -> List[Record]:
+        return [record for record in self.records if record.kind == kind]
+
+    def find(self, kind: str, identifier: str) -> Optional[Record]:
+        return next((record for record in self.kind(kind) if record.id == identifier), None)
+
+    @property
+    def frozen(self) -> bool:
+        return self.decision is not None and self.decision.body["outcome"] != "return"
+
+
+def _submitted(value: Dict[str, Any]) -> Dict[str, Any]:
+    return {name: value[name] for name in SUBMITTED_FIELDS}
+
+
+def derive(chain: Chain) -> State:
+    """Everything later decisions need, computed from the usable records alone."""
+    records = chain.records
+    latest: Dict[str, Record] = {record.kind: record for record in records}
+    approval = latest.get("approval")
+    revoked = {action for record in records if record.kind == "revocation" and approval is not None
+               and record.body["approval"] == approval.id for action in record.body["actions"]}
+    opened = [record for record in records if record.kind == "round" and record.body["event"] == "open"]
+    closed: Dict[str, Record] = {}
+    seen: Dict[Tuple[str, str], Record] = {}
+    finished: Dict[str, Record] = {}
+    conflicts = []
+
+    def conflict(detail: str, first: Record, second: Record) -> None:
+        conflicts.append({"records": [first.seq, second.seq], "detail": detail})
+
+    candidates = {record.id: record for record in records if record.kind == "candidate"}
+    runs = [record for record in records if record.kind == "run"]
+    # A run is written by the keeper after the candidate passed its checks, so the
+    # first one that was tested fixes the pull request. Before that the number is a claim.
+    tested = next((candidates[run.body["candidate"]] for run in runs if run.body["candidate"] in candidates), None)
+    for record in records:
+        first = seen.setdefault((record.kind, record.id), record)
+        if first is not record and _submitted(first.data) != _submitted(record.data):
+            conflict(f"{record.kind} {record.id} 有两份不同的内容", first, record)
+        if record.kind == "round" and record.body["event"] == "close":
+            first = closed.setdefault(record.body["opened"], record)
+            if first.body != record.body:
+                conflict(f"轮次 {record.body['opened']} 关闭了两次，内容不同", first, record)
+        if "intent" in record.body:
+            first = finished.setdefault(record.body["intent"], record)
+            if first is not record and first.id != record.id:
+                conflict(f"动作 {record.body['intent']} 有两个结果", first, record)
+        if (record.kind == "candidate" and tested is not None and record.seq > tested.seq
+                and record.body["pr_number"] != tested.body["pr_number"]):
+            conflict("候选的 PR 编号和已经验收过的不同", tested, record)
+    return State(
+        findings=chain.findings,
+        records=records,
+        approval=approval,
+        revoked=frozenset(revoked),
+        rounds_used=len({record.id for record in opened}),
+        open_rounds=tuple(dict.fromkeys(record.id for record in opened if record.id not in closed)),
+        decision=latest.get("decision"),
+        first_failure=next((run for run in runs if run.body["verdict"] == "fail"), None),
+        pr_number=None if tested is None else tested.body["pr_number"],
+        unfinished=tuple(record for record in records if record.kind == "intent" and record.id not in finished),
+        conflicts=tuple(conflicts),
+    )
+
+
+# --- authorization -----------------------------------------------------------
+
+# Uses the program can count. A hard limit with any other name stops its action.
+USAGE: Dict[Tuple[str, str], Callable[[State], int]] = {
+    ("rework", "rounds"): lambda state: state.rounds_used,
+}
+
+
+def _clock_findings(state: State, now: str) -> List[Finding]:
+    if state.records and _moment(state.records[-1].at) - _moment(now) >= CLOCK_TOLERANCE:
+        return [Finding("CLOCK_UNTRUSTED", f"本机时间 {now} 比最后一条记录 {state.records[-1].at} 早五分钟以上",
+                        state.records[-1].seq)]
+    return []
+
+
+def contract_changes(approval: Record, contract: Optional[Dict[str, Any]]) -> List[str]:
+    """Names of the bound facts that differ from the approval."""
+    if contract is None:
+        return ["contract"]
+    bound = {name: approval.body[name] for name in ("spec_sha256", "plan_semantic_sha256", "route_policy_sha256",
+                                                    "declaration", "target_branch")}
+    bound.update(project=approval.project, branch=approval.branch)
+    return [name for name, value in bound.items() if contract.get(name) != value]
+
+
+def authorize(state: State, action: str, contract: Optional[Dict[str, Any]], now: str,
+              *, opening: bool = True) -> List[Finding]:
+    """Why an action may not start now; empty when it may.
+
+    `opening` is false for work inside a round that already took its place.
+    """
+    if state.findings:
+        return list(state.findings)
+    found = _clock_findings(state, now)
+    if found:
+        return found
+    approval = state.approval
+    if approval is None:
+        return [Finding("NO_APPROVAL", "没有批准")]
+    seq = approval.seq
+    changed = contract_changes(approval, contract)
+    if changed:
+        found.append(Finding("CONTRACT_CHANGED", "和批准时不同: " + ", ".join(changed), seq))
+    grant = approval.body["grants"].get(action)
+    if state.revoked & {"all", action}:
+        found.append(Finding("REVOKED", f"{action} 已撤销", seq))
+    elif grant is None:
+        found.append(Finding("NOT_GRANTED", f"没有批准 {action}", seq))
+    else:
+        limit = min(filter(None, (approval.body["expires_at"], grant["expires_at"])))
+        if _moment(now) >= _moment(limit):
+            found.append(Finding("EXPIRED", f"{action} 的期限是 {limit}", seq))
+        found.extend(_limit_findings(state, action, opening))
+    if state.frozen:
+        found.append(Finding("WRITES_FROZEN", f"本人决定是 {state.decision.body['outcome']}", state.decision.seq))
+    return found
+
+
+def _limit_findings(state: State, action: str, opening: bool) -> List[Finding]:
+    approval, found = state.approval, []
+    limits = approval.body["limits"].get(action, {})
+    for name in sorted(set(limits) | {name for kind, name in USAGE if kind == action}):
+        usage = USAGE.get((action, name))
+        if usage is None:
+            found.append(Finding("LIMIT_UNKNOWN", f"读不到 {action} 的 {name} 用了多少", approval.seq))
+        elif not opening:
+            continue
+        elif name not in limits:
+            found.append(Finding("LIMIT_UNKNOWN", f"批准没有写 {action} 的 {name} 上限", approval.seq))
+        elif usage(state) >= limits[name]:
+            found.append(Finding("LIMIT_REACHED", f"{action} 的 {name} 已用 {usage(state)}，上限 {limits[name]}",
+                                 approval.seq))
+    return found
+
+
+def inside(path: str, scopes: List[str]) -> bool:
+    return any(path == scope or (scope.endswith("/") and path.startswith(scope)) for scope in scopes)
+
+
+# The actions a new record needs. Kinds that are missing here are the owner's own
+# records, closing a round and corrections, which are always allowed.
+def _demands(kind: str, body: Dict[str, Any]) -> List[Tuple[str, bool]]:
+    if kind == "candidate":
+        return [("develop", False)] + ([("rework", False)] if "round" in body else [])
+    if kind in ("artifact", "calibration", "run"):
+        return [("verify", True)]
+    if kind == "preview":
+        return [("preview", True)]
+    if kind == "round" and body["event"] == "open":
+        return [("rework", True)]
+    if kind == "intent":
+        return [(body["action"], False)]
+    return []
+
+
+@dataclass(frozen=True)
+class Facts:
+    """What the project repository says about one submission."""
+
+    contract: Optional[Dict[str, Any]] = None
+    changed_paths: Tuple[str, ...] = ()
+    integration: str = "none"  # "clean", "altered" or "none"
+
+
+def _facts(value: Dict[str, Any], state: State, checkout: Any) -> Facts:
+    kind, body = value["kind"], value["body"]
+    if not _demands(kind, body) or state.approval is None:
+        return Facts()
+    if checkout is None:
+        raise InputError(f"{kind} 要和项目仓库里的合同比较，没有给出项目仓库")
+    candidates = state.kind("candidate")
+    if kind != "candidate":
+        return Facts(checkout.contract(candidates[-1].body["final_commit"] if candidates else None))
+    final = body["final_commit"]
+    previous = candidates[-1].body["final_commit"] if candidates else None
+    return Facts(checkout.contract(final), tuple(checkout.changed_paths(final)),
+                 "none" if previous is None else checkout.integration(previous, final))
+
+
+def _judge(value: Dict[str, Any], state: State, facts: Facts, now: str) -> List[Finding]:
+    """Every reason why this submission may not be recorded now."""
+    kind, body = value["kind"], value["body"]
+    found = _clock_findings(state, now)
+    if found:
+        return found
+    for action, opening in _demands(kind, body):
+        found.extend(item for item in authorize(state, action, facts.contract, now, opening=opening)
+                     if item not in found)
+    if kind == "candidate" and state.approval is not None:
+        found.extend(_candidate_findings(body, state, facts))
+    return found
+
+
+def _candidate_findings(body: Dict[str, Any], state: State, facts: Facts) -> List[Finding]:
+    found = []
+    outside = [path for path in facts.changed_paths if not inside(path, state.approval.body["paths"])]
+    if outside:
+        found.append(Finding("PATH_OUTSIDE_GRANT", "超出批准范围: " + ", ".join(outside[:20]), state.approval.seq))
+    if "round" in body:
+        if body["round"] not in state.open_rounds:
+            found.append(Finding("ROUND_REQUIRED", f"轮次 {body['round']} 没有打开"))
+    elif state.kind("run"):
+        if facts.integration == "altered":
+            found.append(Finding("ROUND_REQUIRED", "整合主干时夹带了别的改动，或合进来的不是主干"))
+        elif facts.integration != "clean":
+            found.append(Finding("ROUND_REQUIRED", "第一条验收运行之后的新候选没有引用已打开的轮次"))
+    if state.pr_number not in (None, body["pr_number"]):
+        found.append(Finding("PR_MISMATCH", f"PR 编号已经定为 {state.pr_number}"))
+    return found
+
+
+def _check_references(value: Dict[str, Any], state: State) -> None:
+    """A record may only point at records that exist and still accept it."""
+    kind, body = value["kind"], value["body"]
+
+    def existing(target: str, identifier: str) -> Record:
+        record = state.find(target, identifier)
+        if record is None:
+            raise InputError(f"引用的记录不存在: {target} {identifier}")
+        return record
+
+    if kind == "revocation":
+        existing("approval", body["approval"])
+    elif kind in ("run", "preview", "settlement") and body["candidate"] is not None:
+        existing("candidate", body["candidate"])
+    elif kind == "decision" and body["run"] is not None:
+        existing("run", body["run"])
+    elif kind == "correction":
+        if existing(body["target_kind"], body["target_id"]).writer != value["writer"]:
+            raise InputError("更正的写入方必须是原记录的写入方")
+    elif kind == "round" and body["event"] == "open":
+        if state.approval is None or body["approval"] != state.approval.id:
+            raise InputError(f"轮次要引用当前的批准，不是 {body['approval']}")
+        if existing("candidate", body["candidate"]).body["pr_number"] != body["pr_number"]:
+            raise InputError("轮次的原 PR 和受试候选不同")
+    elif kind == "round":
+        if state.find("round", body["opened"]) is None or body["opened"] not in state.open_rounds:
+            closing = next((record.id for record in state.kind("round")
+                            if record.body.get("opened") == body["opened"]), None)
+            raise InputError(f"轮次 {body['opened']} " + (f"已由 {closing} 关闭" if closing else "没有打开"))
+    if "intent" in body:
+        existing("intent", body["intent"])
+        if body["intent"] not in [record.id for record in state.unfinished]:
+            raise InputError(f"动作 {body['intent']} 已经有结果")
+
+
+# --- appending ---------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Receipt:
+    seq: int
+    sha256: str
+    added: bool
+
+
+def read_submission(data: bytes, source: str) -> Dict[str, Any]:
+    """Check one submission. `source` is the channel it came through, not a claim."""
+    value = parse(data)
+    check(SUBMISSION, value, "提交内容")
+    check_content(value)
+    if value["writer"] != OWNER and value["writer"] != source:
+        raise InputError(f"写入方写成 {value['writer']}，实际来自 {source}")
+    return value
+
+
+def append(store: GitStore, signers: Path, data: bytes, *, source: str, seal: Callable[[bytes], str],
+           clock: Callable[[], str] = system_clock, checkout: Any = None) -> Receipt:
+    """Record one submission, or return the number it already has.
+
+    Checking the authorization, taking a round and writing the record are one update:
+    everything is judged against one tip, judged again right before writing, and the
+    reference only moves if it still has that tip. Whoever is overtaken starts over.
+    """
+    value = read_submission(data, source)
+    project, issue = value["project"], value["issue"]
+    for _ in range(ATTEMPTS):
+        chain = read_chain(store, project, issue, signers)
+        if chain.tail == "behind":
+            advance_head(store, project, issue, signers)
+            continue
+        if chain.findings:
+            raise Refused(chain.findings)
+        state, now = derive(chain), clock()
+        existing = state.find(value["kind"], value["id"])
+        if (value["writer"] == OWNER and (existing is None or existing.signature != value["signature"])
+                and not _owner_holds(value, signers, now)):
+            raise Refused([Finding("SIGNATURE_INVALID", "负责人的签名不成立")])
+        if existing is not None and _submitted(existing.data) != _submitted(value):
+            raise InputError(f"{value['kind']} {value['id']} 已经记录为第 {existing.seq} 条，内容不同")
+        if existing is not None:
+            return Receipt(existing.seq, existing.digest, False)
+        facts = _facts(value, state, checkout)
+        _refuse(_judge(value, state, facts, now))
+        _check_references(value, state)
+
+        record = {**value, "seq": len(chain.records) + 1, "at": now,
+                  "prev": chain.records[-1].digest if chain.records else None}
+        record["seal"] = seal(sealed_content(record))
+        check(RECORD, record, "记录")
+        if not _seal_holds(record, signers):
+            raise Refused([Finding("SIGNATURE_INVALID", "加封用的密钥不是现在有效的保管账户密钥")])
+        written = canonical(record)
+        if len(written) > MAX_RECORD_BYTES:
+            raise InputError("内容太大")
+        if not chain.records:
+            _start_head(store, project, issue)
+        commit = store.write(chain.tip, record_name(record["seq"]), written)
+
+        if store.tip(project, issue) != chain.tip:
+            continue
+        _refuse(_judge(value, state, facts, clock()))
+
+        if not store.swap(project, issue, commit, chain.tip):
+            time.sleep(0.02)
+            continue
+        try:
+            advance_head(store, project, issue, signers)
+        except (OSError, Refused, RecordsUnavailable) as exc:
+            raise RecordsUnavailable(f"第 {record['seq']} 条已经写入，最新位置没有更新，"
+                                     "下一次追加会先核对再补上") from exc
+        return Receipt(record["seq"], hashlib.sha256(written).hexdigest(), True)
+    raise RecordsUnavailable("一直被别的写入抢先，没有写入")
+
+
+def _refuse(findings: List[Finding]) -> None:
+    if findings:
+        raise Refused(findings)
+
+
+def _start_head(store: GitStore, project: str, issue: int) -> None:
+    """Save position 0 before the first record.
+
+    An interrupted first append can then be completed, and a position that is missing
+    next to existing records stays a loss that nobody repairs by guessing.
+    """
+    with store.lock(project, issue):
+        stored = store.load(project, issue)
+        if stored.tip is None and stored.head == "absent":
+            store.write_head(project, issue, 0, None)
+
+
+# --- declaration, approval and registration -----------------------------------
+
+@dataclass(frozen=True)
+class Applicability:
+    status: str  # "project-not-enabled", "not-declared", "enabled" or "stopped"
+    detail: str
+    findings: Tuple[Finding, ...] = field(default=())
+
+
+def applicability(registered: str, declaration: Optional[Dict[str, Any]], chain: Optional[Chain]) -> Applicability:
+    """Compare the three places that say whether an Issue uses independent acceptance.
+
+    `registered` comes from registration(). `chain` is None when the store cannot be
+    read. Whatever cannot be proven to be not enabled stops. A declaration that differs
+    from the approval is caught by contract_changes.
+    """
+    if registered == "unreadable":
+        return Applicability("stopped", "读不出项目有没有登记启用")
+    if registered == "absent":
+        return Applicability("project-not-enabled", "项目没有登记启用")
+    if chain is None:
+        return Applicability("stopped", "项目已启用，记录库读不到")
+    if declaration is not None:
+        return Applicability("enabled", "项目已启用，票有声明")
+    if chain.findings:
+        return Applicability("stopped", "记录库不可信，证明不了这张票没有批准", chain.findings)
+    state = derive(chain)
+    if state.approval is not None and "all" not in state.revoked:
+        return Applicability("stopped", "批准还在，声明没有了", (
+            Finding("CONTRACT_CHANGED", "和批准时不同: declaration", state.approval.seq),))
+    return Applicability("not-declared", "项目已启用，这张票没有声明，也没有还没撤销的批准")
+
+
+@dataclass(frozen=True)
+class Site:
+    directory: Path
+    signers: Path
+    keeper_account: str
+    records: Path
+    heads: Path
+    projects: Dict[str, Dict[str, Any]]
+
+
+def load_site(directory: Path = SITE_DIRECTORY) -> Optional[Site]:
+    """The site configuration, or None when this host has none.
+
+    A directory that exists but does not hold a valid configuration is an error, not
+    a host without one.
+    """
+    try:
+        os.lstat(directory)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise RecordsUnavailable(f"读不到站点配置: {directory}") from exc
+    path = Path(directory) / "site.json"
+    try:
+        value = _strict_json(path.read_bytes())
+        check(SITE, value, "site.json")
+    except (OSError, InputError) as exc:
+        raise RecordsUnavailable(f"站点配置不能用: {path}: {exc}") from exc
+    projects = {item["project"]: item for item in value["projects"]}
+    if len(projects) != len(value["projects"]):
+        raise RecordsUnavailable(f"站点配置不能用: {path}: 同一项目登记了两次")
+    return Site(Path(directory), Path(directory) / "allowed_signers", value["keeper_account"],
+                Path(value["records"]), Path(value["heads"]), projects)
+
+
+def registration(site: Optional[Site], project: str) -> str:
+    """Whether the project is registered: "registered" or "absent".
+
+    A caller that got RecordsUnavailable from load_site passes "unreadable" on.
+    """
+    return "registered" if site is not None and project in site.projects else "absent"
+
+
+# --- formal or diagnostic ----------------------------------------------------
+
+@dataclass(frozen=True)
+class SourceFacts:
+    """Plain facts about where the records came from; the judgement adds nothing."""
+
+    from_site: bool
+    site_owned_by_root: bool
+    store_owned_by_keeper: bool
+    reader_is_separate: bool
+    chain_verified: bool
+    registered: bool
+    version_registered: bool
+
+
+def judge_level(facts: SourceFacts) -> Tuple[str, Tuple[str, ...]]:
+    """("formal", ()) or ("diagnostic", names of the conditions that are missing)."""
+    conditions = (
+        ("site-source", facts.from_site),
+        ("account-separation", facts.site_owned_by_root and facts.store_owned_by_keeper and facts.reader_is_separate),
+        ("sealed-chain", facts.chain_verified),
+        ("enabled-version", facts.registered and facts.version_registered),
+    )
+    missing = tuple(name for name, holds in conditions if not holds)
+    return ("diagnostic" if missing else "formal"), missing
+
+
+def observe_source(site: Site, project: str, chain: Chain, bundle_version: str,
+                   *, overridden: bool = False) -> SourceFacts:
+    """Read the facts for judge_level. `overridden` marks samples, given paths and given times."""
+    entry = site.projects.get(project)
+    stores = [site.records, site.heads]
+    try:
+        keeper = pwd.getpwnam(site.keeper_account).pw_uid
+    except KeyError:
+        keeper = None
+    reader = os.geteuid()
+    return SourceFacts(
+        from_site=not overridden and site.directory == SITE_DIRECTORY,
+        site_owned_by_root=all(_owned_by_root(path) for path in
+                               (site.directory, site.directory / "site.json", site.signers)),
+        store_owned_by_keeper=keeper is not None and all(
+            info.st_uid == keeper and not stat.S_ISLNK(info.st_mode) for info in _walk(stores)),
+        reader_is_separate=reader not in (0, keeper) and not any(_writable(path) for path in stores),
+        chain_verified=not chain.findings,
+        registered=entry is not None,
+        version_registered=entry is not None and bundle_version in entry["bundle_versions"],
+    )
+
+
+def _owned_by_root(path: Path) -> bool:
+    """The path and everything above it belong to root and nobody else can write there."""
+    try:
+        infos = [os.lstat(item) for item in (path, *path.parents)]
+    except OSError:
+        return False
+    return all(info.st_uid == 0 and not info.st_mode & 0o022 and not stat.S_ISLNK(info.st_mode) for info in infos)
+
+
+def _tree_paths(root: Path) -> List[Path]:
+    def stop(error: OSError) -> None:
+        raise error
+
+    paths = [root]
+    for directory, names, files in os.walk(root, onerror=stop):
+        paths.extend(Path(directory) / name for name in names + files)
+    return paths
+
+
+def _walk(roots: List[Path]) -> List[os.stat_result]:
+    try:
+        return [os.lstat(path) for root in roots for path in _tree_paths(root)]
+    except OSError:
+        return [os.lstat("/")]  # belongs to root, so the ownership condition fails
+
+
+def _writable(root: Path) -> bool:
+    """Whether this account could change the store, or swap it out from above."""
+    try:
+        return any(os.access(path, os.W_OK) for path in [*_tree_paths(root), *root.parents])
+    except OSError:
+        return True
+
+
+# --- reading back ------------------------------------------------------------
+
+def view(chain: Chain, contract: Optional[Dict[str, Any]], now: str) -> Dict[str, Any]:
+    """Everything a new session needs, from the records alone."""
+    state = derive(chain)
+    limits = {} if state.approval is None else state.approval.body["limits"].get("rework", {})
+    latest = {record.kind: record.data for record in state.records}
+    return {
+        "project": chain.project,
+        "issue": chain.issue,
+        "findings": [item.as_dict() for item in chain.findings],
+        "approval": latest.get("approval"),
+        "revoked": sorted(state.revoked),
+        "actions": {action: [item.as_dict() for item in authorize(state, action, contract, now)]
+                    for action in ACTIONS},
+        "rounds": {"used": state.rounds_used, "max": limits.get("rounds"), "open": list(state.open_rounds)},
+        "criteria": latest.get("criteria"),
+        "candidate": latest.get("candidate"),
+        "pr_number": state.pr_number,
+        "runs": [{"seq": run.seq, "id": run.id, "candidate": run.body["candidate"], "verdict": run.body["verdict"]}
+                 for run in state.kind("run")],
+        "first_failure": None if state.first_failure is None else state.first_failure.id,
+        "decision": latest.get("decision"),
+        "frozen": state.frozen,
+        "unfinished": [{"seq": record.seq, "id": record.id, **record.body, "advice": "结果未明，先读回，不重做"}
+                       for record in state.unfinished],
+        "conflicts": list(state.conflicts),
+        "records": [record.data for record in state.records],
+    }

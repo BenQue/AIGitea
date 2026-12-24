@@ -17,7 +17,9 @@ from aisoft_worktree_owner import (
 from .analysis import AnalysisError, AnalysisResult, analyze_route, route_labels
 from .change_audit import audit_change_documents
 from .change_control import resolve_change_control
-from .contract import ContractError, resolve_documents, resolve_required_documents
+from .contract import (
+    ContractError, committed_contract, resolve_documents, resolve_required_documents,
+)
 from .documents import backfill_pr_url, publish_plan, publish_spec
 from .gitea import GiteaClient, GiteaError
 from .worktree import (
@@ -134,6 +136,24 @@ def main(argv: list[str] | None = None) -> int:
         help="emit branch<TAB>status<TAB>reason<TAB>detail for tools instead of PASS/GAP lines",
     )
 
+    # Internal entries of independent acceptance (#478). Anything but the installed
+    # site directory is a test configuration and reads as diagnostic.
+    read_records = subparsers.add_parser(
+        "acceptance-read", help="read one Issue's acceptance records and what they allow")
+    read_records.add_argument("issue", type=int)
+    read_records.add_argument("--project", required=True)
+    append_record = subparsers.add_parser(
+        "acceptance-append", help="keeper account only: check, seal and record one submission")
+    append_record.add_argument("--submission", required=True, type=Path)
+    append_record.add_argument("--source", required=True, choices=("developer", "keeper"),
+                               help="the channel this submission really came through")
+    append_record.add_argument("--seal-key", required=True, type=Path)
+    for entry in (read_records, append_record):
+        entry.add_argument("--repo", required=True, type=Path)
+        entry.add_argument("--target-ref", required=True,
+                           help="the fetched main line, refs/remotes/<remote>/<branch>")
+        entry.add_argument("--site", type=Path, help="defaults to the installed site directory")
+
     for command, help_text in (
         ("publish-spec", "publish to the Issue's mapped spec path"),
         ("publish-plan", "publish to the Issue's mapped plan path"),
@@ -190,6 +210,21 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(json.dumps(resolved, ensure_ascii=False, sort_keys=True))
         return 0
+    if args.command in ("acceptance-read", "acceptance-append"):
+        from aisoft_main_integration import GitError
+        from . import acceptance_records
+        run = _acceptance_read if args.command == "acceptance-read" else _acceptance_append
+        try:
+            result = run(args, acceptance_records)
+        except acceptance_records.Refused as exc:
+            print(json.dumps([item.as_dict() for item in exc.findings], ensure_ascii=False), file=sys.stderr)
+            return 1
+        except (acceptance_records.InputError, acceptance_records.RecordsUnavailable, ContractError,
+                GitError, OSError) as exc:
+            print(f"acceptance records: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return 0
     if args.command == "backfill-pr-url":
         return _backfill_pr_url(args.repo, args.issue, args.pr_url)
     if args.command == "check-change-documents":
@@ -220,6 +255,87 @@ def main(argv: list[str] | None = None) -> int:
         return _publish_document(args.repo, args.issue, args.body, "plan")
     parser.error(f"unknown command: {args.command}")
     return 2
+
+
+class AcceptanceCheckout:
+    """What a project repository says about a commit, for the acceptance records.
+
+    Everything is read from Git objects. The main line is the fetched reference, never
+    a commit that a submission names.
+    """
+
+    def __init__(self, repo: Path, project: str, issue: int, target_ref: str) -> None:
+        parts = target_ref.split("/", 3)
+        if parts[:2] != ["refs", "remotes"] or len(parts) != 4:
+            raise ContractError("--target-ref must be refs/remotes/<remote>/<branch>")
+        from aisoft_main_integration import GitRepository
+        self.repository = GitRepository(repo)
+        self.project, self.issue = project, issue
+        self.target_ref, self.target_branch = target_ref, parts[3]
+
+    def _commit(self, name: str) -> str:
+        return self.repository.text("rev-parse", "--verify", "--end-of-options", name + "^{commit}")
+
+    def contract(self, commit: Optional[str]) -> dict[str, object]:
+        return {**committed_contract(self.repository.repo, self.issue, commit or self._commit("HEAD")),
+                "project": self.project, "target_branch": self.target_branch}
+
+    def changed_paths(self, final: str) -> tuple[str, ...]:
+        base = self.repository.text("merge-base", self._commit(self.target_ref), final)
+        changed = self.repository.run("diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+                                      "--name-only", "-z", base, final, "--").stdout
+        return tuple(path for path in changed.split("\0") if path)
+
+    def integration(self, previous: str, final: str) -> str:
+        """"clean" when final only merges the main line into previous, "altered" when it
+        merges something else or something more, "none" when it is not such a merge."""
+        commit = self.repository.commit(final)
+        if len(commit.parents) != 2 or commit.parents[0] != previous:
+            return "none"
+        main = commit.parents[1]
+        if not self.repository.ancestor(main, self._commit(self.target_ref)):
+            return "altered"
+        from aisoft_main_integration import GitError
+        self.repository.assert_supported()
+        try:
+            return "clean" if self.repository.merge_tree(previous, main) == commit.tree else "altered"
+        except GitError as exc:
+            if exc.code == "MERGE_CONFLICT":
+                return "altered"
+            raise
+
+
+def _acceptance_site(records, directory: Optional[Path]):
+    directory = directory or records.SITE_DIRECTORY
+    site = records.load_site(directory)
+    if site is None:
+        raise records.RecordsUnavailable(f"这台主机没有站点配置: {directory}")
+    return site, records.GitStore(site.records, site.heads)
+
+
+def _acceptance_read(args: argparse.Namespace, records) -> dict[str, object]:
+    from .route_policy import ROOT
+    site, store = _acceptance_site(records, args.site)
+    chain = records.read_chain(store, args.project, args.issue, site.signers)
+    checkout = AcceptanceCheckout(args.repo, args.project, args.issue, args.target_ref)
+    bundle = json.loads((ROOT / "usage" / "bundle.json").read_text(encoding="utf-8"))
+    contract = checkout.contract(None)
+    applies = records.applicability(records.registration(site, args.project), contract["declaration"], chain)
+    level, missing = records.judge_level(records.observe_source(
+        site, args.project, chain, bundle["releases"][-1]["version"]))
+    return {"level": level, "missing": list(missing), "applicability": applies.status,
+            "applicability_detail": applies.detail, **records.view(chain, contract, records.system_clock())}
+
+
+def _acceptance_append(args: argparse.Namespace, records) -> dict[str, object]:
+    site, store = _acceptance_site(records, args.site)
+    data = args.submission.read_bytes()
+    value = records.read_submission(data, args.source)
+    receipt = records.append(
+        store, site.signers, data, source=args.source,
+        seal=records.ssh_signer(args.seal_key, records.SEAL_NAMESPACE),
+        checkout=AcceptanceCheckout(args.repo, value["project"], value["issue"], args.target_ref))
+    return {"seq": receipt.seq, "sha256": receipt.sha256, "added": receipt.added}
 
 
 def _backfill_pr_url(repo: Path, issue: int, pr_url: str) -> int:

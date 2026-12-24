@@ -1,0 +1,1472 @@
+"""Records, declaration and authorization of independent acceptance (#478 T01).
+
+Samples S01 to S16 of the plan. Everything runs against real Git repositories and
+throwaway ssh keys in temporary directories. Only the first test layer lives here:
+the internal judgement of the four formal conditions. Public commands and terminal
+state are a later ticket, and nothing here proves real account separation.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import inspect
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+from aisoft_loop import acceptance_records as records
+from aisoft_loop import cli
+from aisoft_loop.contract import ContractError, resolve_required_documents
+
+ROOT = Path(__file__).resolve().parents[3]
+CONVENTION = ROOT / "skills/aisoft-platform/references/independent-acceptance.md"
+PROJECT = "sample-project"
+ISSUE = 7
+BRANCH = "change/7-sample-ticket"
+MAIN_REF = "refs/remotes/origin/main"
+DECLARATION = {"mode": "independent", "criteria": "acceptance/criteria.json"}
+START = "2026-12-24T13:00:00Z"
+SHA = {name: hashlib.sha256(name.encode()).hexdigest() for name in
+       ("artifact", "criteria", "driver", "executor", "sample", "environment")}
+
+SUMMARY = f"""---
+issue: 7
+gitea_url: http://gitea.test/owner/sample/issues/7
+branch: {BRANCH}
+documents:
+  summary: summary-sample-ticket-261224.md
+  spec: spec-sample-ticket-261224.md
+  plan: plan-sample-ticket-261224.md
+acceptance:
+  mode: independent
+  criteria: acceptance/criteria.json
+---
+"""
+SPEC = "---\nissue: 7\n---\n\n# Spec\n"
+PLAN = """---
+issue: 7
+---
+
+## Ticket graph
+
+| Ticket | Delivers | Blocked by | Status |
+|---|---|---|---|
+| T01 | slice | - | pending |
+
+## T01: Slice
+
+- **blocked_by**: none
+- **scope**: src
+- **AC**: AC-1
+- **validation**: `true`
+- **Expected**: passes
+- **constraints**: none
+"""
+DOCS = "docs/changes/7-sample-ticket/"
+
+keys = None
+project = None
+_module_dir = None
+
+
+class ProjectRepository:
+    """A real project checkout. Commits are made with plumbing and never move a branch."""
+
+    def __init__(self, root):
+        self.path = Path(root).resolve() / "project"
+        self.path.mkdir()
+        self.git("init", "-q", "-b", BRANCH)
+        self.main = self.commit({"README.md": "main\n", "src/app.txt": "one\ntwo\nthree\n"}, [])
+        self.git("update-ref", MAIN_REF, self.main)
+        self.contract = self.commit({
+            DOCS + "summary-sample-ticket-261224.md": SUMMARY,
+            DOCS + "spec-sample-ticket-261224.md": SPEC,
+            DOCS + "plan-sample-ticket-261224.md": PLAN,
+            "acceptance/criteria.json": "{}\n",
+        }, [self.main])
+        self.first = self.commit({"src/app.txt": "ONE\ntwo\nthree\n"}, [self.contract])
+        self.git("update-ref", "refs/heads/" + BRANCH, self.first)
+        self.git("reset", "-q", "--hard")
+
+    def git(self, *arguments, data=None, env=None):
+        result = subprocess.run(
+            ("git", "-C", str(self.path), *arguments), input=data, capture_output=True, text=True,
+            env={**os.environ, "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                 "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.invalid", **(env or {})})
+        if result.returncode:
+            raise AssertionError(f"git {arguments}: {result.stderr}")
+        return result.stdout.strip()
+
+    def commit(self, files, parents, tree=None):
+        """Commit on top of parents[0], or on top of an explicit tree."""
+        with tempfile.TemporaryDirectory() as directory:
+            env = {"GIT_INDEX_FILE": directory + "/index"}
+            if tree or parents:
+                self.git("read-tree", tree or parents[0], env=env)
+            for name, text in files.items():
+                blob = self.git("hash-object", "-w", "--stdin", data=text)
+                self.git("update-index", "--add", "--cacheinfo", f"100644,{blob},{name}", env=env)
+            written = self.git("write-tree", env=env)
+        arguments = [item for parent in parents for item in ("-p", parent)]
+        return self.git("commit-tree", written, *arguments, "-m", "fixture")
+
+    def merge(self, first, second, files=None):
+        tree = self.git("merge-tree", "--write-tree", "--no-messages", first, second)
+        return self.commit(files or {}, [first, second], tree=tree)
+
+    def tree(self, commit):
+        return self.git("rev-parse", commit + "^{tree}")
+
+
+def setUpModule():
+    global keys, project, _module_dir
+    _module_dir = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(_module_dir.cleanup)
+    root = Path(_module_dir.name).resolve()
+    keys = {}
+    for name in ("owner", "keeper", "keeper_next", "stranger"):
+        path = root / name
+        subprocess.run(("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", str(path)), check=True)
+        keys[name] = path
+    project = ProjectRepository(root)
+
+
+def public(name):
+    return " ".join((keys[name].parent / (name + ".pub")).read_text().split()[:2])
+
+
+def owner_sign(value, key="owner", namespace=records.OWNER_NAMESPACE):
+    return records.ssh_signer(keys[key], namespace)(records.signed_content(value))
+
+
+def candidate_body(final=None, *, round_id=None, base=None, pr_number=41):
+    final = final or project.first
+    body = {
+        "first_push_commit": final, "first_push_evidence": {"location": "upstream/1"},
+        "backfill_commit": final, "pr_number": pr_number,
+        "pr_url": f"http://gitea.test/owner/sample/pulls/{pr_number}",
+        "push_receipts": ["upstream/2", "upstream/3"], "base_commit": base or project.main,
+        "final_commit": final, "merge_tree": project.tree(final), "later_commits": [],
+    }
+    if round_id:
+        body["round"] = round_id
+    return body
+
+
+def digests(*names):
+    return {name + "_sha256": SHA[name] for name in names}
+
+
+def run_body(verdict="pass", candidate="candidate-1", **extra):
+    return {"candidate": candidate, "instance": {"pid": 1}, "results": [], "first_failure": None,
+            "verdict": verdict, "started_at": START, "finished_at": START,
+            **digests("artifact", "criteria", "driver", "executor", "sample", "environment"), **extra}
+
+
+def round_body(**extra):
+    return {"event": "open", "reason": "验收没有通过", "approval": "approval-1", "pr_number": 41,
+            "candidate": "candidate-1", "start_commit": project.first, **extra}
+
+
+def decision_body(outcome):
+    return {"outcome": outcome, "final_commit": project.first, "merge_tree": project.tree(project.first),
+            "artifact_sha256": SHA["artifact"], "run": "run-1"}
+
+
+class Clock:
+    def __init__(self, now=START):
+        self.now = now
+
+    def __call__(self):
+        return self.now
+
+
+class World(unittest.TestCase):
+    """One record store with its own keys, clock and heads directory."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.site = self.root / "site"
+        self.site.mkdir()
+        self.signers = self.site / "allowed_signers"
+        self.trust(f"owner {public('owner')}", f"keeper {public('keeper')}")
+        subprocess.run(("git", "init", "-q", "--bare", str(self.root / "records.git")), check=True)
+        (self.root / "heads").mkdir()
+        self.store = records.GitStore(self.root / "records.git", self.root / "heads")
+        self.clock = Clock()
+        self.seal = records.ssh_signer(keys["keeper"], records.SEAL_NAMESPACE)
+        self.checkout = self.checkout_for()
+        self.contract = {**self.checkout.contract(project.first), "project": PROJECT, "target_branch": "main"}
+
+    def trust(self, *lines):
+        self.signers.write_text("".join(line + "\n" for line in lines))
+
+    def checkout_for(self, issue=ISSUE):
+        return cli.AcceptanceCheckout(project.path, PROJECT, issue, MAIN_REF)
+
+    # -- submissions ------------------------------------------------------
+
+    def approval_body(self, rounds=3, **extra):
+        body = {
+            "spec_sha256": self.contract["spec_sha256"],
+            "plan_semantic_sha256": self.contract["plan_semantic_sha256"],
+            "route_policy_sha256": self.contract["route_policy_sha256"],
+            "declaration": DECLARATION, "target_branch": "main", "risks": ["authorization"],
+            "required_checks": ["ci / verify"], "expires_at": "2027-01-31T00:00:00Z",
+            "grants": {action: {"expires_at": None} for action in records.ACTIONS},
+            "paths": ["acceptance/criteria.json", DOCS, "src/"],
+            "limits": {"rework": {"rounds": rounds}}, "retain_until": "2027-06-30T00:00:00Z",
+        }
+        body.update(extra)
+        return body
+
+    def submission(self, kind, body, identifier=None, *, writer=None, issue=ISSUE, branch=BRANCH, sign=True):
+        writer = writer or records.KINDS[kind]["writers"][0]
+        value = {"schema": records.RECORD_SCHEMA, "project": PROJECT, "issue": issue, "branch": branch,
+                 "kind": kind, "id": identifier or kind + "-1", "writer": writer, "body": body,
+                 "signature": None}
+        if writer == "owner" and sign:
+            value["signature"] = owner_sign(value)
+        return value
+
+    def send(self, value, *, store=None, source=None, seal=None, checkout=None):
+        data = value if isinstance(value, bytes) else records.canonical(value)
+        if source is None:
+            source = "keeper" if isinstance(value, bytes) or value["writer"] == "owner" else value["writer"]
+        return records.append(
+            store or self.store, self.signers, data, source=source, seal=seal or self.seal,
+            clock=self.clock, checkout=checkout or self.checkout)
+
+    def add(self, kind, body, identifier=None, *, store=None, **options):
+        return self.send(self.submission(kind, body, identifier, **options), store=store)
+
+    def approve(self, identifier="approval-1", **extra):
+        return self.add("approval", self.approval_body(**extra), identifier)
+
+    def with_a_run(self, verdict="fail", **approval):
+        """An approved Issue with one candidate and its first acceptance run."""
+        self.approve(**approval)
+        self.add("candidate", candidate_body())
+        self.add("run", run_body(verdict))
+
+    def refused(self, *codes):
+        return _Refused(self, codes)
+
+    # -- reading ----------------------------------------------------------
+
+    def chain(self, issue=ISSUE):
+        return records.read_chain(self.store, PROJECT, issue, self.signers)
+
+    def blocked(self, action, *, contract=None, now=None):
+        """Reason codes that stop one action now."""
+        state = records.derive(self.chain())
+        return [finding.code for finding in records.authorize(
+            state, action, self.contract if contract is None else contract, now or self.clock())]
+
+    def view(self):
+        return records.view(self.chain(), self.contract, self.clock())
+
+    # -- rebuilding a chain behind the program's back ---------------------
+
+    def raw(self):
+        return [json.loads(json.dumps(record.data)) for record in self.chain().records]
+
+    def reseal(self, value, key="keeper"):
+        content = {name: value[name] for name in value if name != "seal"}
+        value["seal"] = records.ssh_signer(keys[key], records.SEAL_NAMESPACE)(records.canonical(content))
+        return value
+
+    def relink(self, values, start=1):
+        for index in range(start, len(values)):
+            values[index]["prev"] = hashlib.sha256(records.canonical(values[index - 1])).hexdigest()
+        return values
+
+    def bare(self, *arguments, data=None):
+        result = subprocess.run(
+            ("git", "-C", str(self.root / "records.git"), "-c", "user.name=T",
+             "-c", "user.email=t@example.invalid", *arguments), input=data, capture_output=True)
+        if result.returncode:
+            raise AssertionError(result.stderr.decode())
+        return result.stdout.decode().strip()
+
+    def rewrite(self, values, *, head=True):
+        """Replace the whole chain, one commit per record, and optionally its saved head."""
+        parent, listing = None, ""
+        for value in values:
+            data = value if isinstance(value, bytes) else records.canonical(value)
+            blob = self.bare("hash-object", "-w", "--stdin", data=data)
+            name = records.record_name(json.loads(data)["seq"])
+            listing += f"100644 blob {blob}\t{name}\n"
+            tree = self.bare("mktree", data=listing.encode())
+            parents = ("-p", parent) if parent else ()
+            parent = self.bare("commit-tree", tree, *parents, "-m", "raw")
+        self.bare("update-ref", f"refs/heads/{PROJECT}/{ISSUE}", parent)
+        if head:
+            self.save_head(len(values), hashlib.sha256(records.canonical(values[-1])).hexdigest())
+
+    def merge_tip(self):
+        """Replace the tip with a merge commit that carries the same files."""
+        reference = f"refs/heads/{PROJECT}/{ISSUE}"
+        tip = self.bare("rev-parse", reference)
+        parent = self.bare("rev-parse", tip + "^")
+        side = self.bare("commit-tree", parent + "^{tree}", "-p", parent, "-m", "side")
+        merge = self.bare("commit-tree", tip + "^{tree}", "-p", parent, "-p", side, "-m", "merge")
+        self.bare("update-ref", reference, merge)
+
+    def head_file(self):
+        return self.root / "heads" / PROJECT / str(ISSUE)
+
+    def save_head(self, seq, digest):
+        self.head_file().write_bytes(records.canonical(
+            {"schema": records.HEAD_SCHEMA, "project": PROJECT, "issue": ISSUE, "seq": seq, "sha256": digest}))
+
+    def only_finding(self, chain, code, position):
+        self.assertEqual([(finding.code, finding.position) for finding in chain.findings], [(code, position)])
+        self.assertEqual(len(chain.records), position - 1)
+
+
+class _Refused:
+    """Assert a refusal by its reason codes, and that nothing was recorded."""
+
+    def __init__(self, world, codes):
+        self.world, self.codes = world, list(codes)
+
+    def __enter__(self):
+        self.before = self.world.store.load(PROJECT, ISSUE).tip
+        return self
+
+    def __exit__(self, kind, error, trace):
+        if kind is None:
+            self.world.fail(f"accepted, expected {self.codes}")
+        if not issubclass(kind, records.Refused):
+            return False
+        self.world.assertEqual([finding.code for finding in error.findings], self.codes)
+        self.world.assertEqual(self.world.store.load(PROJECT, ISSUE).tip, self.before)
+        self.findings = error.findings
+        return True
+
+
+class S01ReadBack(World):
+    def test_every_field_of_every_kind_is_read_back(self):
+        sent = []
+
+        def add(kind, body, identifier, **options):
+            value = self.submission(kind, body, identifier, **options)
+            self.assertEqual(self.send(value).seq, len(sent) + 1)
+            sent.append(value)
+
+        final = project.first
+        add("approval", self.approval_body(), "approval-1")
+        add("criteria", {"commit": final, "criteria_path": "acceptance/criteria.json",
+                         "criteria_sha256": SHA["criteria"], "driver_path": "acceptance/driver.py",
+                         "driver_sha256": SHA["driver"], "approver": "session-1", "approver_provider": "codex",
+                         "exception": None,
+                         "removed": [{"scenario": "s1", "case": None, "reason": "不再适用"}]}, "criteria-1")
+        add("candidate", candidate_body(), "candidate-1")
+        add("artifact", {"artifact_sha256": SHA["artifact"], "source_commit": final,
+                         "source_tree": project.tree(final), "inputs": [], "builder_account": "builder"},
+            "artifact-1")
+        add("calibration", {**digests("criteria", "driver", "executor", "sample", "environment"),
+                            "assumptions": [], "case": "c1", "observed_defect": {}, "assertions": [],
+                            "evidence": {}}, "calibration-1")
+        add("intent", {"action": "verify", "description": "启动验收实例"}, "intent-1", writer="keeper")
+        add("run", run_body("fail", intent="intent-1"), "run-1")
+        add("correction", {"target_kind": "run", "target_id": "run-1", "note": "附件位置写错了"},
+            "correction-1", writer="keeper")
+        add("round", round_body(), "round-1")
+        add("candidate", candidate_body(round_id="round-1"), "candidate-2")
+        add("round", {"event": "close", "opened": "round-1", "end_commit": final, "result": "已修复"},
+            "round-1-close")
+        add("exception", {"criteria_sha256": SHA["criteria"], "final_commit": final, "scenario": "s1",
+                          "case": "c1", "assertions": ["a1"], "reason": "已知限制",
+                          "expires_at": "2027-01-01T00:00:00Z"}, "exception-1")
+        add("run", run_body("pass", "candidate-2", first_failure="run-1"), "run-2")
+        add("preview", {"artifact_sha256": SHA["artifact"], "candidate": "candidate-2",
+                        "criteria_sha256": SHA["criteria"], "config": {}, "instance": {}, "data_target": {},
+                        "reset_basis": {}, "expires_at": "2027-01-01T00:00:00Z"}, "preview-1")
+        add("decision", {**decision_body("accept"), "run": "run-2"}, "decision-1")
+        add("revocation", {"approval": "approval-1", "actions": ["preview"], "reason": "试用结束"},
+            "revocation-1")
+        add("settlement", {"merge_commit": final, "merge_tree": project.tree(final),
+                           "candidate": "candidate-2", "reason": "合并的树不同", "allow_terminal": True},
+            "settlement-1")
+
+        self.assertEqual({value["kind"] for value in sent}, set(records.KINDS))
+        chain = self.chain()
+        self.assertEqual(chain.findings, ())
+        previous = None
+        for number, (value, record) in enumerate(zip(sent, chain.records), 1):
+            with self.subTest(kind=value["kind"], seq=number):
+                data = dict(record.data)
+                self.assertTrue(data.pop("seal").startswith("-----BEGIN SSH SIGNATURE-----"))
+                self.assertEqual(data, {**value, "seq": number, "prev": previous, "at": START})
+                previous = hashlib.sha256(records.canonical(record.data)).hexdigest()
+        self.assertEqual(self.view()["records"], [record.data for record in chain.records])
+
+    def test_approval_reads_back_what_was_approved(self):
+        self.approve()
+        approval = self.view()["approval"]
+        self.assertEqual((approval["project"], approval["issue"], approval["branch"]), (PROJECT, ISSUE, BRANCH))
+        self.assertEqual(approval["body"], self.approval_body())
+
+    def test_the_first_tested_candidate_fixes_the_pull_request(self):
+        self.approve()
+        self.add("candidate", candidate_body(pr_number=40), "candidate-0")
+        self.add("candidate", candidate_body(), "candidate-1")
+        self.assertIsNone(self.view()["pr_number"])
+        self.add("run", run_body("fail"))
+        self.assertEqual(self.view()["pr_number"], 41)
+        self.add("round", round_body())
+        with self.refused("PR_MISMATCH"):
+            self.add("candidate", candidate_body(round_id="round-1", pr_number=42), "candidate-2")
+
+
+class S02LimitComesFromTheApproval(World):
+    def test_numbers_in_the_candidate_and_the_pull_request_change_nothing(self):
+        final = project.commit({"src/limits.json": '{"max_rounds": 5}\n',
+                                DOCS + "notes.md": "PR: 最多返修五轮\n"}, [project.first])
+        self.approve(rounds=3)
+        with self.assertRaises(records.InputError):
+            self.add("candidate", {**candidate_body(final), "max_rounds": 5})
+        self.add("candidate", candidate_body(final))
+        self.add("run", run_body("fail"))
+        for number in (1, 2, 3):
+            self.add("round", round_body(), f"round-{number}")
+        with self.refused("LIMIT_REACHED"):
+            self.add("round", round_body(), "round-4")
+        self.assertEqual(self.view()["rounds"]["used"], 3)
+        self.assertEqual(self.view()["rounds"]["max"], 3)
+
+
+class S03SameIdentifier(World):
+    def test_same_content_returns_the_original_number(self):
+        first = self.approve()
+        self.add("candidate", candidate_body())
+        again = self.approve()
+        self.assertEqual((first.seq, first.added), (1, True))
+        self.assertEqual((again.seq, again.added), (1, False))
+        # The same content signed again is still the same record, but it must be signed.
+        self.trust(f"owner {public('owner')}", f"owner {public('keeper_next')}", f"keeper {public('keeper')}")
+        value = self.submission("approval", self.approval_body())
+        value["signature"] = owner_sign(value, "keeper_next")
+        self.assertEqual((self.send(value).seq, self.send(value).added), (1, False))
+        value["signature"] = owner_sign(value, "stranger")
+        with self.refused("SIGNATURE_INVALID"):
+            self.send(value)
+        self.assertEqual(len(self.chain().records), 2)
+
+    def test_different_content_is_refused(self):
+        self.approve()
+        with self.assertRaisesRegex(records.InputError, "approval-1"):
+            self.approve(rounds=5)
+        self.assertEqual(len(self.chain().records), 1)
+
+    def test_two_issues_keep_their_own_record(self):
+        self.approve()
+        other = self.submission("approval", self.approval_body(), issue=8, branch="change/8-sample-ticket")
+        self.assertEqual(self.send(other).seq, 1)
+        self.assertEqual([len(self.chain(issue).records) for issue in (7, 8)], [1, 1])
+
+
+class RacingStore(records.GitStore):
+    """Hold every request right before it replaces the reference, once per thread."""
+
+    def __init__(self, store, barrier):
+        super().__init__(store.records, store.heads)
+        self.barrier, self.seen = barrier, threading.local()
+
+    def swap(self, *arguments):
+        if not getattr(self.seen, "waited", False):
+            self.seen.waited = True
+            self.barrier.wait(60)
+        return super().swap(*arguments)
+
+
+class S04SixRequestsForTheLastRound(World):
+    def setUp(self):
+        super().setUp()
+        self.with_a_run(rounds=1)
+
+    def race(self, *, action=None, at_swap, approval="approval-1"):
+        """Six requests meet between reading and writing; action runs while all six wait there."""
+        barrier = threading.Barrier(6, action=action)
+        waited = threading.local()
+
+        def sealing(data):
+            if not at_swap and not getattr(waited, "done", False):
+                waited.done = True
+                barrier.wait(60)
+            return self.seal(data)
+
+        store = RacingStore(self.store, barrier) if at_swap else self.store
+        outcomes = [None] * 6
+
+        def request(number):
+            value = self.submission("round", round_body(reason=f"请求 {number}", approval=approval),
+                                    f"round-{number}")
+            try:
+                self.send(value, store=store, seal=sealing)
+                outcomes[number] = "added"
+            except records.Refused as error:
+                outcomes[number] = ",".join(finding.code for finding in error.findings)
+            except Exception as error:  # reported through the comparison below
+                outcomes[number] = repr(error)
+
+        threads = [threading.Thread(target=request, args=(number,)) for number in range(6)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(120)
+        return sorted(outcomes), records.derive(self.chain()).rounds_used
+
+    def revoke(self):
+        self.add("revocation", {"approval": "approval-1", "actions": ["all"], "reason": "暂停"})
+
+    def test_whoever_is_overtaken_reads_and_judges_again(self):
+        # A revocation overtakes all six at the last moment, then six share one round.
+        self.assertEqual(self.race(action=self.revoke, at_swap=True), (["REVOKED"] * 6, 0))
+        self.approve("approval-2", rounds=1)
+        self.assertEqual(self.race(at_swap=True, approval="approval-2"), (["LIMIT_REACHED"] * 5 + ["added"], 1))
+        self.assertEqual(self.chain().findings, ())
+
+    def test_a_revocation_inserted_in_between_stops_all_six(self):
+        self.assertEqual(self.race(action=self.revoke, at_swap=False), (["REVOKED"] * 6, 0))
+
+    def test_a_permission_that_expires_in_between_stops_all_six(self):
+        before = self.store.load(PROJECT, ISSUE).tip
+
+        def expire():
+            self.clock.now = "2027-01-31T00:00:00Z"
+
+        self.assertEqual(self.race(action=expire, at_swap=False), (["EXPIRED"] * 6, 0))
+        self.assertEqual(self.store.load(PROJECT, ISSUE).tip, before)
+
+
+class S05SealBroken(World):
+    def setUp(self):
+        super().setUp()
+        self.with_a_run()
+        self.add("round", round_body())
+        self.values = self.raw()
+
+    def test_a_changed_middle_record(self):
+        self.values[1]["body"]["pr_number"] = 99
+        self.rewrite(self.values)
+        self.only_finding(self.chain(), "SIGNATURE_INVALID", 2)
+
+    def test_a_changed_middle_record_with_every_digest_recomputed(self):
+        self.values[1]["body"]["pr_number"] = 99
+        self.rewrite(self.relink(self.values, 2))
+        self.only_finding(self.chain(), "SIGNATURE_INVALID", 2)
+
+    def test_a_changed_last_record(self):
+        self.values[3]["body"]["reason"] = "改过的事由"
+        self.rewrite(self.values)
+        self.only_finding(self.chain(), "SIGNATURE_INVALID", 4)
+
+    def test_a_record_sealed_with_another_key(self):
+        self.values[2]["body"]["verdict"] = "pass"
+        self.reseal(self.values[2], "stranger")
+        self.rewrite(self.values[:3])
+        self.only_finding(self.chain(), "SIGNATURE_INVALID", 3)
+
+    def test_a_signature_in_place_of_the_seal(self):
+        for key in ("keeper", "owner"):
+            with self.subTest(key=key):
+                values = json.loads(json.dumps(self.values))
+                content = {name: values[3][name] for name in values[3] if name != "seal"}
+                values[3]["seal"] = records.ssh_signer(keys[key], records.OWNER_NAMESPACE)(
+                    records.canonical(content))
+                self.rewrite(values)
+                self.only_finding(self.chain(), "SIGNATURE_INVALID", 4)
+
+
+class S06ChainBroken(World):
+    def setUp(self):
+        super().setUp()
+        self.with_a_run()
+
+    def test_a_gap_in_the_numbers_alone(self):
+        values = self.raw()
+        values[2]["seq"] = 4
+        self.reseal(values[2])
+        self.rewrite(values, head=False)
+        self.save_head(3, hashlib.sha256(records.canonical(values[2])).hexdigest())
+        self.only_finding(self.chain(), "RECORD_BROKEN", 3)
+
+    def test_a_wrong_previous_digest_alone(self):
+        values = self.raw()
+        values[2]["prev"] = "0" * 64
+        self.reseal(values[2])
+        self.rewrite(values)
+        self.only_finding(self.chain(), "RECORD_BROKEN", 3)
+
+    def test_a_merge_commit(self):
+        self.merge_tip()
+        self.only_finding(self.chain(), "RECORD_BROKEN", 3)
+        for action in records.ACTIONS:
+            self.assertEqual(self.blocked(action), ["RECORD_BROKEN"])
+
+    def test_a_commit_that_does_more_than_add_one_record(self):
+        reference = f"refs/heads/{PROJECT}/{ISSUE}"
+        empty = self.bare("commit-tree", reference + "^{tree}", "-p", reference, "-m", "empty")
+        self.bare("update-ref", reference, empty)
+        self.only_finding(self.chain(), "RECORD_BROKEN", 4)
+
+    def test_bytes_that_are_not_canonical(self):
+        values = self.raw()
+        self.rewrite(values[:2] + [records.canonical(values[2]).replace(b'{"at"', b'{ "at"')], head=False)
+        self.only_finding(self.chain(), "RECORD_BROKEN", 3)
+
+
+class S07LatestPosition(World):
+    def setUp(self):
+        super().setUp()
+        self.with_a_run()
+
+    def assert_unconfirmed(self):
+        chain = self.chain()
+        self.assertEqual([finding.code for finding in chain.findings], ["TAIL_UNCONFIRMED"])
+        for action in records.ACTIONS:
+            self.assertEqual(self.blocked(action), ["TAIL_UNCONFIRMED"])
+
+    def test_the_last_revocation_is_cut_off(self):
+        tip = self.store.load(PROJECT, ISSUE).tip
+        self.add("revocation", {"approval": "approval-1", "actions": ["all"], "reason": "停止"})
+        self.bare("update-ref", f"refs/heads/{PROJECT}/{ISSUE}", tip)
+        self.assert_unconfirmed()
+        with self.refused("TAIL_UNCONFIRMED"):
+            self.add("round", round_body())
+
+    def test_an_old_copy_replaces_the_store(self):
+        old = self.root / "old.git"
+        shutil.copytree(self.root / "records.git", old)
+        self.add("round", round_body())
+        self.store = records.GitStore(old, self.root / "heads")
+        self.assert_unconfirmed()
+
+    def test_the_whole_chain_is_gone(self):
+        self.bare("update-ref", "-d", f"refs/heads/{PROJECT}/{ISSUE}")
+        self.assert_unconfirmed()
+
+    def test_the_latest_position_cannot_be_read(self):
+        for label, spoil in (("missing", self.head_file().unlink),
+                             ("not a position", lambda: self.head_file().write_text("{}\n"))):
+            with self.subTest(label):
+                spoil()
+                self.assert_unconfirmed()
+                with self.refused("TAIL_UNCONFIRMED"):
+                    self.add("round", round_body())
+
+    def test_an_interrupted_append_is_completed_by_the_next_one(self):
+        saved = self.head_file().read_bytes()
+        self.add("round", round_body())
+        self.head_file().write_bytes(saved)
+        self.assert_unconfirmed()
+        self.assertEqual(self.head_file().read_bytes(), saved, "a reader must not repair")
+        self.add("candidate", candidate_body(round_id="round-1"), "candidate-2")
+        self.assertEqual(self.chain().findings, ())
+        self.assertEqual(len(self.chain().records), 5)
+
+    def test_a_position_that_cannot_be_saved_is_reported_as_written(self):
+        class FullDisk(records.GitStore):
+            def write_head(self, *arguments):
+                raise OSError("no space left")
+
+        with self.assertRaisesRegex(records.RecordsUnavailable, "第 4 条已经写入"):
+            self.add("round", round_body(), store=FullDisk(self.store.records, self.store.heads))
+        self.assert_unconfirmed()
+        self.add("candidate", candidate_body(round_id="round-1"), "candidate-2")
+        self.assertEqual(self.chain().findings, ())
+        self.assertEqual([record.kind for record in self.chain().records][3:], ["round", "candidate"])
+
+    def test_an_append_interrupted_at_the_first_record_is_completed(self):
+        value = self.submission("approval", self.approval_body(), issue=8, branch="change/8-sample-ticket")
+        self.send(value)
+        path = self.root / "heads" / PROJECT / "8"
+        path.write_bytes(records.canonical({"schema": records.HEAD_SCHEMA, "project": PROJECT, "issue": 8,
+                                            "seq": 0, "sha256": None}))
+        self.assertEqual([finding.code for finding in self.chain(8).findings], ["TAIL_UNCONFIRMED"])
+        self.send(self.submission("approval", self.approval_body(), "approval-2", issue=8,
+                                  branch="change/8-sample-ticket"))
+        self.assertEqual(self.chain(8).findings, ())
+        self.assertEqual(len(self.chain(8).records), 2)
+
+    def test_a_position_on_another_chain_is_never_overwritten(self):
+        for seq in (2, 3, 9):
+            with self.subTest(seq=seq):
+                self.save_head(seq, "f" * 64)
+                conflicting = self.head_file().read_bytes()
+                self.assert_unconfirmed()
+                with self.refused("TAIL_UNCONFIRMED"):
+                    self.add("round", round_body())
+                self.assertEqual(self.head_file().read_bytes(), conflicting)
+
+    def test_a_broken_record_behind_the_position_is_not_repaired(self):
+        values = self.raw()
+        self.add("round", round_body())
+        last = records.canonical(self.raw()[3]).replace(b'{"at"', b'{ "at"')
+        self.rewrite(values + [last], head=False)
+        self.save_head(3, hashlib.sha256(records.canonical(values[2])).hexdigest())
+        saved = self.head_file().read_bytes()
+        with self.assertRaises(records.Refused):
+            self.add("candidate", candidate_body(round_id="round-1"), "candidate-2")
+        self.assertEqual(self.head_file().read_bytes(), saved)
+
+
+class S08OwnerSignature(World):
+    def test_without_an_approval(self):
+        with self.refused("NO_APPROVAL"):
+            self.add("candidate", candidate_body())
+
+    def test_a_proper_signature_is_accepted(self):
+        self.assertTrue(self.approve().added)
+
+    def test_no_signature(self):
+        with self.refused("SIGNATURE_INVALID"):
+            self.send(self.submission("approval", self.approval_body(), sign=False))
+
+    def test_a_signer_who_is_not_listed(self):
+        value = self.submission("approval", self.approval_body(), sign=False)
+        value["signature"] = owner_sign(value, "stranger")
+        with self.refused("SIGNATURE_INVALID"):
+            self.send(value)
+
+    def test_a_signature_moved_from_another_issue(self):
+        # Only the Issue number differs, so nothing but the signed number can catch it.
+        value = self.submission("approval", self.approval_body(), sign=False)
+        value["signature"] = owner_sign({**value, "issue": 8})
+        with self.refused("SIGNATURE_INVALID"):
+            self.send(value)
+
+    def test_content_changed_after_signing(self):
+        other = {"project": "other-project", "branch": "change/7-other-ticket", "id": "approval-2",
+                 "kind": "approval", "body": self.approval_body(rounds=9)}
+        for name, changed in other.items():
+            if name == "kind":
+                continue
+            with self.subTest(name):
+                value = self.submission("approval", self.approval_body())
+                value[name] = changed
+                with self.refused("SIGNATURE_INVALID"):
+                    self.send(value, checkout=self.checkout)
+        revocation = {"approval": "approval-1", "actions": ["all"], "reason": "停止"}
+        value = self.submission("revocation", revocation, "same", sign=False)
+        value["signature"] = owner_sign({**value, "kind": "decision"})
+        self.approve()
+        with self.refused("SIGNATURE_INVALID"):
+            self.send(value)
+
+    def test_a_seal_in_place_of_the_signature(self):
+        value = self.submission("approval", self.approval_body(), sign=False)
+        for key in ("keeper", "owner"):
+            with self.subTest(key=key):
+                value["signature"] = owner_sign(value, key, records.SEAL_NAMESPACE)
+                with self.refused("SIGNATURE_INVALID"):
+                    self.send(value)
+
+    def test_a_sealed_record_still_needs_the_owner(self):
+        self.approve()
+        values = self.raw()
+        values[0]["body"]["limits"] = {"rework": {"rounds": 9}}
+        self.reseal(values[0])
+        self.rewrite(values)
+        self.only_finding(self.chain(), "SIGNATURE_INVALID", 1)
+
+    def test_a_sealing_key_with_a_passphrase_fails_instead_of_asking(self):
+        locked = self.root / "locked"
+        subprocess.run(("ssh-keygen", "-q", "-t", "ed25519", "-N", "secret", "-C", "", "-f", str(locked)), check=True)
+        with self.assertRaises(records.RecordsUnavailable):
+            self.send(self.submission("approval", self.approval_body()),
+                      seal=records.ssh_signer(locked, records.SEAL_NAMESPACE))
+        self.assertEqual(self.chain().records, ())
+
+    def test_a_wrong_sealing_key_never_reaches_the_store(self):
+        value = self.submission("approval", self.approval_body())
+        with self.refused("SIGNATURE_INVALID"):
+            self.send(value, seal=records.ssh_signer(keys["stranger"], records.SEAL_NAMESPACE))
+
+
+class S09Revocation(World):
+    def setUp(self):
+        super().setUp()
+        self.with_a_run("pass")
+        self.add("round", round_body())
+
+    def revoke(self, *actions):
+        self.add("revocation", {"approval": "approval-1", "actions": list(actions), "reason": "暂停"})
+
+    def test_a_whole_revocation_stops_every_action_and_keeps_the_results(self):
+        self.revoke("all")
+        for action in records.ACTIONS:
+            self.assertEqual(self.blocked(action), ["REVOKED"])
+        with self.refused("REVOKED"):
+            self.add("run", run_body(), "run-2")
+        self.assertEqual([(run["id"], run["verdict"]) for run in self.view()["runs"]], [("run-1", "pass")])
+
+    def test_sending_the_old_approval_again_does_not_restore_it(self):
+        self.revoke("all")
+        self.approve()
+        for action in records.ACTIONS:
+            self.assertEqual(self.blocked(action), ["REVOKED"])
+
+    def test_one_action_is_revoked(self):
+        self.revoke("rework")
+        self.assertEqual({action: self.blocked(action) for action in records.ACTIONS},
+                         {"develop": [], "rework": ["REVOKED"], "verify": [], "preview": []})
+
+    def test_a_new_approval_restores_the_work_but_not_the_rounds(self):
+        self.revoke("all")
+        self.approve("approval-2", rounds=1)
+        self.assertEqual(self.blocked("develop"), [])
+        self.assertEqual(self.blocked("rework"), ["LIMIT_REACHED"])
+        self.approve("approval-3", rounds=2)
+        self.assertEqual(self.blocked("rework"), [])
+        self.assertEqual(self.view()["rounds"]["used"], 1)
+
+    def test_only_the_newest_approval_counts(self):
+        self.approve("approval-2", grants={"verify": {"expires_at": None}})
+        self.assertEqual(self.blocked("develop"), ["NOT_GRANTED"])
+        self.revoke("all")
+        self.assertEqual(self.blocked("verify"), [])
+
+
+class S10Refusals(World):
+    def test_expired(self):
+        self.approve(grants={"develop": {"expires_at": "2026-12-25T00:00:00Z"}, "verify": {"expires_at": None}})
+        self.assertEqual(self.blocked("develop", now="2026-12-24T23:59:59Z"), [])
+        self.assertEqual(self.blocked("develop", now="2026-12-25T00:00:00Z"), ["EXPIRED"])
+        self.assertEqual(self.blocked("verify", now="2026-12-25T00:00:00Z"), [])
+        self.assertEqual(self.blocked("verify", now="2027-01-31T00:00:00Z"), ["EXPIRED"])
+        self.clock.now = "2026-12-25T00:00:00Z"
+        with self.refused("EXPIRED"):
+            self.add("candidate", candidate_body())
+
+    def test_a_missing_upper_limit(self):
+        self.with_a_run(limits={})
+        with self.refused("LIMIT_UNKNOWN"):
+            self.add("round", round_body())
+        self.assertEqual(self.blocked("develop"), [])
+
+    def test_a_hard_limit_whose_use_cannot_be_read(self):
+        self.approve(limits={"rework": {"rounds": 3}, "verify": {"tokens": 1000}})
+        self.add("candidate", candidate_body())
+        with self.refused("LIMIT_UNKNOWN"):
+            self.add("run", run_body())
+        self.assertEqual(self.blocked("rework"), [])
+
+    def test_the_clock_runs_backwards(self):
+        self.approve()
+        self.clock.now = "2026-12-24T12:55:01Z"
+        self.assertEqual(self.blocked("develop"), [])
+        self.clock.now = "2026-12-24T12:55:00Z"
+        for action in records.ACTIONS:
+            self.assertEqual(self.blocked(action), ["CLOCK_UNTRUSTED"])
+        with self.refused("CLOCK_UNTRUSTED"):
+            self.add("candidate", candidate_body())
+
+    def test_the_contract_changed(self):
+        self.approve()
+        changes = {
+            DOCS + "spec-sample-ticket-261224.md": SPEC + "\n另一条要求\n",
+            DOCS + "plan-sample-ticket-261224.md": PLAN.replace("**scope**: src", "**scope**: everything"),
+        }
+        for name, text in changes.items():
+            with self.subTest(name):
+                final = project.commit({name: text}, [project.first])
+                with self.refused("CONTRACT_CHANGED") as refusal:
+                    self.add("candidate", candidate_body(final))
+                self.assertIn("spec" if "spec" in name else "plan", refusal.findings[0].detail)
+        self.assertEqual(self.blocked("develop", contract={**self.contract, "route_policy_sha256": "0" * 64}),
+                         ["CONTRACT_CHANGED"])
+        status = PLAN.replace("| pending |", "| done |")
+        self.add("candidate", candidate_body(
+            project.commit({DOCS + "plan-sample-ticket-261224.md": status}, [project.first])))
+
+    def test_an_action_that_was_not_granted(self):
+        self.approve(grants={"develop": {"expires_at": None}})
+        self.add("candidate", candidate_body())
+        with self.refused("NOT_GRANTED"):
+            self.add("run", run_body())
+        with self.refused("NOT_GRANTED"):
+            self.add("intent", {"action": "preview", "description": "启动预览"}, writer="keeper")
+
+    def test_a_file_outside_the_granted_paths(self):
+        self.approve()
+        final = project.commit({"deploy/run.sh": "x\n"}, [project.first])
+        with self.refused("PATH_OUTSIDE_GRANT") as refusal:
+            self.add("candidate", candidate_body(final))
+        self.assertIn("deploy/run.sh", refusal.findings[0].detail)
+
+    def test_a_claimed_base_cannot_hide_a_file(self):
+        self.approve()
+        hidden = project.commit({"deploy/run.sh": "x\n"}, [project.first])
+        final = project.commit({"src/app.txt": "ONE\nTWO\nthree\n"}, [hidden])
+        with self.refused("PATH_OUTSIDE_GRANT"):
+            self.add("candidate", candidate_body(final, base=hidden))
+
+
+class S11Frozen(World):
+    def setUp(self):
+        super().setUp()
+        self.with_a_run("pass")
+        self.add("round", round_body())
+
+    def test_accept_defer_and_terminate_freeze_writing(self):
+        for number, outcome in enumerate(("accept", "defer", "terminate")):
+            with self.subTest(outcome):
+                self.add("decision", decision_body(outcome), f"decision-{number}")
+                for action in records.ACTIONS:
+                    self.assertEqual(self.blocked(action), ["WRITES_FROZEN"])
+                with self.refused("WRITES_FROZEN"):
+                    self.add("candidate", candidate_body(round_id="round-1"), "candidate-2")
+                with self.refused("WRITES_FROZEN"):
+                    self.add("round", round_body(), "round-2")
+
+    def test_a_return_allows_a_round_again(self):
+        self.add("decision", decision_body("accept"), "decision-1")
+        self.add("decision", decision_body("return"), "decision-2")
+        self.assertTrue(self.add("round", round_body(), "round-2").added)
+
+    def test_a_return_does_not_skip_the_authorization(self):
+        self.add("decision", decision_body("return"))
+        self.add("revocation", {"approval": "approval-1", "actions": ["rework"], "reason": "停止返修"})
+        with self.refused("REVOKED"):
+            self.add("round", round_body(), "round-2")
+
+    def test_an_open_round_can_still_be_closed(self):
+        self.add("decision", decision_body("accept"))
+        close = {"event": "close", "opened": "round-1", "end_commit": project.first, "result": "停止"}
+        self.assertTrue(self.add("round", close, "round-1-close").added)
+
+
+class S12RoundForANewCandidate(World):
+    def setUp(self):
+        super().setUp()
+        self.with_a_run()
+        self.fixed = project.commit({"src/app.txt": "ONE\nTWO\nthree\n"}, [project.first])
+
+    def advance_main(self):
+        """Main moves on with an unrelated file; restored after the test."""
+        moved = project.commit({"README.md": "main moved\n"}, [project.main])
+        project.git("update-ref", MAIN_REF, moved)
+        self.addCleanup(project.git, "update-ref", MAIN_REF, project.main)
+        return moved
+
+    def test_a_new_candidate_without_a_round(self):
+        with self.refused("ROUND_REQUIRED"):
+            self.add("candidate", candidate_body(self.fixed), "candidate-2")
+
+    def test_a_candidate_in_an_open_round_and_a_retry_in_the_same_round(self):
+        self.add("round", round_body())
+        self.add("candidate", candidate_body(self.fixed, round_id="round-1"), "candidate-2")
+        again = project.commit({"src/app.txt": "ONE\nTWO\nTHREE\n"}, [self.fixed])
+        self.add("candidate", candidate_body(again, round_id="round-1"), "candidate-3")
+        self.assertEqual(self.view()["rounds"]["used"], 1)
+
+    def test_a_retry_is_not_stopped_by_a_used_up_limit(self):
+        self.approve("approval-2", rounds=1)
+        self.add("round", round_body(approval="approval-2"))
+        self.assertEqual(self.blocked("rework"), ["LIMIT_REACHED"])
+        self.assertTrue(self.add("candidate", candidate_body(self.fixed, round_id="round-1"), "candidate-2").added)
+
+    def test_a_round_that_is_unknown_or_closed(self):
+        with self.refused("ROUND_REQUIRED"):
+            self.add("candidate", candidate_body(self.fixed, round_id="round-9"), "candidate-2")
+        self.add("round", round_body())
+        self.add("round", {"event": "close", "opened": "round-1", "end_commit": self.fixed, "result": "完成"},
+                 "round-1-close")
+        with self.refused("ROUND_REQUIRED"):
+            self.add("candidate", candidate_body(self.fixed, round_id="round-1"), "candidate-2")
+
+    def test_integrating_main_alone_needs_no_round(self):
+        moved = self.advance_main()
+        merged = project.merge(project.first, moved)
+        self.assertTrue(self.add("candidate", candidate_body(merged, base=moved), "candidate-2").added)
+        self.assertEqual(self.view()["rounds"]["used"], 0)
+
+    def test_a_change_smuggled_into_the_integration(self):
+        moved = self.advance_main()
+        merged = project.merge(project.first, moved, {"src/app.txt": "ONE\nTWO\nthree\n"})
+        with self.refused("ROUND_REQUIRED") as refusal:
+            self.add("candidate", candidate_body(merged, base=moved), "candidate-2")
+        self.assertIn("夹带", refusal.findings[0].detail)
+
+    def test_a_merge_of_something_that_is_not_main(self):
+        self.advance_main()
+        fake = project.commit({"src/extra.txt": "x\n"}, [project.main])
+        merged = project.merge(project.first, fake)
+        with self.refused("ROUND_REQUIRED") as refusal:
+            self.add("candidate", candidate_body(merged, base=fake), "candidate-2")
+        self.assertIn("夹带", refusal.findings[0].detail)
+
+
+class S13Recovery(World):
+    def write_site(self, **extra):
+        value = {"schema": records.SITE_SCHEMA, "keeper_account": "nobody",
+                 "records": str(self.root / "records.git"), "heads": str(self.root / "heads"),
+                 "projects": [{"project": PROJECT, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}],
+                 **extra}
+        (self.site / "site.json").write_text(json.dumps(value))
+
+    def command(self, *arguments, cwd):
+        return subprocess.run(
+            (sys.executable, "-B", "-m", "aisoft_loop.cli", *arguments), cwd=str(cwd), capture_output=True,
+            text=True, env={"PATH": os.environ["PATH"], "HOME": str(cwd), "PYTHONPATH": str(ROOT / "codex/runtime")})
+
+    def read(self, cwd):
+        return self.command("acceptance-read", str(ISSUE), "--project", PROJECT, "--repo", str(project.path),
+                            "--target-ref", MAIN_REF, "--site", str(self.site), cwd=cwd)
+
+    def test_a_fresh_directory_reads_the_same_content(self):
+        self.write_site()
+        self.with_a_run()
+        self.add("round", round_body())
+        seen = []
+        for name in ("first", "second"):
+            directory = self.root / name
+            directory.mkdir()
+            result = self.read(directory)
+            self.assertEqual((result.returncode, result.stderr), (0, ""))
+            self.assertEqual(list(directory.iterdir()), [])
+            seen.append(json.loads(result.stdout))
+        self.assertEqual(seen[0], seen[1])
+        self.assertEqual(seen[0]["records"], [record.data for record in self.chain().records])
+        self.assertEqual(seen[0]["approval"]["id"], "approval-1")
+        self.assertEqual(seen[0]["first_failure"], "run-1")
+        self.assertEqual(seen[0]["rounds"], {"used": 1, "max": 3, "open": ["round-1"]})
+        self.assertEqual(seen[0]["level"], "diagnostic")
+        self.assertEqual(seen[0]["applicability"], "enabled")
+
+    def test_the_first_failure_survives_later_runs_and_approvals(self):
+        self.with_a_run("fail")
+        self.approve("approval-2")
+        self.add("run", run_body("pass", first_failure="run-1"), "run-2")
+        self.assertEqual(self.view()["first_failure"], "run-1")
+
+    def test_an_action_without_a_result_is_reported_first(self):
+        self.approve()
+        self.add("candidate", candidate_body())
+        self.add("intent", {"action": "verify", "description": "启动验收实例"}, "intent-1", writer="keeper")
+        unfinished = self.view()["unfinished"]
+        self.assertEqual([(item["seq"], item["id"]) for item in unfinished], [(3, "intent-1")])
+        self.assertIn("先读回", unfinished[0]["advice"])
+        self.add("run", run_body(intent="intent-1"))
+        self.assertEqual(self.view()["unfinished"], [])
+
+    def test_two_contradicting_records_are_named(self):
+        self.with_a_run()
+        values = self.raw()
+        double = json.loads(json.dumps(values[2]))
+        double["seq"], double["body"]["verdict"] = 4, "pass"
+        values = self.relink(values + [double], 3)
+        self.reseal(values[3])
+        self.rewrite(values)
+        self.assertEqual(self.chain().findings, ())
+        self.assertEqual([item["records"] for item in self.view()["conflicts"]], [[3, 4]])
+
+    def test_a_round_closed_twice_is_named(self):
+        self.with_a_run()
+        self.add("round", round_body())
+        close = {"event": "close", "opened": "round-1", "end_commit": project.first, "result": "完成"}
+        self.add("round", close, "close-1")
+        with self.assertRaisesRegex(records.InputError, "close-1"):
+            self.add("round", {**close, "result": "没有完成"}, "close-2")
+        values = self.raw()
+        double = json.loads(json.dumps(values[4]))
+        double["seq"], double["id"], double["body"]["result"] = 6, "close-2", "没有完成"
+        values = self.relink(values + [double], 5)
+        self.reseal(values[5])
+        self.rewrite(values)
+        self.assertEqual([item["records"] for item in self.view()["conflicts"]], [[5, 6]])
+
+    def test_a_missing_store_is_named(self):
+        self.write_site()
+        self.with_a_run()
+        shutil.rmtree(self.root / "records.git")
+        with self.assertRaisesRegex(records.RecordsUnavailable, "records.git"):
+            self.chain()
+        result = self.read(self.root)
+        self.assertEqual((result.returncode, result.stdout), (2, ""))
+        self.assertIn("records.git", result.stderr)
+
+    def test_old_records_stay_valid_after_the_keys_change(self):
+        self.approve()
+        self.trust(f"owner {public('owner')}",
+                   f'keeper valid-before="20261224140000Z" {public("keeper")}',
+                   f'keeper valid-after="20261224140000Z" {public("keeper_next")}')
+        self.clock.now = "2026-12-24T15:00:00Z"
+        with self.refused("SIGNATURE_INVALID"):
+            self.add("candidate", candidate_body())
+        self.seal = records.ssh_signer(keys["keeper_next"], records.SEAL_NAMESPACE)
+        self.add("candidate", candidate_body())
+        self.assertEqual(self.chain().findings, ())
+        self.assertEqual(len(self.chain().records), 2)
+
+    def test_a_store_owned_by_another_account_is_opened_for_this_path_only(self):
+        self.approve()
+        real = records.git_environment
+        self.addCleanup(setattr, records, "git_environment", real)
+        records.git_environment = lambda: {**real(), "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}
+        refused = subprocess.run(("git", "-C", str(self.root / "records.git"), "for-each-ref"),
+                                 env=records.git_environment(), capture_output=True)
+        self.assertNotEqual(refused.returncode, 0, "the control must be stopped by the owner check")
+        self.assertEqual(len(self.chain().records), 1)
+
+    def test_the_append_entry_writes_and_reads_back(self):
+        self.write_site()
+        # The entry uses the machine clock, so this approval must not expire.
+        body = self.approval_body(expires_at="2999-01-01T00:00:00Z", retain_until="2999-01-01T00:00:00Z")
+        path = self.root / "submission.json"
+        path.write_bytes(records.canonical(self.submission("approval", body)))
+        arguments = ("acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF,
+                     "--site", str(self.site), "--source", "keeper", "--seal-key", str(keys["keeper"]),
+                     "--submission", str(path))
+        result = self.command(*arguments, cwd=self.root)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual({name: json.loads(result.stdout)[name] for name in ("seq", "added")},
+                         {"seq": 1, "added": True})
+        path.write_bytes(records.canonical(self.submission("artifact", {
+            "artifact_sha256": SHA["artifact"], "source_commit": project.first,
+            "source_tree": project.tree(project.first), "inputs": [], "builder_account": "builder"})))
+        self.assertEqual(self.command(*arguments, cwd=self.root).returncode, 0)
+        path.write_bytes(records.canonical(self.submission("round", round_body(approval="approval-9"))))
+        result = self.command(*arguments, cwd=self.root)
+        self.assertEqual((result.returncode, result.stdout), (2, ""))
+        path.write_bytes(records.canonical(self.submission("candidate", candidate_body(project.contract))))
+        result = self.command(*arguments, cwd=self.root)
+        self.assertEqual((result.returncode, result.stdout), (2, ""), "the channel is keeper, not developer")
+        path.write_bytes(records.canonical(self.submission("revocation", {
+            "approval": "approval-1", "actions": ["all"], "reason": "停止"})))
+        self.assertEqual(self.command(*arguments, cwd=self.root).returncode, 0)
+        path.write_bytes(records.canonical(self.submission("calibration", {
+            **digests("criteria", "driver", "executor", "sample", "environment"), "assumptions": [],
+            "case": "c1", "observed_defect": {}, "assertions": [], "evidence": {}})))
+        result = self.command(*arguments, cwd=self.root)
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("REVOKED", result.stderr)
+
+
+class S14FormalLevel(World):
+    """The internal judgement only. Real account separation is not proven here."""
+
+    CONDITIONS = {
+        "site-source": ("from_site",),
+        "account-separation": ("site_owned_by_root", "store_owned_by_keeper", "reader_is_separate"),
+        "sealed-chain": ("chain_verified",),
+        "enabled-version": ("registered", "version_registered"),
+    }
+
+    def judge(self, **changes):
+        facts = {name: True for names in self.CONDITIONS.values() for name in names}
+        return records.judge_level(records.SourceFacts(**{**facts, **changes}))
+
+    def test_all_four_conditions_make_it_formal(self):
+        self.assertEqual(self.judge(), ("formal", ()))
+
+    def missing(self, condition):
+        for name in self.CONDITIONS[condition]:
+            with self.subTest(name):
+                self.assertEqual(self.judge(**{name: False}), ("diagnostic", (condition,)))
+
+    def test_without_the_site_source(self):
+        self.missing("site-source")
+
+    def test_without_account_separation(self):
+        self.missing("account-separation")
+
+    def test_without_a_sealed_chain(self):
+        self.missing("sealed-chain")
+
+    def test_without_registration_and_version(self):
+        self.missing("enabled-version")
+
+    def test_an_unsealed_record_moved_into_the_store(self):
+        self.approve()
+        values = self.raw()
+        value = self.submission("candidate", candidate_body())
+        value.update({"seq": 2, "prev": None, "at": START, "seal": None})
+        self.rewrite(self.relink(values + [value]))
+        self.only_finding(self.chain(), "SIGNATURE_INVALID", 2)
+
+    def test_a_test_site_is_never_formal(self):
+        S13Recovery.write_site(self)
+        self.approve()
+        site = records.load_site(self.site)
+        facts = records.observe_source(site, PROJECT, self.chain(), "1.0.0")
+        self.assertFalse(facts.from_site)
+        self.assertFalse(facts.site_owned_by_root)
+        self.assertFalse(facts.reader_is_separate)
+        self.assertTrue(facts.chain_verified and facts.registered and facts.version_registered)
+        self.assertEqual(records.judge_level(facts)[0], "diagnostic")
+        self.assertFalse(records.observe_source(site, PROJECT, self.chain(), "9.9.9").version_registered)
+
+
+class S15Declaration(World):
+    REVOKE_ALL = {"approval": "approval-1", "actions": ["all"], "reason": "停止"}
+
+    def status(self, registration="registered", declaration=DECLARATION, chain="read"):
+        result = records.applicability(
+            registration, declaration, self.chain() if chain == "read" else None)
+        return result.status, [finding.code for finding in result.findings]
+
+    def test_a_project_that_is_not_registered(self):
+        self.approve()
+        for declaration in (DECLARATION, None):
+            self.assertEqual(self.status("absent", declaration), ("project-not-enabled", []))
+
+    def test_an_unreadable_registration_stops(self):
+        for declaration in (DECLARATION, None):
+            self.assertEqual(self.status("unreadable", declaration), ("stopped", []))
+
+    def test_the_same_declaration_passes(self):
+        self.approve()
+        self.assertEqual(self.status(), ("enabled", []))
+        self.assertEqual(self.blocked("develop"), [])
+
+    def test_a_removed_declaration_stops(self):
+        self.approve()
+        self.assertEqual(self.status(declaration=None), ("stopped", ["CONTRACT_CHANGED"]))
+        # Revoking one action is not revoking the approval.
+        self.add("revocation", {**self.REVOKE_ALL, "actions": list(records.ACTIONS)})
+        self.assertEqual(self.status(declaration=None), ("stopped", ["CONTRACT_CHANGED"]))
+
+    def test_work_without_the_declaration_is_stopped(self):
+        self.approve()
+        self.assertEqual(self.blocked("develop", contract={**self.contract, "declaration": None}),
+                         ["CONTRACT_CHANGED"])
+
+    def test_another_criteria_path_stops(self):
+        self.approve()
+        moved = {**DECLARATION, "criteria": "acceptance/other.json"}
+        self.assertEqual(self.blocked("develop", contract={**self.contract, "declaration": moved}),
+                         ["CONTRACT_CHANGED"])
+
+    def test_another_project_branch_or_target_stops(self):
+        self.approve()
+        for name, value in (("project", "other-project"), ("branch", "change/7-other-ticket"),
+                            ("target_branch", "release")):
+            with self.subTest(name):
+                self.assertEqual(self.blocked("develop", contract={**self.contract, name: value}),
+                                 ["CONTRACT_CHANGED"])
+
+    def test_an_unreadable_store_stops(self):
+        for declaration in (DECLARATION, None):
+            self.assertEqual(self.status(declaration=declaration, chain="unreadable"), ("stopped", []))
+
+    def test_a_store_that_cannot_be_trusted_stops(self):
+        self.approve()
+        self.add("revocation", self.REVOKE_ALL)
+        self.merge_tip()
+        self.assertEqual(self.status(declaration=None), ("stopped", ["RECORD_BROKEN"]))
+
+    def test_neither_declared_nor_approved_stays_as_before(self):
+        self.assertEqual(self.status(declaration=None), ("not-declared", []))
+
+    def test_a_whole_revocation_and_a_removed_declaration_stay_as_before(self):
+        self.approve()
+        self.add("revocation", self.REVOKE_ALL)
+        self.assertEqual(self.status(declaration=None), ("not-declared", []))
+
+    def test_the_site_configuration_is_read_strictly(self):
+        self.assertIsNone(records.load_site(self.root / "nowhere"))
+        self.assertEqual(records.registration(None, PROJECT), "absent")
+        with self.assertRaises(records.RecordsUnavailable):
+            records.load_site(self.site)  # the directory exists, site.json does not
+        S13Recovery.write_site(self)
+        site = records.load_site(self.site)
+        self.assertEqual(records.registration(site, PROJECT), "registered")
+        self.assertEqual(records.registration(site, "other-project"), "absent")
+        entry = {"project": PROJECT, "evidence": "site/check-1", "bundle_versions": ["1.0.0"]}
+        for label, extra in (("extra key", {"note": "x"}), ("relative path", {"records": "records.git"}),
+                             ("listed twice", {"projects": [entry, entry]}),
+                             ("no version", {"projects": [{**entry, "bundle_versions": []}]})):
+            with self.subTest(label):
+                S13Recovery.write_site(self, **extra)
+                with self.assertRaises(records.RecordsUnavailable):
+                    records.load_site(self.site)
+
+    def test_a_malformed_declaration_fails_the_preflight(self):
+        # The full list is in test_contract; here only the three shapes named by the sample.
+        for declaration in ("acceptance:", "acceptance: independent",
+                            "acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n  rounds: 5"):
+            with self.subTest(declaration=declaration), tempfile.TemporaryDirectory() as directory:
+                repo = Path(directory).resolve()
+                (repo / DOCS).mkdir(parents=True)
+                (repo / "acceptance").mkdir()
+                (repo / "acceptance/criteria.json").write_text("{}\n")
+                summary = SUMMARY.split("documents:")[0] + (
+                    "required_docs:\n  - summary\n  - spec\ncreated: 2026-12-24\ndocuments:\n"
+                    "  summary: summary-sample-ticket-261224.md\n  spec: spec-sample-ticket-261224.md\n")
+                (repo / DOCS / "spec-sample-ticket-261224.md").write_text(
+                    "---\nissue: 7\ncreated: 2026-12-24\n---\n")
+                path = repo / DOCS / "summary-sample-ticket-261224.md"
+                path.write_text(summary + "---\n")
+                resolve_required_documents(repo, ISSUE)
+                path.write_text(summary + declaration + "\n---\n")
+                with self.assertRaisesRegex(ContractError, "acceptance"):
+                    resolve_required_documents(repo, ISSUE)
+
+
+class S16CanonicalBytes(World):
+    VECTORS = (
+        (r'{"a":"收货 \"20\"\\\n\t\u0001","n":[1,true,-5],"z":null}', 59,
+         "c1430dbf412a402edff8af667d944dedf2b70087445f0b240ea00e6982d7780e"),
+        ('{"max":9007199254740991,"min":-9007199254740991}', 49,
+         "a3326da8c3507c0a7d1b6be26601d6dcf8b98a4d32452aed4620ff17ced4fd23"),
+        (r'{"s":"\b\f\n\r\t\u001f/é"}', 28,
+         "1493ab9ccdbd3ae77eca7bf82124404cd124e62e92f01f213ffbbe1b1217d528"),
+        ('{"body":{},"branch":"change/7-example","id":"a1","issue":7,"kind":"approval",'
+         '"project":"example","schema":"aisoft-acceptance-record/v1"}', 137,
+         "cfe0d394a6ab36ce4077297794d46a8b9c9613025275d40cd1bef8f2888b51d5"),
+    )
+    REFUSED = (
+        '{"a":1,"a":1}\n', '{"a":1.0}\n', '{"a":9007199254740992}\n', '{"b":1,"a":1}\n', '{"a":"\\u6536"}\n',
+        '{"a": 1}\n', '{"a":1}', '{"A":1}\n', '{"a":"\\u000a"}\n', '{"a":"\\u001F"}\n', '{"a":"\\/"}\n',
+        '{"a":"e\u0301"}\n', '{"a":1e3}\n', '{"a":NaN}\n', '{"a":-0}\n', '{"a":"\\ud800"}\n', '{"a":1}\n\n',
+        '\ufeff{"a":1}\n', '[' * 100000 + ']' * 100000 + '\n',
+    )
+
+    def test_the_vectors_of_the_convention(self):
+        text = CONVENTION.read_text(encoding="utf-8")
+        for line, size, digest in self.VECTORS:
+            with self.subTest(line=line):
+                data = (line + "\n").encode()
+                self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (size, digest))
+                self.assertEqual(records.canonical(records.parse(data)), data)
+                self.assertIn(line + "\n", text)
+                self.assertIn(digest, text)
+
+    def test_every_other_spelling_is_refused(self):
+        for line in self.REFUSED:
+            with self.subTest(line=line[:40]):
+                with self.assertRaises(records.InputError):
+                    records.parse(line.encode())
+        with self.assertRaises(records.InputError):
+            records.parse(b'{"a":"\xff"}\n')
+
+    def test_values_that_have_no_canonical_form(self):
+        for value in (1.5, {"A": 1}, {1: 2}, "e\u0301", 2 ** 53, {"a": (1, 2)}, "\ud800"):
+            with self.subTest(value=repr(value)), self.assertRaises(records.InputError):
+                records.canonical(value)
+
+    def test_a_submission_must_already_be_canonical(self):
+        data = records.canonical(self.submission("approval", self.approval_body()))
+        spellings = (data.replace(b'{"body"', b'{ "body"'), data[:-1], data.replace(b'"issue":7', b'"issue":7.0'),
+                     data.replace(b'"issue":7', b'"issue":7,"issue":7'))
+        for spelling in spellings:
+            with self.subTest(spelling=spelling[:20]), self.assertRaises(records.InputError):
+                self.send(spelling)
+        self.assertEqual(self.chain().records, ())
+        self.assertTrue(self.send(data).added)
+
+    def test_a_correction_carries_a_note_and_nothing_else(self):
+        self.with_a_run()
+        body = {"target_kind": "run", "target_id": "run-1", "note": "说明"}
+        for extra in ({"rounds": 5}, {"verdict": "pass"}, {"first_failure": None}):
+            with self.subTest(extra=extra), self.assertRaises(records.InputError):
+                self.add("correction", {**body, **extra}, writer="keeper")
+        with self.assertRaisesRegex(records.InputError, "写入方"):
+            self.add("correction", body, writer="developer")
+        self.add("correction", body, writer="keeper")
+        self.assertEqual((self.view()["rounds"]["used"], self.view()["first_failure"]), (0, "run-1"))
+
+    def test_a_developer_cannot_write_for_the_owner_or_the_keeper(self):
+        self.approve()
+        self.add("candidate", candidate_body())
+        bodies = {"approval": self.approval_body(), "decision": decision_body("defer"), "run": run_body(),
+                  "round": round_body()}
+        for kind, body in bodies.items():
+            with self.subTest(kind=kind, claim="developer"), self.assertRaises(records.InputError):
+                self.add(kind, body, kind + "-x", writer="developer")
+        # Claiming to be the keeper does not help: the channel is known to the program.
+        with self.assertRaisesRegex(records.InputError, "写入方"):
+            self.send(self.submission("run", run_body()), source="developer")
+        with self.assertRaisesRegex(records.InputError, "写入方"):
+            self.send(self.submission("candidate", candidate_body(), "candidate-2"), source="keeper")
+
+    def test_the_body_follows_the_type_table(self):
+        good = self.approval_body()
+        wrong = {
+            "missing key": {name: good[name] for name in good if name != "paths"},
+            "unknown action": {**good, "grants": {"deploy": {"expires_at": None}}},
+            "time without seconds": {**good, "expires_at": "2027-01-31T00:00Z"},
+            "impossible date": {**good, "expires_at": "2027-02-30T00:00:00Z"},
+            "local time": {**good, "expires_at": "2027-01-31T00:00:00+08:00"},
+            "short digest": {**good, "spec_sha256": "abc"},
+            "boolean as number": {**good, "limits": {"rework": {"rounds": True}}},
+            "negative number": {**good, "limits": {"rework": {"rounds": -1}}},
+            "path leaves the repository": {**good, "paths": ["../other/"]},
+            "null": {**good, "target_branch": None},
+        }
+        for label, body in wrong.items():
+            with self.subTest(label), self.assertRaises(records.InputError):
+                self.add("approval", body)
+        accept = {**decision_body("accept"), "run": None}
+        with self.assertRaises(records.InputError):
+            self.add("decision", accept)
+        self.approve()
+        self.assertTrue(self.add("decision", {**accept, "outcome": "defer"}).added)
+
+    def test_a_reference_must_exist(self):
+        self.approve()
+        self.add("candidate", candidate_body())
+        missing = (
+            ("run", run_body(candidate="candidate-9")), ("run", run_body(intent="intent-9")),
+            ("round", round_body(approval="approval-9")), ("round", round_body(candidate="candidate-9")),
+            ("round", round_body(pr_number=99)),
+            ("round", {"event": "close", "opened": "round-9", "end_commit": project.first, "result": "x"}),
+            ("revocation", {"approval": "approval-9", "actions": ["all"], "reason": "x"}),
+            ("decision", {**decision_body("accept"), "run": "run-9"}),
+            ("correction", {"target_kind": "run", "target_id": "run-9", "note": "x"}),
+        )
+        for kind, body in missing:
+            with self.subTest(kind=kind, body=str(body)[:60]), self.assertRaises(records.InputError):
+                self.add(kind, body)
+        self.assertEqual(len(self.chain().records), 2)
+
+    def test_the_module_works_alone_with_the_standard_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            shutil.copy(records.__file__, directory)
+            program = ("import sys; sys.path.insert(0, sys.argv[1]); import acceptance_records as a\n"
+                       "data = sys.stdin.buffer.read(); assert a.canonical(a.parse(data)) == data\n"
+                       "print(a.RECORD_SCHEMA)")
+            result = subprocess.run((sys.executable, "-I", "-B", "-c", program, directory),
+                                    input=(self.VECTORS[0][0] + "\n").encode(), capture_output=True)
+        self.assertEqual((result.returncode, result.stdout.decode().strip()),
+                         (0, "aisoft-acceptance-record/v1"), result.stderr.decode())
+
+
+class ReasonCodes(unittest.TestCase):
+    """Every reason code of sections 4 and 6 exists and is hit by a named sample."""
+
+    HIT_BY = {
+        "RECORD_BROKEN": S06ChainBroken, "SIGNATURE_INVALID": S05SealBroken, "TAIL_UNCONFIRMED": S07LatestPosition,
+        "NO_APPROVAL": S08OwnerSignature, "CONTRACT_CHANGED": S10Refusals, "NOT_GRANTED": S10Refusals,
+        "PATH_OUTSIDE_GRANT": S10Refusals, "REVOKED": S09Revocation, "EXPIRED": S10Refusals,
+        "LIMIT_REACHED": S04SixRequestsForTheLastRound, "LIMIT_UNKNOWN": S10Refusals,
+        "ROUND_REQUIRED": S12RoundForANewCandidate, "WRITES_FROZEN": S11Frozen, "CLOCK_UNTRUSTED": S10Refusals,
+    }
+
+    def test_the_codes_match_the_convention(self):
+        text = CONVENTION.read_text(encoding="utf-8")
+        sections = text.split("## 4 记录格式")[1].split("## 5 ")[0] + text.split("## 6 授权")[1].split("## 7 ")[0]
+        documented = set(re.findall(r"`([A-Z]+(?:_[A-Z]+)*)`",
+                                    "\n".join(re.findall(r"^\| (`[A-Z_`、]+) \|", sections, re.M))))
+        self.assertEqual(documented, set(self.HIT_BY))
+        self.assertLessEqual(documented, set(records.REASONS))
+        for code, sample in self.HIT_BY.items():
+            self.assertIn(f'"{code}"', inspect.getsource(sample))
+
+
+if __name__ == "__main__":
+    unittest.main()
