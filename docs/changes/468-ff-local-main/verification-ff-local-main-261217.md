@@ -52,6 +52,7 @@ updated: 2026-12-17
 | 交还（G3 之后） | 交出方 `e1e85071-2e27-498b-8916-2189dfe3ac27`（已停写）→ 接手方 Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42` | claude | `claude-opus-5-5` / `xhigh`（同「实现 T01」行） | 交出 head `d4f6e7af001ea5000064661ca965783b7d5a1038`；`git show d4f6e7af` 重读 G3 diff，plan、summary、`route-policy.md` 相对 `d6a35a1f` 零 diff，`git_scope` 一致 | `claim-worktree --takeover` 读回 `taken-over`，owner `session` 为接手方，见「执行结果」 |
 | 实现 T01（G3 之后） | Claude Code `ba6b0408-a49a-4eae-bfd2-593216663b42`（Herdr 终端 `t1cx`） | claude | `claude-opus-5-5` / `xhigh`（同上） | 沿用 `ticket_base` `7eecec8aeb5ce5981913b1550adcec73c39fc133`；同号重发提交 `2b7a180394d63b050ad34a8e67f48ea96d4c3b56`；候选 head 为本行所在提交 | 进行中：同号重发、G3 后演练、全量验证与判级读回完成，Ticket graph T01 保持 in-progress；代码-4 待做 |
 | 交叉审查 代码-4 | Codex，同一终端 `t1cz`（只读，第 4 轮；负责人破例授权的聚焦审查） | codex | `gpt-6.2-astra` / `xhigh`（状态栏读回 `GPT-6.2-Astra xhigh`，审查方自报同值） | `e91d62e8487779bda7227268684541a821440f2d`..`551be906c5bea5a23350f8b0d6917381fa9de191`（重点 `11b8398a`..`551be906`） | PASS，见「交叉审查」；1 条误停类 P3 按负责人 A1 收敛规则记为遗留风险，不再开新一轮 |
+| 整合主干（2026-12-24） | Claude Code `e1e85071-2e27-498b-8916-2189dfe3ac27`（桌面会话 `local_d459cbd0-eb23-429c-bdbb-46c8820af9ae`），负责人 2026-12-24 把 PR #469 交回本会话 | claude | `claude-opus-5-5` / `high`（2026-12-24 `get_session self` 读回；低于路由的 `xhigh`，按负责人 12-24 定的模型规则 V1.0 用 high） | 起点 PR head `59e5ccecf44d73385b1eac72551316ea8a228c39`，主干 `2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`；整合提交见「整合主干（2026-12-24）」 | 重建 worktree 后新认领（`created`）；整合、复验与记录完成，交 Codex 只读复审 |
 
 ## 方案阶段核实（确认点 1 前）
 
@@ -2982,6 +2983,40 @@ SUMMARY: s0=PASS s1a=PASS s1b=PASS s1c=PASS s1d=PASS s1e=PASS s1f=PASS s2=PASS s
 ALL PASS
 ```
 
+## 整合主干（2026-12-24）
+
+PR #469 建于 2026-12-17，head 为 `59e5ccecf44d73385b1eac72551316ea8a228c39`，required CI `CI / verify (pull_request)` 为 success。
+之后主干依次合入 #470（PR 471）、#472（PR 473，发布 1.29.0）、#474（PR 476，发布 1.30.0）与 #477（PR 481），
+前进到 `2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`，PR #469 变为不可合并。负责人 2026-12-24 18:14（UTC+8）在项目聊天回复「都按建议」，
+其中一项是把 PR #469 交回本会话整合。已推送的分支不能 rebase，也不强推。按 `06` §1.0 与 #451 先例分四步：
+先把冲突文件退回合并基，再纯合入主干，然后在主干之上恢复本票改动，最后按主干最新的 1.30.0 顺延发布。合并树没有手改。
+
+| 检查或动作 | 结果 | 证据 |
+|---|---|---|
+| broker `gitea.pull.read --number 469`；`gitea.commit.status.read --sha 59e5ccecf44d73385b1eac72551316ea8a228c39` | 读回 | `state` open，`mergeable` false，base `2bd448c7`；`59e5ccec` 上 `CI / verify (pull_request)` 为 success（2026-12-17 18:49 UTC+8） |
+| broker `git.fetch.main`；`git.fetch.change --branch change/468-ff-local-main` | PASS | `origin/main` 为 `2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`；`remote_head` 为 `59e5ccecf44d73385b1eac72551316ea8a228c39`，与 PR head 相同 |
+| 重建 worktree：`git worktree prune -v`，再 `git worktree add worktrees/issue-468-ff-local-main change/468-ff-local-main`（在平台检出内） | PASS | 原 worktree `/private/tmp/issue-468-ff-local-main` 的目录已不在，prune 报 `gitdir file points to non-existent location` 后移除登记；新 worktree 的 HEAD 为 `59e5ccec`，工作树干净 |
+| `AISOFT_SESSION_ID=e1e85071-2e27-498b-8916-2189dfe3ac27 codex/tools/aisoft claim-worktree --branch change/468-ff-local-main --worktree <新 worktree>` | PASS | `result` 为 `created`，`session` 为本会话。旧的归属标记随旧 worktree 一起丢失，所以是新认领，不是 `--takeover` |
+| `git merge-base 59e5ccec 2bd448c7`；`git merge-tree --write-tree --name-only 59e5ccec 2bd448c7` | 读回 | 合并基为 change_base `e91d62e8487779bda7227268684541a821440f2d`；三个文件冲突：`docs/governance/review-evidence-index.md`、`skills/issue-session-flow/SKILL.md`、`usage/bundle.json`。主干已发布 1.29.0 与 1.30.0，本票未发布的 1.28.0 排在它们之前，须撤回后顺延 |
+| 撤回提交 `abcf45d46bdff873af62663dd9a607027fb64d3b`：`git checkout e91d62e8 -- usage/bundle.json docs/governance/review-evidence-index.md skills/issue-session-flow/SKILL.md` | PASS | 三个文件退回合并基（`3 files changed, 10 insertions(+), 679 deletions(-)`），撤回未发布的 1.28.0、本票索引行与收尾步骤改动 |
+| 合并提交 `9c6a8770973101731a1ecaa5a21fcb19149d1946`：先算 `git merge-tree --write-tree HEAD 2bd448c7`，再 `git merge --no-ff 2bd448c7` | PASS | 父提交 `abcf45d4`、`2bd448c7`；无冲突，自动合并 `03` 与 `test_session_contract.py`；合并树 `cb302ff819b98723e4cf5d5c0870302799612b07` 与 merge-tree 结果相同 |
+| 恢复提交 `3db85afdfaba7d03f2f33b05716e92da917e7a5b` | PASS | 在主干 #472 版的收尾段上重放本票改动。第 1、2 步与代码-4 审过的文字逐字相同；主干第 2–8 步顺延为 3–9 步，「第 7 步不能省」「第 6 步重装读回」随之更新；「送达与归档」的报告清单加「主 checkout 快进读回」；Red Flags 两条与 Common Mistakes 一行照旧。索引行按原文加回到 #477 一行之后。spec 补一条整合说明并把版本改为 1.31.0；summary 只改正文版本一行，front matter 不动 |
+| 对比 `git diff -U0 e91d62e8 59e5ccec` 与 `git diff -U0 2bd448c7 HEAD` 中 `skills/issue-session-flow/SKILL.md` 的增删行 | PASS | 只差三处，都是主干 #472 改过的行：原第 4 步已是「读回 PR 的实际合并 SHA…」，原第 8、9 步换成 #472 的写法，报告清单从第 9 步移到「送达与归档」。本票新增的第 1、2 步、Red Flags 与 Common Mistakes 行没有变化 |
+| 恢复 SKILL.md 后跑 `PYTHONPATH=codex/runtime python3 -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_session_contract.py` | PASS（预期红） | `FAILED (failures=1)`：`test_completion_fast_forwards_main_checkout_before_terminal_tools` 找不到「报告 exact merge、主 checkout 快进读回」，因为 #472 把报告清单移到了「送达与归档」 |
+| 钉子改为 `("列明 CI、主 checkout 快进读回、终态", "列明 CI、终态")` 后重跑同一命令 | PASS | `Ran 36 tests`，`OK`（含主干新增用例） |
+| 发布提交 `959f071d9c58251896fda409a38bee37fa1cc444`：确认 `usage/bundle.json` 与 `origin/main` 相同，再 `bash codex/tools/usage-bundle.sh --release 1.31.0 --today 2026-12-24 --compatibility minor --notes <与 1.28.0 相同的一句>` | PASS | `RELEASED 1.31.0 sha256:64b3e09ca2f3ec674726407e3245f968e582427f7de5218cb75d0ea9b0a3f971` |
+| `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | PASS | `VERIFIED 1.31.0 sha256:64b3e09ca2f3ec674726407e3245f968e582427f7de5218cb75d0ea9b0a3f971`；主干原有的 39 个发布原样保留在前，成员 98 个，相对 1.30.0 只有 `getting-started.md`、`onboarding-runbook.md` 与 `issue-session-flow/SKILL.md` 三个成员变了 |
+| `codex/tools/aisoft check-change-documents` | PASS | `result: changes=219 pass=2 gap=0` |
+| `codex/tools/aisoft classify --verify 468` | PASS | `result: projected`，`change_type: platform`，`complexity: complex` |
+| `codex/tools/aisoft resolve-route 468 --provider claude` | PASS | R3、D4，`differences` 为空，`policy_sha256` 仍为 `e589e3f45d68…` |
+| `git diff --check 2bd448c7`；`git diff --name-only 2bd448c7..HEAD` | PASS | 无空白错误；相对主干改 11 个文件，与整合前相同，都在 spec `git_scope` 内 |
+| 推送闸门离线重放：源码 `aisoft_main_integration.GitRepository` 的 `scope` 与 `verify_history`，original 与 remote 都取 `59e5ccec`，main 取 `2bd448c7` | PASS | 主干与远端 head 都是 HEAD 的祖先；`scope` 11 条路径 |
+| 全量单测 `PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime`（head `959f071d`，会话原环境） | FAIL（环境） | `Ran 1025 tests`，`FAILED (failures=3, errors=26)`，全部在 #477 新增的 `test_capability_sources`。`GitSource` 拒绝 `GIT_PAGER` 以外的任何 `GIT_*` 环境变量（`ambient Git overrides are unsupported`），而 Claude Code 会话自带 `GIT_EDITOR`。同时在跑的 smoke 也会在这里红，已停掉 |
+| 同一命令前加 `env -u GIT_EDITOR`（head `959f071d`） | PASS | `Ran 1025 tests in 287.228s`，`OK`，退出 0 |
+| `env -u GIT_EDITOR LC_ALL=C bash codex/tests/smoke.sh`（head `959f071d`，期间未改 worktree） | PASS | 退出 0，`Codex platform static smoke checks passed.`；内含 `Ran 1025 tests`，`OK` |
+| `codex/tools/aisoft check-change-documents --issue 468 --evidence`（#474 新增的单票证据快照，整合前的 HEAD `959f071d` 与写入本节后的工作区各跑一次） | 读回（诊断） | 两次结果相同，只有行号随本节插入而移动：`7项 任务7 方法7 结论7`，`BLOCK P57 T01 in-progress P63 V…提前完成`，`REVIEW V…版本`，退出 1。BLOCK 指 plan「Ticket graph」里 T01 的 Status 仍是 `in-progress`，而执行证据已记完成。这是本票 2026-12-17 记录的既有状态，代码-4 与记录核对时 #474 的工具还没有合入；它不是 CI 闸门，`check-change-documents` 全仓检查 gap 为 0。改 plan 不在本次整合范围内，没有改，交复审方判断 |
+| 情景演练（AC-5，整合主干后） | NOT RUN（沿用 v4） | 第 1、2 步与 v4 演练、代码-4 审过的文字逐字相同，整合只动了编号、报告清单的位置和版本号。v4 脚本 `drill-468-v4.sh` 已不在磁盘上，没有重跑 |
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
@@ -2990,8 +3025,8 @@ ALL PASS
 | AC-2 | PASS | G0：「第 7 步不能省」「第 6 步重装读回」、第 9 步报告、Red Flags 两条与 Common Mistakes 一行已同步；G1 后终态 dry-run、`--apply` 的既有钉子不变且通过，第 1 步那句钉子按修订后的 AC-2 改为 `<remote>/main`；G2 后第 1 步那句钉子改为 `<target>`，其余既有钉子仍不变且通过 |
 | AC-3 | PASS | G0：候选 B、C、D 围栏逐字各出现一次，`03` 来历表末尾加 #468 一行；小节标题未改 |
 | AC-4 | PASS | G0、G1、G2、G3 各一次：改文字前钉子失败、改后通过，内置短语变异与顺序反证 |
-| AC-5 | PASS | G3 后：按 G3 修订的「情景与预期」演练十九个情景（v3 的十五个加 s1f、s2b、s4f、s5c），实际结论与不变量全部符合预期；停下后从第 1 步重来的情景先停后完成；脚本对意外结果退出非零并经六次反证，见「T01 情景演练 v4」。G3 前的结果： G2 后：按再修订的「情景与预期」演练十五个情景，实际结论与不变量全部符合预期；取回失败即停；脚本对意外结果退出非零并经四次反证，见「T01 情景演练 v3」。G2 前的结果：G1 后：按修订的「情景与预期」演练十一个情景，实际结论与不变量全部符合预期，脚本对意外结果退出非零并经两次反证，见「T01 情景演练 v2」。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
-| AC-6 | PASS | G3 后：同号重发 1.28.0（`2b7a1803`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `2b7a1803` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G3 前的结果： G2 后：同号重发 1.28.0（`7e7ae89d`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `7e7ae89d` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G2 前的结果：G1 后：同号重发 1.28.0（`c8c277df`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `c8c277df` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
+| AC-5 | PASS | 整合主干后（2026-12-24）：第 1、2 步与 v4 演练的文字逐字相同，沿用 v4 结论，没有重跑（脚本已不在磁盘上），见「整合主干（2026-12-24）」。整合前的结果：G3 后：按 G3 修订的「情景与预期」演练十九个情景（v3 的十五个加 s1f、s2b、s4f、s5c），实际结论与不变量全部符合预期；停下后从第 1 步重来的情景先停后完成；脚本对意外结果退出非零并经六次反证，见「T01 情景演练 v4」。G3 前的结果： G2 后：按再修订的「情景与预期」演练十五个情景，实际结论与不变量全部符合预期；取回失败即停；脚本对意外结果退出非零并经四次反证，见「T01 情景演练 v3」。G2 前的结果：G1 后：按修订的「情景与预期」演练十一个情景，实际结论与不变量全部符合预期，脚本对意外结果退出非零并经两次反证，见「T01 情景演练 v2」。G1 前的结果：T01 情景演练：五个情景（七个子情景）与 spec 表一致，命令、输出与退出码见「T01 情景演练」 |
+| AC-6 | PASS | 整合主干后（2026-12-24）：撤回未发布的 1.28.0，按主干 1.30.0 顺延发布 1.31.0（`959f071d`），`--verify --baseline-ref origin/main` 通过；`env -u GIT_EDITOR` 下全量单测与完整 smoke 在 `959f071d` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。整合前的结果：G3 后：同号重发 1.28.0（`2b7a1803`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `2b7a1803` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G3 前的结果： G2 后：同号重发 1.28.0（`7e7ae89d`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `7e7ae89d` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G2 前的结果：G1 后：同号重发 1.28.0（`c8c277df`），`--verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在 `c8c277df` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected`。G1 前的结果：只追加 1.28.0，`usage-bundle.sh --verify --baseline-ref origin/main` 通过；全量单测与完整 smoke 在发布提交 `6b87971b` 上退出 0；`check-change-documents` 无 gap；`classify --verify 468` 读回 `projected` |
 | AC-7 | PASS | G0 已独立提交并 STOP；全新会话按三步交接接手；代码-1 FAIL，负责人裁决「A」，G1 独立提交并 STOP 后交还（见「会话记录」与「执行结果」）；代码-2 FAIL，负责人裁决「A」，G2 独立提交并 STOP 后交还；代码-3（最后一轮）FAIL，负责人裁决「按你的推荐 A1。」，G3 独立提交并 STOP 后交还；代码-4（负责人破例授权的聚焦审查）审 `551be906c5bea5a23350f8b0d6917381fa9de191`，PASS，1 条误停类 P3 按 A1 收敛规则记为遗留风险；审查证据索引已加本票一行；确认点 2 之前未 push、未建 PR |
 
 ## 交叉审查
@@ -3237,7 +3272,8 @@ spec 不改，本轮视为通过，不再开新一轮。
 
 - 合并后的真实快进在本票收尾时第一次执行，结果写进收尾报告，不在本记录内。
 - 代码-4 第 1 条（P3，误停类）：spec 决定 6 仍写「从本步继续」，与决定 12、候选 A 和技能的「从第 1 步重新开始」不一致。照旧句操作只会在快进前误停，不会快进到错误的提交、改写本地文件或绕过 `HEAD` 等于 `<target>` 的读回。按负责人 A1 收敛规则记为遗留风险，spec 不改；执行以技能原文为准，合并后 spec 只作本票记录。
-- 安装、required CI、push 与 PR 均未运行。
+- PR #469 于 2026-12-17 建立，head `59e5ccec` 的 required CI 为 success。整合后的推送、`pushed_head` 读回与 required CI 在本记录提交之后进行，结果写进交付回复，不回写本文件。安装未运行，合并后由负责人重装。
+- 整合后的全量单测与 smoke 要在去掉 `GIT_EDITOR` 的环境里跑，原因见「整合主干（2026-12-24）」。CI 环境没有这个变量。
 
 ## 执行证据
 
