@@ -21427,7 +21427,7 @@
     {
       "version": "1.32.0",
       "released": "2026-12-25",
-      "bundle_digest": "sha256:1e8d6dff6ea320fc37ec4f1783d7eea4aede778772584bc16b98fb6979c52c08",
+      "bundle_digest": "sha256:08c14b160cbc401f41677d7b9137b0c3d15752873930db167e7a99be52f2e6d5",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -22060,7 +22060,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_loop/route_policy.py",
           "check": "tool-provenance",
-          "sha256": "dbfc93f8cf843178c90240b185dbd88e8708808ccadf09ab99cf52c1f69ffc66"
+          "sha256": "7f63c78240cdc4899aea2e07ce539b9afd8d5d61913513e5fb400d1321dce5be"
         },
         {
           "source": "codex/runtime/aisoft_loop/ticket_execution.py",

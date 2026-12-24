@@ -153,10 +153,13 @@ def approved_without_plan(summary: Mapping[str, object], obligations: Mapping[st
     #444 (D3) and #486 (D6) are not retroactive, and the platform holds no
     verifiable approval time, so the approved summary's own fields decide. A new
     contract is stopped earlier: confirmation point 1's document preflight reports
-    the missing plan before approval. D2 and D4 stay strict (#436).
+    the missing plan before approval. D2 and D4 stay strict (#436). A D6 contract
+    whose PR is already open was approved before it, so it stays exempt; D3 keeps
+    the #444 reading, approved only.
     """
-    from .contract import _required_roles
-    return (obligations['row'] in ('D3', 'D6') and summary.get('status') == 'approved'
+    from .contract import PR_BEARING_STATUSES, _required_roles
+    statuses = {'D3': {'approved'}, 'D6': {'approved'} | PR_BEARING_STATUSES}
+    return (summary.get('status') in statuses.get(obligations['row'], ())
             and 'plan' not in _required_roles(summary.get('required_docs')))
 
 

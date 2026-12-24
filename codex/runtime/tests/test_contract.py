@@ -313,9 +313,14 @@ class ContractTests(unittest.TestCase):
     def test_486_s08_approved_small_without_a_plan_still_loads(self) -> None:
         self.write_new_contract()
         self.drop_plan(status="approved")
-        contract = load_contract(self.repo, self.issue(number=57))
-        self.assertEqual(contract.required_docs,
-                         ("summary-bounded-fix-260808.md", "spec-bounded-fix-260808.md"))
+        summary = self.repo / "docs/changes/57-bounded-fix/summary-bounded-fix-260808.md"
+        approved = summary.read_text()
+        for status in ("approved", "pr-open", "completed"):
+            with self.subTest(status=status):
+                summary.write_text(approved.replace("status: approved", f"status: {status}"))
+                contract = load_contract(self.repo, self.issue(number=57))
+                self.assertEqual(contract.required_docs,
+                                 ("summary-bounded-fix-260808.md", "spec-bounded-fix-260808.md"))
 
     def test_unapproved_production_small_without_a_plan_is_rejected(self) -> None:
         self.write_new_contract()

@@ -262,10 +262,15 @@ class ExecutionTests(GitFixture):
         for row in ('D3', 'D6'):
             with self.subTest(row=row):
                 self.assertTrue(approved_without_plan(old, {'row': row}))
-            for change in ({'status': 'analyzed'}, {'status': 'pr-open'},
-                           {'required_docs': ['summary', 'spec', 'plan']}):
+            for change in ({'status': 'analyzed'}, {'required_docs': ['summary', 'spec', 'plan']},
+                           {'status': 'pr-open', 'required_docs': ['summary', 'spec', 'plan']}):
                 with self.subTest(row=row, change=change):
                     self.assertFalse(approved_without_plan({**old, **change}, {'row': row}))
+        # A status that follows an open PR was approved before it; D3 keeps its #444 reading.
+        for status in ('pr-open', 'completed', 'deployed'):
+            with self.subTest(status=status):
+                self.assertTrue(approved_without_plan({**old, 'status': status}, {'row': 'D6'}))
+                self.assertFalse(approved_without_plan({**old, 'status': status}, {'row': 'D3'}))
         for row in ('D1', 'D2', 'D4', 'D5'):
             with self.subTest(row=row):
                 self.assertFalse(approved_without_plan(old, {'row': row}))
