@@ -4585,8 +4585,9 @@ class HostAccessBrokerTests(unittest.TestCase):
         project = ["--project", "aisoft-platform", "--branch", self.FF_BRANCH]
         for spell in (lambda value: ["--operation", value], lambda value: ["--operation=" + value],
                       lambda value: ["--op", value], lambda value: ["--o=" + value]):
-            with self.subTest(spelling=spell("X")):
+            with self.subTest(spelling=spell("X"), order="new then old"):
                 self.assertSiteRefuses(*spell(new), *spell(old), *project)
+            with self.subTest(spelling=spell("X"), order="old then new"):
                 self.assertSiteRefuses(*spell(old), *spell(new), *project, "--sha", "b" * 40)
 
     def test_cli_leaves_every_other_operation_on_the_lenient_parser(self) -> None:
