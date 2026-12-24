@@ -47,7 +47,7 @@ updated: 2026-12-24
 - **blocked_by**：无。
 - **AC**：AC-1。
 - **接口/约束**：表达式与 spec D6 逐字一致；`name`、job key、触发事件不动。
-- **验证**：解析 YAML 核对 `concurrency` 与三个 context 组成部分；用一次性脚本按上游求值规则代入同 PR、不同 PR、两个不同主干提交，列出组名；`bash codex/tests/smoke.sh`。
+- **验证**：解析 YAML 核对 concurrency 与三个 context 组成部分；用一次性脚本按上游求值规则代入同 PR、不同 PR、两个不同主干提交，列出组名；`bash codex/tests/smoke.sh`。
 - **Expected**：workflow 名仍为 CI，job key 仍为 verify；只有同一 PR 的组名相同；smoke 退出码为零。不覆盖真实取消，留给最终 PR 上的读回。
 - **停止条件**：独立提交后 STOP，由 fresh run 重读合同、治理 diff 与规则后继续。
 
@@ -57,7 +57,7 @@ updated: 2026-12-24
 - **blocked_by**：T01。
 - **AC**：AC-4。
 - **接口/约束**：子命令与缺省只出计划的行为见 spec D7，切换与回退的步骤边界见 D2。测试用临时根目录和假的 `systemctl`、`act_runner`、`gitea` 命令，不碰真实服务。先写失败用例再写实现。
-- **验证**：`bash -n codex/tools/repo-runner.sh`；`shellcheck codex/tools/repo-runner.sh codex/tests/test-repo-runner.sh`；`bash codex/tests/test-repo-runner.sh`；在 VM 上只读运行 `status`。
+- **验证**：`bash -n codex/tools/repo-runner.sh`；`shellcheck codex/tools/repo-runner.sh codex/tests/test-repo-runner.sh`；`bash codex/tests/test-repo-runner.sh`；在 VM 上只读运行 status。
 - **Expected**：测试在 Mac 自带的 bash 与 CI 的 bash 上都通过；删掉残留检查、两次读数比对、标签核对或「部分失败停在原地」任一处，对应用例变红；`status` 与 `orbstack.runner.status` 对共用 runner 的读数一致。
 - **停止条件**：独立提交后 STOP；令牌无法只经标准输入传递时停下报告。
 
@@ -67,7 +67,7 @@ updated: 2026-12-24
 - **blocked_by**：T01。
 - **AC**：AC-5。
 - **接口/约束**：读各仓已取回的远端分支，不进入其他会话的 worktree，不改业务仓。
-- **验证**：对各仓活动分支 `git grep` 两类 workflow 目录与 CI 脚本；runner 日志里近期领取过任务的仓库都在清单内；负责人在管理页核对仓库总表、排队任务与现有 runner 列表。
+- **验证**：对各仓活动分支 git grep 两类 workflow 目录与 CI 脚本；runner 日志里近期领取过任务的仓库都在清单内；负责人在管理页核对仓库总表、排队任务与现有 runner 列表。
 - **Expected**：清单与日志、管理页一致。没有跨仓冲突；有冲突时列出处置。
 - **停止条件**：跨仓冲突需要改业务仓的 workflow，或发现另有能匹配同一标签的 runner 时停下，交负责人决定。
 
@@ -77,7 +77,7 @@ updated: 2026-12-24
 - **blocked_by**：T02、T03。
 - **AC**：AC-6、AC-7、AC-8、AC-9。
 - **接口/约束**：步骤与顺序见 spec D2，每一步先读回再走下一步。依次为切换、读回、回退、读回、再切换。每次停服务之前都要有 Gitea 侧禁用、排空与收敛核验的证据；每次恢复接单都要核对禁用状态已解除。
-- **验证**：`repo-runner.sh status`；cgroup 归属与 `cpu.max`、`memory.max`、`cpu.weight`、`memory.events` 读回；`gitea.actions.run.read` 里 `jobs[]` 的 `runner_name` 与起止时间；跨越窗口的任务逐个核对日志完成标记；重叠运行后核对共用缓存。
+- **验证**：repo-runner.sh status；cgroup 归属与 cpu.max、memory.max、cpu.weight、memory.events 读回；gitea.actions.run.read 里 jobs[] 的 runner_name 与起止时间；跨越窗口的任务逐个核对日志完成标记；重叠运行后核对共用缓存。
 - **Expected**：每仓任务由自己的 runner 领取，两仓任务时间重叠，上限生效且没有 OOM，耗时满足 AC 的阈值。不覆盖：三个以上重任务同时跑的情形，如实记录。
 - **停止条件**：排空证据不足、上限读不回、有任务无人领取、出现 OOM、服务自行重启或任务异常取消、耗时阈值在调权重后仍不满足。处置见 spec「异常处置统一」。
 
@@ -97,7 +97,7 @@ updated: 2026-12-24
 - **blocked_by**：T05。
 - **AC**：AC-2、AC-3、AC-11。
 - **接口/约束**：审查方为 Codex，经 Herdr 可见会话，只读，固定候选 head，最多两轮。
-- **验证**：`bash codex/tests/smoke.sh`；`codex/tools/aisoft check-change-documents`；`codex/tools/aisoft classify --verify 489`；`gitea.actions.run.read` 读最终 PR 的两个 head；`gitea.commit.status.read` 读最新 head。
+- **验证**：`bash codex/tests/smoke.sh`；`codex/tools/aisoft check-change-documents`；`codex/tools/aisoft classify --verify 489`；gitea.actions.run.read 读最终 PR 的两个 head；gitea.commit.status.read 读最新 head。
 - **Expected**：前三项通过；旧 head 的 run 为 cancelled，最新 head 的 run 与必需检查为 success。主干 run 只在合并后才有证据。
 - **停止条件**：同一根因连续失败三次；审查发现超出合同。
 
