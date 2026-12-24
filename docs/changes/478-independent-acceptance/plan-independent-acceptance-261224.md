@@ -16,7 +16,7 @@ risk_flags:
 depends_on: []
 branch: change/478-independent-acceptance
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # #478 · 实施与验收计划
@@ -88,7 +88,7 @@ G0、T01 和 T02 只跑本票列出的测试。全量测试和 `smoke` 会核对
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
 | T01 | 记录能追加、能读回、能发现改动，授权和计数按记录判断 | - | done |
-| T02 | 准确候选、制品、判据、校准、运行、预览和本人决定能逐项核对 | T01 | pending |
+| T02 | 准确候选、制品、判据、校准、运行、预览和本人决定能逐项核对 | T01 | done |
 | T03 | 两个入口都能用，终态工具能读本人决定，发布新使用包 | T02 | pending |
 
 ## T01：记录、授权和恢复

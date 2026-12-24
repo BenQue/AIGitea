@@ -17,7 +17,7 @@ depends_on: []
 status: in-progress
 branch: change/478-independent-acceptance
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # #478 · 验证与审查记录
@@ -174,6 +174,129 @@ updated: 2026-12-24
           "evidence": "见「T01 反向证明」。M6、M7 在 bb821559 上，M5、M11 在 086cafe7 上，M10、M12 在 470502a9 上，其余九次在 7aa42401 上，之后所涉函数都没有变。没改的副本都全过，每次都只有写明的样例失守。"
         }
       ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 478,
+          "branch": "change/478-independent-acceptance",
+          "owner": "3fd6e348-9dbc-4d8e-bf2e-79479828f93f",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-478-independent-acceptance",
+          "provider": "claude",
+          "plan_path": "docs/changes/478-independent-acceptance/plan-independent-acceptance-261224.md",
+          "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709"
+        },
+        "ticket": "T02",
+        "ticket_base": "ec7a646e965c20a64eae7c7b158d5f9e90cf6cdd",
+        "raw_plan_sha256": "708b8cb610a5d0ea2e7b819a1d6d32a09d77190e4ef904fde4f9d833d7f15486",
+        "scope": [
+          "02-CI与自动部署流水线.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "GLOSSARY.md",
+          "skills/aisoft-platform/SKILL.md",
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "skills/aisoft-platform/references/independent-acceptance.md",
+          "skills/aisoft-platform/references/onboarding-runbook.md",
+          "skills/issue-session-flow/SKILL.md",
+          "usage/CONTRACT.md",
+          "usage/bundle.json",
+          "usage/samples/independent-acceptance/normal.json",
+          "usage/samples/independent-acceptance/wrong-version.json",
+          "usage/samples/independent-acceptance/missing.json",
+          "usage/samples/independent-acceptance/compound-failure.json",
+          "codex/runtime/aisoft_loop/contract.py",
+          "codex/runtime/aisoft_loop/cli.py",
+          "codex/runtime/aisoft_loop/acceptance_records.py",
+          "codex/runtime/aisoft_loop/independent_acceptance.py",
+          "codex/tools/aisoft",
+          "codex/tools/mark-completed-issues.sh",
+          "codex/tests/smoke.sh",
+          "codex/tests/test-aisoft-entry.sh",
+          "codex/tests/test-mark-completed-issues.sh",
+          "codex/tests/test-usage-bundle.sh",
+          "codex/runtime/tests/test_contract.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "codex/runtime/tests/test_acceptance_records.py",
+          "codex/runtime/tests/test_independent_acceptance.py",
+          "codex/runtime/tests/independent_acceptance_fixture.py",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/478-independent-acceptance/summary-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/spec-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/plan-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/verification-independent-acceptance-261224.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/478/issue-478-8d5233e4ee1b472d-12ab27ab98538d1c.md",
+        "scratch": ".superpowers/sdd/issue-478-8d5233e4ee1b472d-12ab27ab98538d1c",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider+security",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "ec7a646e965c20a64eae7c7b158d5f9e90cf6cdd",
+      "head": "677177e4fe200bdcc5ff830e4c305b9a3aaf2818",
+      "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
+      "validation_sha256": "bbd918f3e1b66f9b858d0dff523d0fbc3619e21d73d8fff2c3cd950f70c32490",
+      "ac": {
+        "AC-10": "PASS",
+        "AC-11": "PASS",
+        "AC-12": "PASS",
+        "AC-6": "PASS",
+        "AC-7": "PASS",
+        "AC-8": "PASS",
+        "AC-9": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "在 677177e4 上退出 0。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_independent_acceptance tests.test_acceptance_records tests.test_main_integration tests.test_review_candidate",
+          "result": "PASS",
+          "evidence": "在 677177e4 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，362 项 OK，退出 0。"
+        },
+        {
+          "command": "样例 S17 到 S32 逐项核对",
+          "result": "PASS",
+          "evidence": "见「T02 样例对照」。"
+        },
+        {
+          "command": "反向证明 M13 到 M22",
+          "result": "PASS",
+          "evidence": "见「T02 反向证明」。都在 677177e4 的副本上，没改的副本 171 项全过，每次失守的用例与事先写下的相同，写下的断言都出现。"
+        }
+      ]
     }
   }
 }
@@ -234,6 +357,10 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | 代码-3 返修后，T01 的两条必测命令，在 `7f60e5a3` 上 | PASS | `git diff --check` 退出 0。单元测试 213 项 OK，用时 327 秒 |
 | 代码-3 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records`，在 `7f60e5a3` 上 | PASS | 137 项 OK。六个相邻模块没有重跑，它们用不到改动的代码 |
 | `bash codex/tests/smoke.sh`（T01） | NOT RUN | 使用包要等 T03 发布，按 Plan 这张票不跑 |
+| T02 的两条必测命令，在 `677177e4` 上 | PASS | `git diff --check` 退出 0，`change_base` 到 HEAD 的整段差异也查过。单元测试 362 项 OK，用时 594 秒 |
+| T02，`/usr/bin/python3`（3.9.6）跑 `tests.test_independent_acceptance` 和 `tests.test_acceptance_records`，在 `677177e4` 上 | PASS | 308 项 OK |
+| T02，相邻模块 `test_import_hygiene`、`test_project_leak`、`test_session_contract`、`test_documents`、`test_change_audit`、`test_contract`、`test_ticket_execution`，在 `677177e4` 上 | PASS | 163 项 OK |
+| `bash codex/tests/smoke.sh`（T02） | NOT RUN | 同 T01 |
 
 ## Acceptance criteria 结果
 
@@ -242,15 +369,15 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | AC-1 | PASS | S01、S08、S15。PR 编号由第一条验收运行所用的候选定下，之后换编号报 `PR_MISMATCH`。候选本身的核实在 T02 |
 | AC-2 | PASS | S02、S03、S04、S09、S12 |
 | AC-3 | PASS | S05 到 S08、S14、S16。只证明内部判断，没有证明真实账户隔离 |
-| AC-4 | PASS | S09 到 S12、S15。写入前和读取时都重查。交验前的命令在 T02 和 T03 接上 |
+| AC-4 | PASS | S09 到 S12、S15。写入前和读取时都重查。交验前和看结果时的重查在 T02 接上，公开命令在 T03 |
 | AC-5 | PASS | S13，在两个空目录里各起一个新进程读回，内容相同 |
-| AC-6 | NOT RUN | 等 T02 |
-| AC-7 | NOT RUN | 等 T02 |
-| AC-8 | NOT RUN | 等 T02 |
-| AC-9 | NOT RUN | 等 T02 |
-| AC-10 | NOT RUN | 等 T02 |
-| AC-11 | NOT RUN | 等 T02 |
-| AC-12 | NOT RUN | 等 T02 |
+| AC-6 | PASS | S17、S19。完整记录经真实追加程序逐条入库，两种核对都没有原因码。重复登记候选返回原编号，重复回填不产生改动。推送、PR 和 CI 是样例 |
+| AC-7 | PASS | S18、S20 到 S23。首推版本被换、只有首推版本过了 CI、夹带改动、PR 变化和主干前进，各得到约定的原因码 |
+| AC-8 | PASS | S24、S25。来源提交、源码树、三个构建输入和实例的五项逐项只改一处，都指出是哪一项。真实构建和真实实例不在本票 |
+| AC-9 | PASS | S26、S27 |
+| AC-10 | PASS | S28、S29。七条业务事实各一正一反，有四条出处是 Spec 正文 |
+| AC-11 | PASS | S30。七种情况各记原因，都是 `CASE_INCONCLUSIVE` |
+| AC-12 | PASS | S31、S32。换版以后旧运行和旧决定失效，新版本全部重跑后能再次通过 |
 | AC-13 | NOT RUN | 等 T03 |
 | AC-14 | NOT RUN | 等 T03 |
 | AC-15 | NOT RUN | 等 T03 |
@@ -393,6 +520,133 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 | 动作只能由写得了它结果的一方登记 | 否则它永远了结不了 |
 | 项目名收大写字母和点 | 自己声明来源的项目，登记的标识就是仓库名 |
 
+## T02 实施证据
+
+- 实现方会话 `3fd6e348-9dbc-4d8e-bf2e-79479828f93f`，由总控派出。从会话原始记录读回的型号和强度与 Plan 的 T02 一致。接管时 HEAD 是 `ec7a646e965c20a64eae7c7b158d5f9e90cf6cdd`，工作树干净。
+- 按路由执行 `executing-plans`、`test-driven-development` 和 `verification-before-completion`。技能里的收尾审查没有做，理由同 T01。
+- 先写定四类样例和预期，单独提交 `9847c9f2`，那时还没有核对模块，测试因为缺模块而失败。之后才写实现。
+- 之后没有改过已写下的预期原因码。逐个比对过：最初的 153 个测试都还在，写明的原因码和四类样例的预期表相同，另加了 18 个。改过的是夹具的输入，都在实现提交里：Summary 补上路由卡，「另一个合法提交」补上漏掉的迁移文件，预览跟着运行一起换判据，矛盾校准那条的运行结论写成 `incomplete`。`defect` 用例多了一项 `expected`。
+- T01 测试里原来用占位内容填的键，换成合格式的内容，137 项全过。原因码没有改。有一处换了载体：`true` 和 `1` 算不同内容的样例，原来放在候选的核验原件里，现在放在运行的结果里，指出的矛盾记录随之由第 2、3 条变成第 3、4 条。
+- 上游回执的字段照 #483 已实现的 Broker 输出和 #464 合同草稿。#464 还没有实现，候选原件和进度记录的键名按它的 Spec 正文转写。
+
+### 换进去的内部结构
+
+| 键 | 结构 |
+|---|---|
+| 原件，多处共用 | `location`、`sha256`、`readers` 谁能看、`recovery` 怎样恢复 |
+| `candidate.first_push_evidence` | `round`、`original` |
+| `candidate.push_receipts` | `first` 和 `backfill`，各是一串尝试，旧的在前，最后一次说了算。每次是 `call` 和 `original` |
+| `candidate.later_commits` | 每笔 `commit`、`reason`、`basis`、`receipt` |
+| `artifact.inputs` | 每个 `path`、`sha256` |
+| `calibration.assumptions` | 每条 `name`、`value` |
+| `calibration.observed_defect` | `status` 是 `present`、`absent` 或没做完的五种原因，`observation` 是判据里那种观察的编号，`detail` |
+| `calibration.assertions` | 按执行先后，每条 `id`、`expected`、`actual`、`classification`。不另存通过或失败，由两个值算出来 |
+| `calibration.evidence` | 原件 |
+| `run.instance` | `launch` 另存的启动记录，`process` 实际进程的读回，`database` 的名字和实际身份，`assumptions` |
+| `run.results` | 每项 `scenario`、`case`、`status`、`actual`、`refusal`、`returned`、`assertions`、`original`，用到例外时写 `exception` |
+| `preview.config`、`instance`、`data_target`、`reset_basis` | 配置的名字和摘要，同样的启动记录和读回，数据库的名字和实际身份，复位办法和原件 |
+
+业务取值只收一个标量，或一层列表、对象，每个字符串最多 500 字。核对程序 `check` 没有改。
+
+### T02 样例对照
+
+测试在 `codex/runtime/tests/test_independent_acceptance.py`，类名以样例编号开头，共 171 项。交验前和看结果两种核对尽量都跑。
+
+| 样例 | 结论 | 看到什么 |
+|---|---|---|
+| S17 | PASS | 两种核对各在自己的时点都没有原因码，退出 0。记录经真实签名、加封和追加入库，再送一次候选返回第 3 条。重复回填返回没有改动 |
+| S18 | PASS | 缺失、已撤回、换成 X 都是 `H0_UNVERIFIED`，换成 X 时写出两个提交号。另加原件被改、旧轮次、换过写者、主干变过、别的 Issue 或仓库。首次没写入、重新固定第 2 轮再推成功的照常通过 |
+| S19 | PASS | 前两种继续，后两种 `PUSH_UNPROVEN`。四种停下的情形各自显示传输、远端、记账和第一个错误，不建议重推、重建或补签。回执和调用登记对不上的 20 种写法都拦住 |
+| S20 | PASS | 四种都是 `CI_MISSING`。另加人工证据和仓库要求冲突、批准比仓库多要求一项。先失败后成功的通过 |
+| S21 | PASS | 前三种 `BACKFILL_INVALID`，没登记的提交是 `UNATTRIBUTED_COMMIT`。另加改了 Summary 别的行或正文、用别的断行符夹带字段、合进不是主干的提交。登记齐全的后续提交通过 |
+| S22 | PASS | 四种 `PR_MISMATCH`，唯一性没有证明是 `PR_UNPROVEN`。真的换成另一个 PR 时地址也不同，会同时报 `BACKFILL_INVALID` |
+| S23 | PASS | 五种依次是约定的原因码。已整合但本地没取回主干时只报 `BASE_MOVED` |
+| S24 | PASS | 前五种 `ARTIFACT_MISMATCH`，后四种 `INSTANCE_MISMATCH`，都指出是哪一项。另加实例标识、漏登记的构建输入和没有制品记录 |
+| S25 | PASS | 只有 CI 通过时，逐条列出缺的制品、校准、用例、预览和决定。应用自报版本或截图填不进实例读回，拒绝入库 |
+| S26 | PASS | 依次是约定的结果。另加没有绑定 roles、换大小写、冻结以后换实现方、负责人核定却没写明例外。隔一个版本再删场景也能发现 |
+| S27 | PASS | 九种依次是约定的原因码。例外过期和用错场景时，没被豁免的失败照样报 `CASE_FAILED`。三种有效例外依次是通过并写明例外、`CASE_FAILED`、`CASE_MISSING` |
+| S28 | PASS | 七条正确样本都通过，错误样本各由指定断言抓到。正确操作失败和拒绝却带出明细都是 `CASE_FAILED` |
+| S29 | PASS | 五种依次是约定的原因码。执行器、样本、环境和适用假设的变化只在看结果时报。另加校准或正常运行用了不是冻结的预期值 |
+| S30 | PASS | 七种都是 `CASE_INCONCLUSIVE`，原因分开记。同时有失败和没有结论的，结论是 `fail`，其余逐条列出 |
+| S31 | PASS | 第一种通过，中间四种 `PREVIEW_MISMATCH`，换版后 `RUN_STALE` 和 `DECISION_STALE` |
+| S32 | PASS | 没有决定是 `DECISION_MISSING`，其余 `DECISION_STALE`。接受了失败的运行时另有 `CASE_FAILED`。只关预览不影响接受 |
+
+四类样例走内部入口的结果，都是诊断，退出 1：
+
+| 样例 | 交验前 | 看结果 | 结论 |
+|---|---|---|---|
+| 正常 `normal` | 无 | 无 | `pass` |
+| 错版 `wrong-version` | 无 | `RUN_STALE`、`DECISION_STALE` | 旧运行自己的结论仍是 `pass` |
+| 缺件 `missing` | `PUSH_UNPROVEN`、`CI_MISSING`、`ARTIFACT_MISMATCH`、`CALIBRATION_MISSING` | 另加 `CASE_MISSING`、`PREVIEW_MISMATCH`、`DECISION_MISSING` | `incomplete` |
+| 复合故障 `compound-failure` | `PUSH_UNPROVEN` | 另加 `CASE_FAILED`、`CASE_INCONCLUSIVE`、`PREVIEW_MISMATCH`、`DECISION_MISSING` | `fail` |
+
+第 7 到第 10 节的原因码除 `MERGE_MISMATCH` 外都由测试核对有样例命中。`MERGE_MISMATCH` 属于合并后，在 T03。
+
+### T02 反向证明
+
+在 `677177e4fe200bdcc5ff830e4c305b9a3aaf2818` 的 `git archive` 副本里每次只去掉一条规则，跑 `tests.test_independent_acceptance` 共 171 项。应当失守的用例和断言先写进脚本再跑。失守的用例和写下的完全相同，写下的断言都出现了，其余全过。没改的副本 171 项全过。
+
+命令是 `env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest`，后面列出这个模块的全部 22 个类，分到 3 个进程，每类只跑一次。头一次在 `ca6b60a2` 上起跑以后，因为自动安全检查又提出两处要改，中途停掉，结果没有采用。
+
+| 编号 | 去掉的规则 | 样例 | 变红的用例 | 断言 |
+|---|---|---|---|---|
+| M13 | 首推核验的版本比较 | S18 | `test_another_legal_commit_was_pushed` | `False is not true : ('H0_UNVERIFIED', '039dd3c8b4e9808d8328bd4ff9c16b740513d194', [])`<br>`Lists differ: [] != ['H0_UNVERIFIED']` |
+| M14 | 回填差异核对 | S21 | `test_another_file_was_smuggled_in` | `False is not true : ('BACKFILL_INVALID', 'receiving/summary.py', [])`<br>`Lists differ: [] != ['BACKFILL_INVALID']` |
+| M15 | 合并结果树比较 | S23 | `test_each_code_is_produced_by_its_sample`、`test_the_recorded_tree_is_wrong` | `Tuples differ: (1, [], [(<unittest.case._SubTest testMethod=runTe[1766 chars]n')]) != (1, [], [])`<br>`Lists differ: [] != ['MERGE_TREE_MISMATCH']` |
+| M16 | 实例读回的制品摘要比较 | S24 | `test_the_artifact_inside_the_instance` | `Lists differ: [] != ['INSTANCE_MISMATCH']` |
+| M17 | 用例重复检查 | S27 | `test_each_code_is_produced_by_its_sample`、`test_a_double_does_not_hide_a_failure`、`test_a_double_takes_the_place_of_another_case`、`test_a_failure_before_its_double_is_kept_as_well`、`test_one_case_is_there_twice` | `Tuples differ: (1, [], [(<tests.test_independent_acceptance.S27Ru[1877 chars]n')]) != (1, [], [])`<br>`Lists differ: ['CASE_FAILED', 'DECISION_MISSING'] != ['CASE_DUPLICATE', 'CASE_FAILED', 'DECISION_MISSING']`<br>`Lists differ: ['CASE_MISSING', 'DECISION_MISSING'] != ['CASE_DUPLICATE', 'CASE_MISSING', 'DECISION_MISSING']`<br>`Lists differ: ['DECISION_MISSING', 'VERDICT_MISMATCH'] != ['CASE_DUPLICATE', 'DECISION_MISSING']` |
+| M18 | 错误要另外观察到 | S30 | `test_the_defect_was_seen_in_another_way_than_agreed`、`test_the_named_assertion_failed_but_the_defect_was_not_there` | `Lists differ: [] != ['CASE_INCONCLUSIVE']` |
+| M19 | 失败分类比较 | S29 | `test_the_failure_has_another_classification` | `Lists differ: [] != ['DEFECT_NOT_CAUGHT']` |
+| M20 | 指定断言在正常版本上执行并通过 | S29、S27 | `test_each_code_is_produced_by_its_sample`、`test_an_exception_cannot_stand_in_for_the_assertion_that_catches_the_defect`、`test_an_expectation_computed_during_the_normal_run`、`test_the_named_assertion_never_ran_on_the_normal_version`、`test_the_named_assertion_ran_only_inside_another_case` | `Tuples differ: (1, [], [(<tests.test_independent_acceptance.S29Ca[1608 chars]n')]) != (1, [], [])`<br>`Lists differ: ['DECISION_MISSING', 'VERDICT_MISMATCH'] != ['ASSERTION_UNPROVEN', 'DECISION_MISSING']` |
+| M21 | 核定方和出方案方的比较 | S26 | `test_approved_by_the_provider_that_planned` | `Lists differ: [] != ['CRITERIA_NOT_INDEPENDENT']` |
+| M22 | 预览数据的实际身份比较 | S31 | `test_another_name_for_the_same_database` | `Lists differ: [] != ['PREVIEW_MISMATCH']` |
+
+- `test_each_code_is_produced_by_its_sample` 是原因码覆盖表，会把样例重跑一遍。M15、M17、M20 的原因码只有这一条规则能产生，所以它跟着变红，也事先写下了。
+- M17 变红四项，都是重复用例的不同摆法。M18 变红两项，是错误没出现和换了观察方式。M20 另有三项，都是指定断言没有在正常版本上真正证明过。
+- M13 和 M14 另有一条断言也失败，它核对原因码有没有指出是哪一项。原因码没有了，它自然找不到。
+- M20 的几项和 M17 的单纯重复，去掉规则以后还会被「重算结论和记录不同」拦下，所以断言里看到的是 `VERDICT_MISMATCH`，不是放行。
+
+### T02 自查和自动安全检查
+
+提交实现以后，自动安全检查两次提出共五处，都成立。自己另外做了三次探测，看哪些改动没有任何原因码：逐个改掉正常流程里的 306 个取值，逐个删掉、置空和改掉上游原件的字段，把每个列表去掉一项。由此改了下面几处，每处先看到测试失败再改：
+
+| 发现 | 处置 |
+|---|---|
+| Summary 的 roles 写成别的大小写，核定方就对不上参与方 | 只认平台提供方清单里的准确写法，认不出按证明不了停 |
+| 解析 Summary 开头的字段时，换行以外的几种字符也会断行，回填那两行里能夹带别的字段。正文的某一行写成 `None: None` 也能混过 | 只许 `pr_url` 和 `status` 两行变，而且一字不差 |
+| 找不到同样操作的正常用例时，校准的预期值没有核对 | `defect` 用例写上冻结的预期值。断言只在它所属的用例里才算执行并通过 |
+| 首推核验的原件没写会话时，写者核对被跳过。推送时的主干和核验时不同也看不出 | 两项都必须写明而且相同 |
+| 日志里核验的结果、首推的轮次、回执那一行的结果改了也看不出 | 逐项核对。序号断了就当读不到日志，因为少的可能正是撤回那一行 |
+| 写明的首错不在记录里 | `FIRST_FAILURE_LOST` |
+
+改掉取值的探测里，现在还有 92 处没有原因码。它们要么没有可比的来源，例如证据的查看人和起止时间，要么改后仍然成立，例如换成另一个不同的数据库。
+
+### T02 里定下的做法
+
+合同和约定没有写明、实施时必须选一种的地方，请审查方一并核对。前五条是总控定的：
+
+| 做法 | 理由 |
+|---|---|
+| 准备齐不齐只按判据和驱动核校准，其余留到看结果 | 交验前还没有运行，没有别的可比 |
+| 预览连错实例报 `PREVIEW_MISMATCH`，正式运行连错实例报 `INSTANCE_MISMATCH` | 同一种错，按发生在哪里区分 |
+| 自由探索是判据文件里可选的 `exploration_runs` 和 `exploration_minutes`，缺一项就输出不得探索，不影响其他核对 | 随签过名的判据生效 |
+| 核定方按 Summary 的 roles 核对，没有绑定就停 | 只能证明实现方，证明不了出方案方 |
+| 运行到一半被撤销，结果不入库，动作显示为结果未明 | T01 的既有行为，没有改 |
+| roles 在冻结判据的提交和最终提交各读一次，两处的参与方都算 | 冻结以后换人也藏不住。冻结的提交号在负责人签过名的记录里 |
+| 负责人本人核定时，`approver_provider` 写 `owner`，并写明例外 | 约定没有给写法。只有一家参与时不能用 |
+| 删掉的场景和更早的每一版都比，不只比上一版 | 否则隔一个版本就看不出来。负责人在新一版里写明即可 |
+| 缺校准、没抓到错误和断言没证明，运行结论都是 `incomplete` | 约定写明这些不能豁免，没有它们就谈不上通过 |
+| 同一个原因只报一次。用例已经报缺失、失败或没有结论时，不再为同一条断言报 `ASSERTION_UNPROVEN` | 免得一处问题看起来像几处 |
+| 例外由运行结果写明用了哪一份，没写就不生效 | 能看出「用到没写明的场景」，过期的旧例外也不会挡住无关的运行 |
+| 被豁免的断言如果正是抓错误的那条，仍报 `ASSERTION_UNPROVEN` | 在正常版本上失败的断言，证明不了它抓到过错误 |
+| 运行用的判据或驱动不是冻结的，只报 `RUN_STALE`，不逐例判断，结论是 `incomplete` | 没有冻结的预期可以对照 |
+| 看结果时只重查 `verify` 的授权 | 试用结束后单独撤销预览是正常做法，不该让接受失效 |
+| 接受以后再核交验前，报 `WRITES_FROZEN` | 授权表写明不许再运行。样例文件写明交验前有几条记录，`ready` 只看那几条 |
+| 当证据用的记录自相矛盾，报它那一类的原因码，不挑一份用 | T01 只指出矛盾，这里还要停 |
+| 现场 PR 确认过的 base 当作主干，用来分出主干自己的提交 | 否则本地没取回时，主干的提交会被说成没有来由 |
+| 判据文件不合格式时不给结论，退出 2 | 没法判断 |
+| `SELF_REPORTED` 在核对时按写入方判断。开发侧写的运行在入库时就已被拒绝 | 平时走不到这一步，多一道核对 |
+
 ## 交叉审查
 
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
@@ -503,4 +757,10 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 ## 遗留风险与未完成项
 
-T01 按代码-3 返修完成。最后这一处放到整张票审查里核对，不再单独审。T02、T03、整批审查、合并、安装和现场启用都没有开始。
+T01 按代码-3 返修完成。最后这一处放到整张票审查里核对，不再单独审。T02 已完成，没有单独审，和 T03 一起放进整张票审查。T03、整张票审查、合并、安装和现场启用都没有开始。
+
+留给 T03 和启用时确认的：
+
+- #464 实现以后，核对它写出的候选原件和进度记录能不能对应到这里的上游事实格式。对不上就停下核对接口。
+- Gitea 在 PR 打开时给出的 base 提交是不是目标分支的最新提交，现场读取那一层要用真实输出确认。
+- 判据的后续版本由负责人单独放宽时，核定方仍按同样的规则核对。要不要给「负责人自己改判据」另开口子，没有定。
