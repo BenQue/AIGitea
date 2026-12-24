@@ -1,4 +1,4 @@
-"""Stable CLI for validate, lock and explain."""
+"""Stable CLI for validate, lock, explain and review-status."""
 
 from __future__ import annotations
 
@@ -15,10 +15,12 @@ from .errors import ArchitectureError, Diagnostic
 from .jsonio import canonical_bytes, load_json, write_canonical
 from .lockfile import build_lock, lock_schema_filename, validate_lock
 from .schema import validate_schema
-from .validator import REVISION_RE, catalog_review_overdue, revision_key
+from .validator import REVISION_RE, catalog_review_by, catalog_review_overdue, revision_key
 
 
 PROFILE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]+$")
+# Days before the review deadline from which review-status reports due-soon.
+REVIEW_NOTICE_DAYS = 30
 
 
 @dataclass(frozen=True)
@@ -182,6 +184,37 @@ def command_explain(args: argparse.Namespace) -> dict[str, Any]:
     raise ArchitectureError(Diagnostic("COMPONENT_UNKNOWN", "Catalog 中不存在该 component。", "--component"))
 
 
+def command_review_status(args: argparse.Namespace) -> dict[str, Any]:
+    """Report how long the catalog stays valid; read-only and never a verdict.
+
+    Every readable catalog exits 0, overdue included: callers decide what a
+    deadline means for them, and `validate` remains the gate.
+    """
+    catalog = load_json(args.catalog)
+    revision, components = catalog["revision"], catalog["components"]
+    if (
+        not isinstance(revision, str)
+        or not REVISION_RE.fullmatch(revision)
+        or not isinstance(components, list)
+        or not components
+    ):
+        raise ArchitectureError(Diagnostic("CONTRACT_INVALID", "架构文件结构无效；未输出输入值。", "$"))
+    review_by = catalog_review_by(catalog)
+    days_left = (review_by - _today(args.today)).days
+    if days_left < 0:
+        status = "overdue"
+    elif days_left <= REVIEW_NOTICE_DAYS:
+        status = "due-soon"
+    else:
+        status = "ok"
+    return {
+        "catalog_revision": revision,
+        "days_left": days_left,
+        "review_by": review_by.isoformat(),
+        "status": status,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aisoft-architecture")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -204,6 +237,10 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("--catalog", required=True)
     explain.add_argument("--component", required=True)
     explain.set_defaults(handler=command_explain)
+    review_status = subparsers.add_parser("review-status")
+    review_status.add_argument("--catalog", required=True)
+    review_status.add_argument("--today")
+    review_status.set_defaults(handler=command_review_status)
     return parser
 
 

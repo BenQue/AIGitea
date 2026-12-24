@@ -213,7 +213,15 @@ else
     architecture_err="$tmp_dir/architecture.err"
     if "$ARCHITECTURE_CLI" "${architecture_args[@]}" >"$architecture_out" 2>"$architecture_err"; then
       pass architecture-lock
-      python3 - "$architecture_out" "$ROOT/architecture/profiles" <<'PY' || true
+      # #480: how long the current catalog still validates. A failure here is
+      # not reported: the validation above already read the same catalog.
+      architecture_review="$tmp_dir/architecture-review.out"
+      architecture_review_args=(review-status --catalog "$ROOT/architecture/catalog.json")
+      if [[ -n "$today" ]]; then
+        architecture_review_args+=(--today "$today")
+      fi
+      "$ARCHITECTURE_CLI" "${architecture_review_args[@]}" >"$architecture_review" 2>/dev/null || true
+      python3 - "$architecture_out" "$ROOT/architecture/profiles" "$architecture_review" <<'PY' || true
 import json
 import sys
 from pathlib import Path
@@ -226,6 +234,15 @@ behind = result.get("catalog_behind")
 if isinstance(behind, dict):
     overdue = "，该 revision 已过 review_by" if result.get("catalog_review_overdue") else ""
     print(f"NOTE: architecture-lock — catalog pin {behind.get('pinned')}，平台当前 {behind.get('current')}{overdue}；升级走项目 Issue")
+else:
+    # Only a declaration on the current revision stops with the platform's review.
+    try:
+        review = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        review = {}
+    if review.get("status") == "due-soon":
+        print(f"NOTE: architecture-lock — 平台 catalog {review['catalog_revision']} 的复审期 {review['review_by']} 到期，"
+              f"还剩 {review['days_left']} 天；复审由平台做，到期后本项是 GAP")
 profile_id = result.get("profile_id")
 if result.get("profile_source") == "project" and (Path(sys.argv[2]) / f"{profile_id}.json").is_file():
     print(f"NOTE: architecture-lock — 项目自带 profile {profile_id} 覆盖了平台同名示例")

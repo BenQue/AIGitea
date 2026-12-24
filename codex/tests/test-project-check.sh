@@ -46,6 +46,35 @@ expect_contains() {
     fail "case $case_count missing text: $expected"
 }
 
+# The aligned fixture declares the current catalog, so its lock is generated
+# here instead of being copied: the committed references keep the revision they
+# were locked with (#480, ADR 0007). TODAY lies inside the review period of the
+# current catalog; the review cases below derive their dates from it.
+TODAY=2026-12-24
+CATALOG="$ROOT/architecture/catalog.json"
+current_revision="$(jq -r .revision "$CATALOG")"
+review_by="$(jq -r '[.review_by, .components[].provenance.review_by] | min' "$CATALOG")"
+day_from_review() {
+  python3 -c 'import sys; from datetime import date, timedelta
+print(date.fromisoformat(sys.argv[1]) + timedelta(days=int(sys.argv[2])))' "$review_by" "$1"
+}
+
+lock_architecture() {
+  local repo="$1" profile_args=()
+  if [[ -d "$repo/.aisoft/profiles" ]]; then
+    profile_args=(--project-profiles-dir "$repo/.aisoft/profiles")
+  fi
+  "$ROOT/architecture/bin/aisoft-architecture" lock \
+    --catalog "$CATALOG" \
+    --catalog-releases "$ROOT/architecture/catalog-releases" \
+    --profiles-dir "$ROOT/architecture/profiles" \
+    ${profile_args[@]+"${profile_args[@]}"} \
+    --schema-dir "$ROOT/architecture/schemas" \
+    --project "$repo/.aisoft/architecture.json" \
+    --today "$TODAY" \
+    --output "$repo/.aisoft/architecture.lock.json" >/dev/null
+}
+
 make_aligned_repo() {
   local repo="$1"
   mkdir -p "$repo/docs/changes/_template" "$repo/.aisoft"
@@ -70,10 +99,9 @@ make_aligned_repo() {
     "$TMP/usage-build/project/.aisoft/platform-usage.lock.json" "$repo/.aisoft/"
   # #402: and carries the session tool that release ships.
   cp -R "$TMP/usage-build/project/.aisoft/bin" "$TMP/usage-build/project/.aisoft/lib" "$repo/.aisoft/"
-  cp "$ROOT/architecture/reference/sqlite/architecture.json" \
+  cp "$ROOT/architecture/fixtures/valid/sqlite-project.json" \
     "$repo/.aisoft/architecture.json"
-  cp "$ROOT/architecture/reference/sqlite/architecture.lock.json" \
-    "$repo/.aisoft/architecture.lock.json"
+  lock_architecture "$repo"
   git -C "$repo" init -b main >/dev/null
   git -C "$repo" config user.name project-check-test
   git -C "$repo" config user.email project-check@example.invalid
@@ -219,11 +247,11 @@ remote_check() {
     MOCK_PROTECTION_STATUS="${MOCK_PROTECTION_STATUS:-200}" \
     MOCK_TRANSPORT_FAIL="${MOCK_TRANSPORT_FAIL:-0}" \
     MOCK_ISSUES_FAIL="${MOCK_ISSUES_FAIL:-0}" \
-    bash "$CHECKER" --today 2026-09-12 "$@"
+    bash "$CHECKER" --today "$TODAY" "$@"
 }
 
 local_check() {
-  bash "$CHECKER" --today 2026-09-12 "$@"
+  bash "$CHECKER" --today "$TODAY" "$@"
 }
 
 bash "$ROOT/codex/tools/usage-bundle.sh" --build "$TMP/usage-build" >/dev/null
@@ -340,30 +368,70 @@ expect_line 'GAP: architecture-lock — .aisoft/architecture.lock.json 存在未
 # NOTE; an unpublished revision is a GAP that names its diagnostic code.
 relock_fixture() {
   local repo="$1"
-  "$ROOT/architecture/bin/aisoft-architecture" lock \
-    --catalog "$ROOT/architecture/catalog.json" \
-    --catalog-releases "$ROOT/architecture/catalog-releases" \
-    --profiles-dir "$ROOT/architecture/profiles" \
-    --project-profiles-dir "$repo/.aisoft/profiles" \
-    --schema-dir "$ROOT/architecture/schemas" \
-    --project "$repo/.aisoft/architecture.json" \
-    --today 2026-09-12 \
-    --output "$repo/.aisoft/architecture.lock.json" >/dev/null
+  lock_architecture "$repo"
   git -C "$repo" add -A
   git -C "$repo" commit -qm relock
 }
 pinned_repo="$(copy_fixture architecture-pinned)"
-sed -i.bak 's/"catalog_revision": "2026.09.0"/"catalog_revision": "2026.08.3"/' "$pinned_repo/.aisoft/architecture.json"
-rm "$pinned_repo/.aisoft/architecture.json.bak"
-relock_fixture "$pinned_repo"
+# The committed reference is a declaration and V1 lock written while 2026.09.0 was current.
+cp "$ROOT/architecture/reference/sqlite/architecture.json" "$ROOT/architecture/reference/sqlite/architecture.lock.json" \
+  "$pinned_repo/.aisoft/"
+git -C "$pinned_repo" commit -qam pinned
 run_case 0 local_check --repo "$pinned_repo"
 expect_line 'PASS: architecture-lock'
-expect_line 'NOTE: architecture-lock — catalog pin 2026.08.3，平台当前 2026.09.0；升级走项目 Issue'
+expect_line "NOTE: architecture-lock — catalog pin 2026.09.0，平台当前 ${current_revision}，该 revision 已过 review_by；升级走项目 Issue"
 expect_line 'result: pass=8 gap=0 skip=5'
+run_case 0 bash "$CHECKER" --today 2026-10-21 --repo "$pinned_repo"
+expect_line "NOTE: architecture-lock — catalog pin 2026.09.0，平台当前 ${current_revision}；升级走项目 Issue"
+# A pinned declaration does not wait for the platform's review: no reminder, and
+# the current catalog's deadline does not fail it.
+for offset in 0 1; do
+  run_case 0 bash "$CHECKER" --today "$(day_from_review "$offset")" --repo "$pinned_repo"
+  expect_line 'PASS: architecture-lock'
+  if grep -Fq '复审期' <<<"$last_output"; then
+    fail "case $case_count reminded a pinned project about the platform review"
+  fi
+done
+older_repo="$(copy_fixture architecture-pinned-older)"
+jq '.catalog_revision = "2026.08.3"' "$ROOT/architecture/reference/sqlite/architecture.json" \
+  >"$older_repo/.aisoft/architecture.json"
+relock_fixture "$older_repo"
+run_case 0 local_check --repo "$older_repo"
+expect_contains "NOTE: architecture-lock — catalog pin 2026.08.3，平台当前 $current_revision"
+
+# #480: a declaration on the current revision is told 30 days before the
+# catalog stops validating. The NOTE changes neither the counts nor the status.
+run_case 0 bash "$CHECKER" --today "$(day_from_review -31)" --repo "$TMP/aligned"
+if grep -Fq '复审期' <<<"$last_output"; then
+  fail "case $case_count reminded before the notice period"
+fi
+for days_left in 30 0; do
+  run_case 0 bash "$CHECKER" --today "$(day_from_review "-$days_left")" --repo "$TMP/aligned"
+  expect_line 'PASS: architecture-lock'
+  expect_line "NOTE: architecture-lock — 平台 catalog $current_revision 的复审期 $review_by 到期，还剩 $days_left 天；复审由平台做，到期后本项是 GAP"
+  expect_line 'result: pass=8 gap=0 skip=5'
+  [[ "$(grep -A1 -Fx 'PASS: architecture-lock' <<<"$last_output" | tail -n1)" == 'NOTE: architecture-lock — 平台 catalog '* ]] ||
+    fail "case $case_count the reminder must follow the architecture-lock line"
+done
+run_case 1 bash "$CHECKER" --today "$(day_from_review 1)" --repo "$TMP/aligned"
+expect_contains 'GAP: architecture-lock — CATALOG_REVIEW_OVERDUE：'
+if grep -Fq 'NOTE: architecture-lock' <<<"$last_output"; then
+  fail "case $case_count printed a reminder next to the GAP"
+fi
+# A damaged platform catalog is reported by the existing GAP alone. The checker
+# reads the catalog of its own tree, so this uses an isolated copy.
+damaged_root="$TMP/damaged-root"
+mkdir -p "$damaged_root"
+(cd -- "$ROOT" && tar cf - architecture codex templates usage skills .claude-plugin) | tar xf - -C "$damaged_root"
+jq 'del(.review_by)' "$CATALOG" >"$damaged_root/architecture/catalog.json"
+run_case 1 bash "$damaged_root/codex/tools/aisoft-project-check.sh" --today "$TODAY" --repo "$TMP/aligned"
+expect_contains 'GAP: architecture-lock — SCHEMA_REQUIRED：'
+if grep -Fq 'NOTE: architecture-lock' <<<"$last_output"; then
+  fail "case $case_count printed a reminder for an unreadable catalog"
+fi
 
 unpublished_repo="$(copy_fixture architecture-unpublished)"
-sed -i.bak 's/"catalog_revision": "2026.09.0"/"catalog_revision": "2026.08.2"/' "$unpublished_repo/.aisoft/architecture.json"
-rm "$unpublished_repo/.aisoft/architecture.json.bak"
+jq '.catalog_revision = "2026.08.2"' "$TMP/aligned/.aisoft/architecture.json" >"$unpublished_repo/.aisoft/architecture.json"
 git -C "$unpublished_repo" commit -qam unpublished
 run_case 1 local_check --repo "$unpublished_repo"
 expect_contains 'GAP: architecture-lock — CATALOG_REVISION_UNKNOWN：'
@@ -599,8 +667,8 @@ expect_contains 'usage:'
 run_case 64 bash "$CHECKER" --repo "$TMP/aligned" --today 2026-13-40
 expect_contains 'usage:'
 
-run_case 1 bash "$CHECKER" --repo "$TMP/aligned" --today 2026-11-07
-expect_contains 'GAP: architecture-lock —'
+run_case 1 bash "$CHECKER" --repo "$TMP/aligned" --today 2026-12-23
+expect_contains 'GAP: architecture-lock — CATALOG_FROM_FUTURE：'
 
 MOCK_PROTECTION_STATUS=403 run_case 0 remote_check --repo "$TMP/aligned" --remote
 expect_line 'SKIP: ci-context — 需要 manager/audit 权限'
@@ -962,7 +1030,7 @@ expect_line 'SKIP: ci-registry-preflight — 仓库没有 .gitea/workflows 或 .
 # #380: the fixture override is announced with the exact manifest bytes, and
 # the default run (no override) carries no such note.
 expect_contains "NOTE: governance-manifest — AISOFT_GOVERNANCE_MANIFEST 覆盖了治理 manifest，本次结论不是 canonical 证据：$AISOFT_GOVERNANCE_MANIFEST sha256=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$AISOFT_GOVERNANCE_MANIFEST")"
-run_case 0 env -u AISOFT_GOVERNANCE_MANIFEST bash "$CHECKER" --today 2026-09-12 --repo "$TMP/aligned"
+run_case 0 env -u AISOFT_GOVERNANCE_MANIFEST bash "$CHECKER" --today "$TODAY" --repo "$TMP/aligned"
 if grep -Fq 'NOTE: governance-manifest' <<<"$last_output"; then
   fail "case $case_count printed the override note without an override"
 fi

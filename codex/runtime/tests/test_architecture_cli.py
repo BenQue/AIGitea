@@ -1,5 +1,6 @@
 from pathlib import Path
 from copy import deepcopy
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 import subprocess
@@ -158,6 +159,90 @@ class ArchitectureCliTests(unittest.TestCase):
                     self.assertEqual(output.read_bytes(), original)
                     self.assertEqual(list(Path(directory).iterdir()), [output])
                     self.assertNotIn("untrusted-version", result.stderr)
+
+    def review_status(self, catalog: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return self.run_cli(["review-status", "--catalog", str(catalog), *args])
+
+    def test_review_status_boundaries(self) -> None:
+        """#480: due-soon from 30 days before the deadline through the day itself."""
+        catalog = json.loads((ARCH / "catalog.json").read_text())
+        review_by = date.fromisoformat(catalog["review_by"])
+        for days_left, status in ((31, "ok"), (30, "due-soon"), (0, "due-soon"), (-1, "overdue")):
+            with self.subTest(days_left=days_left):
+                today = (review_by - timedelta(days=days_left)).isoformat()
+                result = self.review_status(ARCH / "catalog.json", "--today", today)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {
+                    "catalog_revision": catalog["revision"],
+                    "days_left": days_left,
+                    "review_by": review_by.isoformat(),
+                    "status": status,
+                })
+                # The reminder and the validator agree on the day it stops working.
+                result = self.run_cli(["validate", *self.common(ARCH / "fixtures/valid/windows-project.json", today)])
+                self.assertEqual(result.returncode, 2 if status == "overdue" else 0, result.stderr)
+
+    def test_review_status_uses_the_earliest_source(self) -> None:
+        """One source due before the catalog already stops validation that day."""
+        catalog = json.loads((ARCH / "catalog.json").read_text())
+        early = date.fromisoformat(catalog["review_by"]) - timedelta(days=40)
+        catalog["components"][-1]["provenance"]["review_by"] = early.isoformat()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.json"
+            path.write_text(json.dumps(catalog))
+            for days_left, status in ((31, "ok"), (30, "due-soon"), (0, "due-soon"), (-1, "overdue")):
+                with self.subTest(days_left=days_left):
+                    today = (early - timedelta(days=days_left)).isoformat()
+                    result = self.review_status(path, "--today", today)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    payload = json.loads(result.stdout)
+                    self.assertEqual((payload["review_by"], payload["days_left"], payload["status"]),
+                                     (early.isoformat(), days_left, status))
+
+    def test_review_status_defaults_to_the_utc_date(self) -> None:
+        review_by = date.fromisoformat(json.loads((ARCH / "catalog.json").read_text())["review_by"])
+        before = datetime.now(timezone.utc).date()
+        result = self.review_status(ARCH / "catalog.json")
+        after = datetime.now(timezone.utc).date()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(json.loads(result.stdout)["days_left"], {(review_by - day).days for day in (before, after)})
+
+    def test_review_status_refuses_an_unreadable_catalog(self) -> None:
+        good = json.loads((ARCH / "catalog.json").read_text())
+        cases: list[tuple[str, str]] = [("not json", "{"), ("wrong type", "[]"), ("text", '"x"')]
+        for name in ("review_by", "revision", "components"):
+            value = deepcopy(good)
+            del value[name]
+            cases.append((f"missing {name}", json.dumps(value)))
+        value = deepcopy(good)
+        value["components"] = []
+        cases.append(("no components", json.dumps(value)))
+        value = deepcopy(good)
+        value["revision"] = "latest"
+        cases.append(("bad revision", json.dumps(value)))
+        value = deepcopy(good)
+        value["review_by"] = "2027-13-40"
+        cases.append(("bad catalog date", json.dumps(value)))
+        value = deepcopy(good)
+        del value["components"][3]["provenance"]["review_by"]
+        cases.append(("missing source date", json.dumps(value)))
+        value = deepcopy(good)
+        value["components"][3]["provenance"]["review_by"] = None
+        cases.append(("null source date", json.dumps(value)))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.json"
+            for name, text in cases:
+                with self.subTest(case=name):
+                    path.write_text(text)
+                    result = self.review_status(path, "--today", "2026-12-24")
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertFalse(json.loads(result.stderr)["valid"])
+            result = self.review_status(Path(directory) / "missing.json", "--today", "2026-12-24")
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        result = self.review_status(ARCH / "catalog.json", "--today", "2026-13-40")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(json.loads(result.stderr)["diagnostics"][0]["code"], "DATE_INVALID")
 
     def test_cli_has_no_legacy_writer_or_ignore_switch(self) -> None:
         project = ARCH / "fixtures/valid/windows-project.json"

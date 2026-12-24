@@ -53,7 +53,15 @@ architecture/bin/aisoft-architecture lock \
 architecture/bin/aisoft-architecture explain \
   --catalog architecture/catalog.json \
   --component runtime.node.24
+
+architecture/bin/aisoft-architecture review-status \
+  --catalog architecture/catalog.json
 ```
+
+`review-status` 只读，输出目录 revision、目录与全部来源中最早的 `review_by`、剩余天数和状态
+（`ok`、`due-soon`、`overdue`）。剩 0 到 30 天为 `due-soon`，到期当天仍有效。目录读得懂就退出 0，过期也是 0，
+读不懂退出 2。它是提醒，不代替 `validate`，也不覆盖组件 EOL、迁移期限和项目例外。readiness 与 `project-check`
+如何使用它见 `06` §1.0.3（#480）。
 
 `--today YYYY-MM-DD` 只用于可复现的 lifecycle/边界测试。生产 CI 不应覆盖当天 UTC date。
 CLI diagnostics 只返回 code、path、remediation，不回显输入值。
