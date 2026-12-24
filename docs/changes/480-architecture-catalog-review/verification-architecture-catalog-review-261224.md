@@ -85,7 +85,174 @@ LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，
 ```aisoft-execution
 {
   "change_base": "bea0489f76acbaf5eff1d4a8db1edc21f909dc2f",
-  "tickets": {}
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 480,
+          "branch": "change/480-architecture-catalog-review",
+          "owner": "061cdc84-2451-48b1-996f-fc3e3b17543e",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-480-architecture-catalog-review",
+          "provider": "claude",
+          "plan_path": "docs/changes/480-architecture-catalog-review/plan-architecture-catalog-review-261224.md",
+          "semantic_hash": "0ddfb37d7780c7e3ee7c4092f954223ec115d680054e21cb717723d6ab22a0a9"
+        },
+        "ticket": "T01",
+        "ticket_base": "ea1f67a902ed208193c683733dc8feee00a5d7c5",
+        "raw_plan_sha256": "804c131b9b688f9f4609a9144307fb1384a5cd938ec2c413c22d108c2f1bbaeb",
+        "scope": [
+          "docs/changes/480-architecture-catalog-review/summary-architecture-catalog-review-261224.md",
+          "docs/changes/480-architecture-catalog-review/spec-architecture-catalog-review-261224.md",
+          "docs/changes/480-architecture-catalog-review/plan-architecture-catalog-review-261224.md",
+          "docs/changes/480-architecture-catalog-review/verification-architecture-catalog-review-261224.md",
+          "docs/governance/review-evidence-index.md",
+          "docs/adr/0001-platform-boundary.md",
+          "architecture/README.md",
+          "architecture/catalog.json",
+          "architecture/catalog-releases/2026.09.0/catalog.json",
+          "architecture/catalog-releases/2026.09.0/profiles/linux-node-postgres-v1.json",
+          "architecture/catalog-releases/2026.09.0/profiles/linux-node-sqlite-v1.json",
+          "architecture/catalog-releases/2026.09.0/profiles/linux-node-systemd-postgres-v1.json",
+          "architecture/catalog-releases/2026.09.0/profiles/small-embedded-sqlite-v1.json",
+          "architecture/catalog-releases/2026.09.0/profiles/windows-dotnet-postgres-v1.json",
+          "architecture/profiles/linux-node-postgres-v1.json",
+          "architecture/profiles/linux-node-sqlite-v1.json",
+          "architecture/profiles/linux-node-systemd-postgres-v1.json",
+          "architecture/profiles/small-embedded-sqlite-v1.json",
+          "architecture/profiles/windows-dotnet-postgres-v1.json",
+          "architecture/decisions/0002-official-lifecycle-and-state.md",
+          "architecture/evidence/official-sources.md",
+          "architecture/fixtures/invalid/expired-exception.json",
+          "architecture/fixtures/invalid/mutable-oci.json",
+          "architecture/fixtures/invalid/semver-range.json",
+          "architecture/fixtures/invalid/unknown-component.json",
+          "architecture/fixtures/invalid/unknown-field.json",
+          "architecture/fixtures/profile-checksum/README.md",
+          "architecture/fixtures/profile-checksum/project.json",
+          "architecture/fixtures/project-profile/architecture.json",
+          "architecture/fixtures/project-profile/profiles/example-node-react-postgres-pm2-v1.json",
+          "architecture/fixtures/valid/dockerfiles/node24.Dockerfile",
+          "architecture/fixtures/valid/linux-project.json",
+          "architecture/fixtures/valid/linux-systemd-project.json",
+          "architecture/fixtures/valid/linux-transition-project.json",
+          "architecture/fixtures/valid/node-sqlite-container-project.json",
+          "architecture/fixtures/valid/node-sqlite-native-project.json",
+          "architecture/fixtures/valid/sqlite-project.json",
+          "architecture/fixtures/valid/windows-project.json",
+          "architecture/templates/Dockerfile.example",
+          "architecture/templates/project-architecture.example.json",
+          "codex/config/project-leak-baseline.json",
+          "codex/runtime/aisoft_architecture/cli.py",
+          "codex/runtime/aisoft_architecture/validator.py",
+          "codex/runtime/tests/test_architecture_as_built.py",
+          "codex/runtime/tests/test_architecture_cli.py",
+          "codex/runtime/tests/test_architecture_dockerfile.py",
+          "codex/runtime/tests/test_architecture_lock.py",
+          "codex/runtime/tests/test_architecture_pin.py",
+          "codex/runtime/tests/test_architecture_profile_checksum.py",
+          "codex/runtime/tests/test_architecture_schema.py",
+          "codex/runtime/tests/test_architecture_transitions.py",
+          "codex/tools/aisoft-project-check.sh",
+          "codex/tools/aisoft-platform-readiness.sh",
+          "codex/tests/smoke.sh",
+          "codex/tests/test-aisoft-entry.sh",
+          "codex/tests/test-architecture-install.sh",
+          "codex/tests/test-platform-readiness.sh",
+          "codex/tests/test-project-check.sh",
+          "06-运维手册与踩坑集.md",
+          "usage/CONTRACT.md",
+          "usage/bundle.json"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/480/issue-480-bb5eea6bcd2d3eb5-0ddfb37d7780c7e3.md",
+        "scratch": ".superpowers/sdd/issue-480-bb5eea6bcd2d3eb5-0ddfb37d7780c7e3",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "ea1f67a902ed208193c683733dc8feee00a5d7c5",
+      "head": "8049b0e142b13247676f5963d68e0578e4f22351",
+      "semantic_hash": "0ddfb37d7780c7e3ee7c4092f954223ec115d680054e21cb717723d6ab22a0a9",
+      "validation_sha256": "3b49a8c4d38ea6dcba8078ae0be94196e028a24a1a700bad71859cb5447d6241",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-3": "PASS",
+        "AC-4": "PASS"
+      },
+      "checks": [
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -p 'test_architecture*.py'",
+          "result": "PASS",
+          "evidence": "Ran 102 tests in 16.839s，OK。基线 101 条，新增 1 条 Prisma 5 期限精确边界。"
+        },
+        {
+          "command": "bash codex/tests/test-architecture-install.sh",
+          "result": "PASS",
+          "evidence": "architecture installer idempotence: PASS，退出 0。"
+        },
+        {
+          "command": "六个存档文件对照 change_base 的 Git blob，并计算目录规范化哈希",
+          "result": "PASS",
+          "evidence": "六个 blob id 逐个相等，目录规范化哈希 1a2b8cfdf0bd315e5fb1b7c0ff7856861e40ce35e905d3bdbe17902eb537f334。"
+        },
+        {
+          "command": "参考目录、2026.08.3 存档、两份历史 profile 与 tampered-lock.json 对 change_base 取差异",
+          "result": "PASS",
+          "evidence": "零差异。"
+        },
+        {
+          "command": "定稿当天用真实 UTC 日期校验模板与不带例外的合法夹具",
+          "result": "PASS",
+          "evidence": "2026-12-24T13:02:13Z，不传 --today，模板、四份合法夹具和自带 profile 夹具共 6 份 valid true，catalog_revision 2026.12.0。三份过渡夹具用 --today 2026-12-24 通过。两份参考 lock 经 --catalog-releases 通过。"
+        },
+        {
+          "command": "31 个组件的官方来源读数与目录条目核对",
+          "result": "PASS",
+          "evidence": "见「组件复核记录」。28 项脚本对照原始响应全部相符，其余结论由人工阅读页面得出。"
+        },
+        {
+          "command": "反向证明：在副本里给存档文件追加一个字节",
+          "result": "PASS",
+          "evidence": "改 catalog.json 与 windows profile 各一次，test_published_snapshots_are_unchanged 都变红，恢复后变绿。"
+        },
+        {
+          "command": "published_at",
+          "result": "PASS",
+          "evidence": "这是计划「验证」字段里的字段名，不是命令，按完成闸门的原文匹配登记。核对内容：复核、定稿与实现提交都在 2026-12-24（UTC），没有跨日，published_at 与固定测试日期无需更新重跑。"
+        }
+      ]
+    }
+  }
 }
 ```
 
