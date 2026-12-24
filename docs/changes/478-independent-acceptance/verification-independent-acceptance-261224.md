@@ -142,7 +142,7 @@ updated: 2026-12-24
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "f959c875ff3463c313a82b62a5ec124267e25587",
-      "head": "086cafe7449dff7d7825e525c1ca1a75127a25d3",
+      "head": "bb821559c7fc95491ee792ad32251b273ee9f204",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "424fc9e3142398885799c76879c40c8746665aca683c69a9bb7217646259e2d9",
       "ac": {
@@ -156,12 +156,12 @@ updated: 2026-12-24
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 086cafe7 上退出 0。"
+          "evidence": "在 bb821559 上退出 0。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_acceptance_records tests.test_contract tests.test_ticket_execution",
           "result": "PASS",
-          "evidence": "在 086cafe7 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，212 项 OK，退出 0。"
+          "evidence": "在 bb821559 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，212 项 OK，退出 0。"
         },
         {
           "command": "样例 S01 到 S16 逐项核对",
@@ -171,7 +171,7 @@ updated: 2026-12-24
         {
           "command": "反向证明 M1 到 M12，M9 分四次",
           "result": "PASS",
-          "evidence": "见「T01 反向证明」。在 086cafe7 上重跑受影响的 M5、M6、M7、M11，没改的副本 182 项通过。M10、M12 在 470502a9 上，其余九次在 7aa42401 上跑过，所涉函数没变。每次都只有写明的样例失守。"
+          "evidence": "见「T01 反向证明」。M6、M7 在 bb821559 上，M5、M11 在 086cafe7 上，M10、M12 在 470502a9 上，其余九次在 7aa42401 上，之后所涉函数都没有变。没改的副本都全过，每次都只有写明的样例失守。"
         }
       ]
     }
@@ -228,9 +228,9 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | 代码-1 返修后，T01 的两条必测命令，在 `470502a9` 上 | PASS | `git diff --check` 退出 0。单元测试 204 项 OK |
 | 代码-1 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records`，在 `470502a9` 上 | PASS | 128 项 OK |
 | 代码-1 返修后，同样六个相邻模块，在 `470502a9` 上 | PASS | 122 项 OK |
-| 代码-2 返修后，T01 的两条必测命令，在 `086cafe7` 上 | PASS | `git diff --check` 退出 0。单元测试 212 项 OK，用时 334 秒 |
-| 代码-2 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records`，在 `086cafe7` 上 | PASS | 136 项 OK |
-| 代码-2 返修后，同样六个相邻模块，在 `086cafe7` 上 | PASS | 122 项 OK |
+| 代码-2 返修后，T01 的两条必测命令，在 `bb821559` 上 | PASS | `git diff --check` 退出 0。单元测试 212 项 OK，用时 323 秒 |
+| 代码-2 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records`，在 `bb821559` 上 | PASS | 136 项 OK |
+| 代码-2 返修后，同样六个相邻模块，在 `bb821559` 上 | PASS | 122 项 OK |
 | `bash codex/tests/smoke.sh`（T01） | NOT RUN | 使用包要等 T03 发布，按 Plan 这张票不跑 |
 
 ## Acceptance criteria 结果
@@ -273,7 +273,7 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | S01 | PASS | 14 种记录各写一条，信封和内容的每个字段都读回，PR 编号由第一条验收运行所用的候选定下。定下以后，验收运行、预览、轮次和处置引用别的 PR 的候选都是 `PR_MISMATCH`，更早登记的也一样。候选不能借用别的 PR 的轮次。后来冒出的同标识候选改不了已定的编号 |
 | S02 | PASS | 候选文件和文档里写五轮，上限仍是 3，第四轮 `LIMIT_REACHED`。候选里多写 `max_rounds` 拒绝入库 |
 | S03 | PASS | 内容相同返回原编号，重新签名也一样。内容不同拒绝。两张 Issue 各记各的。`true` 和 `1` 这样 Python 认为相等的值，也算不同内容 |
-| S04 | PASS | 六个请求一起争同一个引用的锁，最先拿到锁的停在提交之前，等其余五个都到了再继续：只有一个成功，其余 `LIMIT_REACHED`。同一位置许可到期，六个都是 `EXPIRED`，记录库没有新增，另在加封时和抢锁前各试一次。锁住以后别人写不进来，所以撤销在加封时和抢锁前插入，六个都是 `REVOKED`。单个请求另在加封之前、写好提交之后、重读合同时、锁住引用之后四处，各试许可到期和合同改动，都拦住。代码-2 之前，许可到期只试到最后一次判断之前，没有覆盖判断和换引用之间的空档 |
+| S04 | PASS | 六个请求一起争同一个引用的锁，最先拿到锁的停在最后一次判断和提交之前，等其余五个都到了再继续：只有一个成功，其余 `LIMIT_REACHED`。同一位置许可到期，六个都是 `EXPIRED`，记录库没有新增，另在加封时和抢锁前各试一次。锁住以后别人写不进来，所以撤销在加封时和抢锁前插入，六个都是 `REVOKED`。单个请求另在加封之前、写好提交之后、重读合同时、锁住引用之后四处，各试许可到期和合同改动，都拦住。代码-2 之前，许可到期只试到最后一次判断之前，没有覆盖判断和换引用之间的空档 |
 | S05 | PASS | 四种改法都是 `SIGNATURE_INVALID`，并指出是哪一条。另加一种，用签名的命名空间冒充加封 |
 | S06 | PASS | 只断编号、只断摘要、合并提交都是 `RECORD_BROKEN`，指出位置。另加空提交和非规范字节。同一个文件名出现两次的清单也是 `RECORD_BROKEN` |
 | S07 | PASS | 五种都是 `TAIL_UNCONFIRMED`，四个动作都停。中断的由下一次追加补上，指向另一条链的不动。读取的一方不修 |
@@ -291,12 +291,12 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 
 ### T01 反向证明
 
-代码-2 返修后重跑了受影响的四条，不沿用前两版的结果。在 `086cafe7449dff7d7825e525c1ca1a75127a25d3` 的 `git archive` 副本里每次只去掉一条规则，跑 `tests.test_acceptance_records` 和 `tests.test_contract` 共 182 项。没改的副本全过。
+代码-2 返修后重跑了受影响的四条，不沿用前两版的结果。M5 和 M11 在 `086cafe7449dff7d7825e525c1ca1a75127a25d3` 上跑。之后只改过 S04 六个请求的测试，让最先拿到锁的真正停在锁内等齐其余五个，运行代码没有变，所以 M6 和 M7 又在 `bb821559c7fc95491ee792ad32251b273ee9f204` 上跑了一次。两个版本都在 `git archive` 副本里每次只去掉一条规则，跑 `tests.test_acceptance_records` 和 `tests.test_contract` 共 182 项。没改的副本全过。
 
 | 编号 | 去掉的规则 | 样例 | 变红的用例 | 断言 |
 |---|---|---|---|---|
 | M5 | 同一标识的去重 | S03 | `test_same_content_returns_the_original_number` | `Tuples differ: (3, True) != (1, False)` |
-| M6 | 写入前重查授权 | S04 | `test_a_contract_that_changes`、`test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED',`<br>`Tuples differ: (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_R[50 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED'[22 char`<br>`accepted, expected ['EXPIRED']` |
+| M6 | 写入前重查授权 | S04 | `test_a_contract_that_changes`、`test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `False is not true : the lock was not held until all six were there`<br>`Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED',`<br>`Tuples differ: (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_R[50 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED'[22 char`<br>`accepted, expected ['EXPIRED']` |
 | M7 | 比较引用的旧值 | S04 | `test_a_refusal_under_the_lock_leaves_no_trace`、`test_a_revocation_inserted_in_between_stops_all_six`、`test_only_one_request_gets_the_last_round` | `True is not false : the old value is another one`<br>`Tuples differ: (["RecordsUnavailable('第 4 条已经写入，最新位置没有更新，下[251 chars]], 1) != (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_[51 chars`<br>`Tuples differ: (["RecordsUnavailable('第 4 条已经写入，最新位置没有更新，下[299 chars]], 1) != (['REVOKED', 'REVOKED', 'REVOKED', 'REVOKED[23 chars` |
 | M11 | 新候选要引用轮次 | S12 | `test_a_new_candidate_without_a_round` | `accepted, expected ['ROUND_REQUIRED']` |
 
@@ -327,7 +327,7 @@ M1 到 M4、M8 和 M9 没有重跑。它们去掉的规则在 `_verify_entry`、
 
 M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一个用例。另外试了六条 Plan 没列的规则：负责人签名、文件范围、时钟、合入的必须是主干、PR 编号、写入渠道。去掉后也只有对应的用例失守。
 
-另外给两轮审查的每处修复各去掉一次，在同一个 `086cafe7` 上，确认新测试真的在拦：
+另外给两轮审查的每处修复各去掉一次，确认新测试真的在拦。和 S04 有关的 N3、P2 在 `bb821559` 上，其余在 `086cafe7` 上：
 
 | 编号 | 去掉的修复 | 样例 | 变红的用例 | 断言 |
 |---|---|---|---|---|
@@ -338,7 +338,7 @@ M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一�
 | P1 | 代码-2 B1 不继承环境 | S15 | `test_the_environment_cannot_choose_the_registration` | `'chosen-by-caller' != 'sample-project'`<br>`ContractError: the repository is not registered as exactly one project` |
 | P8 | 代码-2 B1 测试登记降为诊断 | S15 | `test_the_entries_mark_a_named_registration` | `'site-source' not found in ['account-separation', 'enabled-version']` |
 | P9 | 代码-2 B1 测试登记不能写正式记录库 | S15 | `test_the_entries_mark_a_named_registration` | `0 != 2` |
-| P2 | 代码-2 B3 拿到锁以后再取时间 | S04 | `test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED',`<br>`Tuples differ: (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_R[50 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED'[22 char`<br>`accepted, expected ['EXPIRED']` |
+| P2 | 代码-2 B3 拿到锁以后再取时间 | S04 | `test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `False is not true : the lock was not held until all six were there`<br>`Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED',`<br>`accepted, expected ['EXPIRED']` |
 | P3 | 代码-2 B5 轮次和候选同一个 PR | S01 | `test_a_candidate_cannot_borrow_the_round_of_another_pull_request` | `accepted, expected ['PR_MISMATCH']` |
 | P4 | 代码-2 B5 只看当时的候选 | S01 | `test_a_later_double_cannot_change_the_fixed_pull_request` | `None != 41` |
 | P5 | 代码-2 B8 批准看当前提交 | S15 | `test_an_approval_is_held_against_the_current_commit_and_an_exception_against_its_own` | `accepted, expected ['CONTRACT_CHANGED']` |
