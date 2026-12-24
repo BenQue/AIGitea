@@ -245,7 +245,7 @@ updated: 2026-12-24
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "66bbdaf26491752c2caae5a990e54b7556a3c0e6",
-      "head": "5074fa9da66b444db5601ed699df8c48cd3cb892",
+      "head": "e4f3a22372cc4a6dd0ddbbe31fc7662b49156f7e",
       "semantic_hash": "c0f76e3cb2c3eff53814347e0da94d1552b5d39b54341b1de61a47dd1abb1b1d",
       "validation_sha256": "6e4a885411eb9efa3671e78e84c203259783c7a420c667505dc25da4cfa27060",
       "ac": {
@@ -269,12 +269,12 @@ updated: 2026-12-24
         {
           "command": "bash codex/tests/test-install-host-access-broker.sh",
           "result": "PASS",
-          "evidence": "退出 0，含 S22 到 S25 和逐文件中断。"
+          "evidence": "退出 0，含 S22 到 S25、逐文件中断和新旧文件混配。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_host_access tests.test_main_integration tests.test_project_declared_source tests.test_project_source_e2e tests.test_worktree_owner",
           "result": "PASS",
-          "evidence": "返修后 332 项 OK。同样五个模块拆成 111、111、110 项三个进程并行跑，前面加了 env -u GIT_EDITOR。"
+          "evidence": "第 2 轮返修后 336 项 OK。同样五个模块拆成三个各 112 项的进程并行跑，前面加了 env -u GIT_EDITOR。"
         },
         {
           "command": "bash codex/tools/aisoft check-change-documents",
@@ -284,22 +284,22 @@ updated: 2026-12-24
         {
           "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref \"${AISOFT_USAGE_BASELINE_REF:-origin/main}\"",
           "result": "PASS",
-          "evidence": "基线 13d9fc89。VERIFIED 1.32.0 sha256:3c97ba65b82a5924aaabe3bdf25fc0b6105e94bf542c1f07923d851dbd460370。"
+          "evidence": "基线 13d9fc89。VERIFIED 1.32.0 sha256:6b58212464c5265dee168516936d5fa9730a8a6d251dd6aeea052080a0c19747。"
         },
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "退出 0，含运行时单测 1082 项。"
+          "evidence": "退出 0，含运行时单测 1086 项。"
         },
         {
           "command": "样例 S12 到 S26",
           "result": "PASS",
-          "evidence": "见「T02 样例对照」和「整票审查第 1 轮返修」。"
+          "evidence": "见「T02 样例对照」和两轮返修的记录。"
         },
         {
           "command": "反向证明 M6 到 M11",
           "result": "PASS",
-          "evidence": "M1 到 M11 和每处修复的反向证明在返修后的代码上都跑过，见「整票审查第 1 轮返修」。"
+          "evidence": "M1 到 M11 和两轮每处修复的反向证明在最终代码上都跑过，见两轮返修的记录。"
         },
         {
           "command": "旧版本发布记录逐字节比较",
@@ -365,6 +365,12 @@ T02 实现时又定了下面几条，合同没有写到，交整票审查核对�
 | `bash codex/tools/aisoft check-change-documents`（返修后） | PASS | 221 个变更目录，gap=0 |
 | `bash codex/tools/usage-bundle.sh --verify`（返修后，基线 `change_base`） | PASS | 1.32.0，摘要 `3c97ba65…`。40 个旧版本的发布记录逐字节未变 |
 | `bash codex/tests/smoke.sh`（返修后，`5074fa9d`） | PASS | 退出 0，含运行时单测 1082 项 |
+| `git diff --check`（第 2 轮返修后，`e4f3a223`） | PASS | 工作树、两张票的 ticket_base、`change_base` 到候选各一次，退出 0 |
+| 两个 Shell 测试（第 2 轮返修后） | PASS | 都退出 0，含 45 种新旧文件混配 |
+| 五个单测模块（第 2 轮返修后，含 T01 的四个），命令前加 `env -u GIT_EDITOR` | PASS | 336 项，拆成三个进程并行跑 |
+| `bash codex/tools/aisoft check-change-documents`（第 2 轮返修后） | PASS | 221 个变更目录，gap=0 |
+| `bash codex/tools/usage-bundle.sh --verify`（第 2 轮返修后，基线 `change_base`） | PASS | 1.32.0，摘要 `6b582124…`。40 个旧版本的发布记录逐字节未变 |
+| `bash codex/tests/smoke.sh`（第 2 轮返修后，`e4f3a223`） | PASS | 退出 0，含运行时单测 1086 项 |
 
 ### T01 会话与步骤
 
@@ -484,7 +490,7 @@ T02 实现时又定了下面几条，合同没有写到，交整票审查核对�
 | B7 | 核对测试，确实只比了步骤 | 六类异常都补上 `push` 全部字段，上面的记录也已更正 |
 
 - 逐文件中断：按安装脚本的真实顺序，在它要写的 8 个文件每个之前停一次，再装完一次。每次都跑旧操作和新操作，既跑包装脚本，也对本地裸仓库真实推送。换 `contract.py` 之前旧操作照常发布，之后到换完清单之前两个操作都明确拒绝，再往后都能发布。
-- 另把 `broker.py`、`cli.py`、`contract.py`、`aisoft_main_integration.py` 和操作清单的 32 种新旧组合都跑了真实推送。旧操作要么发布成功，要么 `CONTRACT_INVALID`。新操作在文件不配套时都没有写入。没有一次未处理的错误。这一项是临时脚本，没有进仓库。
+- 另把 `broker.py`、`cli.py`、`contract.py`、`aisoft_main_integration.py` 和操作清单的 32 种新旧组合都跑了真实推送。旧操作要么发布成功，要么 `CONTRACT_INVALID`，没有一次未处理的错误。这里原来写「新操作在文件不配套时都没有写入」，不对。当时只有 `cli.py` 是旧版的那种组合，新操作也发布成功了，临时脚本的输出里就有，我没有看出来。第 2 轮审查指出后已改，见下一节。
 - 非阻断两条也改了：浅克隆里两份测试都说明缺哪个提交、要完整历史，用真实浅克隆确认过。两个入口都先查参数值，再加载清单或项目声明。
 - 旧操作的 92 个场景重新对照，除三个程序摘要外逐字节相同。换完占位符以后，两边相同的 SHA-256，站点入口是 `364817033e9af17702f58b65290159c898e191bd855ce79ff287ad1551872651`，项目入口是 `fa95460b6cc9a11298272d25308a54b9d49c43bf78192b4579682d3fd6d95fee`。临时路径不同，所以和上一次的值不一样。
 
@@ -503,6 +509,27 @@ T02 实现时又定了下面几条，合同没有写到，交整票审查核对�
 | 先查参数值 | 站点入口变成 `CONTRACT_INVALID`，项目入口变成 `PROJECT_DECLARATION_INVALID` |
 
 M1 到 M11 也在返修后的代码上重跑，失守的反例不变。M4 的断言内容变了：去掉重复检查以后，重复的参数会被参数值检查再拦一次，所以现在是错误码不对，而不是执行了操作。
+
+### 整票审查第 2 轮返修
+
+候选是 `e4f3a22372cc4a6dd0ddbbe31fc7662b49156f7e`。第 1 轮返修之后、第 2 轮受审之前，总控另让改准 `06` 错误码表前的一句，单独提交 `40ea5800`，写明三个码都只由新操作返回。提交前 `git diff --check` 退出 0，`tests.test_session_contract` 和 `tests.test_project_leak` 共 47 项通过。
+
+| 编号 | 怎么复现 | 怎么改 |
+|---|---|---|
+| B4 | 假目录删不掉，查它时分别报 `EACCES` 和 `EIO`，新操作仍返回成功 | 直接调 `lstat`，只有明确不存在才算清理成功。别的错误都报 `GUARD_CLEANUP_FAILED`，保留首错和 `push` 的事实，并再清理一次。旧操作不变 |
+| B5 | 把混配做成仓库里的样例，修之前 45 种里有 6 种不对。站点入口只有 `cli.py` 旧，项目入口只有 `project_cli.py` 旧，新操作和重复的 `--sha` 都推了出去。项目入口另有 4 种组合直接崩溃 | 严格检查移进 `broker.py`，做成请求对象，检查通过才构造得出来。执行新操作时必须带着它，而且里面的分支和提交号要和参数相同，否则报 `ARGUMENT_MISMATCH`，不执行任何操作。项目入口不再因为文件不配套而崩溃 |
+
+- 混配样例在 `test-install-host-access-broker.sh` 里，每种都对本地裸仓库真实推送，跑旧操作、新操作和重复 `--sha` 的新操作。站点入口跑 5 个文件的全部 32 种组合。项目入口跑 6 个文件里只有一个旧、只有一个新和全新，共 13 种，没有跑全部 64 种。45 种都符合：文件全新时新操作才写入，重复的 `--sha` 从不写入，旧操作要么发布成功，要么 `CONTRACT_INVALID`。
+- 按安装顺序只换完 `broker.py` 时，新操作现在报 `ARGUMENT_MISMATCH`，之前是 `REQUEST_DENIED`，都没有执行。
+- 旧操作的 92 个场景重新对照，除三个程序摘要外逐字节相同。换完占位符以后，两边相同的 SHA-256，站点入口是 `d00580cfb791e37d859bc7213eb8ffb18954478fe99bc85e666cf3d5e6ca9196`，项目入口是 `edf81072f5067124e725b429e7544fd513fa8d91fc34ffcb46ef97bca33013f4`。
+- 严格检查和 argparse 的随机对照重跑，两个 Python 版本、两个入口各 2.5 万组，没有反例。
+
+| 去掉的规则 | 失守的断言 |
+|---|---|
+| B4 只认明确不存在，改回查不到就算不存在 | `EACCES` 和 `EIO` 两个子例，`BrokerError not raised` |
+| B5 执行前核对严格检查 | 两个入口的单测，没带请求对象也执行了。混配样例里两个入口的那两种组合又推了出去 |
+
+正例都仍通过。M1 到 M11 和第 1 轮每处修复的反向证明也重跑，失守的反例不变。M4、M5 去掉的规则现在在 `broker.py` 里。
 
 ## Acceptance criteria 结果
 
@@ -527,9 +554,10 @@ M1 到 M11 也在返修后的代码上重跑，失守的反例不变。M4 的断
 | 方案-2 | Claude（出方案） | Codex gpt-6.3-astra / high（同一只读会话，Herdr 终端 `t1nd`） | `33661df6a5cf3683476ce08cb0f7dc68127a6192` | FAIL | 上轮 6 条解决 3 条，部分解决 3 条，没有新的方向问题。剩下三处：记账失败的取值和表对不上，M1 和 M5 会被别的规则先拦住，安装清单换完以后中断时新操作可能已经可用。三处和 7 条文字修改都已照改，可以留到实现时的几条也写进了样例。按两轮上限不再送审，交负责人裁决。之后写者自查又补了一处：两张票改了使用包成员以后，要先发布才能跑采用使用包的测试 |
 | 方案-2 后的限定核对 | Claude（出方案） | Codex gpt-6.3-astra / high（新的只读会话，Herdr 终端 `t1nq`） | `810b612e4e498ce54c464b9da5626fd1299e113f` | PASS-WITH-NITS | 只核对第 2 轮之后的改动，负责人 2026-12-24 21:48 同意加这一次。第 2 轮剩下的三处都已解决，没有新的阻断。三处措辞建议照改。主干前进到 `13d9fc89`，没有让合同里写的现状过时。原文 SHA-256 `bc4486a9d9675b1fc0c6ec121b615d795253ff54d852ae9166bf28e000e5a0c2` |
 | 整票-1 | Claude | Codex gpt-6.3-astra / high（只读，Herdr 终端 `t1p0`） | `a3756090d9aac6b154fefb319423de43d3340e02` | FAIL | 七处阻断，核对后都成立，都已改：1 超长分支号漏出错误栈，2 已确认不存在的分支报未知，3 保护检查失败时首错和写入状态失真，4 凭据临时文件清理失败被忽略，5 安装换到一半新旧操作一起崩，6 两个新错误码没登记，7 验证记录写大了。两条非阻断也已改。五处实现约定审查方都同意。处置见「整票审查第 1 轮返修」。原文 SHA-256 `b4460b3a7c354f59a843b3dd317c0ca2a1f0cf6f017d4b658cf03f30729fc94a` |
+| 整票-2 | Claude | Codex gpt-6.3-astra / high（同一只读会话，Herdr 终端 `t1p0`） | `40ea58004a0cdc28b2a281cef6236ba7660dc953` | FAIL | 上轮七处解决五处，B4、B5 各剩一处，核对后都成立，都已改：1 查不到凭据目录时误报清理成功，2 只有命令行文件是旧版时能绕过严格参数检查。处置见「整票审查第 2 轮返修」。原文 SHA-256 待总控补 |
 
 ## 遗留风险与未完成项
 
-- T01 和 T02 已实现并自测，整票审查第 1 轮的阻断已改，第 2 轮还没有做。两边实际试跑、确认点 2、合并和安装都没有开始。
+- T01 和 T02 已实现并自测，整票审查两轮的阻断都已改。两轮已经用完，第 2 轮的两处修复还没有经过审查，是否再核对由负责人决定。两边实际试跑、确认点 2、合并和安装都没有开始。
 - 没有覆盖真实远端、真实安装、重装后的读回和真实推送。
 - 审查证据索引里本票那一行，等整票审查有结论以后再补。
