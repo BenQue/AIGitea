@@ -29,14 +29,14 @@ INTERPRETERS = {
     "codex/runtime/aisoft_loop/contract.py",
     "codex/runtime/aisoft_loop/route_policy.py",
 }
-ENTRY_KEYS = {"format", "source_commit", "route_policy", "tier_mapping", "interpreters"}
-FILE_KEYS = {"path", "sha256", "source_path"}
+POLICY_KEYS = {"format", "path", "source_path", "source_commit", "tier_mapping", "interpreters"}
+MAPPING_KEYS = {"version", "path", "source_path", "source_commit"}
 # The merged cards registered at the baseline commit. Dropping an entry from
 # the fixture would silently stop checking that card.
 BASELINE_COMMIT = "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9"
 BASELINE_CARDS, BASELINE_WITH_PROVIDER = 35, 22
-ARCHIVE_HINT = ("；先归档再修改：在 codex/policy-history/<路由表摘要>/ 保存新内容的原文，"
-                "并在 manifest.json 登记（#482）")
+ARCHIVE_HINT = ("；先归档再修改：把新内容的原文存进 codex/policy-history/，"
+                "并在 manifest.json 按摘要新增一条，已有条目不改（#482）")
 
 
 def sha256(data: bytes) -> str:
@@ -61,61 +61,68 @@ def source_bytes(commit: str, path: str) -> bytes | None:
 
 
 class PolicyHistoryTests(unittest.TestCase):
+    """Policies and mappings are keyed by their own digest: either can change alone."""
+
     def setUp(self):
         self.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-        self.entries = self.manifest["policies"]
+        self.policies = self.manifest["policies"]
+        self.mappings = self.manifest["tier_mappings"]
 
     def test_manifest_shape(self):
-        self.assertEqual(set(self.manifest), {"contract_version", "policies"})
+        self.assertEqual(set(self.manifest), {"contract_version", "policies", "tier_mappings"})
         self.assertEqual(self.manifest["contract_version"], "aisoft-policy-history/v1")
-        self.assertTrue(self.entries)
-        for digest, entry in self.entries.items():
-            with self.subTest(policy=digest):
+        self.assertTrue(self.policies)
+        for digest, entry in {**self.policies, **self.mappings}.items():
+            with self.subTest(entry=digest):
                 self.assertRegex(digest, r"\A[0-9a-f]{64}\Z")
-                self.assertEqual(set(entry), ENTRY_KEYS)
-                self.assertEqual(entry["format"], "eight-key")
                 self.assertRegex(entry["source_commit"], r"\A[0-9a-f]{40}\Z")
-                self.assertEqual(set(entry["route_policy"]), FILE_KEYS)
-                self.assertEqual(entry["route_policy"]["sha256"], digest)
-                self.assertEqual(entry["route_policy"]["source_path"], POLICY)
-                self.assertEqual(set(entry["tier_mapping"]), FILE_KEYS | {"version"})
-                self.assertEqual(entry["tier_mapping"]["source_path"], MAPPING)
+        for digest, entry in self.policies.items():
+            with self.subTest(policy=digest):
+                self.assertEqual(set(entry), POLICY_KEYS)
+                self.assertEqual(entry["format"], "eight-key")
+                self.assertEqual(entry["path"], f"{digest}/route-policy.md")
+                self.assertEqual(entry["source_path"], POLICY)
+                self.assertIn(entry["tier_mapping"], self.mappings)
                 self.assertEqual(set(entry["interpreters"]), INTERPRETERS)
+        for digest, entry in self.mappings.items():
+            with self.subTest(mapping=digest):
+                self.assertEqual(set(entry), MAPPING_KEYS)
+                self.assertEqual(entry["source_path"], MAPPING)
+        versions = [entry["version"] for entry in self.mappings.values()]
+        self.assertEqual(len(versions), len(set(versions)), "档位映射版本号重复")
 
     def test_archived_files_keep_their_bytes(self):
         registered = {"manifest.json"}
-        for digest, entry in self.entries.items():
-            for part in ("route_policy", "tier_mapping"):
-                item = entry[part]
-                with self.subTest(file=item["path"]):
-                    self.assertEqual(Path(item["path"]).parts[0], digest)
-                    data = (HISTORY / item["path"]).read_bytes()
-                    self.assertEqual(sha256(data), item["sha256"],
-                                     f"codex/policy-history/{item['path']} 的字节被改动；已归档内容不可修改")
-                registered.add(item["path"])
+        for digest, entry in {**self.policies, **self.mappings}.items():
+            with self.subTest(file=entry["path"]):
+                self.assertEqual(sha256((HISTORY / entry["path"]).read_bytes()), digest,
+                                 f"codex/policy-history/{entry['path']} 的字节被改动；已归档内容不可修改")
+            registered.add(entry["path"])
         present = {p.relative_to(HISTORY).as_posix() for p in HISTORY.rglob("*") if p.is_file()}
         self.assertEqual(present, registered, "codex/policy-history/ 的文件与 manifest.json 登记不一致")
 
     def test_archived_files_match_their_source_commit(self):
-        for digest, entry in self.entries.items():
-            commit = entry["source_commit"]
-            policy = source_bytes(commit, POLICY)
+        # A shallow or exported tree has no history; the digests above still hold there.
+        for digest, entry in self.policies.items():
+            policy = source_bytes(entry["source_commit"], POLICY)
             if policy is None:
-                # A shallow or exported tree has no history; the digests above still hold.
                 continue
             with self.subTest(policy=digest):
-                self.assertEqual(policy, (HISTORY / entry["route_policy"]["path"]).read_bytes())
-                self.assertEqual(mapping_section(source_bytes(commit, MAPPING)),
-                                 (HISTORY / entry["tier_mapping"]["path"]).read_bytes())
+                self.assertEqual(sha256(policy), digest)
                 for path, expected in entry["interpreters"].items():
-                    self.assertEqual(sha256(source_bytes(commit, path)), expected, path)
+                    self.assertEqual(sha256(source_bytes(entry["source_commit"], path)), expected, path)
+        for digest, entry in self.mappings.items():
+            document = source_bytes(entry["source_commit"], MAPPING)
+            if document is None:
+                continue
+            with self.subTest(mapping=digest):
+                self.assertEqual(sha256(mapping_section(document)), digest)
 
     def test_live_policy_and_mapping_are_archived(self):
-        live = sha256((ROOT / POLICY).read_bytes())
-        self.assertIn(live, self.entries, f"{POLICY} 的当前内容没有归档" + ARCHIVE_HINT)
-        mapping = sha256(mapping_section((ROOT / MAPPING).read_bytes()))
-        self.assertEqual(self.entries[live]["tier_mapping"]["sha256"], mapping,
-                         f"{MAPPING} §7.3 的当前内容没有与当前路由表一起归档" + ARCHIVE_HINT)
+        self.assertIn(sha256((ROOT / POLICY).read_bytes()), self.policies,
+                      f"{POLICY} 的当前内容没有归档" + ARCHIVE_HINT)
+        self.assertIn(sha256(mapping_section((ROOT / MAPPING).read_bytes())), self.mappings,
+                      f"{MAPPING} §7.3 的当前内容没有归档" + ARCHIVE_HINT)
 
 
 class RouteCardBaselineTests(unittest.TestCase):

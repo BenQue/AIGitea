@@ -3,22 +3,22 @@
   "policies": {
     "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae": {
       "format": "eight-key",
+      "path": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae/route-policy.md",
+      "source_path": "skills/aisoft-platform/references/route-policy.md",
       "source_commit": "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9",
-      "route_policy": {
-        "path": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae/route-policy.md",
-        "sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
-        "source_path": "skills/aisoft-platform/references/route-policy.md"
-      },
-      "tier_mapping": {
-        "version": "1",
-        "path": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae/tier-mapping.md",
-        "sha256": "a80b8ac172ddd933e7dc07a322bb8cc300801578027ebadefe6e2d6cf7a964e1",
-        "source_path": "08-双工具共存与实施.md"
-      },
+      "tier_mapping": "a80b8ac172ddd933e7dc07a322bb8cc300801578027ebadefe6e2d6cf7a964e1",
       "interpreters": {
         "codex/runtime/aisoft_loop/contract.py": "55692ed4903de13d6f2e7aaee6ad15f86e0b26be7d37c4e391a07bd074212612",
         "codex/runtime/aisoft_loop/route_policy.py": "909b1142362d27e1d96f49f310ff3b59999612d0a94c2a2e421507db009086b3"
       }
+    }
+  },
+  "tier_mappings": {
+    "a80b8ac172ddd933e7dc07a322bb8cc300801578027ebadefe6e2d6cf7a964e1": {
+      "version": "1",
+      "path": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae/tier-mapping.md",
+      "source_path": "08-双工具共存与实施.md",
+      "source_commit": "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9"
     }
   }
 }
