@@ -173,6 +173,9 @@ class AccessContract:
             ) from exc
 
 
+# The push that sends one caller-named commit and nothing else (#483).
+EXPECTED_PUSH_OPERATION = "git.push.change.expected"
+
 EXPECTED_OPERATIONS: dict[str, tuple[str, bool, tuple[str, ...]]] = {
     "gitea.credential.rotate": ("credential-operator", True, ("issue", "sha", "token_kind")),
     "gitea.repo.read": ("project-agent", False, ()),
@@ -285,6 +288,10 @@ EXPECTED_OPERATIONS: dict[str, tuple[str, bool, tuple[str, ...]]] = {
     "git.fetch.main": ("project-agent", False, ()),
     "git.fetch.change": ("project-agent", False, ("branch",)),
     "git.push.change": ("project-agent", True, ("branch",)),
+    # A separate operation, not a sha argument on the one above (#483): arguments
+    # are an exact set, so a required one breaks every existing caller, and an
+    # optional one would let a caller that forgot it push whatever HEAD is.
+    EXPECTED_PUSH_OPERATION: ("project-agent", True, ("branch", "sha")),
     "mac.git.bind": ("project-agent", True, ()),
     "orbstack.vm.status": ("host-operator", False, ()),
     # act_runner liveness (#228). Separate from vm.status because they answer

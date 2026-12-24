@@ -32,6 +32,7 @@ from aisoft_main_integration import (
 from .dependencies import Dependency, DependencyError, resolve_target, project_issue
 
 from .contract import (
+    EXPECTED_PUSH_OPERATION,
     IDENTIFIER_RE,
     AccessContract,
     AccessContractError,
@@ -1153,6 +1154,9 @@ class HostAccessBroker:
                 safe_branch = self.contract.change_branch(branch)
                 if ChangeName.parse_branch(safe_branch).issue_number == 333:
                     return self._git_source_change(project, operation, safe_branch)
+            if operation_name == EXPECTED_PUSH_OPERATION:
+                self._check_expected_push(branch, sha)
+                return self._git(project, operation, branch=branch, expected=sha)
             if operation_name.startswith("git.") or operation_name == "mac.git.bind":
                 return self._git(project, operation, branch=branch)
             if operation_name == "host.access.audit":
@@ -2664,8 +2668,20 @@ class HostAccessBroker:
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise BrokerError("RESPONSE_SCHEMA_INVALID", "Gitea returned invalid JSON") from exc
 
+    def _check_expected_push(self, branch: object, sha: object) -> None:
+        """Format only, before any local or remote read; never echo the value."""
+        if type(sha) is not str or COMMIT_SHA_RE.fullmatch(sha) is None or sha == "0" * 40:
+            raise BrokerError("ARGUMENT_INVALID",
+                              "sha must be one nonzero commit id of 40 lowercase hexadecimal digits")
+        try:
+            self.contract.change_branch(branch)
+        except (AccessContractError, TypeError) as exc:
+            raise BrokerError("ARGUMENT_INVALID",
+                              "branch must be an exact change/N or change/N-short-description branch") from exc
+
     def _git(
         self, project: ProjectContract, operation: OperationContract, *, branch: str | None,
+        expected: str | None = None,
     ) -> object:
         canonical = project.mac_checkout
         if canonical is None:
@@ -2682,7 +2698,8 @@ class HostAccessBroker:
         owner = None
         git_dir = None
         local = GitRepository(checkout, runner=self.runner)
-        if operation.name == "git.push.change":
+        pushing = operation.name in {"git.push.change", EXPECTED_PUSH_OPERATION}
+        if pushing:
             assert safe_branch is not None
             try:
                 local.assert_supported()
@@ -2691,7 +2708,10 @@ class HostAccessBroker:
                 if local.text("status", "--porcelain"):
                     raise BrokerError("WORKTREE_DIRTY", "change worktree must be clean")
                 head = local.text("rev-parse", "HEAD")
-                if local.text("rev-parse", "refs/heads/" + safe_branch) != head:
+                exact = local.text("rev-parse", "refs/heads/" + safe_branch)
+                # With an expected head the comparison waits for the owner check
+                # below, so another session cannot learn anything from it.
+                if expected is None and exact != head:
                     raise BrokerError("TARGET_MISMATCH", "exact branch differs from HEAD")
                 git_dir = local.text("rev-parse", "--absolute-git-dir")
                 owner = authorize_push(git_dir, branch=safe_branch, session=caller_session())
@@ -2699,6 +2719,10 @@ class HostAccessBroker:
                     raise BrokerError("WORKTREE_OWNER_MISMATCH", "marker worktree differs")
             except (GitError, WorktreeOwnerError) as exc:
                 raise BrokerError(exc.code, str(exc)) from exc
+            if expected is not None and (expected != head or expected != exact):
+                read = "; ".join(name + " is " + value for name, value in (
+                    ("HEAD", head), ("the exact branch", exact)) if value != expected)
+                raise BrokerError("EXPECTED_HEAD_MISMATCH", "expected " + expected + "; " + read)
 
         credential = self.credentials.resolve(project, operation)
         self._verify_identity(credential)
@@ -2725,7 +2749,7 @@ class HostAccessBroker:
                     raise BrokerError("REMOTE_BRANCH_MOVED", "change ref moved during read")
             result.update(remote_known=True, remote_head=current)
             return result
-        if operation.name != "git.push.change":
+        if not pushing:
             raise BrokerError("OPERATION_UNIMPLEMENTED", "Git operation is not implemented")
         assert safe_branch is not None and owner is not None and git_dir is not None
         self._run(["git", "fetch", remote_name, main_refspec], cwd=checkout, env=env)
@@ -2804,6 +2828,8 @@ class HostAccessBroker:
                 raise GitError(exc.code, str(exc), receipt) from exc
             result.update(receipt, code="NOOP" if remote == head else "PUBLISHED",
                           session=owner.session, pushed_head=head)
+            if expected is not None:
+                result.update(branch=safe_branch, expected_head=expected)
             return result
         except (GitError, WorktreeOwnerError) as exc:
             receipt = getattr(exc, "receipt", None)

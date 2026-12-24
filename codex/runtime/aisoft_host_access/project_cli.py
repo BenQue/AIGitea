@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from .broker import BrokerError, ReadCollection
-from .cli import _json, _validate_scope, _receipt_error
+from .cli import _json, _validate_scope, _receipt_error, refuse_inexact_push
 from .project_source import ProjectSourceBroker, load_project_declaration
 
 
@@ -37,6 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if refuse_inexact_push(argv, ("--operation", "--branch", "--sha")):
+        return 20
     args = build_parser().parse_args(argv)
     try:
         declaration = load_project_declaration(".")

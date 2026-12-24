@@ -14,6 +14,7 @@ from unittest.mock import patch
 from aisoft_host_access.broker import BrokerError, HostAccessBroker
 from aisoft_host_access.contract import EXPECTED_OPERATIONS
 from aisoft_host_access import project_source
+from aisoft_host_access.project_cli import main as project_cli_main
 from aisoft_host_access.project_source import (
     PROJECT_OPERATIONS, ProjectCredentials, ProjectSourceBroker, load_project_declaration,
 )
@@ -480,6 +481,95 @@ class OperationsTest(ProjectSourceCase):
         with patch.dict(os.environ, {SESSION_ENV: "another-session"}):
             self.assertRefused("WORKTREE_OWNER_MISMATCH", lambda: self.broker().execute(
                 None, "git.push.change", branch=BRANCH))
+
+    # ---- #483 push of one expected head through the project entry ---------
+
+    EXPECTED_PUSH = "git.push.change.expected"
+
+    def test_expected_push_publishes_only_the_named_head(self) -> None:
+        h0 = git(["rev-parse", "HEAD"], cwd=self.linked)
+        (self.linked / "change.txt").write_text("change 7, again\n")
+        git(["commit", "-q", "-am", "#7 T01: another legitimate commit"], cwd=self.linked)
+        x = git(["rev-parse", "HEAD"], cwd=self.linked)
+        fill = static_fill()
+        error = self.assertRefused("EXPECTED_HEAD_MISMATCH", lambda: self.broker(fill=fill).execute(
+            None, self.EXPECTED_PUSH, branch=BRANCH, sha=h0))
+        self.assertIn(h0, str(error))
+        self.assertIn(x, str(error))
+        self.assertEqual((fill.calls, self.gitea.requests), ([], []))
+        self.assertEqual([argv for argv, _env in self.commands
+                          if argv[1] in {"fetch", "ls-remote", "push"}], [])
+        self.assertEqual(self._remote_branch(), "")
+        value = self.broker().execute(None, self.EXPECTED_PUSH, branch=BRANCH, sha=x)
+        self.assertEqual((value["code"], value["operation"], value["branch"]),
+                         ("PUBLISHED", self.EXPECTED_PUSH, BRANCH))
+        self.assertEqual([value[key] for key in (
+            "expected_head", "head", "pushed_head", "observed_remote_head")], [x] * 4)
+        self.assertEqual(self._remote_branch(), x)
+
+    def test_expected_push_keeps_local_heads_from_another_session(self) -> None:
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        fill = static_fill()
+        with patch.dict(os.environ, {SESSION_ENV: "another-session"}):
+            error = self.assertRefused("WORKTREE_OWNER_MISMATCH", lambda: self.broker(fill=fill).execute(
+                None, self.EXPECTED_PUSH, branch=BRANCH, sha="a" * 40))
+        self.assertNotIn(head, str(error))
+        self.assertEqual(fill.calls, [])
+
+    def _project_cli(self, *argv):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        previous = os.getcwd()
+        os.chdir(self.linked)
+        try:
+            with patch.object(ProjectSourceBroker, "execute", return_value={"status": "PASS"}) as execute, \
+                    redirect_stdout(stdout), redirect_stderr(stderr):
+                code = project_cli_main(list(argv))
+        finally:
+            os.chdir(previous)
+        return code, stdout.getvalue(), stderr.getvalue(), execute
+
+    def test_project_cli_checks_the_expected_push_arguments_strictly(self) -> None:
+        """S10 and S11 through the project entry, with an exact-argument control."""
+        old, new, sha = "git.push.change", self.EXPECTED_PUSH, "b" * 40
+        code, _stdout, stderr, execute = self._project_cli(
+            "--operation", new, "--branch=" + BRANCH, "--sha", sha)
+        self.assertEqual((code, stderr), (0, ""))
+        self.assertEqual(execute.call_args.args, (None, new))
+        self.assertEqual({key: value for key, value in execute.call_args.kwargs.items() if value is not None},
+                         {"branch": BRANCH, "sha": sha})
+        base = ["--operation", new, "--branch", BRANCH, "--sha", sha]
+        for label, argv in {
+            "sha twice": ["--operation", new, "--branch", BRANCH, "--sha", "c" * 40, "--sha", sha],
+            "sha twice joined": ["--operation=" + new, "--branch=" + BRANCH, "--sha=" + "c" * 40, "--sha=" + sha],
+            "branch twice": ["--operation", new, "--branch", "change/8-other-change", *base[2:]],
+            "abbreviated operation": ["--op", new, *base[2:]],
+            "abbreviated sha": [*base[:4], "--sh=" + sha],
+            "extra": [*base, "--issue", "7"],
+            "project": [*base, "--project", NAME],
+            "missing sha": base[:4],
+            "new then old": ["--operation", new, "--operation", old, "--branch", BRANCH],
+            "old then new": ["--operation", old, *base],
+        }.items():
+            with self.subTest(label):
+                code, stdout, stderr, execute = self._project_cli(*argv)
+                execute.assert_not_called()
+                self.assertEqual((code, stdout), (20, ""))
+                self.assertEqual(json.loads(stderr)["code"], "ARGUMENT_MISMATCH")
+                self.assertNotIn(sha, stderr)
+
+    def test_project_cli_leaves_other_operations_lenient(self) -> None:
+        old, new = "git.push.change", self.EXPECTED_PUSH
+        for argv, operation, expected in (
+            (["--operation", old, "--branch", "change/8-other-change", "--branch", BRANCH], old, {"branch": BRANCH}),
+            (["--operation", "gitea.issue.comment", "--number", "7", "--comment", new],
+             "gitea.issue.comment", {"number": 7, "comment": new}),
+        ):
+            with self.subTest(operation):
+                code, _stdout, stderr, execute = self._project_cli(*argv)
+                self.assertEqual((code, stderr), (0, ""))
+                self.assertEqual(execute.call_args.args, (None, operation))
+                self.assertEqual({key: value for key, value in execute.call_args.kwargs.items()
+                                  if value is not None}, expected)
 
     def test_pull_body_contract_still_applies(self) -> None:
         self.assertRefused("ARGUMENT_INVALID", lambda: self.broker().execute(

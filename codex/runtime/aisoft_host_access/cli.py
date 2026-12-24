@@ -10,7 +10,7 @@ from .broker import (BrokerError, HostAccessBroker, ReadCollection, credential_f
                      _pull_stdout, PULL_LIMIT, PULL_MAX_PAGES, PULL_MAX_COUNT,
                      CHANGE_READ_MAX_REFS, COMMIT_SHA_RE)
 from aisoft_change_name import ChangeName, ChangeNameError
-from .contract import AccessContractError, load_access_contract
+from .contract import AccessContractError, EXPECTED_PUSH_OPERATION, load_access_contract
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -65,6 +65,55 @@ def build_parser() -> argparse.ArgumentParser:
     credential = commands.add_parser("credential-helper")
     credential.add_argument("action", nargs="?", default="get")
     return parser
+
+
+def check_expected_push_arguments(argv: list[str], names: tuple[str, ...]) -> None:
+    """Refuse an inexact request for the expected-head push before argparse (#483).
+
+    argparse keeps the last of a repeated argument, so a request naming two
+    operations would silently become the other one. Only a request in which an
+    argument that selects the operation names the new one is held to this; all
+    others keep the existing parser untouched.
+
+    argparse never takes a token that spells an option as another option's
+    value, so looking for --operation and its prefixes is enough to find every
+    selection, and a body or title equal to the operation name is not one.
+    """
+    def refuse(message: str) -> None:
+        raise BrokerError("ARGUMENT_MISMATCH", EXPECTED_PUSH_OPERATION + " " + message)
+
+    operations: list[str | None] = []
+    for index, token in enumerate(argv):
+        if token == "--":
+            break
+        name, joined, value = token.partition("=")
+        if len(name) > 2 and "--operation".startswith(name):
+            operations.append(value if joined else next(iter(argv[index + 1:index + 2]), None))
+    if EXPECTED_PUSH_OPERATION not in operations:
+        return
+    if any(operation != EXPECTED_PUSH_OPERATION for operation in operations):
+        refuse("cannot be combined with another operation")
+    given: list[str] = []
+    tokens = iter(argv)
+    for token in tokens:
+        name, joined, value = token.partition("=")
+        if name not in names:
+            refuse("takes only " + ", ".join(names) + ", each spelled in full")
+        if not joined and next(tokens, "-").startswith("-"):
+            refuse("argument " + name + " has no value")
+        given.append(name)
+    if len(set(given)) != len(given):
+        refuse("takes each argument only once")
+    if set(given) != set(names):
+        refuse("requires " + ", ".join(names))
+
+
+def _broker_arguments(argv: list[str]) -> list[str]:
+    """The tokens after the `broker` command, or none for the other commands."""
+    index = 0
+    while index < len(argv) and argv[index].startswith("-"):
+        index += 1 if argv[index] == "--" or "=" in argv[index] else 2
+    return argv[index + 1:] if argv[index:index + 1] == ["broker"] else []
 
 
 PULL_RECEIPT_FIELDS = frozenset({
@@ -150,7 +199,21 @@ def _json(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False, sort_keys=True))
 
 
+def refuse_inexact_push(argv: list[str], names: tuple[str, ...]) -> bool:
+    """Report an inexact expected-head push; True when the entry must stop."""
+    try:
+        check_expected_push_arguments(argv, names)
+    except BrokerError as exc:
+        print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": exc.code, "message": str(exc)},
+                         ensure_ascii=False, sort_keys=True), file=sys.stderr)
+        return True
+    return False
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if refuse_inexact_push(_broker_arguments(argv), ("--project", "--operation", "--branch", "--sha")):
+        return 20
     args = build_parser().parse_args(argv)
     try:
         contract = load_access_contract(args.access_manifest, args.governance_manifest)

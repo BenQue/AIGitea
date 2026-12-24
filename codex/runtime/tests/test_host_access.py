@@ -26,7 +26,7 @@ from aisoft_host_access.cli import main as host_access_cli_main
 from aisoft_host_access.contract import AccessContractError, load_access_contract
 from aisoft_host_access.runner import GovernedHostRunner
 from aisoft_worktree_owner import (
-    SESSION_ENV, WorktreeOwnerError, claim as claim_worktree, read_marker,
+    SESSION_ENV, WorktreeOwnerError, claim as claim_worktree, read_marker, record_push,
 )
 
 
@@ -105,7 +105,14 @@ class HostAccessContractTests(unittest.TestCase):
     def test_exact_projects_and_no_merge_or_vm_profile_surface(self) -> None:
         self.assertEqual(len(self.contract.projects), 7)
         names = {item.name for item in self.contract.operations}
-        self.assertEqual(len(names), 34)
+        self.assertEqual(len(names), 35)
+        # #483: the head-bound push is a separate operation; the old one keeps
+        # its single argument, so no existing caller changes.
+        for name, arguments in (("git.push.change", ("branch",)),
+                                ("git.push.change.expected", ("branch", "sha"))):
+            operation = self.contract.operation(name)
+            self.assertEqual((operation.identity_route, operation.mutating, operation.arguments),
+                             ("project-agent", True, arguments))
         # #391 (ADR 0002): the merge and VM profile operations left main.
         self.assertFalse(any("merge" in value for value in names))
         self.assertFalse(any(value.startswith("vm.profile.") for value in names))
@@ -4264,6 +4271,351 @@ class HostAccessBrokerTests(unittest.TestCase):
                 broker.execute("aisoft-platform", "git.push.change", branch=self.FF_BRANCH)
             self.assertEqual(refused.exception.code, "MERGE_TREE_DENIED")
             self.assertEqual([a for a in commands if a[:2] == ["git", "push"]], [])
+
+    # ---- #483 push of one expected head ----------------------------------
+
+    EXPECTED_PUSH = "git.push.change.expected"
+
+    def _expected_push_fixture(self, temporary, *, runner=None):
+        """A change worktree holding two legitimate commits: H0, then X on top.
+
+        The worktree sits at H0. Credential resolutions, HTTP requests and Git
+        subprocesses are counted where they leave the broker.
+        """
+        remote, canonical, linked = self._remote_backed_change_worktree(temporary)
+        h0 = self._git(["rev-parse", "HEAD"], cwd=linked)
+        (linked / "more.txt").write_text("more\n")
+        self._git(["add", "more.txt"], cwd=linked)
+        self._git(["commit", "-q", "-m", "#70 T02: another legitimate commit"], cwd=linked)
+        x = self._git(["rev-parse", "HEAD"], cwd=linked)
+        self._put_head(linked, h0)
+        seen = {"credentials": 0, "requests": 0, "commands": []}
+
+        class CountingCredentials(StaticCredentials):
+            def resolve(self, project, operation):
+                seen["credentials"] += 1
+                return super().resolve(project, operation)
+
+        def transport(method, url, headers, body):
+            seen["requests"] += 1
+            return 200, {}, b'{"login":"aisoft-platform-agent","is_admin":false}'
+
+        base = self._remote_backed_runner(remote, seen["commands"])
+        broker = HostAccessBroker(
+            self._temporary_checkout_contract(canonical), credentials=CountingCredentials(),
+            transport=transport, invocation_cwd=str(linked),
+            runner=(lambda argv, **kwargs: runner(base, linked, x, argv, **kwargs)) if runner else base,
+        )
+        return remote, canonical, linked, broker, seen, h0, x
+
+    def _put_head(self, linked, sha) -> None:
+        self._git(["checkout", "-q", "-B", self.FF_BRANCH, sha], cwd=linked)
+
+    def _expected_push(self, broker, sha, branch=None):
+        return broker.execute("aisoft-platform", self.EXPECTED_PUSH,
+                              branch=branch or self.FF_BRANCH, sha=sha)
+
+    def _refused_expected_push(self, broker, code, sha, branch=None):
+        with self.assertRaises(BrokerError) as caught:
+            self._expected_push(broker, sha, branch)
+        self.assertEqual(caught.exception.code, code, str(caught.exception))
+        return caught.exception
+
+    def _pushes(self, seen):
+        return [argv for argv in seen["commands"] if argv[:2] == ["git", "push"]]
+
+    def assertNothingLeftTheBroker(self, seen, remote) -> None:
+        self.assertEqual(seen["credentials"], 0, "credentials were resolved")
+        self.assertEqual(seen["requests"], 0, "an HTTP request was sent")
+        self.assertEqual([argv for argv in seen["commands"]
+                          if argv[:2] in (["git", "fetch"], ["git", "ls-remote"], ["git", "push"])], [],
+                         "a Git network command ran")
+        self.assertEqual(self._remote_sha(remote, self.FF_BRANCH), "", "the remote changed")
+
+    def test_expected_push_refuses_another_legitimate_local_head(self) -> None:
+        """S01: HEAD and the exact branch agree with each other but not with sha."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, _canonical, linked, broker, seen, h0, x = self._expected_push_fixture(temporary)
+            self._put_head(linked, x)
+            error = self._refused_expected_push(broker, "EXPECTED_HEAD_MISMATCH", h0)
+            self.assertIn(h0, str(error))
+            self.assertIn(x, str(error))
+            self.assertNothingLeftTheBroker(seen, remote)
+
+    def test_expected_push_control_for_the_other_head_is_publishable(self) -> None:
+        """S01 control: X passes every later check, so only the expectation stops it."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, _canonical, linked, broker, _seen, _h0, x = self._expected_push_fixture(temporary)
+            self._put_head(linked, x)
+            self.assertEqual(self._expected_push(broker, x)["code"], "PUBLISHED")
+            self.assertEqual(self._remote_sha(remote, self.FF_BRANCH), x)
+
+    @staticmethod
+    def _branch_reads_x(base, _linked, x, argv, **kwargs):
+        """HEAD reads H0 while the exact branch already reads X."""
+        if list(argv) == ["git", "rev-parse", "refs/heads/" + HostAccessBrokerTests.FF_BRANCH]:
+            return subprocess.CompletedProcess(argv, 0, x + "\n", "")
+        return base(argv, **kwargs)
+
+    def test_expected_push_refuses_when_only_the_exact_branch_differs(self) -> None:
+        """S02: the value read from the branch is named, not hidden by HEAD."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, _canonical, _linked, broker, seen, h0, x = self._expected_push_fixture(
+                temporary, runner=self._branch_reads_x)
+            error = self._refused_expected_push(broker, "EXPECTED_HEAD_MISMATCH", h0)
+            self.assertIn(h0, str(error))
+            self.assertIn(x, str(error))
+            self.assertNothingLeftTheBroker(seen, remote)
+
+    def test_expected_push_never_tells_a_non_owner_about_local_heads(self) -> None:
+        """S03: ownership is decided first, whatever the local heads are."""
+        for label, session in (("another session", "intruder-session"), ("no session", None)):
+            for runner in (None, self._branch_reads_x):
+                with self.subTest(label, diverged=runner is not None), \
+                        tempfile.TemporaryDirectory() as temporary:
+                    remote, _canonical, _linked, broker, seen, h0, x = self._expected_push_fixture(
+                        temporary, runner=runner)
+                    with patch.dict(os.environ):
+                        os.environ.pop(SESSION_ENV, None)
+                        if session:
+                            os.environ[SESSION_ENV] = session
+                        for sha in ("a" * 40, h0):
+                            error = self._refused_expected_push(broker, "WORKTREE_OWNER_MISMATCH", sha)
+                            self.assertNotIn(h0, str(error))
+                            self.assertNotIn(x, str(error))
+                    self.assertNothingLeftTheBroker(seen, remote)
+
+    def test_expected_push_first_and_second_publication_receipts(self) -> None:
+        """S04, S05."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, _canonical, linked, broker, seen, h0, x = self._expected_push_fixture(temporary)
+            for sha, previous in ((h0, None), (x, h0)):
+                self._put_head(linked, sha)
+                value = self._expected_push(broker, sha)
+                self.assertEqual(value["code"], "PUBLISHED")
+                self.assertEqual(value["write_status"], "PUBLISHED")
+                self.assertEqual(value["operation"], self.EXPECTED_PUSH)
+                self.assertEqual(value["branch"], self.FF_BRANCH)
+                self.assertEqual([value[key] for key in (
+                    "expected_head", "head", "pushed_head", "observed_remote_head")], [sha] * 4)
+                self.assertEqual(value["previous_head"], previous)
+                self.assertEqual(self._remote_sha(remote, self.FF_BRANCH), sha)
+                self.assertEqual(self._owner_marker(linked).last_push_head, sha)
+            self.assertEqual([argv[-1] for argv in self._pushes(seen)],
+                             [sha + ":refs/heads/" + self.FF_BRANCH for sha in (h0, x)])
+
+    def test_expected_push_receipt_is_the_old_receipt_plus_two_fields(self) -> None:
+        receipts = {}
+        for name in ("git.push.change", self.EXPECTED_PUSH):
+            with tempfile.TemporaryDirectory() as temporary:
+                *_rest, broker, _seen, h0, _x = self._expected_push_fixture(temporary)
+                extra = {"sha": h0} if name == self.EXPECTED_PUSH else {}
+                receipts[name] = broker.execute("aisoft-platform", name, branch=self.FF_BRANCH, **extra)
+        self.assertEqual(set(receipts[self.EXPECTED_PUSH]) - set(receipts["git.push.change"]),
+                         {"branch", "expected_head"})
+        self.assertLessEqual(set(receipts["git.push.change"]), set(receipts[self.EXPECTED_PUSH]))
+
+    def test_expected_push_of_the_remote_head_is_a_noop(self) -> None:
+        """S06, matching ledger."""
+        with tempfile.TemporaryDirectory() as temporary:
+            _remote, _canonical, _linked, broker, seen, h0, _x = self._expected_push_fixture(temporary)
+            self._expected_push(broker, h0)
+            seen["commands"].clear()
+            value = self._expected_push(broker, h0)
+            self.assertEqual((value["code"], value["write_status"]), ("NOOP", "NOOP"))
+            self.assertEqual([value[key] for key in (
+                "previous_head", "expected_head", "head", "pushed_head", "observed_remote_head")], [h0] * 5)
+            self.assertIs(value["possible_write"], False)
+            self.assertIs(value["guard_executed"], False)
+            self.assertEqual(self._pushes(seen), [])
+
+    def test_expected_push_refuses_a_remote_that_disagrees_with_the_ledger(self) -> None:
+        """S06, mismatching ledger: the remote already holds sha, the ledger says X."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, _canonical, linked, broker, seen, h0, x = self._expected_push_fixture(temporary)
+            self._expected_push(broker, h0)
+            record_push(self._git(["rev-parse", "--absolute-git-dir"], cwd=linked), head=x)
+            seen["commands"].clear()
+            self._refused_expected_push(broker, "REMOTE_BRANCH_MOVED", h0)
+            self.assertEqual(self._pushes(seen), [])
+            self.assertEqual(self._remote_sha(remote, self.FF_BRANCH), h0)
+
+    def test_expected_push_stops_when_the_local_head_moves_after_the_check(self) -> None:
+        """S07: three points in time; X is never sent and a real write is reported."""
+        def moves_at(command, *, after):
+            moved = []
+
+            def runner(base, linked, x, argv, **kwargs):
+                hit = list(argv)[:2] == command and not moved
+                if hit:
+                    moved.append(True)
+                if hit and not after:
+                    self._put_head(linked, x)
+                result = base(argv, **kwargs)
+                if hit and after:
+                    self._put_head(linked, x)
+                return result
+            return runner
+
+        for label, runner, pushes, status in (
+            ("before the main check", moves_at(["git", "fetch"], after=False), 0, None),
+            ("while the guard runs", moves_at(["git", "push"], after=False), 1, "REFUSED"),
+            ("after the push returned", moves_at(["git", "push"], after=True), 1, "PUBLISHED"),
+        ):
+            with self.subTest(label), tempfile.TemporaryDirectory() as temporary:
+                remote, _canonical, linked, broker, seen, h0, x = self._expected_push_fixture(
+                    temporary, runner=runner)
+                error = self._refused_expected_push(broker, "HEAD_MOVED", h0)
+                self.assertEqual(self._git(["rev-parse", "HEAD"], cwd=linked), x)
+                self.assertEqual([argv[-1] for argv in self._pushes(seen)],
+                                 [h0 + ":refs/heads/" + self.FF_BRANCH] * pushes)
+                receipt = error.publication_reference
+                if status is None:
+                    self.assertIsNone(receipt)
+                else:
+                    self.assertEqual(receipt["write_status"], status)
+                    self.assertIs(receipt["possible_write"], status == "PUBLISHED")
+                    self.assertEqual(receipt["head"], h0)
+                published = h0 if status == "PUBLISHED" else ""
+                self.assertEqual(self._remote_sha(remote, self.FF_BRANCH), published)
+                self.assertEqual(self._owner_marker(linked).last_push_head, published or None)
+
+    def test_expected_push_refuses_malformed_arguments_first(self) -> None:
+        """S08, plus the branch format; the received value is never echoed."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, _canonical, _linked, broker, seen, h0, _x = self._expected_push_fixture(temporary)
+            for sha in (h0[:12], h0.upper() if h0.upper() != h0 else "A" * 40, "0" * 40, "",
+                        h0 + "\n", " " + h0, "HEAD"):
+                with self.subTest(sha=sha):
+                    error = self._refused_expected_push(broker, "ARGUMENT_INVALID", sha)
+                    if sha:
+                        self.assertNotIn(sha, str(error))
+            for branch in ("main", "change/0", "change/70:main", "+change/70"):
+                with self.subTest(branch=branch):
+                    error = self._refused_expected_push(broker, "ARGUMENT_INVALID", h0, branch)
+                    self.assertNotIn(branch, str(error))
+            for arguments in ({"branch": self.FF_BRANCH}, {"sha": h0},
+                              {"branch": self.FF_BRANCH, "sha": h0, "number": 70}):
+                with self.subTest(arguments=sorted(arguments)), self.assertRaises(BrokerError) as caught:
+                    broker.execute("aisoft-platform", self.EXPECTED_PUSH, **arguments)
+                self.assertEqual(caught.exception.code, "ARGUMENT_MISMATCH")
+            self.assertEqual(seen["commands"], [])
+            self.assertNothingLeftTheBroker(seen, remote)
+
+    def test_expected_push_refuses_a_sha_that_is_not_the_local_commit(self) -> None:
+        """S09: well formed, but absent, a tag object or a tree."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, _canonical, linked, broker, seen, h0, _x = self._expected_push_fixture(temporary)
+            self._git(["tag", "-a", "-m", "fixture", "fixture-tag", h0], cwd=linked)
+            for label, sha in (("absent", "a" * 40),
+                               ("tag", self._git(["rev-parse", "refs/tags/fixture-tag"], cwd=linked)),
+                               ("tree", self._git(["rev-parse", h0 + "^{tree}"], cwd=linked))):
+                with self.subTest(label):
+                    self._refused_expected_push(broker, "EXPECTED_HEAD_MISMATCH", sha)
+            self.assertNothingLeftTheBroker(seen, remote)
+
+    EXPECTED_ARGV = ("--project", "aisoft-platform", "--operation", "git.push.change.expected",
+                     "--branch", "change/70-broker-ff-regression", "--sha", "b" * 40)
+
+    def _site_cli(self, *argv):
+        """Run the site entry with the executor replaced; return what reached it."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.object(HostAccessBroker, "execute", return_value={"status": "PASS"}) as execute, \
+                redirect_stdout(stdout), redirect_stderr(stderr):
+            code = host_access_cli_main(["--access-manifest", str(ACCESS), "--governance-manifest",
+                                         str(GOVERNANCE), "broker", *argv])
+        return code, stdout.getvalue(), stderr.getvalue(), execute
+
+    def assertSiteRefuses(self, *argv) -> None:
+        code, stdout, stderr, execute = self._site_cli(*argv)
+        execute.assert_not_called()
+        self.assertEqual((code, stdout), (20, ""))
+        value = json.loads(stderr)
+        self.assertEqual(set(value), {"status", "code", "message"})
+        self.assertEqual((value["status"], value["code"]), ("BLOCKED_EXTERNAL", "ARGUMENT_MISMATCH"))
+        self.assertNotIn("b" * 40, stderr)
+
+    def test_cli_expected_push_accepts_exact_arguments_in_both_spellings(self) -> None:
+        pairs = list(zip(self.EXPECTED_ARGV[::2], self.EXPECTED_ARGV[1::2]))
+        for argv in (self.EXPECTED_ARGV, [name + "=" + value for name, value in pairs],
+                     [token for pair in reversed(pairs) for token in pair]):
+            with self.subTest(argv=argv[0]):
+                code, _stdout, stderr, execute = self._site_cli(*argv)
+                self.assertEqual((code, stderr), (0, ""))
+                self.assertEqual(execute.call_args.args, ("aisoft-platform", self.EXPECTED_PUSH))
+                supplied = {key: value for key, value in execute.call_args.kwargs.items() if value is not None}
+                self.assertEqual(supplied, {"branch": self.FF_BRANCH, "sha": "b" * 40})
+
+    def test_cli_expected_push_refuses_a_repeated_argument(self) -> None:
+        """S10, given twice: the later value is the right one, and still nothing runs."""
+        for name, wrong, right in (("--sha", "c" * 40, "b" * 40),
+                                   ("--branch", "change/71-other-change", self.FF_BRANCH)):
+            rest = [token for pair in zip(self.EXPECTED_ARGV[::2], self.EXPECTED_ARGV[1::2])
+                    if pair[0] != name for token in pair]
+            for first in ([name, wrong], [name + "=" + wrong]):
+                for second in ([name, right], [name + "=" + right]):
+                    with self.subTest(name=name, first=len(first), second=len(second)):
+                        self.assertSiteRefuses(*rest, *first, *second)
+
+    def test_cli_expected_push_refuses_abbreviated_extra_and_missing_arguments(self) -> None:
+        """S10, the other cases."""
+        argv = list(self.EXPECTED_ARGV)
+        for name, short in (("--project", "--pro"), ("--operation", "--op"), ("--operation", "--o"),
+                            ("--branch", "--br"), ("--sha", "--sh")):
+            index = argv.index(name)
+            value = argv[index + 1]
+            rest = argv[:index] + argv[index + 2:]
+            for spelled in ([short, value], [short + "=" + value]):
+                with self.subTest(short=short, spelled=len(spelled)):
+                    self.assertSiteRefuses(*rest, *spelled)
+                    self.assertSiteRefuses(*spelled, *rest)
+        for extra in (["--issue", "70"], ["--issue=70"], ["--title", "x"], ["--unknown", "x"],
+                      ["--unknown=x"], ["stray"], ["--"], ["-h"], ["--sha"]):
+            with self.subTest(extra=extra):
+                self.assertSiteRefuses(*argv, *extra)
+        for name in ("--project", "--branch", "--sha"):
+            index = argv.index(name)
+            with self.subTest(missing=name):
+                self.assertSiteRefuses(*argv[:index], *argv[index + 2:])
+                self.assertSiteRefuses(*argv[:index], *argv[index + 2:], name)
+
+    def test_cli_expected_push_refuses_mixing_with_another_operation(self) -> None:
+        """S11: each order carries exactly what the operation named last accepts."""
+        old, new = "git.push.change", self.EXPECTED_PUSH
+        project = ["--project", "aisoft-platform", "--branch", self.FF_BRANCH]
+        for spell in (lambda value: ["--operation", value], lambda value: ["--operation=" + value],
+                      lambda value: ["--op", value], lambda value: ["--o=" + value]):
+            with self.subTest(spelling=spell("X")):
+                self.assertSiteRefuses(*spell(new), *spell(old), *project)
+                self.assertSiteRefuses(*spell(old), *spell(new), *project, "--sha", "b" * 40)
+
+    def test_cli_leaves_every_other_operation_on_the_lenient_parser(self) -> None:
+        """S11: repeated old arguments keep the last value, and text equal to the
+        new operation name is text."""
+        new, project = self.EXPECTED_PUSH, ["--project", "aisoft-platform"]
+        cases = (
+            (["--operation", "git.push.change", "--branch", "change/71-other-change",
+              "--branch", self.FF_BRANCH], "git.push.change", {"branch": self.FF_BRANCH}),
+            (["--op", "gitea.issue.read", "--operation=git.push.change", "--br", self.FF_BRANCH],
+             "git.push.change", {"branch": self.FF_BRANCH}),
+            (["--operation", "gitea.issue.comment", "--number", "7", "--comment", new],
+             "gitea.issue.comment", {"number": 7, "comment": new}),
+            (["--operation", "gitea.pull.create", "--issue", "7", "--title", new, "--body=" + new],
+             "gitea.pull.create", {"issue": 7, "title": new, "body": new}),
+            (["--operation", "gitea.pull.create", "--issue", "7", "--title", "t",
+              "--body", "--operation " + new],
+             "gitea.pull.create", {"issue": 7, "title": "t", "body": "--operation " + new}),
+            (["--operation", "gitea.pull.create", "--issue", "7", "--title", "t",
+              "--body=--operation=" + new],
+             "gitea.pull.create", {"issue": 7, "title": "t", "body": "--operation=" + new}),
+        )
+        for argv, operation, expected in cases:
+            with self.subTest(argv=argv):
+                code, _stdout, stderr, execute = self._site_cli(*project, *argv)
+                self.assertEqual((code, stderr), (0, ""))
+                self.assertEqual(execute.call_args.args, ("aisoft-platform", operation))
+                supplied = {key: value for key, value in execute.call_args.kwargs.items() if value is not None}
+                self.assertEqual(supplied, expected)
 
     def test_credential_protocol_denies_cross_project_and_wrong_identity(self) -> None:
         resolver = StaticCredentials()

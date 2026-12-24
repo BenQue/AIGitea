@@ -53,7 +53,7 @@ LOGIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")
 # argument sets are taken from EXPECTED_OPERATIONS so the two can never drift;
 # every maintenance-layer operation is absent on purpose.
 PROJECT_OPERATIONS = (
-    "git.fetch.main", "git.fetch.change", "git.push.change",
+    "git.fetch.main", "git.fetch.change", "git.push.change", "git.push.change.expected",
     "gitea.repo.read",
     "gitea.issue.read", "gitea.issue.list", "gitea.issue.create", "gitea.issue.update",
     "gitea.issue.comment", "gitea.issue.comments.read",
