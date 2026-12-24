@@ -28,6 +28,11 @@ updated: 2026-12-24
 - 合同起草会话：Claude Code 会话 `ca2c9948-eaeb-4ddb-a42c-202aec4ef35f`，起草期间的原始记录逐条读回 `claude-opus-5-6` / `high`。
 - 本记录证明 AC-1 至 AC-7。实现尚未开始。
 
+## 批准记录
+
+- 确认点 1：负责人 2026-12-24 22:42 在 AIGitea 项目线程「审核模型选型实施设计 R1」回复「批准」，对应的问题是批准 #487 合同，并同意在 #483 合并后开始本地实现。消息标识 `cmsg_01XBx4ZKP7wpjum5fhJ75idADHDDUc6Fku8U7BA4xUaAup`。
+- 开工前提未满足时不做 G0，不建立开始回执。
+
 ## 起草阶段核对
 
 | 事实 | 依据 |
@@ -43,7 +48,7 @@ updated: 2026-12-24
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| G0 与 T01 全部验证 | NOT RUN | 合同未批准，且要等 #483 合并 |
+| G0 与 T01 全部验证 | NOT RUN | 合同已批准，等 #483 合并 |
 
 ## Acceptance criteria 结果
 
