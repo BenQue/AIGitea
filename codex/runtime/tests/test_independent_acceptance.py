@@ -10,6 +10,7 @@ Three places go the whole way with throwaway keys: S17, the sample files and the
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import copy
 import io
@@ -2295,6 +2296,53 @@ class S37Gate(World, unittest.TestCase):
         S36Undeclared.undeclared(self)
         self.write("host-access-broker.json", {"projects": []})
         self.assertEqual(self.gate()["reason"], "acceptance-records-unavailable")
+
+
+class S38Facts(Flow):
+    """What `aisoft acceptance result` prints when a push cannot be proven."""
+
+    ADVICE = ("重推", "重新推", "重建", "补签")
+
+    def printed(self, story):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli._reported(argparse.Namespace(what="result", json=False), self.result(story))
+        return code, out.getvalue()
+
+    def failed(self, story, **push):
+        story.body("candidate-1")["push_receipts"]["backfill"] = [story.failed_push(
+            "backfill_push", "push-3", story.backfill, story.first, **push)]
+        return story
+
+    def test_every_receipt_is_lost(self):
+        story = self.completed()
+        story.upstream["originals"] = {}
+        code, text = self.printed(story)
+        self.assertEqual(code, 1)
+        for part in ("H0_UNVERIFIED", "读不到原件 7-partial-receipt/receipt-push-1.json",
+                     "读不到原件 7-partial-receipt/receipt-push-2.json"):
+            self.assertIn(part, text)
+        self.assertEqual(text.count("PUSH_UNPROVEN"), 2)
+        self.assertFalse([word for word in self.ADVICE if word in text], text)
+
+    def test_each_way_a_push_stops_shows_its_own_facts(self):
+        cases = {
+            "the same version without a proof": ({}, ("远端已是这个版本，但没有本次传输的证明",)),
+            "written, a later check failed": (
+                {"write_status": "PUBLISHED",
+                 "first_error": {"stage": "readback", "code": "BASE_ADVANCED_AFTER_PUSH"}},
+                ("已经写入，之后的检查失败", "BASE_ADVANCED_AFTER_PUSH")),
+            "transport and ledger both failed": (
+                {"ledger": {"status": "FAILED", "code": "LEDGER_WRITE_FAILED"}},
+                ("REMOTE_BRANCH_MOVED", "写者记账也没有成功", "远端已是这个版本")),
+        }
+        for label, (push, facts) in cases.items():
+            with self.subTest(label):
+                code, text = self.printed(self.failed(self.completed(), **push))
+                self.assertEqual(code, 1)
+                for part in ("PUSH_UNPROVEN", *facts):
+                    self.assertIn(part, text)
+                self.assertFalse([word for word in self.ADVICE if word in text], text)
 
 
 class ReasonCodes(unittest.TestCase):
