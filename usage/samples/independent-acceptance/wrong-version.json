@@ -1,0 +1,1133 @@
+{
+  "schema": "aisoft-acceptance-sample/v1",
+  "title": "错版",
+  "about": "验收和预览做完以后主干前进，整合主干产生了新版本并重新构建，负责人随后签的接受写的是旧版本。",
+  "project": "goods-receipt",
+  "issue": 7,
+  "target_branch": "main",
+  "now": "2026-12-24T18:00:00Z",
+  "route_policy_sha256": "753262d9c09fb9d6d0d918552a1d72837e0834e8884fd7a708f2e9293aaaeff9",
+  "ready_records": 11,
+  "repository": {
+    "main": "da6984c4d571478663965e2eba646b0b6eb65bad",
+    "head": "f81cf394be212dd44fe658cc8a21209bc7837ad1",
+    "commits": [
+      {
+        "id": "9572fdb4eba71ad88185fc6e5874b423c402b583",
+        "parents": [],
+        "message": "主干",
+        "files": {
+          "README.md": [
+            "收货演示"
+          ],
+          "deploy/build.sh": [
+            "#!/bin/sh",
+            "python3 -m build --wheel"
+          ],
+          "receiving/summary.py": [
+            "def pending(packages):",
+            "    raise NotImplementedError"
+          ],
+          "requirements.lock": [
+            "build==1.2.2"
+          ]
+        }
+      },
+      {
+        "id": "b3bd237c7f31ed449c2e8e660559b45055b72ab6",
+        "parents": [
+          "9572fdb4eba71ad88185fc6e5874b423c402b583"
+        ],
+        "message": "合同、判据和驱动",
+        "files": {
+          "acceptance/criteria.json": [
+            "{",
+            "  \"schema\": \"aisoft-acceptance-criteria/v1\",",
+            "  \"driver\": \"acceptance/driver.py\",",
+            "  \"build_inputs\": [",
+            "    \"deploy/build.sh\",",
+            "    \"requirements.lock\",",
+            "    \"migrations/001_receipt.sql\"",
+            "  ],",
+            "  \"acceptance_config\": {",
+            "    \"name\": \"acceptance\",",
+            "    \"sha256\": \"4508724841288200d582b79642a652f0e68974622ef445d228acdf1693e24bc8\"",
+            "  },",
+            "  \"preview_config\": {",
+            "    \"name\": \"preview\",",
+            "    \"sha256\": \"089d5fcdc2ecd2d436fe3713a0d4696b8b726d62a0c8f50d1bb3a3f333683a81\"",
+            "  },",
+            "  \"scenarios\": [",
+            "    {",
+            "      \"id\": \"remaining\",",
+            "      \"promise\": \"首车收完以后，行余、待收和已收差额分开显示\",",
+            "      \"source\": \"AC-1\",",
+            "      \"cases\": [",
+            "        {",
+            "          \"id\": \"remaining-ok\",",
+            "          \"kind\": \"pass\",",
+            "          \"initial\": \"订单行 100 件，分四包，每包登记 25 件\",",
+            "          \"operation\": \"首车收前两包，实收 25 件和 20 件\",",
+            "          \"assertion\": \"a-remaining\",",
+            "          \"expected\": {",
+            "            \"line_remaining\": 55,",
+            "            \"pending\": 50,",
+            "            \"received_short\": 5",
+            "          }",
+            "        },",
+            "        {",
+            "          \"id\": \"remaining-defect\",",
+            "          \"kind\": \"defect\",",
+            "          \"initial\": \"订单行 100 件，分四包，每包登记 25 件\",",
+            "          \"operation\": \"首车收前两包，实收 25 件和 20 件\",",
+            "          \"assertion\": \"a-remaining\",",
+            "          \"defect\": \"把行余 55 当成待收\",",
+            "          \"observation\": {",
+            "            \"id\": \"o-remaining\",",
+            "            \"how\": \"直接查库里两个没到的包，登记数合计 50\"",
+            "          },",
+            "          \"classification\": \"pending-overstated\"",
+            "        }",
+            "      ]",
+            "    },",
+            "    {",
+            "      \"id\": \"missing-packages\",",
+            "      \"promise\": \"指明没到的是哪两包\",",
+            "      \"source\": \"AC-2\",",
+            "      \"cases\": [",
+            "        {",
+            "          \"id\": \"missing-packages-ok\",",
+            "          \"kind\": \"pass\",",
+            "          \"initial\": \"四包的尾号是 1001 到 1004\",",
+            "          \"operation\": \"首车收 1001 和 1002\",",
+            "          \"assertion\": \"a-missing-packages\",",
+            "          \"expected\": [",
+            "            \"1003\",",
+            "            \"1004\"",
+            "          ]",
+            "        },",
+            "        {",
+            "          \"id\": \"missing-packages-defect\",",
+            "          \"kind\": \"defect\",",
+            "          \"initial\": \"四包的尾号是 1001 到 1004\",",
+            "          \"operation\": \"首车收 1001 和 1002\",",
+            "          \"assertion\": \"a-missing-packages\",",
+            "          \"defect\": \"换成同样数量的另外两包\",",
+            "          \"observation\": {",
+            "            \"id\": \"o-missing-packages\",",
+            "            \"how\": \"直接查库里没有到货时间的包\"",
+            "          },",
+            "          \"classification\": \"wrong-package\"",
+            "        }",
+            "      ]",
+            "    },",
+            "    {",
+            "      \"id\": \"no-permission\",",
+            "      \"promise\": \"没有读取权限时拒绝，不带出明细\",",
+            "      \"source\": \"AC-3\",",
+            "      \"cases\": [",
+            "        {",
+            "          \"id\": \"no-permission-refused\",",
+            "          \"kind\": \"refusal\",",
+            "          \"initial\": \"账号没有收货明细的读取权限\",",
+            "          \"operation\": \"请求收货明细\",",
+            "          \"assertion\": \"a-no-permission\",",
+            "          \"expected\": {",
+            "            \"detail_rows\": 0",
+            "          },",
+            "          \"refusal\": \"no-read-permission\",",
+            "          \"forbidden\": [",
+            "            \"quantity\",",
+            "            \"packages\"",
+            "          ]",
+            "        },",
+            "        {",
+            "          \"id\": \"no-permission-defect\",",
+            "          \"kind\": \"defect\",",
+            "          \"initial\": \"账号没有收货明细的读取权限\",",
+            "          \"operation\": \"请求收货明细\",",
+            "          \"assertion\": \"a-no-permission\",",
+            "          \"defect\": \"没有权限也返回了明细\",",
+            "          \"observation\": {",
+            "            \"id\": \"o-no-permission\",",
+            "            \"how\": \"直接看响应正文有几行明细\"",
+            "          },",
+            "          \"classification\": \"details-leaked\"",
+            "        }",
+            "      ]",
+            "    }",
+            "  ]",
+            "}"
+          ],
+          "acceptance/driver.py": [
+            "\"\"\"收货验收驱动：逐个执行判据里的用例，写出每条断言的预期值和实际值。\"\"\""
+          ],
+          "docs/changes/7-partial-receipt/plan-partial-receipt-261224.md": [
+            "---",
+            "issue: 7",
+            "branch: change/7-partial-receipt",
+            "created: 2026-12-24",
+            "---",
+            "",
+            "## Ticket graph",
+            "",
+            "| Ticket | Delivers | Blocked by | Status |",
+            "|---|---|---|---|",
+            "| T01 | 收货汇总 | - | pending |",
+            "",
+            "## T01: 收货汇总",
+            "",
+            "- **blocked_by**: none",
+            "- **scope**: receiving",
+            "- **AC**: AC-1",
+            "- **validation**: `true`",
+            "- **Expected**: passes",
+            "- **constraints**: none"
+          ],
+          "docs/changes/7-partial-receipt/spec-partial-receipt-261224.md": [
+            "---",
+            "issue: 7",
+            "branch: change/7-partial-receipt",
+            "created: 2026-12-24",
+            "---",
+            "",
+            "# 分包到货的收货显示",
+            "",
+            "- AC-1：行余、待收和已收差额分开显示。",
+            "- AC-2：指明没到的是哪几包。",
+            "- AC-3：没有读取权限时拒绝，不带出明细。",
+            "",
+            "标签和换料：旧版标签的情况照实显示，作废的数量按单位分开列。"
+          ],
+          "docs/changes/7-partial-receipt/summary-partial-receipt-261224.md": [
+            "---",
+            "issue: 7",
+            "gitea_url: http://gitea.example.test/owner/goods-receipt/issues/7",
+            "branch: change/7-partial-receipt",
+            "required_docs:",
+            "  - summary",
+            "  - spec",
+            "  - plan",
+            "documents:",
+            "  summary: summary-partial-receipt-261224.md",
+            "  spec: spec-partial-receipt-261224.md",
+            "  plan: plan-partial-receipt-261224.md",
+            "route_provider: claude",
+            "roles:",
+            "  planner: claude",
+            "  plan_reviewer: codex",
+            "  implementer: claude",
+            "  code_reviewer: codex",
+            "acceptance:",
+            "  mode: independent",
+            "  criteria: acceptance/criteria.json",
+            "status: approved",
+            "pr_url:",
+            "created: 2026-12-24",
+            "---",
+            "",
+            "# 分包到货的收货显示"
+          ]
+        }
+      },
+      {
+        "id": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "parents": [
+          "b3bd237c7f31ed449c2e8e660559b45055b72ab6"
+        ],
+        "message": "首推版本",
+        "files": {
+          "migrations/001_receipt.sql": [
+            "ALTER TABLE receipt ADD COLUMN registered INTEGER;"
+          ],
+          "receiving/summary.py": [
+            "def pending(packages):",
+            "    return sum(p.registered for p in packages if not p.arrived)"
+          ]
+        }
+      },
+      {
+        "id": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "parents": [
+          "fdce66bb0bc0e5431aa2747b13d9af213022ac58"
+        ],
+        "message": "回填 PR 地址",
+        "files": {
+          "docs/changes/7-partial-receipt/summary-partial-receipt-261224.md": [
+            "---",
+            "issue: 7",
+            "gitea_url: http://gitea.example.test/owner/goods-receipt/issues/7",
+            "branch: change/7-partial-receipt",
+            "required_docs:",
+            "  - summary",
+            "  - spec",
+            "  - plan",
+            "documents:",
+            "  summary: summary-partial-receipt-261224.md",
+            "  spec: spec-partial-receipt-261224.md",
+            "  plan: plan-partial-receipt-261224.md",
+            "route_provider: claude",
+            "roles:",
+            "  planner: claude",
+            "  plan_reviewer: codex",
+            "  implementer: claude",
+            "  code_reviewer: codex",
+            "acceptance:",
+            "  mode: independent",
+            "  criteria: acceptance/criteria.json",
+            "status: pr-open",
+            "pr_url: http://gitea.example.test/owner/goods-receipt/pulls/41",
+            "created: 2026-12-24",
+            "---",
+            "",
+            "# 分包到货的收货显示"
+          ]
+        }
+      },
+      {
+        "id": "da6984c4d571478663965e2eba646b0b6eb65bad",
+        "parents": [
+          "9572fdb4eba71ad88185fc6e5874b423c402b583"
+        ],
+        "message": "主干前进",
+        "files": {
+          "README.md": [
+            "收货演示，第二版"
+          ]
+        }
+      },
+      {
+        "id": "f81cf394be212dd44fe658cc8a21209bc7837ad1",
+        "parents": [
+          "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+          "da6984c4d571478663965e2eba646b0b6eb65bad"
+        ],
+        "message": "整合主干",
+        "files": {
+          "README.md": [
+            "收货演示，第二版"
+          ]
+        }
+      }
+    ]
+  },
+  "upstream": {
+    "schema": "aisoft-acceptance-upstream/v1",
+    "pull_request": {
+      "number": 41,
+      "url": "http://gitea.example.test/owner/goods-receipt/pulls/41",
+      "state": "open",
+      "merged": false,
+      "branch": "change/7-partial-receipt",
+      "head_commit": "f81cf394be212dd44fe658cc8a21209bc7837ad1",
+      "target_branch": "main",
+      "base_commit": "da6984c4d571478663965e2eba646b0b6eb65bad"
+    },
+    "required_checks": {
+      "repository": [
+        "ci / verify"
+      ],
+      "manual": null
+    },
+    "checks": [
+      {
+        "id": 1,
+        "commit": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "name": "ci / verify",
+        "state": "success",
+        "at": "2026-12-24T11:00:00Z"
+      },
+      {
+        "id": 2,
+        "commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "name": "ci / verify",
+        "state": "success",
+        "at": "2026-12-24T11:00:00Z"
+      },
+      {
+        "id": 3,
+        "commit": "f81cf394be212dd44fe658cc8a21209bc7837ad1",
+        "name": "ci / verify",
+        "state": "success",
+        "at": "2026-12-24T11:00:00Z"
+      }
+    ],
+    "progress": [
+      {
+        "seq": 1,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "pin_candidate",
+        "outcome": "done",
+        "round": 1
+      },
+      {
+        "seq": 2,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "first_push",
+        "outcome": "started",
+        "call": "push-1",
+        "entry": "git.push.change.expected",
+        "project": "goods-receipt",
+        "branch": "change/7-partial-receipt",
+        "expected_head": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "previous_head": null,
+        "round": 1
+      },
+      {
+        "seq": 3,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "first_push",
+        "outcome": "done",
+        "call": "push-1",
+        "receipt_sha256": "3e8a575e563f7f66d0d3778b702f998ada7cf0264a901da65a0cade4dae98693"
+      },
+      {
+        "seq": 4,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "create_pull",
+        "outcome": "started",
+        "call": "pull-1"
+      },
+      {
+        "seq": 5,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "create_pull",
+        "outcome": "done",
+        "call": "pull-1",
+        "pr_number": 41
+      },
+      {
+        "seq": 6,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "backfill_push",
+        "outcome": "started",
+        "call": "push-2",
+        "entry": "git.push.change.expected",
+        "project": "goods-receipt",
+        "branch": "change/7-partial-receipt",
+        "expected_head": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "previous_head": "fdce66bb0bc0e5431aa2747b13d9af213022ac58"
+      },
+      {
+        "seq": 7,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "backfill_push",
+        "outcome": "done",
+        "call": "push-2",
+        "receipt_sha256": "0947f8b0999680fb927385095bfa71a42e36849c8b32129b92008c6a84d34b65"
+      },
+      {
+        "seq": 8,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "later_push",
+        "outcome": "started",
+        "call": "push-3",
+        "entry": "git.push.change.expected",
+        "project": "goods-receipt",
+        "branch": "change/7-partial-receipt",
+        "expected_head": "f81cf394be212dd44fe658cc8a21209bc7837ad1",
+        "previous_head": "90c341adbba3a9997a9c9263f14c70e16bbedc17"
+      },
+      {
+        "seq": 9,
+        "at": "2026-12-24T10:00:00Z",
+        "session": "session-dev-1",
+        "step": "later_push",
+        "outcome": "done",
+        "call": "push-3",
+        "receipt_sha256": "1332fb723970cf4ab8555561b2e29db59b7b07b6fdf18c6445464cd75cfd86fd"
+      }
+    ],
+    "originals": {
+      "7-partial-receipt/candidate-1.json": "{\"at\": \"2026-12-24T10:00:00Z\", \"branch\": \"change/7-partial-receipt\", \"commit\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"issue\": 7, \"main\": \"9572fdb4eba71ad88185fc6e5874b423c402b583\", \"pending\": [], \"repository\": \"http://gitea.example.test/owner/goods-receipt\", \"reviewed_commit\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"round\": 1, \"session\": \"session-dev-1\", \"tool_version\": \"1.32.0\"}\n",
+      "7-partial-receipt/receipt-push-1.json": "{\"branch\": \"change/7-partial-receipt\", \"code\": \"PUBLISHED\", \"expected_head\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"guard_executed\": true, \"head\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"main\": \"9572fdb4eba71ad88185fc6e5874b423c402b583\", \"observed_remote_head\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"operation\": \"git.push.change.expected\", \"possible_write\": true, \"previous_head\": null, \"project\": \"goods-receipt\", \"pushed_head\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"session\": \"session-dev-1\", \"status\": \"PASS\", \"write_status\": \"PUBLISHED\"}\n",
+      "7-partial-receipt/receipt-push-2.json": "{\"branch\": \"change/7-partial-receipt\", \"code\": \"PUBLISHED\", \"expected_head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"guard_executed\": true, \"head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"main\": \"9572fdb4eba71ad88185fc6e5874b423c402b583\", \"observed_remote_head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"operation\": \"git.push.change.expected\", \"possible_write\": true, \"previous_head\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"project\": \"goods-receipt\", \"pushed_head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"session\": \"session-dev-1\", \"status\": \"PASS\", \"write_status\": \"PUBLISHED\"}\n",
+      "7-partial-receipt/receipt-push-3.json": "{\"branch\": \"change/7-partial-receipt\", \"code\": \"PUBLISHED\", \"expected_head\": \"f81cf394be212dd44fe658cc8a21209bc7837ad1\", \"guard_executed\": true, \"head\": \"f81cf394be212dd44fe658cc8a21209bc7837ad1\", \"main\": \"da6984c4d571478663965e2eba646b0b6eb65bad\", \"observed_remote_head\": \"f81cf394be212dd44fe658cc8a21209bc7837ad1\", \"operation\": \"git.push.change.expected\", \"possible_write\": true, \"previous_head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"project\": \"goods-receipt\", \"pushed_head\": \"f81cf394be212dd44fe658cc8a21209bc7837ad1\", \"session\": \"session-dev-1\", \"status\": \"PASS\", \"write_status\": \"PUBLISHED\"}\n"
+    }
+  },
+  "signers": [
+    "owner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFrfbgIBHiCOHO81H5VaIFw3HA/eti3Nzfd12lWvlBAP",
+    "keeper ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKW1vHCLHWeKjQvP8bCb5HDQAxfTorTkAc2eZbQStjfV"
+  ],
+  "records": [
+    {
+      "at": "2026-12-24T10:05:00Z",
+      "body": {
+        "declaration": {
+          "criteria": "acceptance/criteria.json",
+          "mode": "independent"
+        },
+        "expires_at": "2027-01-31T00:00:00Z",
+        "grants": {
+          "develop": {
+            "expires_at": null
+          },
+          "preview": {
+            "expires_at": null
+          },
+          "rework": {
+            "expires_at": null
+          },
+          "verify": {
+            "expires_at": null
+          }
+        },
+        "limits": {
+          "rework": {
+            "rounds": 3
+          }
+        },
+        "paths": [
+          "acceptance/",
+          "deploy/",
+          "migrations/",
+          "receiving/",
+          "docs/changes/7-partial-receipt/"
+        ],
+        "plan_semantic_sha256": "2ab3bf6ae55c5934b1f22e27158e72247cf9efe305f29a7503b06dd804e4015d",
+        "required_checks": [
+          "ci / verify"
+        ],
+        "retain_until": "2027-06-30T00:00:00Z",
+        "risks": [
+          "shared-core"
+        ],
+        "route_policy_sha256": "753262d9c09fb9d6d0d918552a1d72837e0834e8884fd7a708f2e9293aaaeff9",
+        "spec_sha256": "1b64ff060f0cec9807376013d91c5856ccd8608de2a36b154f293fe66041e9c4",
+        "target_branch": "main"
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "approval-1",
+      "issue": 7,
+      "kind": "approval",
+      "prev": null,
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDQUQPamCbmRRxTOQubqfKBLMsGU2Jn7peXvSuSR3\nIc3tmnzScSOT/LEbiAkVZHtT5TRojR+PQqcYxfgenVjDUO\n-----END SSH SIGNATURE-----\n",
+      "seq": 1,
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgWt9uAgEeII4c7zUflVogXDccD9\n62Lc3N93XaVa+UEA8AAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAu0AWvYLpWkDsTxDqU/KG/w5Xy65xgzKtqXwi+I\nB0qmD5hSX6x4GeC2sl90O6tJm2G6spMhiGyj48bSNhDemVAA==\n-----END SSH SIGNATURE-----\n",
+      "writer": "owner"
+    },
+    {
+      "at": "2026-12-24T10:10:00Z",
+      "body": {
+        "approver": "session-review-1",
+        "approver_provider": "codex",
+        "commit": "b3bd237c7f31ed449c2e8e660559b45055b72ab6",
+        "criteria_path": "acceptance/criteria.json",
+        "criteria_sha256": "ef067fac6bc11f5209fcd1ffd187f736c0c93f80af2a23513cadae37d17e5e31",
+        "driver_path": "acceptance/driver.py",
+        "driver_sha256": "91cf706c17708a76797c7e62bd4bdab16f1e3ec8147ffdbef7cf5f14a105aba1",
+        "exception": null,
+        "removed": []
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "criteria-1",
+      "issue": 7,
+      "kind": "criteria",
+      "prev": "a971c5428ca911c2cdc069acd8a4d4c743451e5cc92adfcda898d293079631ca",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECCWWUHA/9OKDS0qwtVky4jiyDZs36ho7+IkNvkE+\nKloRYW35MZtl32887u/i7p4RtqP0YK8hF9joyjLnJo0uQJ\n-----END SSH SIGNATURE-----\n",
+      "seq": 2,
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgWt9uAgEeII4c7zUflVogXDccD9\n62Lc3N93XaVa+UEA8AAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAprIoHHUyoqHwDPtQ7rgrOERnkkgYb4lm41XIv+\nGRZ9KbtqBhfCLYGUmIXY4GXj3oT1YI1A0+xO0F1why3cQ/CQ==\n-----END SSH SIGNATURE-----\n",
+      "writer": "owner"
+    },
+    {
+      "at": "2026-12-24T10:15:00Z",
+      "body": {
+        "backfill_commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "base_commit": "9572fdb4eba71ad88185fc6e5874b423c402b583",
+        "final_commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "first_push_commit": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "first_push_evidence": {
+          "original": {
+            "location": "7-partial-receipt/candidate-1.json",
+            "readers": "负责人和平台维护者",
+            "recovery": "从每日备份取回同名文件",
+            "sha256": "f7183b61005b2cf1551f545d1210a0b27b39ca7e8f7fc1ccdb0a92567db7bbca"
+          },
+          "round": 1
+        },
+        "later_commits": [],
+        "merge_tree": "90804327f617143e1493a3bc15f1fe237e3bdbe0",
+        "pr_number": 41,
+        "pr_url": "http://gitea.example.test/owner/goods-receipt/pulls/41",
+        "push_receipts": {
+          "backfill": [
+            {
+              "call": "push-2",
+              "original": {
+                "location": "7-partial-receipt/receipt-push-2.json",
+                "readers": "负责人和平台维护者",
+                "recovery": "从每日备份取回同名文件",
+                "sha256": "0947f8b0999680fb927385095bfa71a42e36849c8b32129b92008c6a84d34b65"
+              }
+            }
+          ],
+          "first": [
+            {
+              "call": "push-1",
+              "original": {
+                "location": "7-partial-receipt/receipt-push-1.json",
+                "readers": "负责人和平台维护者",
+                "recovery": "从每日备份取回同名文件",
+                "sha256": "3e8a575e563f7f66d0d3778b702f998ada7cf0264a901da65a0cade4dae98693"
+              }
+            }
+          ]
+        }
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "candidate-1",
+      "issue": 7,
+      "kind": "candidate",
+      "prev": "0fccd497b19ca17d1187f4c6fb3f031580d51a0e27c3c162be6a368d3ca9fdef",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDsPYGh8pL+E7lY15ge19jQr4KmI/h5lsv+7lGtrS\nUydjbyNo1E8rOWxeoNtA6SWmNdZVAGqHCSS/kTD2oao+kC\n-----END SSH SIGNATURE-----\n",
+      "seq": 3,
+      "signature": null,
+      "writer": "developer"
+    },
+    {
+      "at": "2026-12-24T10:20:00Z",
+      "body": {
+        "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
+        "builder_account": "builder",
+        "inputs": [
+          {
+            "path": "deploy/build.sh",
+            "sha256": "df57ef640efae44a3249e06e465138c9b12ff2260e2a9ce0c3583f41943f0537"
+          },
+          {
+            "path": "requirements.lock",
+            "sha256": "71cdaf4862e1f79278572cc99b03c74243ab1bbf23d74ef8569d808006e6c89e"
+          },
+          {
+            "path": "migrations/001_receipt.sql",
+            "sha256": "c107d88773ad2bfeb01e0d841cca8dc92796f46670b92af488a08f0f2fbf3e2e"
+          }
+        ],
+        "source_commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "source_tree": "90804327f617143e1493a3bc15f1fe237e3bdbe0"
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "artifact-1",
+      "issue": 7,
+      "kind": "artifact",
+      "prev": "3e6f01a8c4840d482f65c31cc1474eca01b656d63384b7aac45b1b6c75592b41",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDYYNYR/Pqjul4FJqaNMu+5WXi4Kx/hxCFqeWAjf8\ndaPfLEDyZwa+WoI8yI6/XD43SlaoO10OBQTNSdHau88OwM\n-----END SSH SIGNATURE-----\n",
+      "seq": 4,
+      "signature": null,
+      "writer": "keeper"
+    },
+    {
+      "at": "2026-12-24T10:25:00Z",
+      "body": {
+        "assertions": [
+          {
+            "actual": {
+              "line_remaining": 55,
+              "pending": 55,
+              "received_short": 5
+            },
+            "classification": "pending-overstated",
+            "expected": {
+              "line_remaining": 55,
+              "pending": 50,
+              "received_short": 5
+            },
+            "id": "a-remaining"
+          }
+        ],
+        "assumptions": [
+          {
+            "name": "unit_conversion",
+            "value": "off"
+          }
+        ],
+        "case": "remaining-defect",
+        "criteria_sha256": "ef067fac6bc11f5209fcd1ffd187f736c0c93f80af2a23513cadae37d17e5e31",
+        "driver_sha256": "91cf706c17708a76797c7e62bd4bdab16f1e3ec8147ffdbef7cf5f14a105aba1",
+        "environment_sha256": "ba5285161ba6eed0085fb13784ce5c92f70ebc268b94fd66aa1d68a32884204d",
+        "evidence": {
+          "location": "keeper/7/calibration/remaining.json",
+          "readers": "负责人和平台维护者",
+          "recovery": "从每日备份取回同名文件",
+          "sha256": "e3346b18bde2f8f074916b8ad057a3747bb0cd85d88243aaf96100809aa3df05"
+        },
+        "executor_sha256": "8fba13dab71d6fdd8a9b9db1f06e81315dfbfd69167b6097f724604db3c91cdf",
+        "observed_defect": {
+          "detail": "把行余 55 当成待收",
+          "observation": "o-remaining",
+          "status": "present"
+        },
+        "sample_sha256": "f107aac59dff1d49ebfedb7f03877eaa0297f9a7d3cff26edfc75406f222256d"
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "calibration-remaining",
+      "issue": 7,
+      "kind": "calibration",
+      "prev": "35b3b12a3e056db6e3e7a9632addee6ae26ebd0bd2044ced59259e7813c759a4",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAED4KXxrtUGdChxzzrWMiWZX6fdaX2OpAR2WGUqlTF\n3IDG9GzeFzfcO4678YE14FA9lv8A3TyZRR0Bn5+GceKAwD\n-----END SSH SIGNATURE-----\n",
+      "seq": 5,
+      "signature": null,
+      "writer": "keeper"
+    },
+    {
+      "at": "2026-12-24T10:30:00Z",
+      "body": {
+        "assertions": [
+          {
+            "actual": [
+              "1002",
+              "1004"
+            ],
+            "classification": "wrong-package",
+            "expected": [
+              "1003",
+              "1004"
+            ],
+            "id": "a-missing-packages"
+          }
+        ],
+        "assumptions": [
+          {
+            "name": "unit_conversion",
+            "value": "off"
+          }
+        ],
+        "case": "missing-packages-defect",
+        "criteria_sha256": "ef067fac6bc11f5209fcd1ffd187f736c0c93f80af2a23513cadae37d17e5e31",
+        "driver_sha256": "91cf706c17708a76797c7e62bd4bdab16f1e3ec8147ffdbef7cf5f14a105aba1",
+        "environment_sha256": "ba5285161ba6eed0085fb13784ce5c92f70ebc268b94fd66aa1d68a32884204d",
+        "evidence": {
+          "location": "keeper/7/calibration/missing-packages.json",
+          "readers": "负责人和平台维护者",
+          "recovery": "从每日备份取回同名文件",
+          "sha256": "dc6affc91a99e107fa03c56abb9719a0d6522c845dd0f6ea7db9b99bf712174f"
+        },
+        "executor_sha256": "8fba13dab71d6fdd8a9b9db1f06e81315dfbfd69167b6097f724604db3c91cdf",
+        "observed_defect": {
+          "detail": "换成同样数量的另外两包",
+          "observation": "o-missing-packages",
+          "status": "present"
+        },
+        "sample_sha256": "f107aac59dff1d49ebfedb7f03877eaa0297f9a7d3cff26edfc75406f222256d"
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "calibration-missing-packages",
+      "issue": 7,
+      "kind": "calibration",
+      "prev": "4ec5269930a00ee082a32487013343400d65f324512313b06d71391947be1cc8",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAJsvCBGQ7qCF1aWqrpCMCOl1fPynVMiNvqb0sEiU\nUmj+HIvaXDp87+RUvDJPoDzUMuh3MJcWWvt9U4oMsBOW8B\n-----END SSH SIGNATURE-----\n",
+      "seq": 6,
+      "signature": null,
+      "writer": "keeper"
+    },
+    {
+      "at": "2026-12-24T10:35:00Z",
+      "body": {
+        "assertions": [
+          {
+            "actual": {
+              "detail_rows": 2
+            },
+            "classification": "details-leaked",
+            "expected": {
+              "detail_rows": 0
+            },
+            "id": "a-no-permission"
+          }
+        ],
+        "assumptions": [
+          {
+            "name": "unit_conversion",
+            "value": "off"
+          }
+        ],
+        "case": "no-permission-defect",
+        "criteria_sha256": "ef067fac6bc11f5209fcd1ffd187f736c0c93f80af2a23513cadae37d17e5e31",
+        "driver_sha256": "91cf706c17708a76797c7e62bd4bdab16f1e3ec8147ffdbef7cf5f14a105aba1",
+        "environment_sha256": "ba5285161ba6eed0085fb13784ce5c92f70ebc268b94fd66aa1d68a32884204d",
+        "evidence": {
+          "location": "keeper/7/calibration/no-permission.json",
+          "readers": "负责人和平台维护者",
+          "recovery": "从每日备份取回同名文件",
+          "sha256": "8a6bf79ede59c5e29e471b4884ab70e0298d90f5b6d4e5f59ead4c0465e13695"
+        },
+        "executor_sha256": "8fba13dab71d6fdd8a9b9db1f06e81315dfbfd69167b6097f724604db3c91cdf",
+        "observed_defect": {
+          "detail": "没有权限也返回了明细",
+          "observation": "o-no-permission",
+          "status": "present"
+        },
+        "sample_sha256": "f107aac59dff1d49ebfedb7f03877eaa0297f9a7d3cff26edfc75406f222256d"
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "calibration-no-permission",
+      "issue": 7,
+      "kind": "calibration",
+      "prev": "2012df0ab77639ef634048126ca0385517986c0a2387e5a1a38fb94be9c8719f",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEB+H3aMy7qgJrC2DdoEGKXv5Y1aI+J9/Wa3ylluO/\nb4J8hIcbYcSHcFh6Ph0yI5VugDzLeTTFTI3nRZpsF8Z+sO\n-----END SSH SIGNATURE-----\n",
+      "seq": 7,
+      "signature": null,
+      "writer": "keeper"
+    },
+    {
+      "at": "2026-12-24T10:40:00Z",
+      "body": {
+        "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
+        "candidate": "candidate-1",
+        "criteria_sha256": "ef067fac6bc11f5209fcd1ffd187f736c0c93f80af2a23513cadae37d17e5e31",
+        "driver_sha256": "91cf706c17708a76797c7e62bd4bdab16f1e3ec8147ffdbef7cf5f14a105aba1",
+        "environment_sha256": "ba5285161ba6eed0085fb13784ce5c92f70ebc268b94fd66aa1d68a32884204d",
+        "executor_sha256": "8fba13dab71d6fdd8a9b9db1f06e81315dfbfd69167b6097f724604db3c91cdf",
+        "finished_at": "2026-12-24T12:20:00Z",
+        "first_failure": null,
+        "instance": {
+          "assumptions": [
+            {
+              "name": "unit_conversion",
+              "value": "off"
+            }
+          ],
+          "database": {
+            "identity": "cluster-7001/16384",
+            "name": "receipt_acceptance"
+          },
+          "launch": {
+            "account": "acceptance-runner",
+            "instance": "acceptance-1",
+            "original": {
+              "location": "keeper/7/acceptance/launch.json",
+              "readers": "负责人和平台维护者",
+              "recovery": "从每日备份取回同名文件",
+              "sha256": "960aef38c81562b1c279be3c2a203cda39bc561ba4e2bd39292eecca5d55d5b0"
+            },
+            "started_at": "2026-12-24T12:00:00Z"
+          },
+          "process": {
+            "account": "acceptance-runner",
+            "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
+            "config_sha256": "4508724841288200d582b79642a652f0e68974622ef445d228acdf1693e24bc8",
+            "instance": "acceptance-1",
+            "started_at": "2026-12-24T12:00:00Z"
+          }
+        },
+        "results": [
+          {
+            "actual": {
+              "line_remaining": 55,
+              "pending": 50,
+              "received_short": 5
+            },
+            "assertions": [
+              {
+                "actual": {
+                  "line_remaining": 55,
+                  "pending": 50,
+                  "received_short": 5
+                },
+                "classification": null,
+                "expected": {
+                  "line_remaining": 55,
+                  "pending": 50,
+                  "received_short": 5
+                },
+                "id": "a-remaining"
+              }
+            ],
+            "case": "remaining-ok",
+            "original": {
+              "location": "keeper/7/run/remaining.json",
+              "readers": "负责人和平台维护者",
+              "recovery": "从每日备份取回同名文件",
+              "sha256": "82234887f60c32a4fed6fbea6895a84dea1f394fde60070d3d32b306cbc43546"
+            },
+            "refusal": null,
+            "returned": [],
+            "scenario": "remaining",
+            "status": "executed"
+          },
+          {
+            "actual": [
+              "1003",
+              "1004"
+            ],
+            "assertions": [
+              {
+                "actual": [
+                  "1003",
+                  "1004"
+                ],
+                "classification": null,
+                "expected": [
+                  "1003",
+                  "1004"
+                ],
+                "id": "a-missing-packages"
+              }
+            ],
+            "case": "missing-packages-ok",
+            "original": {
+              "location": "keeper/7/run/missing-packages.json",
+              "readers": "负责人和平台维护者",
+              "recovery": "从每日备份取回同名文件",
+              "sha256": "fedf9e2a1f0369bbbd7d872e4f477059d877ea5205512fec16ab60bdf0e3cbf8"
+            },
+            "refusal": null,
+            "returned": [],
+            "scenario": "missing-packages",
+            "status": "executed"
+          },
+          {
+            "actual": {
+              "detail_rows": 0
+            },
+            "assertions": [
+              {
+                "actual": {
+                  "detail_rows": 0
+                },
+                "classification": null,
+                "expected": {
+                  "detail_rows": 0
+                },
+                "id": "a-no-permission"
+              }
+            ],
+            "case": "no-permission-refused",
+            "original": {
+              "location": "keeper/7/run/no-permission.json",
+              "readers": "负责人和平台维护者",
+              "recovery": "从每日备份取回同名文件",
+              "sha256": "95b5313c63131abb4a3a721aac24ea3b0d1ad6617a09167312117178f620cc1a"
+            },
+            "refusal": "no-read-permission",
+            "returned": [
+              "message"
+            ],
+            "scenario": "no-permission",
+            "status": "executed"
+          }
+        ],
+        "sample_sha256": "f107aac59dff1d49ebfedb7f03877eaa0297f9a7d3cff26edfc75406f222256d",
+        "started_at": "2026-12-24T12:05:00Z",
+        "verdict": "pass"
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "run-1",
+      "issue": 7,
+      "kind": "run",
+      "prev": "fc54e6757168fd83641662db7c884dd935770a61e358d5f5d513ec0e6461be76",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDOIH6WdxdoRGV8k8dHuZyvQUTchNOCylVDzyNZaf\nG2hulI1zU6+Uafg0/M4q4K+S5nqg7+Cpg9wl0gtdkxHAQH\n-----END SSH SIGNATURE-----\n",
+      "seq": 8,
+      "signature": null,
+      "writer": "keeper"
+    },
+    {
+      "at": "2026-12-24T10:45:00Z",
+      "body": {
+        "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
+        "candidate": "candidate-1",
+        "config": {
+          "name": "preview",
+          "sha256": "089d5fcdc2ecd2d436fe3713a0d4696b8b726d62a0c8f50d1bb3a3f333683a81"
+        },
+        "criteria_sha256": "ef067fac6bc11f5209fcd1ffd187f736c0c93f80af2a23513cadae37d17e5e31",
+        "data_target": {
+          "identity": "cluster-7002/16384",
+          "name": "receipt_preview"
+        },
+        "expires_at": "2026-12-31T00:00:00Z",
+        "instance": {
+          "launch": {
+            "account": "preview-runner",
+            "instance": "preview-1",
+            "original": {
+              "location": "keeper/7/preview/launch.json",
+              "readers": "负责人和平台维护者",
+              "recovery": "从每日备份取回同名文件",
+              "sha256": "124dbb581bd8e85f380c0a370bcc61c0f5e1435138f7da66dbf02b33a07ec096"
+            },
+            "started_at": "2026-12-24T12:00:00Z"
+          },
+          "process": {
+            "account": "preview-runner",
+            "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
+            "config_sha256": "089d5fcdc2ecd2d436fe3713a0d4696b8b726d62a0c8f50d1bb3a3f333683a81",
+            "instance": "preview-1",
+            "started_at": "2026-12-24T12:00:00Z"
+          }
+        },
+        "reset_basis": {
+          "method": "从固定基线重新装入",
+          "original": {
+            "location": "keeper/7/preview/baseline.sql",
+            "readers": "负责人和平台维护者",
+            "recovery": "从每日备份取回同名文件",
+            "sha256": "252659691dd48c1c13aceeecdbd1ca0da74235b47afa3e5f72798b143d69ec8a"
+          }
+        }
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "preview-1",
+      "issue": 7,
+      "kind": "preview",
+      "prev": "79038e33dd0fb70190459df577fdc0c552eb3ed6ed7b1e012d7ace20aab5aeec",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEBckxLr4dk7zx0KOFTC9ywUgh3NlHDGPOZtFFPUbQ\nK1aZWQ5D/kwtEsn7EcF+XTdNoIJeorOpcquloZKUlfllwM\n-----END SSH SIGNATURE-----\n",
+      "seq": 9,
+      "signature": null,
+      "writer": "keeper"
+    },
+    {
+      "at": "2026-12-24T10:50:00Z",
+      "body": {
+        "backfill_commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "base_commit": "da6984c4d571478663965e2eba646b0b6eb65bad",
+        "final_commit": "f81cf394be212dd44fe658cc8a21209bc7837ad1",
+        "first_push_commit": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "first_push_evidence": {
+          "original": {
+            "location": "7-partial-receipt/candidate-1.json",
+            "readers": "负责人和平台维护者",
+            "recovery": "从每日备份取回同名文件",
+            "sha256": "f7183b61005b2cf1551f545d1210a0b27b39ca7e8f7fc1ccdb0a92567db7bbca"
+          },
+          "round": 1
+        },
+        "later_commits": [
+          {
+            "basis": "verification 的执行结果",
+            "commit": "f81cf394be212dd44fe658cc8a21209bc7837ad1",
+            "reason": "整合主干",
+            "receipt": {
+              "call": "push-3",
+              "original": {
+                "location": "7-partial-receipt/receipt-push-3.json",
+                "readers": "负责人和平台维护者",
+                "recovery": "从每日备份取回同名文件",
+                "sha256": "1332fb723970cf4ab8555561b2e29db59b7b07b6fdf18c6445464cd75cfd86fd"
+              }
+            }
+          }
+        ],
+        "merge_tree": "76aa5af0eecad613357eb0fc53f2ddbed6f8a357",
+        "pr_number": 41,
+        "pr_url": "http://gitea.example.test/owner/goods-receipt/pulls/41",
+        "push_receipts": {
+          "backfill": [
+            {
+              "call": "push-2",
+              "original": {
+                "location": "7-partial-receipt/receipt-push-2.json",
+                "readers": "负责人和平台维护者",
+                "recovery": "从每日备份取回同名文件",
+                "sha256": "0947f8b0999680fb927385095bfa71a42e36849c8b32129b92008c6a84d34b65"
+              }
+            }
+          ],
+          "first": [
+            {
+              "call": "push-1",
+              "original": {
+                "location": "7-partial-receipt/receipt-push-1.json",
+                "readers": "负责人和平台维护者",
+                "recovery": "从每日备份取回同名文件",
+                "sha256": "3e8a575e563f7f66d0d3778b702f998ada7cf0264a901da65a0cade4dae98693"
+              }
+            }
+          ]
+        }
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "candidate-2",
+      "issue": 7,
+      "kind": "candidate",
+      "prev": "414985e65672ce0f29db2f6e5fab3e9c308043a710ee4ee594b1c242ce5c2d30",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEB1S+2Z2KYeyIesvk1aHkHfWeY1Wjp9EjOKrF0U+E\netrWdSt9FzFkvYYjKonKmlaeQCMuKf5fwVK5kZMrv1PfcA\n-----END SSH SIGNATURE-----\n",
+      "seq": 10,
+      "signature": null,
+      "writer": "developer"
+    },
+    {
+      "at": "2026-12-24T10:55:00Z",
+      "body": {
+        "artifact_sha256": "0984b8a8a5d5cffea9bf00c894d3be1cdab7fbe2e01fc3744c918759ad19355e",
+        "builder_account": "builder",
+        "inputs": [
+          {
+            "path": "deploy/build.sh",
+            "sha256": "df57ef640efae44a3249e06e465138c9b12ff2260e2a9ce0c3583f41943f0537"
+          },
+          {
+            "path": "requirements.lock",
+            "sha256": "71cdaf4862e1f79278572cc99b03c74243ab1bbf23d74ef8569d808006e6c89e"
+          },
+          {
+            "path": "migrations/001_receipt.sql",
+            "sha256": "c107d88773ad2bfeb01e0d841cca8dc92796f46670b92af488a08f0f2fbf3e2e"
+          }
+        ],
+        "source_commit": "f81cf394be212dd44fe658cc8a21209bc7837ad1",
+        "source_tree": "76aa5af0eecad613357eb0fc53f2ddbed6f8a357"
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "artifact-2",
+      "issue": 7,
+      "kind": "artifact",
+      "prev": "cbe863f5925932b713f2e27121fc0876d9b7249b665e46b5c55df0098d224ae2",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDCpSN3pg1XizUo3ScU93PmQIIibTdjfoH7AEIa+X\nJaekHfCU64zd4tSq29nggZ1K8YiwCFFPICOJNIqekIQycM\n-----END SSH SIGNATURE-----\n",
+      "seq": 11,
+      "signature": null,
+      "writer": "keeper"
+    },
+    {
+      "at": "2026-12-24T11:00:00Z",
+      "body": {
+        "artifact_sha256": "f704638b5ae224c9b2460440bbd785a1691f2572d829a7476b291a965a08320a",
+        "final_commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "merge_tree": "90804327f617143e1493a3bc15f1fe237e3bdbe0",
+        "outcome": "accept",
+        "run": "run-1"
+      },
+      "branch": "change/7-partial-receipt",
+      "id": "decision-1",
+      "issue": 7,
+      "kind": "decision",
+      "prev": "31e4b3ccf9bfa260b4bfcc7ff3ca639a337fe321ed46966684c291275a082f48",
+      "project": "goods-receipt",
+      "schema": "aisoft-acceptance-record/v1",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgpbW8cIsdZ4qNC8/xsJvkcNADF9\nOitOQBzZ5ltBK2N9UAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAkofwAPchK4BrCtTB2sqV2IX9MwoBdbjEPfRVcIs\nqPrwpBf2bz06mLrkX1efS4VZtKIuXXyieyYeyT5T1xgFQL\n-----END SSH SIGNATURE-----\n",
+      "seq": 12,
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgWt9uAgEeII4c7zUflVogXDccD9\n62Lc3N93XaVa+UEA8AAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAzFSM6s2XSJMeUUQetBEB+E3VECSwc/vPPHQstR\nI5rxEUdBjxECUyL48iLajsNlgTVW9IJdkJze58dHAHhjaYCA==\n-----END SSH SIGNATURE-----\n",
+      "writer": "owner"
+    }
+  ]
+}
