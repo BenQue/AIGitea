@@ -172,11 +172,11 @@ aisoft-architecture review-status --catalog <file> [--today YYYY-MM-DD]
 
 readiness 新增 `--today`，只供测试固定日期，避免目录到期后 CI 自己变红。`--render-readme` 和非 Mac 主机拒绝运行的行为不变。没有选「到期后让 CI 失败」，因为那会挡住无关的 PR。
 
-**D7 治理步骤 G0。** 以下文件属于治理或共享守卫，作为一个独立提交先做，提交后停止，由新会话重读合同、差异和现行规则再继续：ADR 0001 例外表和 `project-leak-baseline.json` 各加存档目录一行（3 处命中，字节不可变），`smoke.sh` 的参数，`usage/CONTRACT.md` 的提醒说明。守卫要求登记的文件真实存在，所以存档六个文件和钉住它们的 `test_architecture_pin.py` 常量放在同一提交。G0 不增加人的确认点。
+**D7 治理步骤 G0。** 以下文件属于治理或共享守卫，作为一个独立提交先做，提交后停止，由新会话重读合同、差异和现行规则再继续：ADR 0001 例外表和 `project-leak-baseline.json` 各加存档目录一行（3 处命中，字节不可变），`smoke.sh` 的参数，`usage/CONTRACT.md` 的提醒说明。存档六个文件和钉住它们的 `test_architecture_pin.py` 常量放在同一提交，登记、基线和字节一次对齐。G0 不增加人的确认点。
 
 ## Acceptance criteria
 
-- [ ] AC-1 发布当天和最终验收当天，用真实 UTC 日期校验模板和 `fixtures/valid/` 中不带例外的声明，全部通过，结果里的 revision 是新的。带例外的三份过渡夹具用固定测试日期（等于发布日）校验通过。`architecture/reference/` 两份 lock 零 diff，经 `--catalog-releases` 校验通过。
+- [ ] AC-1 目录定稿当天（即 `published_at`）和最终验收当天，各用一次真实 UTC 日期校验模板和 `fixtures/valid/` 中不带例外的声明，全部通过，结果里的 revision 是新的。带例外的三份过渡夹具用固定测试日期（等于发布日）校验通过。`architecture/reference/` 两份 lock 零 diff，经 `--catalog-releases` 校验通过。
 - [ ] AC-2 在 2027-01-31 之前，用本分支的 `aisoft-project-check.sh` 检查两个项目的本机检出，记录检出 SHA，它们一个文件都不改。LocalWMS 的 `architecture-lock` 为 PASS，并有 NOTE 指出固定 `2026.09.0`、落后于当前 revision。SFMDigitalBoard 的首个诊断为它自己的 `DOCKERFILE_DECLARATION_REQUIRED`，不再是 `CATALOG_REVIEW_OVERDUE` 或 `SOURCE_REVIEW_OVERDUE`。这不表示 SFMDigitalBoard 补上声明后就全部通过。
 - [ ] AC-3 存档六个文件与 change_base 的 Git blob 逐字节一致，测试钉住哈希，改动任一字节测试变红。`2026.08.3` 存档零 diff。
 - [ ] AC-4 31 个组件每个都有本次复核的来源、日期和结论。版本或期限结论有变的逐条列出，与 D4 初查不同的另行标明。`official-sources.md` 同步。受治理的 Next.js、React、Prisma 条目的版本、`integrity` 和发布日期与 npm 官方源读回一致。
@@ -206,7 +206,7 @@ CLI 只增加子命令，`validate`、`lock`、`explain` 的参数和输出不�
 
 ## 风险与回滚约束
 
-- 官方版本在实施前可能再变。以实施当天读回为准，差异列入 verification。需要换主版本、改组件状态或延长期限时停下，交负责人决定。
+- 官方版本在实施前可能再变。以实施当天读回为准，差异列入 verification。需要换组件系列、改组件 `state` 或延长期限时停下，交负责人决定。
 - 网络或官方源读不到时，该组件记 `NOT RUN`，不沿用旧结论冒充复核，也不发布。
 - 已发布的使用包版本和目录 revision 只能追加，不能整体 revert 合并提交。出问题时向前修复：保留全部发布记录和存档，把有错的内容改好，发更高的目录 revision 和使用包版本，再验证旧 pin 和新 pin。提醒功能可以单独回退代码后发新包。项目采用新包后的回退由项目自己办。
 - 若验收拖到 2027-01-31 或以后，AC-2 中 SFMDigitalBoard 的预期不再成立，停下重新确认，不延长期限。
