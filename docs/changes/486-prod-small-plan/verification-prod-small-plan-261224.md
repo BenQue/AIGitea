@@ -141,7 +141,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "b28e8649036dd67b7d07290bd6a1c094ea4b9ed8",
-      "head": "7499c0100371afe55a4b631bc42a8f2e2ace04bb",
+      "head": "47c99ab810f0a8bf64cd5ce0e09d145ac208f495",
       "semantic_hash": "2ad35f4918fa8d100340f729b8f86a1e881ed8e9a6937627c0c25314d8c620f8",
       "validation_sha256": "05f6052f624a1355a6a16392570cd5716e45869a5c9d073a01173e8d3c27010d",
       "ac": {
@@ -212,18 +212,26 @@ updated: 2026-12-25
 
 T01 做完后全部转绿。
 
+## 送审前的补充
+
+T01 第一次登记完成时的代码候选是 `7499c0100371afe55a4b631bc42a8f2e2ace04bb`，登记提交是 `9331346d432760bc3cc7de3f813ca3c10f99530d`。总控在送审前要求补一处：生产 small 的旧合同开了 PR 以后，单票证据检查不能报缺 Plan，因为 Spec 写明手上没做完的按旧合同处理、不受影响。
+
+改法是旧合同的判断对 D6 除了 `approved`，也认 `PR_BEARING_STATUSES` 里的 `pr-open`、`completed`、`deployed`。D3 仍只认 `approved`。先补 S08 的状态，确认只红在开 PR 以后的状态，再改代码。使用包从 `change_base` 的内容重发 1.32.0，和上次相比只有 `route_policy.py` 的摘要和包摘要不同。
+
+下面的结果都是在新的代码候选上重跑的，包括全部必测、六条反向证明和开发阶段的 24 次对比。S12 的逐处改回没有重跑，规则文字和它的测试都没有变。
+
 ## 执行结果
 
-T01 的候选代码是 `7499c0100371afe55a4b631bc42a8f2e2ace04bb`。开工后主干前进到 `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119`，所以必测都在独立克隆里跑，克隆的 `origin/main` 固定为 `change_base`，`AISOFT_USAGE_BASELINE_REF` 也设成 `change_base`。跑完克隆的工作树干净。这不代替整合主干以后的验证。
+T01 的候选代码是 `47c99ab810f0a8bf64cd5ce0e09d145ac208f495`。开工后主干前进到 `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119`，所以必测都在独立克隆里跑，克隆的 `origin/main` 固定为 `change_base`，`AISOFT_USAGE_BASELINE_REF` 也设成 `change_base`。跑完克隆的工作树干净。这不代替整合主干以后的验证。
 
 | Command / check | Result | Evidence |
 |---|---|---|
 | `git diff --check` | PASS | `change_base` 到候选提交，退出 0 |
-| 全量单测 | PASS | 1056 个用例，305 秒，退出 0 |
+| 全量单测 | PASS | 1056 个用例，303 秒，退出 0 |
 | `check-change-documents` | PASS | 221 项变更，0 个缺口，退出 0 |
 | `test-usage-bundle.sh` | PASS | 9 秒，退出 0 |
-| `usage-bundle.sh --verify` | PASS | `VERIFIED 1.32.0 sha256:1e8d6dff6ea320fc37ec4f1783d7eea4aede778772584bc16b98fb6979c52c08`，退出 0 |
-| `smoke.sh` | PASS | 615 秒，退出 0 |
+| `usage-bundle.sh --verify` | PASS | `VERIFIED 1.32.0 sha256:08c14b160cbc401f41677d7b9137b0c3d15752873930db167e7a99be52f2e6d5`，退出 0 |
+| `smoke.sh` | PASS | 650 秒，退出 0 |
 | 旧发布记录逐字节比较 | PASS | 从基线和候选的原文里切出每个版本，40 个旧版本全部相同，拼接后的 SHA-256 都是 `5506a4b1d998fc056b72e602a0439b535560a468c5d03390318ae310333ee386`，只多出 1.32.0 |
 
 ### 样例
@@ -239,7 +247,7 @@ T01 的候选代码是 `7499c0100371afe55a4b631bc42a8f2e2ace04bb`。开工后主
 | S05 | PASS | 有没有 Plan 都先说没有批准。状态不对一条说明，标签和关闭共用一条 |
 | S06 | PASS | Claude 和 Codex 两个 provider 都给出回执并绑定 Plan、写者和路由表摘要，中断后能接着做，记在 Summary 后认出已完成。只写在 Plan 里的回执不认。候选包没有审查轴，合同写明 `code-review` 的有两条 |
 | S07 | PASS | 先跑第二张被拒，说明 T01 没完成 |
-| S08 | PASS | `prepare-ticket` 说明是旧合同、按 Spec 直接做。读合同和单票证据检查都不报缺 Plan。没有批准的照样报 |
+| S08 | PASS | `prepare-ticket` 说明是旧合同、按 Spec 直接做。读合同和单票证据检查在 `approved`、`pr-open`、`completed` 三种状态下都不报缺 Plan。没有批准的照样报 |
 | S09 | PASS | 221 项变更，0 个缺口。单票证据检查对这 221 项逐项跑，改动前后结果相同 |
 | S10 | PASS | 同一个检出、同一个模拟远端，用改动前后的工具各跑一遍 `resolve-route`、`classify`（含文档预检）、`classify --verify` 和 `prepare-ticket`。四种合同状态共 24 次对比，退出码、标准输出和错误输出逐字节相同，只遮去路由表的摘要和路径 |
 | S11 | PASS | small 拒绝并指出 `confirm`，complex 拒绝并指出 `process, method, skills, confirm`。写明覆盖的 small 放行 |
@@ -257,6 +265,7 @@ T01 的候选代码是 `7499c0100371afe55a4b631bc42a8f2e2ace04bb`。开工后主
 | M4 | S10 的 `prepare-ticket` | `ContractError not raised` | S06 通过 |
 | M5 | S02 的第二种 | `'row': 'D5'` 对 `'row': 'D6'` | S01、S02 的第一种通过 |
 | M6 | S06 里 Codex 的候选包 | `Lists differ: ['Standards', 'Spec'] != []` | S06 的其余 5 个通过 |
+| 补充 | 去掉「D6 另认开 PR 以后的状态」：S08 的读合同、单票证据检查 | `route minimum roles: plan`、`缺少必需 plan`，都带 `status='pr-open'` | S08 的 `prepare-ticket`、S03、S06 通过 |
 
 第一次跑时，六条失守的用例就和写下的相同，但 M1、M4、M5 的断言原文没有对上。M1 和 M5 是脚本里把字典打印的键序写错，已改。M4 的用例先红在远端解析，没有直接说明票被放行，所以把进程内的断言提到前面，预期改成 `ContractError not raised`。改后重跑，六条都对上。
 
@@ -304,7 +313,6 @@ T01 的候选代码是 `7499c0100371afe55a4b631bc42a8f2e2ace04bb`。开工后主
 
 请审查方留意：
 
-- 旧合同的判断和 #444 一样，只认 `status: approved`。生产 small 的旧合同开了 PR、状态变成 `pr-open` 以后，单票证据检查会报缺 Plan，改动前不会。本仓现有变更没有受影响的。
-- 读合同也共用了这个判断，所以已批准、没有声明 Plan 的 D3 旧合同，`load_contract` 现在接受，以前拒绝。运行时没有命令调用这个函数，只有测试在用。
-- 确认点 1 的文档预检不看旧合同，对已批准的旧生产 small 仍显示缺 Plan，和 #444 对 D3 的做法相同。
-- 兼容技能 `gitea-development-loop` 写的是旧生产 small 用合成 `T01`，`prepare-ticket` 按 Spec 不给回执、说明直接做。规则文字没有改。
+- 读合同也共用了这个判断，所以已批准、没有声明 Plan 的 D3 旧合同，`load_contract` 现在接受，以前拒绝。运行时没有命令调用这个函数，只有测试在用。总控决定保留，由整张票的审查判断。
+- 确认点 1 的文档预检不看旧合同，对已批准的旧生产 small 仍显示缺 Plan，和 #444 对 D3 的做法相同，总控决定保留。
+- 兼容技能 `gitea-development-loop` 里的合成 `T01` 说的是把没有票图的合同当成一件事来选，不是 `prepare-ticket` 的回执，总控决定不改。
