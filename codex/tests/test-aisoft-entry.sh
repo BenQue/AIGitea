@@ -180,8 +180,15 @@ cp "$ROOT/architecture/reference/sqlite/architecture.json" "$ROOT/architecture/r
   "$flow/.aisoft/"
 git -C "$flow" -c user.name=t -c user.email=t@example.invalid add .aisoft/architecture.json .aisoft/architecture.lock.json
 git -C "$flow" -c user.name=t -c user.email=t@example.invalid commit -q -m architecture
-run_flow 1 project-check --today 2026-09-12
+# The reference pins catalog 2026.09.0. The shipped tool resolves it from its own
+# snapshot, whose bytes are the platform archive's, and says how far behind it is (#480).
+diff -r "$ROOT/architecture/catalog-releases/2026.09.0" "$flow/.aisoft/lib/architecture/catalog-releases/2026.09.0" ||
+  fail 'the shipped 2026.09.0 snapshot differs from the archive'
+[[ "$(find "$flow/.aisoft/lib/architecture/catalog-releases/2026.09.0" -type f | wc -l | tr -d ' ')" == 6 ]] ||
+  fail 'the shipped 2026.09.0 snapshot must hold six files'
+run_flow 1 project-check --today 2026-12-24
 expect_contains 'PASS: architecture-lock'
+expect_contains "NOTE: architecture-lock — catalog pin 2026.09.0，平台当前 $(jq -r .revision "$ROOT/architecture/catalog.json")"
 expect_contains 'PASS: tool-provenance'
 # claim-worktree speaks about --repo, not about the shell's directory.
 git -C "$flow" worktree add -q -b change/8-other-change "$TMP/wt2" main

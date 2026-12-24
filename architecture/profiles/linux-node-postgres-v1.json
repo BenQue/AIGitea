@@ -3,7 +3,7 @@
   "schema_version": "1.0",
   "profile_id": "linux-node-postgres-v1",
   "version": "1.1.2",
-  "catalog_revision": "2026.09.0",
+  "catalog_revision": "2026.12.0",
   "status": "active",
   "description": "Ubuntu LTS, Node LTS, Prisma, PostgreSQL and digest-pinned OCI baseline.",
   "required_components": [
@@ -22,9 +22,9 @@
   ],
   "compatibility_rules": [
     "Node must be an upstream LTS version supported by the selected Prisma major.",
-    "Prisma 7.9.1 requires Node ^20.19, ^22.12 or >=24.0, TypeScript >=5.4 and same-version prisma, @prisma/client and @prisma/adapter-pg packages.",
-    "next@16.3.0 accepts React/react-dom ^19.0.0; the catalog requires both npm packages to use the same audited stable exact version, while project build/browser compatibility remains required.",
-    "A transition selects exactly one component per slot, requires an absolute HTTPS migration Issue plus one matching unexpired exception, and never permits a prohibited component.",
+    "Prisma 7.10.1 requires Node ^20.19, ^22.12 or >=24.0, TypeScript >=5.4 and same-version prisma, @prisma/client and @prisma/adapter-pg packages.",
+    "next@16.5.3 accepts React/react-dom ^18.2.0 or ^19.0.0; the catalog requires both npm packages to use the same audited stable exact version, while project build/browser compatibility remains required.",
+    "A transition selects exactly one component per slot, requires an absolute http or https migration Issue plus one matching unexpired exception, and never permits a prohibited component.",
     "Next.js 14 is recorded as prohibited evidence and intentionally has no transition allowlist entry.",
     "PostgreSQL major adoption requires a separate backup, restore and rollback-capable project Change.",
     "Every production OCI base and application image is identified by sha256 digest; mutable-only tags fail closed."
