@@ -25,7 +25,8 @@ updated: 2026-12-24
 
 - 基线：`origin/main` = `2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`
 - 环境：负责人的 Mac。写合同的会话读回为 `claude-opus-5-6` / `high`。
-- 本记录负责证明 spec 的全部 8 条验收标准。实施未开始。
+- 本记录负责证明 spec 的全部 8 条验收标准。
+- 确认点 1：负责人 2026-12-24 20:46（北京时间）在本票线程答复「批准」，对象是合同提交 `284403aa34c577fa5d1f748fb55a31a4b0bfaf24` 与随附四点（版本更新、提前 30 天提醒、改写 AC-2、模板代替 `to-spec` 和 `to-tickets`）。只授权合同内实施，不含推送、PR、合并、安装和部署。
 
 ## 方案阶段核实（2026-12-24）
 
@@ -47,7 +48,7 @@ updated: 2026-12-24
 
 LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，SFMDigitalBoard 检出停在 `3bb6b78`。
 
-`to-spec`、`to-tickets` 带 `disable-model-invocation`，只能由人触发，本会话没有调用，spec 与 plan 按平台模板写成。这一替代随确认点 1 提请负责人确认。
+`to-spec`、`to-tickets` 带 `disable-model-invocation`，只能由人触发，本会话没有调用，spec 与 plan 按平台模板写成。这一替代负责人在确认点 1 批准。
 
 ## 方案核对
 

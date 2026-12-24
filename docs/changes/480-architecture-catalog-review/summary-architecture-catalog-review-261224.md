@@ -33,9 +33,9 @@ route:
   review: cross-provider
   confirm: 2
 confidence: high
-override_reason: effort 由 max 改为 high。负责人 2026-12-24 定「模型档位建议直接使用我们在 codex 的最新的模型选型和推理强度分档结论」，即选型表 V1.0，合同与复杂实现用 Opus 5.6 / high。to-spec 与 to-tickets 只能由人触发，本票按平台模板写 spec 和 plan 代替，随确认点 1 提请负责人确认
+override_reason: effort 由 max 改为 high。负责人 2026-12-24 定「模型档位建议直接使用我们在 codex 的最新的模型选型和推理强度分档结论」，即选型表 V1.0，合同与复杂实现用 Opus 5.6 / high。to-spec 与 to-tickets 只能由人触发，本票按平台模板写 spec 和 plan 代替，负责人 2026-12-24 在确认点 1 批准
 depends_on: []
-status: analyzed
+status: approved
 branch: change/480-architecture-catalog-review
 pr_url:
 created: 2026-12-24
@@ -70,7 +70,7 @@ required_docs:
   - plan
   - verification
 confidence: high
-override_reason: effort 由 max 改为 high。负责人 2026-12-24 定「模型档位建议直接使用我们在 codex 的最新的模型选型和推理强度分档结论」，即选型表 V1.0，合同与复杂实现用 Opus 5.6 / high。to-spec 与 to-tickets 只能由人触发，本票按平台模板写 spec 和 plan 代替，随确认点 1 提请负责人确认
+override_reason: effort 由 max 改为 high。负责人 2026-12-24 定「模型档位建议直接使用我们在 codex 的最新的模型选型和推理强度分档结论」，即选型表 V1.0，合同与复杂实现用 Opus 5.6 / high。to-spec 与 to-tickets 只能由人触发，本票按平台模板写 spec 和 plan 代替，负责人 2026-12-24 在确认点 1 批准
 ```
 
 ### 判级证据
@@ -84,5 +84,5 @@ override_reason: effort 由 max 改为 high。负责人 2026-12-24 定「模型�
 
 ### 缺失的 acceptance criteria 或决策
 
-- Issue 的 AC-2 对 SFMDigitalBoard 不能照字面成立，spec 已改写并写明依据，等负责人在确认点 1 确认。
-- 路由必用的 `to-spec`、`to-tickets` 会话调不了，改用平台模板，等负责人在确认点 1 确认。
+- Issue 的 AC-2 对 SFMDigitalBoard 不能照字面成立，spec 已改写并写明依据，负责人 2026-12-24 批准。
+- 路由必用的 `to-spec`、`to-tickets` 会话调不了，改用平台模板，负责人 2026-12-24 批准。
