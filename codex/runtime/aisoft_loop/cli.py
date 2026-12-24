@@ -195,6 +195,8 @@ def main(argv: list[str] | None = None) -> int:
     terminal.add_argument("--repo", required=True, type=Path)
     terminal.add_argument("--tools", required=True, type=Path)
     terminal.add_argument("--writes-to", help="address of the repository whose label the caller would write")
+    terminal.add_argument("--writes-project", help="the project the caller would write for: its id at the site "
+                                                   "entry, or owner/name at the entry of the project itself")
 
     for command, help_text in (
         ("publish-spec", "publish to the Issue's mapped spec path"),
@@ -289,8 +291,8 @@ def main(argv: list[str] | None = None) -> int:
             print("acceptance: " + printable(exc), file=sys.stderr)
             return 2
     if args.command == "acceptance-complete":
-        print(json.dumps(terminal_gate(args.repo, args.issue, args.tools, writes_to=args.writes_to),
-                         ensure_ascii=False, sort_keys=True))
+        print(json.dumps(terminal_gate(args.repo, args.issue, args.tools, writes_to=args.writes_to,
+                                       writes_project=args.writes_project), ensure_ascii=False, sort_keys=True))
         return 0
     if args.command == "backfill-pr-url":
         return _backfill_pr_url(args.repo, args.issue, args.pr_url)
@@ -499,15 +501,16 @@ def _acceptance_read(args: argparse.Namespace, records) -> dict[str, object]:
 
 def _acceptance_append(args: argparse.Namespace, records) -> dict[str, object]:
     site, store = _acceptance_site(records, args.site)
+    seal = records.ssh_signer(args.seal_key, records.SEAL_NAMESPACE)
     if args.registry is not None or site.directory != records.SITE_DIRECTORY:
         records.require_test_store(site)
+        records.require_test_key(seal)
     data = args.submission.read_bytes()
     value = records.read_submission(data, args.source)
     checkout = AcceptanceCheckout(args.repo, value["issue"], args.target_ref, args.registry)
     records.registration(site, checkout.project, checkout.address)  # raises for another repository of that name
     receipt = records.append(
-        store, site.signers, data, source=args.source,
-        seal=records.ssh_signer(args.seal_key, records.SEAL_NAMESPACE), checkout=checkout)
+        store, site.signers, data, source=args.source, seal=seal, checkout=checkout)
     return {"seq": receipt.seq, "sha256": receipt.sha256, "added": receipt.added}
 
 
@@ -604,7 +607,8 @@ def _manual_evidence(repo: Path, target_ref: str, address: str) -> Optional[dict
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         return None
     if type(issue) is not int or issue < 1 or type(checks) is not list or not checks \
-            or not all(type(name) is str and name and name.strip() == name for name in checks):
+            or not all(type(name) is str and name and name.strip() == name for name in checks) \
+            or len(set(checks)) != len(checks):
         return None
     if type(named) is not str or not re.fullmatch(r"[^/]+/[^/]+", named) or not address.endswith("/" + named.lower()):
         return None
@@ -749,16 +753,18 @@ def _shown(args: argparse.Namespace, view: dict, level: str, missing, applies) -
 # --- the terminal tool ---------------------------------------------------------------
 
 def terminal_gate(repo: Path, issue: int, tools: Path, *, writes_to: Optional[str] = None,
-                  site_directory: Optional[Path] = None, registry: Optional[Path] = None,
-                  broker: Optional[Path] = None, observe=None, now: Optional[str] = None) -> dict[str, object]:
+                  writes_project: Optional[str] = None, site_directory: Optional[Path] = None,
+                  registry: Optional[Path] = None, broker: Optional[Path] = None, observe=None,
+                  now: Optional[str] = None) -> dict[str, object]:
     """What `aisoft complete` has to do with one Issue: nothing new, write, or skip.
 
     "none" means the project or the Issue is clearly not enabled. Whatever cannot be
     proven either way is a skip. `writes_to` is the repository whose label the caller would
-    write; it has to be the one that is judged here. Every other answer names the source it
-    was read from (`target`), so that the caller writes through the same one. The remaining
-    arguments are for tests only; the command line takes the installed configuration and
-    the local clock.
+    write, `writes_project` the name it gives to the entry it writes through; both have to be
+    what is judged here, unless nothing that is enabled is concerned. Every other answer names
+    the source it was read from (`target`), so that the caller writes through the same one.
+    The remaining arguments are for tests only; the command line takes the installed
+    configuration and the local clock.
     """
     from . import acceptance_records as records, independent_acceptance as checks
     declared, target = _declares(repo, issue), None
@@ -794,10 +800,17 @@ def terminal_gate(repo: Path, issue: int, tools: Path, *, writes_to: Optional[st
         destination = records.repository_address(writes_to or "")
     except records.InputError:
         destination = None
-    concerned = {entry["repository"] for entry in site.projects.values()} | {None}
-    if destination != found["repository"] and (registered == "registered" or destination in concerned):
+    if destination != found["repository"] and (
+            registered == "registered" or destination is None
+            or any(records.same_name(entry["repository"], destination) for entry in site.projects.values())):
         return answer("skip", "acceptance-records-unavailable",
                       f"标签要写到 {destination or '认不出的仓库'}，核对的是 {found['repository']}，不是同一个仓库")
+    named = (writes_project or "").lower()
+    # The entry of a project that declares itself takes no id, so there the caller names owner/name.
+    same = found["repository"].endswith("/" + named) if "/" in named else writes_project == project
+    if not same and (registered == "registered" or not named or named in {name.lower() for name in site.projects}):
+        return answer("skip", "acceptance-records-unavailable",
+                      f"标签要写给项目 {writes_project or '（没有说明）'}，核对的是 {project}，不是同一个项目")
     if registered != "registered":
         return not_enabled("项目没有登记启用")
     target = found

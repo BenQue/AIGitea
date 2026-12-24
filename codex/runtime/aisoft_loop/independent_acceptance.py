@@ -21,7 +21,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from aisoft_main_integration import GitError, git_environment
 
@@ -305,19 +305,24 @@ def live_upstream(call: Call, number: Optional[int], final: Optional[str], manua
 
 # --- after the merge --------------------------------------------------------------
 
-def lapsed(state: records.State, decision: records.Record) -> List[str]:
+def lapsed(state: records.State, decision: records.Record, contract: Optional[Dict[str, Any]],
+           changed: Sequence[str]) -> List[str]:
     """Why an acceptance does not count, from everything recorded before and after it.
 
     The result before the merge and the check after it both ask this, with all records, so
-    they cannot disagree. A valid approval must have been in force when the owner accepted.
+    they cannot disagree. A valid approval must have been in force when the owner accepted,
+    for the `contract` of the candidate's final commit and for every file it `changed`.
     Taking back a whole approval or its `verify` afterwards ends the acceptance for good,
     whichever approval that names: a new approval allows new work, not the old decision.
     """
     before = records.derive(records.Chain("", 0, None, state.records[:decision.seq - 1], (), "confirmed"))
-    # Whether the contract is still the approved one is judged on its own.
+    # A contract that cannot be read is reported on its own, at both points in time.
+    aside = ("WRITES_FROZEN",) if contract is not None else ("WRITES_FROZEN", "CONTRACT_CHANGED")
     problems = ["接受当时的授权不成立: " + item.detail
-                for item in records.authorize(before, "verify", None, decision.at)
-                if item.code not in ("CONTRACT_CHANGED", "WRITES_FROZEN")]
+                for item in records.authorize(before, "verify", contract, decision.at) if item.code not in aside]
+    outside = _outside(changed, before.approval)
+    if outside:
+        problems.append("接受当时的批准不含这些文件: " + ", ".join(outside[:20]))
     later = state.records[decision.seq:]
     if any(record.kind == "revocation" and set(record.body["actions"]) & {"all", "verify"} for record in later):
         problems.append("接受之后撤销过批准，重新批准也不恢复")
@@ -372,10 +377,10 @@ def terminal_reason(report: Report) -> Optional[str]:
         return "acceptance-records-unavailable"
     if report.level != "formal":
         return "acceptance-diagnostic-only"
+    if "CONTRACT_CHANGED" in codes:  # makes the acceptance stale as well, but says more
+        return "acceptance-declaration-changed"
     if codes & {"DECISION_MISSING", "DECISION_STALE"}:
         return "acceptance-undecided"
-    if "CONTRACT_CHANGED" in codes:
-        return "acceptance-declaration-changed"
     if "MERGE_MISMATCH" in codes:
         return "acceptance-tree-mismatch"
     return "acceptance-undecided" if codes or report.verdict != "pass" else None
@@ -393,6 +398,12 @@ def settlement_for(state: records.State, merge_commit: str, merge_tree: str,
 
 
 # --- small comparisons -----------------------------------------------------------
+
+def _outside(changed: Sequence[str], approval: Optional[records.Record]) -> List[str]:
+    """The changed files that an approval does not cover."""
+    return [] if approval is None else [
+        path for path in changed if not records.inside(path, approval.body["paths"])]
+
 
 def _same(one: Any, other: Any) -> bool:
     """Equal as recorded; Python would take true and 1 for the same."""
@@ -457,6 +468,8 @@ class _Check:
         self.run_verdict: Optional[str] = None  # what the run itself showed, whatever version it tested
         self.candidate = state.candidate
         self.absent: List[str] = []  # Git objects the candidate needs and this repository lacks
+        self.contract: Optional[Dict[str, Any]] = None  # at the candidate's final commit
+        self.changed: Sequence[str] = ()  # files of the candidate, once they could be listed
         self.tree: Optional[str] = None  # what merging the candidate gives, computed here
         self.versions: List[Tuple[records.Record, Optional[Dict[str, Any]]]] = []
         self.frozen: Optional[records.Record] = None
@@ -506,7 +519,7 @@ class _Check:
             self.absent = self.absent_objects(
                 body["first_push_commit"], body["backfill_commit"], body["base_commit"], final,
                 *(item["commit"] for item in body["later_commits"]))
-        contract = self.checkout.contract(final)
+        contract = self.contract = self.checkout.contract(final)
         for item in records.authorize(self.state, "verify", contract, self.now):
             if decided and item.code == "WRITES_FROZEN":
                 continue  # the decision freezes new runs, not reading the result
@@ -543,8 +556,8 @@ class _Check:
             self.absent = self.absent_objects(
                 body["first_push_commit"], body["backfill_commit"], body["base_commit"], final, merge_commit,
                 *(item["commit"] for item in body["later_commits"]))
-        contract = self.checkout.contract(final)
-        for item in records.authorize(self.state, "verify", contract, self.now):
+        self.contract = self.checkout.contract(final)
+        for item in records.authorize(self.state, "verify", self.contract, self.now):
             if item.code != "WRITES_FROZEN":  # the decision freezes writing, not the history
                 self.findings.append(Finding(item.code, item.detail, item.position, "授权"))
         if (UNJUDGED | {"NO_APPROVAL"}) & {item.code for item in self.findings}:
@@ -794,12 +807,21 @@ class _Check:
                 self.stop("PR_MISMATCH", name, "；".join(problems), self.candidate)
 
     def only_pull(self) -> None:
-        """Reading a pull request by its number shows that it exists, not that it is the only one."""
+        """Reading a pull request by its number shows that it exists, not that it is the only one.
+
+        So every creation upstream wrote down has to be accounted for: a call of its own, that
+        started, then was done in the same session, and gave this number.
+        """
         body = self.candidate.body
-        lines = [line for line in self.progress or () if line["step"] == "create_pull"]
-        created = {line.get("pr_number") for line in lines if line["outcome"] == "done"}
-        finished = {line.get("call") for line in lines if line["outcome"] == "done"}
-        if created != {body["pr_number"]} or {line.get("call") for line in lines} != finished:
+        calls: Dict[Optional[str], List[Dict[str, Any]]] = {}
+        for line in self.progress or ():  # in the order it was written
+            calls.setdefault(line.get("call"), []).append(line)
+        creations = {call: lines for call, lines in calls.items()
+                     if any(line["step"] == "create_pull" for line in lines)}
+        if not creations or None in creations or not all(
+                [(line["step"], line["outcome"], line["session"]) for line in lines]
+                == [("create_pull", outcome, lines[0]["session"]) for outcome in ("started", "done")]
+                and lines[1].get("pr_number") == body["pr_number"] for lines in creations.values()):
             self.stop("PR_UNPROVEN", f"PR {body['pr_number']}", "上游的创建记录证明不了这是唯一的 PR", self.candidate)
 
     def required_checks(self) -> None:
@@ -843,9 +865,8 @@ class _Check:
         return base if pull is not None and pull["base_commit"] == base else self.main
 
     def granted_paths(self) -> None:
-        scopes = self.state.approval.body["paths"]
-        outside = [path for path in self.checkout.changed_paths(
-                       self.candidate.body["final_commit"], self.integrated_main) if not records.inside(path, scopes)]
+        self.changed = self.checkout.changed_paths(self.candidate.body["final_commit"], self.integrated_main)
+        outside = _outside(self.changed, self.state.approval)
         if outside:
             self.stop("PATH_OUTSIDE_GRANT", self.candidate.body["final_commit"],
                       "超出批准范围: " + ", ".join(outside[:20]), self.state.approval)
@@ -1378,7 +1399,7 @@ class _Check:
             problems.append("那次运行没有通过")
         if self.level != "formal":
             problems.append("那次运行的结论只是诊断")
-        problems.extend(lapsed(self.whole, decision))
+        problems.extend(lapsed(self.whole, decision, self.contract, self.changed))
         if problems:
             self.stop("DECISION_STALE", name, "；".join(problems), decision)
 

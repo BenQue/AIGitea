@@ -553,11 +553,17 @@ def check_content(value: Dict[str, Any]) -> None:
 # number and its digest, so breaking one of them there is judged or left out of the output.
 
 # A user name or password: in front of the host of an address, or of a host on its own.
-_USER = re.compile(r"(^[A-Za-z][A-Za-z0-9+.:-]*:[/\\]+|^|[/\\]{2})[^/\\]*@")
+_USER = re.compile(r"(^[A-Za-z][A-Za-z0-9+.:-]*:/+|^|//)[^/]*@")
 
 
 def plain_location(text: str) -> str:
-    """A place without the user name, password, query and fragment it may carry."""
+    """A place without the user name, password, query and fragment it may carry.
+
+    A backslash ends the host for one reader and belongs to the user name for another, so
+    nothing of such a place is given. Control characters never get here: no text has them.
+    """
+    if "\\" in text:
+        return "（里面有不能显示的内容）"
     return re.split(r"[?#]", _USER.sub(r"\1", text), maxsplit=1)[0]
 
 
@@ -611,7 +617,7 @@ def timing_problems(kind: str, body: Dict[str, Any], at: str) -> List[str]:
 def _check_entrance(value: Dict[str, Any]) -> None:
     def refuse(where: str, text: str) -> str:
         if plain_location(text) != text:
-            raise InputError(f"{where} 里不许带用户名、密码、查询参数和片段")
+            raise InputError(f"{where} 里不许带用户名、密码、查询参数、片段和反斜杠")
         return text
 
     kind, body = value["kind"], value["body"]
@@ -1671,6 +1677,19 @@ def require_test_store(site: Site) -> None:
         raise InputError("测试配置不能写正式记录库，要指向另外的 records 和 heads")
 
 
+def require_test_key(seal: Callable[[bytes], str]) -> None:
+    """Refuse a key that the installed list of signers takes for the keeper's.
+
+    Nothing in a record says which configuration it was written with. Sealed with that key,
+    it would count as formal once it lies in the installed store.
+    """
+    installed = load_site(SITE_DIRECTORY)
+    if installed is not None:
+        probe = canonical({"purpose": "test-key-check"})
+        if signature_holds(installed.signers, KEEPER, SEAL_NAMESPACE, probe, seal(probe), system_clock()):
+            raise InputError("测试配置不能用正式的加封密钥，要另外生成一把")
+
+
 def _overlap(one: Path, other: Path) -> bool:
     """Whether two resolved paths are the same directory or one lies inside the other.
 
@@ -1711,21 +1730,32 @@ def repository_address(url: str) -> str:
     return f"{scheme}://{host}" + ("" if port in (None, {"http": "80", "https": "443"}[scheme]) else ":" + port) + path
 
 
+def same_name(one: str, other: str) -> bool:
+    """Whether two addresses end in the same owner and repository. A host can have several
+    names and ports, so nobody can tell from the addresses that these are two repositories."""
+    return one.split("/")[-2:] == other.split("/")[-2:]
+
+
 def registration(site: Optional[Site], project: str, repository: str) -> str:
     """Whether the project is registered: "registered" or "absent".
 
     `repository` comes from repository_address(). A name alone is not a project: another
     owner or host can use the same one. When the site knows the name with another address,
-    or the address by another name or spelling, nothing can be said about this repository.
+    the address by another name or spelling, or the same owner and repository on another
+    host, nothing can be said about this repository.
     A caller that got RecordsUnavailable from load_site passes "unreadable" on.
     """
-    for name, entry in ({} if site is None else site.projects).items():
-        if (name, entry["repository"]) == (project, repository):
-            return "registered"
+    projects = {} if site is None else site.projects
+    if project in projects and projects[project]["repository"] == repository:
+        return "registered"
+    for name, entry in projects.items():
         if entry["repository"] == repository:
             raise InputError(f"站点配置把这个仓库的地址登记成了 {name}，不是 {project}")
         if name.lower() == project.lower():
             raise InputError(f"站点配置里 {name} 的仓库地址是 {entry['repository']}，和这个仓库的远端地址不同")
+        if same_name(entry["repository"], repository):
+            raise InputError(f"站点配置里 {name} 的仓库地址是 {entry['repository']}，owner 和仓库名与这个仓库相同，"
+                             "主机或端口不同，核对不了是不是同一个仓库")
     return "absent"
 
 

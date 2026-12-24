@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -1691,6 +1692,46 @@ class S14FormalLevel(World):
         self.rewrite(self.relink(values + [value]))
         self.only_finding(self.chain(), "SIGNATURE_INVALID", 2)
 
+    def test_what_was_sealed_for_a_test_stays_diagnostic_in_the_installed_store(self):
+        """Nothing in a record says which configuration it was written with, so a test may not
+        seal with a key that the installed list of signers takes for the keeper's."""
+        S13Recovery.write_site(self)
+        formal = self.root / "formal"
+        formal.mkdir()
+        (formal / "site.json").write_text((self.site / "site.json").read_text().replace(
+            str(self.root), str(self.root / "elsewhere")))
+        signers = formal / "allowed_signers"
+        installed_list = f"owner {public('owner')}\nkeeper {public('keeper')}\n"
+        path = self.root / "submission.json"
+        path.write_bytes(records.canonical(self.submission("approval", self.approval_body(
+            expires_at="2999-01-01T00:00:00Z"))))
+
+        def append(key, *given):
+            errors = io.StringIO()
+            with patch.object(records, "SITE_DIRECTORY", formal), patch.object(cli, "INSTALLED_REGISTRY", registry), \
+                    contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
+                code = cli.main([
+                    "acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF, "--source", "keeper",
+                    "--site", str(self.site), *given, "--seal-key", str(keys[key]), "--submission", str(path)])
+            return code, errors.getvalue()
+
+        for given in ((), ("--registry", str(registry))):
+            for label, content, word in (("the installed key", installed_list, "加封密钥"),
+                                         ("a list that cannot be read", None, "签名人名单")):
+                with self.subTest(label, given=given):
+                    signers.unlink(missing_ok=True)
+                    if content is not None:
+                        signers.write_text(content)
+                    code, error = append("keeper", *given)
+                    self.assertEqual(code, 2)
+                    self.assertIn(word, error)
+                    self.assertEqual(self.chain().records, ())
+        signers.write_text(installed_list)
+        self.trust(f"owner {public('owner')}", f"keeper {public('keeper_next')}")
+        self.assertEqual(append("keeper_next"), (0, ""))
+        self.assertEqual(len(self.chain().records), 1)
+        self.only_finding(records.read_chain(self.store, PROJECT, ISSUE, signers), "SIGNATURE_INVALID", 1)
+
     def test_a_test_site_is_never_formal(self):
         S13Recovery.write_site(self)
         self.approve()
@@ -1828,7 +1869,8 @@ class S15Declaration(World):
         (formal / "heads" / PROJECT).mkdir(parents=True)
         S13Recovery.write_site(self, records=str(formal / "records.git"), heads=str(formal / "heads"))
         shutil.copy(self.site / "site.json", formal / "site")
-        shutil.copy(self.signers, formal / "site")
+        # The installed keeper has another key, so what is refused here is refused for its place.
+        (formal / "site/allowed_signers").write_text(f"owner {public('owner')}\nkeeper {public('keeper_next')}\n")
         own = {"records": str(self.root / "records.git"), "heads": str(self.root / "heads")}
         installed = {"records": str(formal / "records.git"), "heads": str(formal / "heads")}
         for name, target in installed.items():
@@ -1896,6 +1938,7 @@ class S15Declaration(World):
         self.assertEqual(len(self.chain().records), 1)
         self.assertEqual(append(self.root / "no-site"), (0, ""))
         # The installed configuration itself is what the store is for.
+        shutil.copy(self.signers, formal / "site")
         self.assertEqual(append(formal / "site", ()), (0, ""))
         self.assertNotEqual(contents(), before)
 
@@ -1957,6 +2000,21 @@ class S15Declaration(World):
                 self.assertEqual(cli.main(arguments), 2)
                 self.assertIn("地址", errors.getvalue())
         self.assertEqual(self.chain().records, ())
+
+    def test_the_same_owner_and_name_on_another_host_is_not_a_project_of_its_own(self):
+        """A host can have several names and ports, so this may be the registered repository."""
+        site = lambda *projects: SimpleNamespace(projects=dict(projects))
+        known = ("receiving", {"repository": "http://gitea.test:3000/owner/sample"})
+        for address in ("http://10.0.0.5:3000/owner/sample", "http://gitea.test:3001/owner/sample",
+                        "https://gitea.test/owner/sample", "http://gitea.test/git/owner/sample"):
+            with self.subTest(address), self.assertRaisesRegex(records.InputError, "是不是同一个仓库"):
+                records.registration(site(known), PROJECT, address)
+        for address in ("http://10.0.0.5:3000/else/sample", "http://10.0.0.5:3000/owner/other"):
+            with self.subTest(address):
+                self.assertEqual(records.registration(site(known), PROJECT, address), "absent")
+        # Both are registered: then each is what the site says it is.
+        both = site(known, (PROJECT, {"repository": ADDRESS}))
+        self.assertEqual(records.registration(both, PROJECT, ADDRESS), "registered")
 
     def test_one_spelling_for_every_address_of_a_repository(self):
         for url, address in {
@@ -2227,6 +2285,37 @@ class S16CanonicalBytes(World):
                          "https://files.test/run.json")
         self.assertEqual(view["records"][5]["body"]["later_commits"][0]["receipt"]["original"]["location"],
                          "files.test/run.json")
+
+    # A backslash ends the host for one reader and belongs to the user name for another.
+    BACKSLASHES = (
+        "https://DOMAIN\\reader:hunter2@files.test/run.json", "https:\\\\hunter2@files.test/run.json",
+        "https:/\\hunter2@files.test/run.json", "DOMAIN\\reader:hunter2@files.test:/run.json", "hunter2\\run.json")
+
+    def test_a_place_that_can_be_read_in_two_ways_is_turned_away(self):
+        for location in (*self.BACKSLASHES, "https://files.test/\thunter2", "https:/\n/hunter2@files.test/x",
+                         "https://files.test/\x7fhunter2"):
+            for number, (kind, body) in enumerate(self.located(location)):
+                with self.subTest(location, kind=kind, number=number):
+                    value = self.submission(kind, body)
+                    with self.assertRaises(records.InputError) as seen:
+                        records.read_submission(records.canonical(value), value["writer"])
+                    self.assertNotIn(self.SECRET, str(seen.exception))
+
+    def test_an_old_record_with_a_backslash_in_a_place_shows_nothing_of_it(self):
+        self.with_a_run()
+        values = self.raw()
+        for number, location in enumerate(self.BACKSLASHES):
+            kind, body = list(self.located(location))[3 if number == 1 else 4]
+            values.append({**self.submission(kind, body, f"old-{number}"), "seq": len(values) + 1, "prev": None,
+                           "at": START, "seal": None})
+            self.reseal(self.relink(values)[-1])
+        self.rewrite(values)
+        self.assertEqual(self.chain().findings, ())
+        view = self.view()
+        for part in (self.SECRET, "DOMAIN", "files.test"):
+            self.assertNotIn(part, json.dumps(view["records"][3:]))
+        self.assertIn("不能显示", view["records"][3]["body"]["evidence"]["location"])
+        self.assertIn("不能显示", view["records"][4]["body"]["pr_url"])
 
     def test_an_ordinary_place_stays_as_it_is(self):
         self.with_a_run()

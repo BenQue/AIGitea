@@ -168,13 +168,18 @@ class AuthorizationWhenEvidenceIsUsed(Flow):
     def test_a_narrower_approval_covers_no_file_outside_it(self):
         story = self.completed()
         story.body("approval-1")["paths"].remove("migrations/")
-        for report in self.both(story, "PATH_OUTSIDE_GRANT"):
+        ready, result = self.ready(story), self.result(story)
+        self.assert_codes(ready, "PATH_OUTSIDE_GRANT")
+        self.assert_codes(result, "PATH_OUTSIDE_GRANT", "DECISION_STALE")  # accepted under it as well
+        for report in (ready, result):
             self.assert_names(report, "PATH_OUTSIDE_GRANT", "migrations/001_receipt.sql")
+        self.assert_names(result, "DECISION_STALE", "migrations/001_receipt.sql")
 
     def test_a_contract_that_changed_after_the_approval(self):
         story = self.completed()
         story.body("approval-1")["spec_sha256"] = sha("another spec")
-        self.both(story, "CONTRACT_CHANGED")
+        self.assert_codes(self.ready(story), "CONTRACT_CHANGED")
+        self.assert_codes(self.result(story), "CONTRACT_CHANGED", "DECISION_STALE")  # accepted under it as well
 
     def test_a_clock_that_runs_behind_judges_nothing(self):
         story = self.completed()
@@ -1916,6 +1921,55 @@ class S39OneJudgement(Merged):
                 self.assertEqual(result, ["DECISION_STALE"])
                 self.assertIn("DECISION_STALE", complete)
 
+    def test_accepted_under_an_approval_that_does_not_cover_the_candidate(self):
+        """Another approval that fits comes later. It allows new work, not the old decision."""
+        for label, changes, code in (
+                ("another contract", {"spec_sha256": sha("another spec")}, "CONTRACT_CHANGED"),
+                ("fewer files", {"paths": ["acceptance/", "deploy/", "receiving/", fixture.DOCS]},
+                 "PATH_OUTSIDE_GRANT")):
+            with self.subTest(label):
+                story = self.accepted()
+                story.drop("decision-1")
+                story.approve("approval-2", **changes)
+                story.decide()
+                story.approve("approval-3")
+                self.assertEqual(self.judged(story), (["DECISION_STALE"], sorted(["DECISION_STALE", code])))
+
+    def test_creations_that_do_not_pair_up(self):
+        """Every creation has a call of its own: it starts, it is done, in one session."""
+        def created(progress):
+            return [line for line in progress if line["step"] == "create_pull"]
+
+        def another_session_with_the_same_call(progress):
+            progress.append({**created(progress)[0], "session": "session-dev-2"})
+
+        def no_call_at_all(progress):
+            progress.append({**created(progress)[0], "session": "session-dev-2"})
+            for line in created(progress):
+                del line["call"]
+
+        def done_before_it_started(progress):
+            first = progress.index(created(progress)[0])
+            progress[first:first + 2] = reversed(progress[first:first + 2])
+
+        def finished_by_another_session(progress):
+            created(progress)[1]["session"] = "session-dev-2"
+
+        def done_twice(progress):
+            progress.append(dict(created(progress)[1]))
+
+        def the_call_of_a_push(progress):
+            for line in created(progress):
+                line["call"] = "push-1"
+
+        for change in (another_session_with_the_same_call, no_call_at_all, done_before_it_started,
+                       finished_by_another_session, done_twice, the_call_of_a_push):
+            with self.subTest(change.__name__):
+                story = self.accepted()
+                change(story.upstream["progress"])
+                story.renumber()
+                self.assertEqual(self.judged(story), (["PR_UNPROVEN"], ["PR_UNPROVEN"]))
+
     def test_an_acceptance_that_still_counts(self):
         def approved_again(story):
             story.approve("approval-2")
@@ -1928,7 +1982,13 @@ class S39OneJudgement(Merged):
             story.approve("approval-2")
             story.decide("decision-2")
 
-        for change in (approved_again, preview_closed, accepted_again):
+        def approved_wrongly_in_between(story):
+            story.drop("decision-1")
+            story.approve("approval-2", spec_sha256=sha("another spec"))
+            story.approve("approval-3")
+            story.decide()
+
+        for change in (approved_again, preview_closed, accepted_again, approved_wrongly_in_between):
             with self.subTest(change.__name__):
                 story = self.accepted()
                 change(story)
@@ -2232,7 +2292,8 @@ class S34Live(Public):
         for label, changes in {
                 "no number": {"protection_evidence": 0}, "a negative number": {"protection_evidence": -3},
                 "true": {"protection_evidence": True}, "no check": {"status_check_contexts": []},
-                "a blank check": {"status_check_contexts": [" "]}, "no list": {"status_check_contexts": fixture.CHECK},
+                "a blank check": {"status_check_contexts": [" "]},
+                "a check twice": {"status_check_contexts": [fixture.CHECK, "ci / lint", fixture.CHECK]}, "no list": {"status_check_contexts": fixture.CHECK},
                 "another owner": {"repository": "else/goods-receipt"}, "no repository": {"repository": None}}.items():
             with self.subTest(label), tempfile.TemporaryDirectory() as directory:
                 own = Repository(Path(directory) / "own")
@@ -2375,6 +2436,8 @@ class S37NotEnabled(Public):
         for label, registered in {
                 "another owner": {"repository": "http://gitea.example.test/else/goods-receipt"},
                 "another host": {"repository": "http://other.example.test/owner/goods-receipt"},
+                "another host and another name": {
+                    "project": "receiving", "repository": "http://10.0.0.5:3000/owner/goods-receipt"},
                 "another name for this address": {"project": "receiving"}}.items():
             self.write_site([{**self.REGISTERED, **registered}])
             for stage in ("show", "ready", "result"):
@@ -2413,7 +2476,7 @@ class S35Gate(World, unittest.TestCase):
         reader = self.originals if originals else cli._upstream_originals
         with patch.object(cli, "_upstream_originals", reader):
             return cli.terminal_gate(self.repo, ISSUE, self.tools, **{
-                "writes_to": REPOSITORY_URL + ".git", "site_directory": self.site, "registry": self.root,
+                "writes_to": REPOSITORY_URL + ".git", "writes_project": PROJECT, "site_directory": self.site, "registry": self.root,
                 "broker": self.broker, "observe": observe or self.formal, **options})
 
     def outcome(self, **options):
@@ -2428,6 +2491,15 @@ class S35Gate(World, unittest.TestCase):
         # The caller writes through what was read from here, and to this repository.
         self.assertEqual(value["target"], {"source": "site", "project": PROJECT, "repository": REPOSITORY_URL,
                                            "entry": str(self.broker)})
+
+    def test_a_project_that_declares_itself_is_written_by_its_repository(self):
+        """The entry of such a project takes no project name, so the caller names the repository."""
+        self.merge()
+        for named in ("owner/goods-receipt", "Owner/Goods-Receipt"):
+            self.assertEqual(self.outcome(writes_project=named), ("complete", "acceptance-accepted"))
+        for named in ("else/goods-receipt", "owner/receipt", "/goods-receipt"):
+            with self.subTest(named):
+                self.assertEqual(self.outcome(writes_project=named), ("skip", "acceptance-records-unavailable"))
 
     def test_the_label_would_go_to_another_repository(self):
         self.merge()
@@ -2562,8 +2634,8 @@ class S36Undeclared(World, unittest.TestCase):
         own.show(own.commit({SUMMARY_PATH: plain}, [self.story.final], "没有声明"))
 
     def gate(self):
-        return cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=REPOSITORY_URL, site_directory=self.site,
-                                 registry=self.root, broker=self.broker)
+        return cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=REPOSITORY_URL, writes_project=PROJECT,
+                                 site_directory=self.site, registry=self.root, broker=self.broker)
 
     def test_records_without_an_approval_leave_it_as_before(self):
         self.undeclared()
@@ -2603,9 +2675,9 @@ class S36Undeclared(World, unittest.TestCase):
 class S37Gate(World, unittest.TestCase):
     """A project that is not enabled goes the old way, whatever the Issue says."""
 
-    def gate(self, site=None, writes_to=REPOSITORY_URL):
-        return cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=writes_to, site_directory=site or self.site,
-                                 registry=self.root, broker=self.broker)
+    def gate(self, site=None, writes_to=REPOSITORY_URL, writes_project=PROJECT):
+        return cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=writes_to, writes_project=writes_project,
+                                 site_directory=site or self.site, registry=self.root, broker=self.broker)
 
     def test_no_site_configuration_and_no_declaration(self):
         self.assertEqual(self.gate(self.root / "nowhere")["gate"], "skip")  # declared: diagnostic only
@@ -2634,7 +2706,8 @@ class S37Gate(World, unittest.TestCase):
         for name in (PROJECT, "receiving"):  # the site may know it by a name of its own
             with self.subTest(name):
                 self.write_site([{**self.REGISTERED, "project": name}])
-                value = cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=address, site_directory=self.site,
+                value = cli.terminal_gate(self.repo, ISSUE, self.tools, writes_to=address,
+                                          writes_project="Owner/Goods-Receipt", site_directory=self.site,
                                           registry=empty, broker=self.broker)
                 self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
 
@@ -2649,6 +2722,37 @@ class S37Gate(World, unittest.TestCase):
             with self.subTest(address):
                 value = self.gate(writes_to=address)
                 self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
+
+    def test_the_same_repository_name_on_another_host_stops(self):
+        """The site knows the repository by another host name and another project name."""
+        S36Undeclared.undeclared(self)
+        self.write_site([{**self.REGISTERED, "project": "receiving",
+                          "repository": "http://10.0.0.5:3000/owner/goods-receipt"}])
+        value = self.gate()
+        self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
+        self.assertIn("是不是同一个仓库", value["detail"])
+        # Judged is a repository that is not registered, written would be to such an alias.
+        elsewhere = "http://gitea.example.test/owner/enabled"
+        self.write_site([{**self.REGISTERED, "project": "enabled", "repository": elsewhere}])
+        value = self.gate(writes_to="http://10.0.0.5:3000/owner/enabled")
+        self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
+
+    def test_the_label_would_be_written_for_another_project(self):
+        """The addresses agree, but the entry of the caller is told the name of another project."""
+        S36Undeclared.undeclared(self)
+        enabled = {**self.REGISTERED, "project": "site-b", "repository": "http://gitea.example.test/owner/enabled"}
+        self.write_site([enabled])
+        self.assertEqual(self.gate(writes_project=PROJECT), {"gate": "none", "declared": False})
+        self.assertEqual(self.gate(writes_project="third"), {"gate": "none", "declared": False})
+        for named in ("site-b", "SITE-B", "", None):
+            with self.subTest(named):
+                value = self.gate(writes_project=named)
+                self.assertEqual((value["gate"], value.get("reason")), ("skip", "acceptance-records-unavailable"))
+                self.assertIn("不是同一个项目", value["detail"])
+        # The other way round: this one is enabled, the label would be written for one that is not.
+        self.write_site([self.REGISTERED])
+        self.assertEqual(self.gate(writes_project="third")["reason"], "acceptance-records-unavailable")
+        self.assertEqual(self.log(), [])
 
     def test_a_registration_that_cannot_be_read_stops_everything(self):
         S36Undeclared.undeclared(self)
@@ -2693,6 +2797,18 @@ class S38Facts(Flow):
             {"number": PR_NUMBER, "commit": story.final, "head": story.final, "branch": BRANCH, "target_branch": "main"},
             story.now, level="formal", originals=(story.upstream["progress"], story.upstream["originals"]))
         self.assertNotIn("hunter2", json.dumps(complete.as_dict()))
+
+    def test_a_place_with_a_backslash_is_not_shown_at_all(self):
+        story = self.completed()
+        body = story.body("candidate-1")
+        body["push_receipts"]["first"][0]["original"]["location"] = "https://DOMAIN\\reader:hunter2@files.test/push.json"
+        body["pr_url"] = PR_URL.replace("://", "://DOMAIN\\reader:hunter2@")
+        code, text = self.printed(story)
+        self.assertEqual(code, 1)
+        for part in ("hunter2", "DOMAIN", "files.test"):
+            self.assertNotIn(part, text)
+        self.assertRegex(text, "PUSH_UNPROVEN .*读不到原件 .*不能显示")
+        self.assertRegex(text, "PR_MISMATCH .*不能显示")
 
     def test_every_receipt_is_lost(self):
         story = self.completed()

@@ -238,8 +238,10 @@ emit() {
 # written for an enabled project, so nothing of this shell reaches it: its environment is
 # fixed and its Python takes no module from the caller or the current directory. A flat
 # layout has no runtime beside it; one that the caller's PYTHONPATH names can say that
-# nothing is enabled or that something is missing, but its "complete" is not taken.
+# something is missing, but its "complete" is not taken. That nothing is enabled is taken
+# only where nothing can be: on a host without a site configuration.
 acceptance_path=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+acceptance_site=/usr/local/etc/aisoft/acceptance
 acceptance_runtime=""
 acceptance_runtime_given=1
 if [ -d "$tool_dir/../runtime" ]; then
@@ -264,6 +266,18 @@ from aisoft_loop.cli import main
 raise SystemExit(main())' "$acceptance_runtime" acceptance-complete "$@"
 }
 
+# Only a directory that is clearly not there counts as none; one that cannot be looked at
+# is there, the same as for the check.
+acceptance_site_absent() {
+  env -i PATH="$acceptance_path" python3 -I -B -c '
+import os, sys
+try:
+    os.lstat(sys.argv[1])
+except FileNotFoundError:
+    raise SystemExit(0)
+raise SystemExit(1)' "$acceptance_site" 2>/dev/null
+}
+
 # One typed call through the source the check has read from (its answer is in $gate),
 # started the way the check started it: the site entry from /, the entry of a project
 # that declares itself from its checkout.
@@ -283,11 +297,15 @@ acceptance_invoke() (
 
 # The address of the repository a label of this run would land in. The check compares it
 # with the repository it judges: a name can belong to several. An address that carries a
-# user is not passed on, and then no enabled project is written.
+# user is not passed on, and then no enabled project is written. What the entry is really
+# told is the project, so the check gets that too. The entry of a project that declares
+# itself is told none; it goes by the owner/name in the declaration.
 writes_to=""
+writes_project="$project"
 if [ "$AISOFT_ACCESS_SOURCE" = project ]; then
   declared_target="$(aisoft_project_declared_repository "$repo" || true)"
   declared_target="${declared_target#*$'\t'}"
+  writes_project="${declared_target#*$'\t'}"
   writes_to="$(git -C "$repo" remote get-url "${declared_target%%$'\t'*}" 2>/dev/null || true)"
 elif prefix="$(jq -er '"\(.base_url)/\(.owner)"' "$manifest" 2>/dev/null)"; then
   writes_to="$prefix/$repository"
@@ -336,7 +354,8 @@ for issue in "${issues[@]}"; do
   # is skipped with a reason.
   gate=""
   if ! gate="$(
-    acceptance_check "$issue" --repo "$repo" --tools "$tool_dir" --writes-to "$writes_to" 2>/dev/null
+    acceptance_check "$issue" --repo "$repo" --tools "$tool_dir" --writes-to "$writes_to" \
+      --writes-project "$writes_project" 2>/dev/null
   )" || ! jq -e '.gate == "none" or .gate == "skip"
       or (.gate == "complete" and (.target.entry | type) == "string")' <<<"$gate" >/dev/null 2>&1; then
     emit "$issue" skip acceptance-records-unavailable \
@@ -348,6 +367,12 @@ for issue in "${issues[@]}"; do
   if [ "$gate_kind" = complete ] && [ "$acceptance_runtime_given" -eq 1 ]; then
     emit "$issue" skip acceptance-diagnostic-only \
       "the independent acceptance check for Issue #$issue came from the caller's PYTHONPATH; run the tool from its own layout" \
+      false ''
+    continue
+  fi
+  if [ "$gate_kind" = none ] && [ "$acceptance_runtime_given" -eq 1 ] && ! acceptance_site_absent; then
+    emit "$issue" skip acceptance-records-unavailable \
+      "that independent acceptance is not enabled for Issue #$issue was said by the caller's PYTHONPATH, and this host has a site configuration; run the tool from its own layout" \
       false ''
     continue
   fi

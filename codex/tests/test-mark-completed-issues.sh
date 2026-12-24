@@ -832,6 +832,22 @@ jq -e --arg runtime "$(cd -- "$TMP/runtime" && pwd)" '
   and ([.environment[] | select(test("^(AISOFT_|PYTHONPATH$|MOCK_ROOT$|HOME$)"))] == [])' "$TMP/check.json" >/dev/null
 jq -e --arg address "$FIXTURE_BASE_URL/$FIXTURE_OWNER/ExplicitDeployRepository" \
   '.arguments[(.arguments | index("--writes-to")) + 1] == $address' "$TMP/check.json" >/dev/null
+# What the entry is told is the project id, so the check is told the same one.
+[ "$(jq -r '.arguments[(.arguments | index("--writes-project")) + 1]' "$TMP/check.json")" = explicit-deploy-project ]
+
+# The entry of a project that declares itself is told no id. There it is the
+# repository of the declaration, not the short name this tool reports.
+OWN="$TMP/own-checkout"
+cp -R "$REPO" "$OWN"
+mkdir "$OWN/.aisoft"
+printf '{"repository":"%s/OwnRepository","deployment_lifecycle":"none"}\n' "$FIXTURE_OWNER" >"$OWN/.aisoft/project.json"
+git -C "$OWN" remote remove origin 2>/dev/null || true
+git -C "$OWN" remote add origin "$FIXTURE_BASE_URL/$FIXTURE_OWNER/OwnRepository.git"
+printf '#!/bin/sh\nexit 1\n' >"$BIN/aisoft-access"
+chmod +x "$BIN/aisoft-access"
+AISOFT_GOVERNANCE_MANIFEST="$MANIFEST" AISOFT_ACCESS_MANIFEST="$ACCESS_MANIFEST" \
+  bash "$BIN/mark-completed-issues.sh" --repo "$OWN" 501 >/dev/null
+[ "$(jq -r '.arguments[(.arguments | index("--writes-project")) + 1]' "$TMP/check.json")" = "$FIXTURE_OWNER/OwnRepository" ]
 
 # A project that declares itself is written through its own entry, from its checkout.
 GATE="${GATE/\"source\":\"site\"/\"source\":\"project\"}"
@@ -890,7 +906,12 @@ jq -e '.action == "set-completed" and has("reason") == false' <<<"$(gated --appl
 grep -Fq -- '--project aisoft-platform --operation gitea.issue.labels.set' "$TMP/broker.log"
 [ ! -s "$TMP/entry.log" ]
 
-# A runtime that only the caller's PYTHONPATH names may say no, never yes.
+# A runtime that only the caller's PYTHONPATH names never says yes. That nothing is
+# enabled it may say only on a host without a site configuration; where that lies is
+# fixed in the tool, so a copy of the tool gets another place here.
+SITE="$TMP/site-parent/acceptance"
+sed "s#^acceptance_site=.*#acceptance_site='$SITE'#" "$BIN/mark-completed-issues.sh" >"$BIN/placed.sh"
+[ "$(grep -c "^acceptance_site='$SITE'\$" "$BIN/placed.sh")" -eq 1 ]
 mv "$TMP/runtime" "$TMP/given"
 sed "s#^ROOT = .*#ROOT = '$TMP'#" "$TMP/given/aisoft_loop/cli.py" >"$TMP/given.py"
 mv "$TMP/given.py" "$TMP/given/aisoft_loop/cli.py"
@@ -898,8 +919,24 @@ from_the_caller() {
   printf '%s\n' "$GATE" >"$TMP/answer"
   : >"$TMP/entry.log"
   PYTHONPATH="$TMP/given" AISOFT_GOVERNANCE_MANIFEST="$MANIFEST" AISOFT_ACCESS_MANIFEST="$ACCESS_MANIFEST" \
-    bash "$BIN/mark-completed-issues.sh" --repo "$REPO" --project aisoft-platform --apply 501
+    bash "$BIN/placed.sh" --repo "$REPO" --project aisoft-platform --apply 501
 }
+jq -e '.action == "set-completed" and .applied == true and has("reason") == false' <<<"$(from_the_caller)" >/dev/null
+stopped_by_the_site() {
+  : >"$TMP/broker.log"
+  jq -e '.action == "skip" and .applied == false and .reason == "acceptance-records-unavailable"' \
+    <<<"$(from_the_caller)" >/dev/null
+  [ ! -s "$TMP/broker.log" ]
+}
+mkdir -p "$SITE"
+stopped_by_the_site
+chmod 000 "$TMP/site-parent" # it is there, but cannot be looked at
+stopped_by_the_site
+chmod 700 "$TMP/site-parent"
+rmdir "$SITE"
+ln -s /nowhere "$SITE"
+stopped_by_the_site
+rm "$SITE"
 jq -e '.action == "set-completed" and .applied == true' <<<"$(from_the_caller)" >/dev/null
 GATE="{\"gate\":\"complete\",\"declared\":true,\"reason\":\"acceptance-accepted\",\"detail\":\"accepted\",\"target\":$target}"
 jq -e '.action == "skip" and .reason == "acceptance-diagnostic-only"' <<<"$(from_the_caller)" >/dev/null
