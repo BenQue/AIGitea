@@ -344,7 +344,7 @@ class EvidenceTests(GitFixture):
         self.query(code=2)
         self.summary.write_text(self.summary.read_text().replace(': complex', ': small')
                                 .replace('feature', 'bugfix').replace('effect: add', 'effect: restore'))
-        self.assertRegex(self.query(), r'REVIEW M1-\d+ D5')
+        self.assertRegex(self.query(), r'REVIEW M1-\d+ D6')
         self.summary.write_text(self.summary.read_text().replace(': small', ': complex').replace('bugfix', 'feature')
                                 .replace('effect: restore', 'effect: add'))
         project = self.repo / '.aisoft/project.json'
@@ -353,6 +353,20 @@ class EvidenceTests(GitFixture):
         self.assertIn('D3', self.query())
         self.summary.write_text(self.summary.read_text().replace('approved', 'spec-drafting'))
         self.query(code=2)
+
+    def test_486_s08_approved_small_without_a_plan_is_checked_against_its_spec(self):
+        self.omit('plan', self.plan)
+        self.summary.write_text(self.summary.read_text().replace(': complex', ': small')
+                                .replace('feature', 'bugfix').replace('effect: add', 'effect: restore'))
+        self.assertRegex(self.query(), r'REVIEW M1-\d+ D6免Plan，按S核对')
+        approved = self.summary.read_text()
+        self.summary.write_text(approved.replace('status: approved', 'status: analyzed'))
+        self.assertIn('缺少必需 plan', self.query(code=2))
+        # The development phase still owes none, whatever the status.
+        project = self.repo / '.aisoft/project.json'
+        project.parent.mkdir()
+        project.write_text(json.dumps({'repository': 'admin/fixture', 'change_control': 'development'}))
+        self.assertRegex(self.query(), r'REVIEW M1-\d+ D5免Plan，按S核对')
 
     def test_summary_results_and_pr_backfill(self):
         self.omit('verification', self.verification)

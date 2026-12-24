@@ -214,15 +214,17 @@ def load_contract(
         )
 
     declared_roles = _required_roles(summary.get("required_docs"))
-    # The 文档义务 table owns the minimum (#436): every route owes a spec, and
-    # every complex, development included, also owes a plan (#444).
-    from .route_policy import document_obligations
+    # The 文档义务 table owns the minimum (#436): every route owes a spec; every
+    # complex (#444) and every production small (#486) also owes a plan, except a
+    # contract approved without declaring one.
+    from .route_policy import approved_without_plan, document_obligations
 
     try:
         obligations = document_obligations(classification, change_control=change_control)
     except ClassificationError as exc:
         raise ContractError(f"summary classification is invalid: {exc}") from exc
-    minimum_roles = tuple(obligations["required_docs"])
+    owes_plan = obligations["plan"] == "required" and not approved_without_plan(summary, obligations)
+    minimum_roles = tuple(role for role in obligations["required_docs"] if role != "plan" or owes_plan)
     missing_roles = [role for role in minimum_roles if role not in declared_roles]
     if missing_roles:
         raise ContractError(
@@ -248,7 +250,7 @@ def load_contract(
         unresolved = _section(spec_text, "未决问题")
         if not unresolved or not re.match(r"^(无|没有|none\b)", unresolved.strip(), re.IGNORECASE):
             raise ContractError(f"{spec_name} 未决问题 must be resolved before approved")
-    if obligations["plan"] == "required":
+    if owes_plan:
         plan_name = documents["plan"]
         plan_text = directory.joinpath(plan_name).read_text(encoding="utf-8")
         _validate_change_document_front_matter(

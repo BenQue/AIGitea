@@ -17,8 +17,8 @@ import unicodedata
 from aisoft_worktree_owner import SESSION_RE, caller_session, read_marker
 from .contract import (ContractError, _acceptance_criteria, _classification_from_front_matter, _label_names,
                        parse_front_matter, resolve_documents, resolve_summary)
-from .route_policy import (ROOT, declared_documents, document_obligations, repository_context,
-                           resolve_issue_route)
+from .route_policy import (ROOT, approved_without_plan, declared_documents, document_obligations,
+                           repository_context, resolve_issue_route)
 from .worktree import current_branch, head_sha, is_ancestor, resolve_git_dir
 
 SHA = re.compile(r'[0-9a-f]{40}')
@@ -433,26 +433,17 @@ def working_state(repo: Path) -> dict:
     return state
 
 
-def _pre_444_d3(summary: dict, obligations: dict) -> bool:
-    """An approved D3 contract that never declared a plan keeps its synthetic T01.
-
-    #444 is not retroactive, and the platform holds no verifiable approval time,
-    so the approved summary's own fields decide (owner's choice after review R2).
-    A new D3 contract is stopped earlier: confirmation point 1's document preflight
-    reports the missing plan before approval. D2 stays strict (#436).
-    """
-    from .contract import _required_roles
-    return (obligations['row'] == 'D3' and summary.get('status') == 'approved'
-            and 'plan' not in _required_roles(summary.get('required_docs')))
-
-
 def context(repo: Path, number: int, provider: str, issue: dict | None = None) -> dict:
     repo = repo.resolve()
     if Path(git(repo, 'rev-parse', '--show-toplevel').strip()).resolve() != repo:
         raise ContractError('--repo must be the exact worktree root')
     summary_path, summary = resolve_summary(repo, number)
     route = resolve_issue_route(repo, number, provider)
-    if route['route']['process'] not in ('complex-production', 'complex-development'):
+    process = route['route']['process']
+    phase, _ = repository_context(summary, repo)
+    # #486: a production small carries a plan and starts here too; a development small never does.
+    if (process not in ('complex-production', 'complex-development')
+            and not (process == 'small-direct' and phase == 'production')):
         raise ContractError('ticket adapter only applies to resolved complex execution; small stays small-direct')
     issue = read_issue(repo, number) if issue is None else issue
     if issue.get('number') != number or issue.get('state') != 'open' or 'approved' not in _label_names(issue.get('labels')):
@@ -462,16 +453,20 @@ def context(repo: Path, number: int, provider: str, issue: dict | None = None) -
     ident = identity(repo, number, str(summary['branch']))
     documents = resolve_documents(repo, number)
     directory = summary_path.parent
-    phase, _ = repository_context(summary, repo)
-    # #436/#444: the 文档义务 table decides whether a plan is owed; a development
+    # #436/#444/#486: the 文档义务 table decides whether a plan is owed; a development
     # complex without one never reaches a synthetic T01, except a D3 contract
     # approved before #444.
     obligations = document_obligations(_classification_from_front_matter(summary), change_control=phase)
     present = declared_documents(summary, documents)
     if 'spec' not in present:
-        raise ContractError('complex execution requires a mapped spec')
-    if obligations['plan'] == 'required' and 'plan' not in present and not _pre_444_d3(summary, obligations):
-        raise ContractError(f"route policy requires a mapped plan (文档义务 {obligations['row']})")
+        raise ContractError('ticket execution requires a mapped spec')
+    if obligations['plan'] == 'required' and 'plan' not in present:
+        if not approved_without_plan(summary, obligations):
+            raise ContractError(f"route policy requires a mapped plan (文档义务 {obligations['row']})")
+        if obligations['row'] == 'D6':
+            # Such a small never had a ticket: it is done the way it was approved.
+            raise ContractError('legacy contract (文档义务 D6, #486): this approved production small never '
+                                'declared a plan; implement it directly from its spec, prepare-ticket does not apply')
     if 'plan' not in present:
         # Without a plan the synthetic T01 executes the mapped spec's AC.
         spec_file = safe_path(repo, str((directory / documents['spec']).relative_to(repo)))

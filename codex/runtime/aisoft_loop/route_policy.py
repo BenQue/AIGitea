@@ -147,6 +147,19 @@ def document_obligations(classification: Classification, *, change_control: str 
     return {'row': rows[row][0], 'spec': spec, 'plan': plan, 'required_docs': roles}
 
 
+def approved_without_plan(summary: Mapping[str, object], obligations: Mapping[str, object]) -> bool:
+    """An approved contract that never declared a plan its row started to require.
+
+    #444 (D3) and #486 (D6) are not retroactive, and the platform holds no
+    verifiable approval time, so the approved summary's own fields decide. A new
+    contract is stopped earlier: confirmation point 1's document preflight reports
+    the missing plan before approval. D2 and D4 stay strict (#436).
+    """
+    from .contract import _required_roles
+    return (obligations['row'] in ('D3', 'D6') and summary.get('status') == 'approved'
+            and 'plan' not in _required_roles(summary.get('required_docs')))
+
+
 def declared_documents(summary: Mapping[str, object], documents: Mapping[str, str]) -> dict:
     """The documents a change really carries.
 

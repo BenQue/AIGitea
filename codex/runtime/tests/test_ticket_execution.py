@@ -256,17 +256,19 @@ class ExecutionTests(GitFixture):
 
     def test_pre_444_compat_reads_only_the_approved_summary_fields(self):
         """#444 R2 (owner chose option 1): status and required_docs decide; no date cutoff."""
-        from aisoft_loop.ticket_execution import _pre_444_d3
-        d3 = {'row': 'D3'}
+        from aisoft_loop.route_policy import approved_without_plan
         old = {'status': 'approved', 'required_docs': ['summary', 'spec'], 'created': '2027-01-01'}
-        self.assertTrue(_pre_444_d3(old, d3))
-        for change in ({'status': 'analyzed'}, {'status': 'pr-open'},
-                       {'required_docs': ['summary', 'spec', 'plan']}):
-            with self.subTest(change=change):
-                self.assertFalse(_pre_444_d3({**old, **change}, d3))
-        for row in ('D2', 'D4', 'D5'):
+        # #486 extends the same judgement to the production small, D6.
+        for row in ('D3', 'D6'):
             with self.subTest(row=row):
-                self.assertFalse(_pre_444_d3(old, {'row': row}))
+                self.assertTrue(approved_without_plan(old, {'row': row}))
+            for change in ({'status': 'analyzed'}, {'status': 'pr-open'},
+                           {'required_docs': ['summary', 'spec', 'plan']}):
+                with self.subTest(row=row, change=change):
+                    self.assertFalse(approved_without_plan({**old, **change}, {'row': row}))
+        for row in ('D1', 'D2', 'D4', 'D5'):
+            with self.subTest(row=row):
+                self.assertFalse(approved_without_plan(old, {'row': row}))
 
     def test_d3_contract_declaring_a_plan_never_falls_back_to_t01(self):
         """#444: only a summary that never declared the plan keeps the synthetic T01."""
@@ -525,3 +527,250 @@ class NestedFenceTests(unittest.TestCase):
         for example in ('~~~md\nexample instructions\n~~~\n', '```md\nexample instructions\n```\n'):
             parsed = parse_plan(PLAN.replace('Global constraint:', example+'\nGlobal constraint:'))
             self.assertIn('```md\nexample instructions\n```', _render({'plan': parsed}))
+
+
+SMALL_PLAN = PLAN.split('| T02 |')[0] + '\n## T01: First' + PLAN.split('## T01: First')[1].split('## T02: Second')[0]
+SMALL_PLAN = SMALL_PLAN.replace('branch: change/57-ticket-adapter\n',
+                                'branch: change/57-ticket-adapter\neffective_complexity: small\n')
+CARD = {'process': 'small-direct', 'tier': 'standard', 'effort': 'medium', 'method': 'debug-first',
+        'verify': 'targeted', 'review': 'human-merge', 'skills': 'verification-before-completion', 'confirm': '2'}
+
+# What the session commands printed for a development small at the change base (13d9fc89).
+DEVELOPMENT_SMALL = {
+    'issue': 57, 'change_control': 'development', 'route_provider': 'claude', 'historical_card': True,
+    'matched_rules': ['R5', 'M1', 'C1'], 'route': {**CARD, 'confirm': '1'},
+    'differences': {k: {'stored': None, 'resolved': v} for k, v in {**CARD, 'confirm': '1'}.items()},
+    'documents': {'row': 'D5', 'spec': 'lite', 'plan': 'none', 'required_docs': ['summary', 'spec']},
+}
+DEVELOPMENT_SMALL_CARD = (
+    '路由 #57: small-direct · standard/medium · debug-first · verify targeted · review human-merge'
+    ' · skills verification-before-completion · confirm 1\n文档预检 #57: OK\n')
+DEVELOPMENT_SMALL_TICKET = (
+    2, '', 'ticket preparation refused: ticket adapter only applies to resolved complex execution; '
+           'small stays small-direct\n')
+
+
+class SmallFixture(GitFixture):
+    """A small contract in a chosen phase (#486). No verification: receipts live in the summary."""
+
+    def small(self, *, phase='production', plan: str | None = SMALL_PLAN, status='approved', card=None,
+              override='', complexity='small'):
+        roles = ['summary', 'spec'] + (['plan'] if plan is not None else [])
+        restores = complexity == 'small'
+        text = ('---\nissue: 57\ngitea_url: http://fixture.invalid/admin/fixture/issues/57\n'
+                f'branch: change/57-ticket-adapter\ncreated: 2026-10-23\nstatus: {status}\n'
+                f'change_type: {"bugfix" if restores else "feature"}\nrequested_complexity: auto\n'
+                f'assessed_complexity: {complexity}\neffective_complexity: {complexity}\n'
+                f'contract_effect: {"restore" if restores else "add"}\nconfidence: high\nreason: fixture small\n'
+                f"override_reason: '{override}'\nrisk_flags: []\nrequired_docs:\n"
+                + ''.join(f'  - {role}\n' for role in roles) + 'documents:\n'
+                + ''.join(f'  {role}: {role}-ticket-adapter-261023.md\n' for role in roles))
+        if card:
+            text += f'route_provider: {card[0]}\nroute:\n' + ''.join(f'  {k}: {v}\n' for k, v in card[1].items())
+        self.summary.write_text(text + '---\n')
+        scope = ['src.txt'] + [f'docs/changes/57-ticket-adapter/{role}-ticket-adapter-261023.md' for role in roles]
+        (self.directory / 'spec-ticket-adapter-261023.md').write_text(
+            '---\nissue: 57\nbranch: change/57-ticket-adapter\neffective_complexity: small\ncreated: 2026-10-23\n'
+            'git_scope:\n' + ''.join(f'  - {path}\n' for path in scope)
+            + '---\n\n## Acceptance criteria\n\n- [ ] AC-1: works\n')
+        self.verification.unlink(missing_ok=True)
+        if plan is None:
+            self.plan.unlink(missing_ok=True)
+        else:
+            self.plan.write_text(plan)
+        self.phase(phase)
+        self.base = self.save('small contract')
+
+    def phase(self, value):
+        """A declared phase, a declaration without one (''), or no declaration at all (None)."""
+        project = self.repo / '.aisoft/project.json'
+        if value is None:
+            project.unlink(missing_ok=True)
+            return
+        project.parent.mkdir(exist_ok=True)
+        project.write_text(json.dumps({'repository': 'admin/fixture', **({'change_control': value} if value else {})}))
+
+    def save(self, message):
+        self.run_git('add', '-A')
+        self.run_git('commit', '--allow-empty', '-m', message)
+        return self.run_git('rev-parse', 'HEAD').strip()
+
+    def record_in_summary(self, data):
+        front = self.summary.read_text().split('\n```aisoft-execution\n')[0]
+        self.summary.write_text(front + '\n```aisoft-execution\n' + json.dumps(data) + '\n```\n')
+
+    def tool(self, *args):
+        """The real session command, offline: no Issue answer is available to it."""
+        return subprocess.run([str(ROOT / 'codex/tools/aisoft'), '--repo', str(self.repo), *args],
+                              capture_output=True, text=True)
+
+
+class ProductionSmallTests(SmallFixture):
+    """#486 samples: a production small needs an approved plan before work starts."""
+
+    def resolved(self, provider='claude'):
+        run = self.tool('resolve-route', '57', '--provider', provider)
+        self.assertEqual((run.returncode, run.stderr), (0, ''))
+        return json.loads(run.stdout)
+
+    def gaps(self):
+        from aisoft_loop.route_policy import document_preflight
+        return document_preflight(self.repo, 57)
+
+    def assert_owes_a_plan(self):
+        for provider, skills in (('claude', 'verification-before-completion'), ('codex', 'issue-session-flow'),
+                                 ('cursor', 'verification-before-completion')):
+            with self.subTest(provider=provider):
+                result = self.resolved(provider)
+                self.assertEqual(result['documents'], {'row': 'D6', 'spec': 'lite', 'plan': 'required',
+                                                       'required_docs': ['summary', 'spec', 'plan']})
+                # The route card itself is untouched: all eight keys as before #486.
+                self.assertEqual(result['route'], {**CARD, 'skills': skills})
+                self.assertEqual(result['change_control'], 'production')
+
+    def test_486_s01_declared_production_small_owes_a_plan(self):
+        self.small()
+        self.assert_owes_a_plan()
+
+    def test_486_s02_declaration_without_a_phase_counts_as_production(self):
+        self.small(phase='')
+        self.assert_owes_a_plan()
+
+    def test_486_s02_repository_unknown_to_the_site_manifest_counts_as_production(self):
+        manifest = Path(self.tmp.name) / 'home-manifest.json'
+        manifest.write_text(json.dumps({'repositories': [{'name': 'another', 'change_control': 'development'}]}))
+        self.small(phase=None)
+        with patch.dict(os.environ, {'AISOFT_GOVERNANCE_MANIFEST': str(manifest)}):
+            self.assert_owes_a_plan()
+
+    def test_486_s03_preflight_names_the_missing_plan(self):
+        self.small(plan=None, status='analyzed')
+        self.assertEqual(self.gaps(), ['summary required_docs 缺 plan：在 required_docs 与 documents 里加上它并创建 '
+                                       'plan-<slug>-<YYMMDD>.md（文档义务 D6）'])
+        run = self.tool('classify', '57')
+        self.assertIn('文档预检 #57: GAP\n  - summary required_docs 缺 plan', run.stdout)
+
+    def test_486_s04_declared_plan_must_exist_and_carry_a_ticket_graph(self):
+        self.small()
+        self.plan.unlink()
+        self.assertEqual(len(self.gaps()), 1)
+        self.assertIn('plan-ticket-adapter-261023.md', self.gaps()[0])
+        for plan, message in ((SMALL_PLAN.split('## Ticket graph')[0], 'exactly one Ticket graph'),
+                              (SMALL_PLAN.replace('- **Expected**: first passes\n', ''), 'missing field: Expected')):
+            self.plan.write_text(plan)
+            self.assertEqual(self.gaps(), [])
+            with self.subTest(message=message), self.assertRaisesRegex(ContractError, message):
+                self.prepare()
+        self.plan.write_text(SMALL_PLAN)
+        self.assertEqual(self.gaps(), [])
+        self.assertEqual(self.prepare()['status'], 'prepared')
+
+    def test_486_s05_approval_is_checked_before_the_plan(self):
+        for plan in (SMALL_PLAN, None):
+            with self.subTest(plan=plan is not None):
+                self.small(plan=plan, status='analyzed')
+                with self.assertRaisesRegex(ContractError, '^approved summary and exact Issue URL must agree$'):
+                    self.prepare()
+                self.small(plan=plan)
+                for change in ({'labels': [{'name': 'triage/ready-for-agent'}]}, {'state': 'closed'}):
+                    with patch.dict(self.issue, change), self.assertRaisesRegex(
+                            ContractError, '^open approved Issue required; triage is not startup approval$'):
+                        self.prepare()
+
+    def runs_its_only_ticket(self, provider):
+        from aisoft_loop.route_policy import policy_path
+        self.small()
+        r = self.prepare(provider=provider)
+        self.assertEqual(r['identity'], {
+            'issue': 57, 'branch': 'change/57-ticket-adapter', 'owner': 'fixture-owner',
+            'worktree': str(self.repo), 'provider': provider,
+            'plan_path': 'docs/changes/57-ticket-adapter/plan-ticket-adapter-261023.md',
+            'semantic_hash': parse_plan(SMALL_PLAN)['semantic_hash']})
+        self.assertEqual((r['policy_sha256'], r['ticket_base'], r['status']),
+                         (digest(policy_path().read_bytes()), self.base, 'prepared'))
+        # An interrupted session picks the same receipt up again.
+        self.assertEqual(self.prepare(provider=provider, resume=True)['ticket_base'], self.base)
+        self.commit('fixed by ' + provider)
+        record = {'change_base': self.base, 'tickets': {'T01': self.completion()}}
+        done = SMALL_PLAN.replace('| - | pending |', '| - | done |')
+        # A receipt kept in the plan is never read.
+        self.plan.write_text(done + '\n## 执行证据\n' + START + '\n```aisoft-execution\n'
+                             + json.dumps(record) + '\n```\n' + END + '\n')
+        with self.assertRaisesRegex(ContractError, 'completion requires commit and validation evidence'):
+            self.prepare(provider=provider, resume=True)
+        self.plan.write_text(done)
+        self.record_in_summary(record)
+        self.assertEqual(self.prepare(provider=provider, resume=True)['status'], 'done-evidence-verified')
+        self.assertEqual({t['status'] for t in parse_plan(self.plan.read_text())['tickets'].values()}, {'done'})
+
+    def test_486_s06_claude_runs_the_only_ticket_of_a_production_small(self):
+        self.runs_its_only_ticket('claude')
+
+    def test_486_s06_codex_runs_the_only_ticket_of_a_production_small(self):
+        self.runs_its_only_ticket('codex')
+
+    def test_486_s07_second_ticket_waits_for_the_first(self):
+        self.small(plan=PLAN)
+        with self.assertRaisesRegex(ContractError, '^dependency is not complete: T01$'):
+            self.prepare('T02')
+        self.assertEqual(self.prepare()['status'], 'prepared')
+
+    def test_486_s08_approved_small_without_a_plan_is_done_from_its_spec(self):
+        self.small(plan=None)
+        for provider in ('claude', 'codex'):
+            with self.subTest(provider=provider), self.assertRaises(ContractError) as caught:
+                self.prepare(provider=provider)
+            self.assertEqual(str(caught.exception),
+                             'legacy contract (文档义务 D6, #486): this approved production small never declared '
+                             'a plan; implement it directly from its spec, prepare-ticket does not apply')
+        self.assertFalse((self.repo / '.superpowers').exists())
+
+    # Literal outputs of the commands at the change base; only the policy digest and path may differ.
+    def test_486_s10_development_small_resolves_as_before(self):
+        self.small(phase='development', plan=None)
+        result = self.resolved()
+        for key in ('policy_sha256', 'policy_path'):
+            result.pop(key)
+        self.assertEqual(result, DEVELOPMENT_SMALL)
+
+    def test_486_s10_development_small_preflight_as_before(self):
+        self.small(phase='development', plan=None, status='analyzed',
+                   card=('claude', {**CARD, 'confirm': '1'}))
+        self.assertEqual(self.tool('classify', '57').stdout, DEVELOPMENT_SMALL_CARD)
+
+    def test_486_s10_development_small_never_gets_a_ticket(self):
+        # Approved and carrying a legal plan: only the phase refuses it.
+        self.small(phase='development')
+        run = self.tool('prepare-ticket', '57', 'T01', '--provider', 'claude')
+        self.assertEqual((run.returncode, run.stdout, run.stderr), DEVELOPMENT_SMALL_TICKET)
+        for provider in ('claude', 'codex'):
+            with self.subTest(provider=provider), self.assertRaises(ContractError) as caught:
+                self.prepare(provider=provider)
+            self.assertIn(str(caught.exception), DEVELOPMENT_SMALL_TICKET[2])
+
+    def test_486_s11_phase_switch_rereads_the_confirmations(self):
+        development = {**CARD, 'confirm': '1'}
+        complex_card = {**development, 'process': 'complex-development', 'tier': 'frontier', 'effort': 'high',
+                        'method': 'tdd', 'verify': 'full'}
+        for complexity, card, named in (('small', development, 'confirm'),
+                                        ('complex', complex_card, 'process, method, skills, confirm')):
+            with self.subTest(complexity=complexity):
+                self.small(phase='development', card=('claude', card), complexity=complexity)
+                self.resolved()
+                self.phase('production')
+                with self.assertRaises(ContractError) as caught:
+                    self.prepare(provider='claude')
+                self.assertTrue(str(caught.exception).endswith(
+                    'route contradicts provider/policy; explicit override_reason must name: ' + named),
+                    str(caught.exception))
+
+    def test_486_s11_small_naming_the_confirm_override_is_the_exception(self):
+        """Not a gap: the owner decides card by card at the switch whether to keep such a card."""
+        self.small(phase='development', card=('claude', {**CARD, 'confirm': '1'}),
+                   override='confirm 由负责人保留为一次')
+        self.phase('production')
+        result = self.resolved()
+        self.assertEqual((result['route']['confirm'], result['documents']['row']), ('1', 'D6'))
+        self.assertEqual(result['differences'], {'confirm': {'stored': '1', 'resolved': '2'}})
+        self.save('switched to production')
+        self.assertEqual(self.prepare(provider='claude')['route']['confirm'], '1')

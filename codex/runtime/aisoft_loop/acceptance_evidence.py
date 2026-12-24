@@ -17,9 +17,10 @@ from aisoft_change_name import ChangeName
 from .change_audit import NUMBERED_DIRECTORY_RE
 from .contract import (ContractError, LEGACY_DOCUMENTS, NEW_DOCUMENT_RE,
                        _classification_from_front_matter, parse_front_matter, resolve_summary)
-from .route_policy import declared_documents, document_obligations, repository_context
-from .ticket_execution import (SHA, _acceptance_ids, _pre_444_d3, digest, markdown_lines,
-                               parse_plan, records, scope_matches)
+from .route_policy import (approved_without_plan, declared_documents, document_obligations,
+                           repository_context)
+from .ticket_execution import (SHA, _acceptance_ids, digest, markdown_lines, parse_plan, records,
+                               scope_matches)
 
 
 class InputError(ValueError):
@@ -126,7 +127,7 @@ def _snapshot(repo, number):
         else:
             phase, _ = repository_context(summary, repo)
             obligations = document_obligations(_classification_from_front_matter(summary), change_control=phase)
-            if obligations["plan"] == "required" and not _pre_444_d3(summary, obligations):
+            if obligations["plan"] == "required" and not approved_without_plan(summary, obligations):
                 raise InputError("缺少必需 plan")
             exempt = obligations["row"]
     relative = str(number) + ("" if change.is_legacy else "-*")
