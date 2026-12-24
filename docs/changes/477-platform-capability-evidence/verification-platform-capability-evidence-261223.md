@@ -88,6 +88,8 @@ Ben 于 2026-12-24 裁决：#477 只交付 T01，即获准固定 Git 上的 list
 |---|---|---|---|---|---|
 | T01-代码-4 | Codex gpt-6-astra/high | Claude Opus 5.5/high，独立 Standards 与 Spec 会话 | 7198d828481727995cd09dc5a252df5181763ec6 | Standards FAIL；Spec PASS（末两项检查未核）；Security PASS | B1：smoke 的合成 manifest 硬门失败，保持真实失败。原方案与前三轮历史不清零；本次修复待复验复审 |
 | 整批-1 | Codex gpt-6-astra/high | Claude Opus 5.5/high，独立 Standards 与 Spec 会话 | 7198d828481727995cd09dc5a252df5181763ec6 | Standards 轴 FAIL；Spec 轴 PASS（末两项检查未核） | 两轴覆盖 change_base e8a31437641d8441037dcfafb14ea65bd709a2a4 至本候选。不能以 Spec 的有限 PASS 抵消 B1，也不据此进入确认点2 |
+| T01-代码-5 | Codex gpt-6-astra/high | Claude Opus 5.5/high，原收口 Standards 与 Spec 独立会话 | bc6fa3f833028f9a05501617bc2bf04b2ce30553 | Standards PASS；Spec PASS；Security PASS | B1 已实质修复，12 项同版检查 PASS；原失败及残余保留，未核项与首推前提解读进入确认点2 |
+| 整批-2 | Codex gpt-6-astra/high | Claude Opus 5.5/high，原收口 Standards 与 Spec 独立会话 | bc6fa3f833028f9a05501617bc2bf04b2ce30553 | Standards 轴 PASS；Spec 轴 PASS | 覆盖 e8a31437641d8441037dcfafb14ea65bd709a2a4 至本候选；仅 T01，尚未获推送或 PR 许可 |
 
 ### 方案-1 原答复与核收边界
 
@@ -285,6 +287,10 @@ SF-P1-477-T01-HIGH-261223。实际 Codex `gpt-6-astra / high`，已由本会话�
         ".superpowers/aisoft/477/review-evidence/close-261224/R1/reports-and-authorization-manifest.json": {
           "sha256": "004ab4feac28c494fe89c724e4be8e4ed417acf6358d082eb7568026f5444502",
           "disposition": "archived-in-verification"
+        },
+        ".superpowers/aisoft/477/review-evidence/close-261224/R2/reports-validation-manifest.json": {
+          "sha256": "0516fa8e0f98e82eaa80c4218fc0af5fcb386a6a21cdef68de150b4b248a5e46",
+          "disposition": "archived-in-verification"
         }
       },
       "base": "624fa99546ffc269f83428fe289011350f4b527d",
@@ -478,3 +484,18 @@ R1 审核证据副本清单归档摘要：`237969db1ccef1d9abe2f5ab958b16a6d6da6
 **B1处置及停止条件。** 三处实际只写临时合成树，未读真实manifest；仍按硬门失败处理。范围内修复改为从现有 codex/tests/fixtures/manifests 的冻结JSON读取并解码，以最小字段覆盖生成临时检出的副本；不改smoke、不加豁免、不改runtime、不删断言或只拆字符串躲门。36个原测试名与130个断言调用未变，36项定向验证通过，原封不动抽出的#380守卫块退出0；仍须新候选完整复验，当前不据此签完。Standards曾建议对第3轮已PASS后出现第4轮FAIL保守交Ben裁决，该建议原样保留；本次按Ben明确恢复所含必要复验、原03 §8普通失败自主修复办理测试夹具修正，不涉及规则/权限裁决。#380同因失败计1，原历史不清零；后续任何明确停止条件照旧执行。
 
 **非阻断发现。** 除原Medium/Low/Info全部保留，本轮新增：默认Markdown缺少gaps说明、查无匹配时正文只有空列表（Low）；CR/LF之外的Unicode分隔符可能影响原行号（Info）；首推实读移交和裁决出处现补充说明。未交付README导航、使用包分发或后续命令，不能宣传为已分发/可从导航发现。新票未立，本会话不代立；移交落点与历史兼容限制明确交负责人。#474离线诊断的REVIEW版本提示属于需回查原件的观察，不是自动阻断或自动通过。
+
+
+### 2026-12-24 同版复验与整批核收 · 仅 T01
+
+**新候选证据。** 原完成结构仍锚定 ce83，保留为历史；当前代码与测试候选为 `bc6fa3f833028f9a05501617bc2bf04b2ce30553`。其六条必测及全部 12 项适用检查均已实跑 PASS，完整命令、退出码与日志清单在本会话 `477-T01-close-261224/R2/complete-validation.json`。check-01～11 包含工作区/暂存/逐票/整批 diff、文档与 porcelain、93 项指定套件、真实 JSON 与默认 Markdown list、usage-bundle VERIFIED 1.30.0、classify projected（applied=false）；第12项为完整 `bash codex/tests/smoke.sh`。完整 smoke 耗时597.274秒，退出0，包含1023项runtime（291.047秒），结尾为 static smoke checks passed；不把内部重复套件相加，不借用7198失败运行中的runtime结果。真实查询固定 e8a3，结果事实与原版一致，只观察时间不同。
+
+**本轮原件。** 两任务已正式 collect --keep 并全文读完。Standards/安全原件 `/Users/benque/.local/share/herdr-review/private/74c13de3-d2a8-4af9-ad8d-00fd37e2ef99/R2.md`，SHA-256 `371774aabec0bcc934c3ab2a950cee0cc33197e8219b54bb0b421cc250e3158e`；Spec原件 `/Users/benque/.local/share/herdr-review/private/83ee124d-02a8-49e5-8a42-f20be990fbf7/R2.md`，SHA-256 `61335e0c3e2a421259809443cf1bfce4070ca2586f62b8b632d4e376738ed4b1`。可读副本与同版验证摘要归 `.superpowers/aisoft/477/review-evidence/close-261224/R2/reports-validation-manifest.json`，摘要已记入 necessary_ignored。工具 observations 为 match、delivered=true，实际 claude-opus-5-5/high，仅 Read/Grep/Glob，无转派、压缩、型号或权限偏差。报告自身不能读回 high；不改写其表述。
+
+**独立结论及边界。** Standards、Spec 逐票及整批均 PASS，Standards 单列 Security PASS。两轴逐行核修复、夹具来源、36个测试名与130个断言，并核 smoke 完整结束及同版日志。四个runtime、Plan及其余合同没有变；B1 fixed，裁决出处已补。Git、摘要、clean、祖先和测试执行由作者实测；审核方只读静态核对，没有独立执行 Git/测试/CLI、计算哈希，未独立复算所有历史总数，A3/A6已回收夹具不能重跑。未宣称站点、安装、下游或远端CI通过。
+
+**残余与确认点2。** 前轮所有 Medium/Low/Info 保留。新观察：合成夹具的被测键多由测试覆盖，实际只在临时仓写入；#380正则不识别变量形式的目标路径，两轴确认这是实际采用统一合成来源而非只拆字符串。若未来收紧门禁需要正式豁免，另行授权，不改本票smoke。当前版本同版证据已在本节补齐，不重写ce83完成史。历史解析依赖不一致且无route_provider的旧目录仍未充分标版本受限；验收仅针对固定e8a3，不承诺任意历史版本。默认Markdown未显示gaps、空匹配说明、原行及其他已列限制继续移交，未分发或增加README导航。
+
+两轴均认为第3轮已PASS，未触发“第3轮仍FAIL”，本轮未找到明确合同冲突；原保守升级建议和#380同因失败1次保留。两轴同时指出“AC-13及原首推实读前提一并移交”是作者对Ben六条裁决的解释，原指令没有逐字写出首推前提；确认点2材料必须请Ben明确这一点，不能记作已批准豁免。T02/T03保持pending，AC-3～AC-14仍NOT RUN，Claude另票未立，当前会话不代立。
+
+**后续仅记录核对。** 本次只补映射Verification和审查证据索引本票一行，按route-policy由同两原审核会话核最终HEAD的纯记录差异，不增加代码审查轮次。最终记录核对、回收和完整HEAD只进入本地确认点2材料，不回写形成循环、不写Issue评论。本轮没有推送、PR、合并、主干整合、安装或部署授权；完成后停。
