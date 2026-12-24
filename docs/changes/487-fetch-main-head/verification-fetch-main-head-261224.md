@@ -32,6 +32,7 @@ updated: 2026-12-24
 
 - 确认点 1：负责人 2026-12-24 22:42 在 AIGitea 项目线程「审核模型选型实施设计 R1」回复「批准」，对应的问题是批准 #487 合同，并同意在 #483 合并后开始本地实现。消息标识 `cmsg_01XBx4ZKP7wpjum5fhJ75idADHDDUc6Fku8U7BA4xUaAup`。
 - 审查安排补充：负责人 2026-12-24 22:53 在项目聊天回复「同意，按你的建议：一张票只审两次：动手前审合同，交 PR 前用一个会话审整张票，最多两轮。」消息标识 `cmsg_01XBx4ZKP7wpjum5fhJ75idAHH29WiKevVNZjwrioNo6ER`，由项目协调会话附原文转来。plan 据此补一条，范围、验收与任务不变。
+- 实际运行的安排：负责人 2026-12-24 22:55 回复「同意」，对应的建议是交 PR 前只由 Claude 用源码版对真实远端取回一次主线，重装后 Claude 和 Codex 各用已安装的 broker 取回一次。消息标识 `cmsg_01XBx4ZKP7wpjum5fhJ75idA7oDZiNbotNCNFvuYro53Ee`。
 - 开工前提未满足时不做 G0，不建立开始回执。
 
 ## 起草阶段核对

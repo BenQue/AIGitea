@@ -46,8 +46,8 @@ updated: 2026-12-24
 - **blocked_by**：无
 - **AC**：AC-1–AC-7
 - **接口/约束**：先写失败的测试，再改代码。推送路径的远端调用次数、顺序和错误码保持不变。测试用本地假远端和假传输，不碰真实远端。使用包版本取主线最新版本的下一个次版本，兼容级别为 minor。
-- **验证**：运行 `env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_host_access tests.test_project_declared_source tests.test_project_source_e2e tests.test_main_integration`、`bash codex/tests/test-host-access-broker.sh`、`bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main`、`bash codex/tools/aisoft check-change-documents`、`env -u GIT_EDITOR LC_ALL=C bash codex/tests/smoke.sh` 和 `git diff --check origin/main HEAD`。按下方样例逐项核对，并在临时副本中做反向证明。
-- **Expected**：命令均退出零。样例结果与下表一致，反向证明逐一变红。没有覆盖已安装的 broker、真实远端和重装后的读回。
+- **验证**：运行 `env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_host_access tests.test_project_declared_source tests.test_project_source_e2e tests.test_main_integration`、`bash codex/tests/test-host-access-broker.sh`、`bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main`、`bash codex/tools/aisoft check-change-documents`、`env -u GIT_EDITOR LC_ALL=C bash codex/tests/smoke.sh` 和 `git diff --check origin/main HEAD`。按下方样例逐项核对，并在临时副本中做反向证明。另由 Claude 用源码版 broker 对平台仓的真实远端取回一次主线，核对返回的提交号与远端一致。
+- **Expected**：命令均退出零。样例结果与下表一致，反向证明逐一变红。真实远端只验证一次正常取回。没有覆盖已安装的 broker 和重装后的读回。
 - **停止条件**：不改变推送行为就做不到，或 #483 的最终代码与本 spec 的前提不符。
 
 ### 样例
@@ -103,4 +103,4 @@ updated: 2026-12-24
 
 ## 部署与回滚
 
-本票不部署。合并后由负责人在 Mac 和 VM 重装 broker，会话再读回两台的已安装内容，并各取一次主线确认有 `main_head`。回滚见 spec。
+本票不部署。合并后由负责人在 Mac 和 VM 重装 broker，会话再读回两台的已安装内容。Claude 和 Codex 各用 Mac 上已安装的 broker 取回一次主线，确认都能拿到 `main_head`，结果写进 Issue 评论。回滚见 spec。
