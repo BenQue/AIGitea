@@ -224,7 +224,7 @@ def criteria_content(facts=FACTS, **extra):
         normal = {"id": normal_case(fact), "kind": fact["kind"], **plan, "expected": fact["right"]}
         if fact["kind"] == "refusal":
             normal.update(refusal=fact["refusal"], forbidden=fact["forbidden"])
-        defect = {"id": defect_case(fact), "kind": "defect", **plan, "defect": fact["defect"],
+        defect = {"id": defect_case(fact), "kind": "defect", **plan, "expected": fact["right"], "defect": fact["defect"],
                   "observation": {"id": "o-" + fact["id"], "how": fact["how"]},
                   "classification": fact["classification"]}
         scenarios.append({"id": fact["id"], "promise": fact["promise"], "source": fact["source"],
@@ -512,6 +512,11 @@ class Story:
         location = SUBMISSIONS + name
         self.upstream["originals"][location] = text = json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n"
         return original(location, text)
+
+    def renumber(self):
+        """After a test took lines out of the log or moved them, as if it had been written so."""
+        for number, line in enumerate(self.upstream["progress"], 1):
+            line["seq"] = number
 
     def log(self, step, outcome, **extra):
         progress = self.upstream["progress"]

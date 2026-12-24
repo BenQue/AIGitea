@@ -243,6 +243,41 @@ class S18FirstPushEvidence(Flow):
         progress = story.upstream["progress"]
         story.log("pin_candidate", "done", round=2)
         progress.insert(1, progress.pop())
+        story.renumber()
+        self.both(story, "H0_UNVERIFIED")
+
+    def test_a_second_round_after_a_push_that_wrote_nothing(self):
+        """The first attempt was refused, so upstream pinned again and pushed the new round."""
+        story = self.completed()
+        progress, body = story.upstream["progress"], story.body("candidate-1")
+        before = len(progress)
+        story.pin(1, story.contract)
+        refused = story.failed_push("first_push", "push-0", story.first, None, possible_write=False,
+                                    write_status="NOT_ATTEMPTED", observed_remote_head=None)
+        progress[:0] = [progress.pop(before) for _ in range(len(progress) - before)]
+        progress[3]["round"] = progress[4]["round"] = 2
+        body["first_push_evidence"] = {"round": 2, "original": story.pin(2, story.first)}
+        progress.pop()
+        body["push_receipts"]["first"].insert(0, refused)
+        story.renumber()
+        self.assertEqual([(line["step"], line["outcome"], line.get("round")) for line in progress[:6]], [
+            ("pin_candidate", "done", 1), ("first_push", "started", 1), ("first_push", "failed", None),
+            ("pin_candidate", "done", 2), ("first_push", "started", 2), ("first_push", "done", None)])
+        self.both(story)
+
+    def test_the_log_tells_another_story_about_the_round(self):
+        for line, change in ((0, {"outcome": "failed"}), (1, {"round": 2})):
+            with self.subTest(change):
+                story = self.completed()
+                story.upstream["progress"][line].update(change)
+                self.both(story, "H0_UNVERIFIED")
+
+    def test_the_writer_changed_between_the_verification_and_the_push(self):
+        """Upstream voids the round then; the receipt of the new writer is still genuine."""
+        story = self.completed()
+        location = SUBMISSIONS + "candidate-1.json"
+        evidence = {**json.loads(story.upstream["originals"][location]), "session": "session-before"}
+        story.body("candidate-1")["first_push_evidence"]["original"] = story.keep("candidate-1.json", evidence)
         self.both(story, "H0_UNVERIFIED")
 
     def test_the_original_belongs_to_another_issue_branch_or_repository(self):
@@ -337,6 +372,13 @@ class S19Pushes(Flow):
                 return reference
             return make
 
+        def returned(**change):
+            def make(story):
+                reference = story.push("backfill_push", "push-3", story.backfill, story.first)
+                story.upstream["progress"][-1].update(change)
+                return reference
+            return make
+
         def borrowed(story):
             return {**story.push("backfill_push", "push-3", story.backfill, story.first), "call": "push-1"}
 
@@ -353,6 +395,7 @@ class S19Pushes(Flow):
             "announced for another commit": logged(expected_head="1" * 40),
             "announced on top of something else": logged(previous_head="1" * 40),
             "announced as another step": logged(step="later_push"), "the receipt of another call": borrowed,
+            "returned as a failure": returned(outcome="failed"), "returned in another step": returned(step="first_push"),
         }
         for label, make in cases.items():
             with self.subTest(label):
@@ -369,6 +412,14 @@ class S19Pushes(Flow):
         """Section 13: this is what a host without the push receipts reports."""
         story = self.completed()
         story.upstream["progress"], story.upstream["originals"] = None, {}
+        self.both(story, "H0_UNVERIFIED", "PUSH_UNPROVEN", "PR_UNPROVEN")
+
+    def test_a_log_with_a_gap_proves_nothing(self):
+        """What is missing could be the line that withdraws the verification."""
+        story = self.completed()
+        story.log("withdraw_candidate", "done", round=1)
+        story.log("later_push", "started", call="push-9")
+        story.upstream["progress"].pop(-2)
         self.both(story, "H0_UNVERIFIED", "PUSH_UNPROVEN", "PR_UNPROVEN")
 
 
@@ -445,6 +496,12 @@ class S21Backfill(Flow):
         story.backfill = story.final = repository.commit({SUMMARY_PATH: text}, [story.first], "回填 PR 地址")
         self.both(story.complete(), "BACKFILL_INVALID")
 
+    def test_a_line_separator_hides_no_other_field(self):
+        """The front matter is read with every separator Python knows, not only with newlines."""
+        for separator in ("\x0c", "\x85", "\u2028"):
+            with self.subTest(repr(separator)):
+                self.both(self.backfilled(status=f"pr-open{separator}confidence: low"), "BACKFILL_INVALID")
+
     def test_the_backfill_does_not_follow_the_first_push(self):
         story = self.story()
         between = repository.commit({"receiving/summary.py": "x = 1\n"}, [story.first], "中间的提交")
@@ -514,6 +571,7 @@ class S22PullRequest(Flow):
             with self.subTest(change.__name__):
                 story = self.completed()
                 change(story.upstream["progress"])
+                story.renumber()
                 self.both(story, "PR_UNPROVEN")
 
 
@@ -527,6 +585,14 @@ class S23MainAndMerge(Flow):
                 story.fetched_main = fetched or story.main
                 story.upstream["pull_request"]["base_commit"] = seen or story.main
                 self.both(story, "BASE_MOVED")
+
+    def test_main_was_integrated_but_not_fetched_here(self):
+        """The commits of main are not mistaken for commits nobody registered."""
+        story = self.story()
+        story.main = repository.commit({"README.md": "第二版\n"}, [story.main], "主干前进")
+        story.final = repository.merge(story.backfill, story.main)
+        story.add_later(story.final, reason="整合主干")
+        self.both(story.complete(), "BASE_MOVED")
 
     def test_the_merge_has_a_conflict(self):
         story = self.story()
@@ -699,6 +765,11 @@ class S26Criteria(Flow):
     def test_without_bound_roles_nobody_can_tell_who_planned(self):
         self.both(self.approved_by("codex", ("claude", "claude"), bound=False), "CRITERIA_NOT_INDEPENDENT")
 
+    def test_a_role_in_another_spelling_hides_no_participant(self):
+        for planner in ("Codex", "someone"):
+            with self.subTest(planner):
+                self.both(self.approved_by("codex", (planner, "claude")), "CRITERIA_NOT_INDEPENDENT")
+
     def test_the_implementer_changed_after_the_criteria_were_frozen(self):
         story = self.changed({SUMMARY_PATH: fixture.summary_text("claude", "codex")})
         self.both(story, "CRITERIA_NOT_INDEPENDENT")
@@ -765,6 +836,7 @@ class CriteriaFile(Flow):
             "the same scenario twice": lambda value: value["scenarios"].append(value["scenarios"][0]),
             "a defect that only its own assertion can see":
                 lambda value: first(value)[1]["observation"].update(id=assertion(FACTS[0])),
+            "a defect without a frozen expectation": lambda value: first(value)[1].pop("expected"),
             "a refusal without its reason": lambda value: value["scenarios"][-1]["cases"][0].pop("refusal"),
             "a number with a fraction": lambda value: first(value)[0].update(expected=0.5),
         }
@@ -878,6 +950,10 @@ class S27Run(Flow):
 
     def test_the_first_failure_was_kept(self):
         self.assertEqual(self.undecided(self.second_run("fail", "run-1")).verdict, "pass")
+
+    def test_a_first_failure_that_is_not_in_the_records(self):
+        report = self.judged("FIRST_FAILURE_LOST", verdict="pass", first_failure="run-0")
+        self.assert_names(report, "FIRST_FAILURE_LOST", "run-0")
 
     def test_a_first_failure_that_was_recorded_as_a_pass(self):
         self.undecided(self.second_run("pass", None), "FIRST_FAILURE_LOST")
@@ -1056,6 +1132,16 @@ class S29Calibration(Flow):
         story.verify(verdict="incomplete")
         story.body("run-1")["results"][0]["assertions"] = [
             self.assertion(expected={"pending": 1}, actual={"pending": 1}, classification=None)]
+        story.show()
+        self.assert_names(self.undecided(story, "ASSERTION_UNPROVEN"), "ASSERTION_UNPROVEN", assertion(self.FACT))
+
+    def test_the_named_assertion_ran_only_inside_another_case(self):
+        """There it has no frozen expectation, so its pass says nothing."""
+        story = self.run_story()
+        story.verify(verdict="incomplete")
+        results = story.body("run-1")["results"]
+        results[1]["assertions"] += results[0]["assertions"]
+        results[0]["assertions"] = []
         story.show()
         self.assert_names(self.undecided(story, "ASSERTION_UNPROVEN"), "ASSERTION_UNPROVEN", assertion(self.FACT))
 
@@ -1470,6 +1556,13 @@ class Entries(Flow):
         (self.root / "heads" / PROJECT / str(ISSUE)).write_text("{}\n")
         code, value, _ = self.entry("result")
         self.assertEqual((code, [item["code"] for item in value["current"]]), (2, ["TAIL_UNCONFIRMED"]))
+
+    def test_a_declared_issue_in_a_project_that_is_not_enabled_gets_a_diagnosis(self):
+        site = json.loads((self.site / "site.json").read_text())
+        self.write("site/site.json", {**site, "projects": []})
+        code, value, error = self.entry("ready")
+        self.assertEqual((code, value["current"], value["level"], error), (1, [], "diagnostic", ""))
+        self.assertIn("enabled-version", value["missing"])
 
     def test_an_issue_without_a_declaration_is_not_enabled(self):
         plain = fixture.summary_text().replace("acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json\n", "")

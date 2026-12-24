@@ -324,8 +324,8 @@ class AcceptanceCheckout:
         except (OSError, ValueError):  # ContractError, GitError and undecodable text are ValueErrors
             return None
 
-    def changed_paths(self, final: str) -> tuple[str, ...]:
-        base = self.repository.text("merge-base", self._commit(self.target_ref), final)
+    def changed_paths(self, final: str, main: Optional[str] = None) -> tuple[str, ...]:
+        base = self.repository.text("merge-base", main or self.main(), final)
         changed = self.repository.run("diff-tree", "-r", "--no-renames", "--ignore-submodules=none",
                                       "--name-only", "-z", base, final, "--").stdout
         return tuple(path for path in changed.split("\0") if path)

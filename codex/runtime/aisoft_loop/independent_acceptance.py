@@ -53,7 +53,8 @@ CRITERIA = {
         "id": "id", "promise": "text", "source": "text", "cases": ("some", ("by", "kind", {
             "pass": {**_PLAN, "expected": "value"},
             "refusal": {**_PLAN, "expected": "value", "refusal": "id", "forbidden": ("some", "text")},
-            "defect": {**_PLAN, "defect": "text", "observation": {"id": "id", "how": "text"},
+            # `expected` is what the named assertion expects; the defect makes it fail.
+            "defect": {**_PLAN, "expected": "value", "defect": "text", "observation": {"id": "id", "how": "text"},
                        "classification": "id"},
         }))}),
 }
@@ -117,8 +118,7 @@ def parse_criteria(data: bytes) -> Dict[str, Any]:
                 problem = f"用例编号重复: {case['id']}"
             elif case["kind"] == "defect" and case["observation"]["id"] == case["assertion"]:
                 problem = f"{case['id']} 的错误不能只靠指定断言观察到"
-            elif case["kind"] != "defect":
-                records.canonical(case["expected"])  # it is compared as canonical bytes
+            records.canonical(case["expected"])  # it is compared as canonical bytes
             cases.add(case["id"])
         if problem:
             raise records.InputError(f"判据文件不合格式: 场景 {scenario['id']}: {problem}")
@@ -130,6 +130,11 @@ def _cases(content: Dict[str, Any], *kinds: str) -> Iterator[Tuple[Dict[str, Any
         for case in scenario["cases"]:
             if case["kind"] in kinds:
                 yield scenario, case
+
+
+def _held(content: Dict[str, Any]) -> set:
+    """Every case of a version, by scenario and case."""
+    return {(scenario["id"], case["id"]) for scenario, case in _cases(content, "pass", "refusal", "defect")}
 
 
 # --- findings and report -------------------------------------------------------
@@ -249,6 +254,10 @@ class _Check:
         self.upstream = _typed(UPSTREAM, UPSTREAM_SCHEMA, upstream, "上游事实")
         self.repository, self.path = checkout.repository, checkout.repository.repo
         self.main = checkout.main()  # read once, so that every comparison means the same commit
+        # A log with a gap could lack the very line that withdraws something, so it counts as unread.
+        progress = self.upstream["progress"]
+        whole = progress is not None and [line["seq"] for line in progress] == list(range(1, len(progress) + 1))
+        self.progress: Optional[List[Dict[str, Any]]] = progress if whole else None
         self.findings: List[Finding] = []
         self.pushes: List[Dict[str, Any]] = []
         self.cases: List[Dict[str, Any]] = []
@@ -336,8 +345,8 @@ class _Check:
         if self.candidate is None:
             self.stop("H0_UNVERIFIED", "候选", "没有登记候选，首推、回填和 PR 都没有依据")
             return
-        self.first_push()
         self.transfers()
+        self.first_push()
         self.pull_request()
         self.required_checks()
         self.base()
@@ -384,22 +393,33 @@ class _Check:
                             if type(value.get(name)) is not type(item) or value[name] != item)
             if body["pr_url"] != f"{value.get('repository')}/pulls/{body['pr_number']}":
                 problems.append("原件里的 repository 对不上")
-        problems.extend(self.withdrawn(evidence["round"]))
+        problems.extend(self.outdated(evidence["round"], (value or {}).get("session")))
         if problems:
             self.stop("H0_UNVERIFIED", first, "；".join(problems), self.candidate)
 
-    def withdrawn(self, number: int) -> List[str]:
-        """The round was the newest one when it was pushed, and nobody has withdrawn it."""
-        progress = self.upstream["progress"]
-        if progress is None:
-            return ["读不到上游的进度记录，证明不了首推时有效、之后没有撤回"]
+    def outdated(self, number: int, session: Any) -> List[str]:
+        """The round was the newest one when its commit was pushed, and it was never withdrawn.
+
+        An earlier push may have ended without writing anything; what counts is the call
+        that made the transfer.
+        """
+        if self.progress is None:
+            return ["读不到完整的上游进度记录，证明不了首推时有效、之后没有撤回"]
         problems = []
-        if any(line["step"] == "withdraw_candidate" and line.get("round") == number for line in progress):
+        if any(line["step"] == "withdraw_candidate" and line.get("round") == number for line in self.progress):
             problems.append(f"第 {number} 轮核验已经撤回")
-        pushed = next((index for index, line in enumerate(progress) if line["step"] == "first_push"), len(progress))
-        rounds = [line.get("round") for line in progress[:pushed] if line["step"] == "pin_candidate"]
-        if not rounds or rounds[-1] != number:
+        calls = [fact for fact in self.pushes if fact["step"] == "first_push"]
+        call = next((fact["call"] for fact in calls if fact["outcome"] == "published"), calls[-1]["call"])
+        index = next((index for index, line in enumerate(self.progress)
+                      if (line.get("call"), line["outcome"]) == (call, "started")), None)
+        if index is None:
+            return problems  # reported with the receipt: upstream never announced this call
+        rounds = [line.get("round") for line in self.progress[:index]
+                  if (line["step"], line["outcome"]) == ("pin_candidate", "done")]
+        if self.progress[index].get("round") != number or not rounds or rounds[-1] != number:
             problems.append(f"第 {number} 轮不是首推时最新的一轮")
+        if session is not None and self.progress[index]["session"] != session:
+            problems.append("核验以后换过写者，这一轮作废")
         return problems
 
     def transfers(self) -> None:
@@ -432,7 +452,7 @@ class _Check:
             "ledger": None, "first_error": None}
         value, problem = self.original(reference["original"])
         if value is None:
-            return {**fact, "problem": problem}
+            return {**fact, "problem": records.printable(problem)}
         push = value.get("push")
         stated = push if isinstance(push, dict) else value
         fact.update(code=_short(value.get("code")), transport=_short(stated.get("write_status")),
@@ -440,7 +460,7 @@ class _Check:
                     remote_known=_short(stated.get("remote_known", "observed_remote_head" in stated)),
                     ledger=_part(stated.get("ledger"), "status", "code"),
                     first_error=_part(stated.get("first_error"), "stage", "code"))
-        announced, problems = self.call(step, reference, commit)
+        announced, problems = self.call(step, reference, commit, value.get("status") == "PASS")
         if value.get("status") != "PASS":
             problems.append(self.failure(fact))
         elif announced is not None:
@@ -448,23 +468,25 @@ class _Check:
             if previous is not None and value.get("code") == "PUBLISHED" and value.get("previous_head") != previous:
                 problems.append(f"推之前的远端版本不是 {previous}")
         if problems:
-            return {**fact, "problem": "；".join(problems)}
+            return {**fact, "problem": records.printable("；".join(problems))}
         return {**fact, "outcome": "published" if value["code"] == "PUBLISHED" else "no-transfer"}
 
-    def call(self, step: str, reference: Dict[str, Any], commit: str) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+    def call(self, step: str, reference: Dict[str, Any], commit: str,
+             succeeded: bool) -> Tuple[Optional[Dict[str, Any]], List[str]]:
         """What upstream announced before this call, and whether the receipt came from it."""
-        progress = self.upstream["progress"]
-        if progress is None:
-            return None, ["读不到上游的进度记录，证明不了回执属于这次调用"]
-        lines = [line for line in progress if line.get("call") == reference["call"]]
+        if self.progress is None:
+            return None, ["读不到完整的上游进度记录，证明不了回执属于这次调用"]
+        lines = [line for line in self.progress if line.get("call") == reference["call"]]
         announced = next((line for line in lines if line["outcome"] == "started"), None)
         if announced is None:
             return None, ["上游没有登记过这次调用"]
         expected = {"step": step, "entry": PUSH_OPERATION, "project": self.checkout.project,
                     "branch": self.candidate.branch, "expected_head": commit}
         problems = [f"登记的调用里 {name} 对不上" for name, item in expected.items() if announced.get(name) != item]
-        if not any(line.get("receipt_sha256") == reference["original"]["sha256"] for line in lines):
-            problems.append("回执不是这次调用返回的")
+        returned = "done" if succeeded else "failed"
+        if not any((line["step"], line["outcome"], line.get("receipt_sha256"))
+                   == (step, returned, reference["original"]["sha256"]) for line in lines):
+            problems.append("回执不是上游记下的这次调用的结果")
         return announced, problems
 
     @staticmethod
@@ -509,7 +531,7 @@ class _Check:
             problems = [f"{label}是 {seen}，应当是 {item}" for label, (seen, item) in facts.items() if seen != item]
             if problems:
                 self.stop("PR_MISMATCH", name, "；".join(problems), self.candidate)
-        lines = [line for line in self.upstream["progress"] or () if line["step"] == "create_pull"]
+        lines = [line for line in self.progress or () if line["step"] == "create_pull"]
         created = {line.get("pr_number") for line in lines if line["outcome"] == "done"}
         finished = {line.get("call") for line in lines if line["outcome"] == "done"}
         if created != {body["pr_number"]} or {line.get("call") for line in lines} != finished:
@@ -545,10 +567,17 @@ class _Check:
         if problems:
             self.stop("BASE_MOVED", base, "候选登记的主干不是现在的主干: " + "，".join(problems), self.candidate)
 
+    @property
+    def integrated_main(self) -> str:
+        """The main line whose own commits are not the candidate's: the registered one when
+        the live pull request confirms it, else the one that was fetched here."""
+        base, pull = self.candidate.body["base_commit"], self.upstream["pull_request"]
+        return base if pull is not None and pull["base_commit"] == base else self.main
+
     def granted_paths(self) -> None:
         scopes = self.state.approval.body["paths"]
-        outside = [path for path in self.checkout.changed_paths(self.candidate.body["final_commit"])
-                   if not records.inside(path, scopes)]
+        outside = [path for path in self.checkout.changed_paths(
+                       self.candidate.body["final_commit"], self.integrated_main) if not records.inside(path, scopes)]
         if outside:
             self.stop("PATH_OUTSIDE_GRANT", self.candidate.body["final_commit"],
                       "超出批准范围: " + ", ".join(outside[:20]), self.state.approval)
@@ -584,28 +613,33 @@ class _Check:
             problems.append("还改了 " + ", ".join(others[:5]))
         if path in changed and (changed[path][0] != changed[path][1] or changed[path][4] != "M"):
             problems.append("Summary 的文件类型变了")
-        old, new = before.split("\n"), after.split("\n")
-        fields = {number for number, line in enumerate(old[:old.index("---", 1)])
-                  if re.match(r"(?:pr_url|status):", line)}
-        if len(old) != len(new) or {number for number, line in enumerate(new) if line != old[number]} - fields:
-            problems.append("Summary 改了别的内容")
         if was.get("pr_url") or now.get("pr_url") != (pull["url"] if pull else self.candidate.body["pr_url"]):
             problems.append("PR 地址不是这个 PR 的")
         if (was.get("status"), now.get("status")) != ("approved", "pr-open"):
             problems.append("状态没有由 approved 变成 pr-open")
+        old, new = before.split("\n"), after.split("\n")
+        front = old.index("---", 1)
+        fields = {number: match[1] for number, line in enumerate(old[:front])
+                  if (match := re.match(r"(pr_url|status):", line))}
+        # A changed line holds its field and nothing else. The parser also breaks lines at
+        # separators that this comparison would not see.
+        if len(old) != len(new) or any(
+                line != old[number] and line != f"{fields.get(number)}: {now.get(fields.get(number))}"
+                for number, line in enumerate(new)):
+            problems.append("Summary 改了别的内容")
         return problems
 
     def later_commits(self) -> None:
         """Every commit after the backfill that did not come from main has a reason and a receipt."""
         body = self.candidate.body
         actual = self.repository.text("rev-list", "--topo-order", "--reverse", body["final_commit"],
-                                      "^" + body["backfill_commit"], "^" + self.main).splitlines()
+                                      "^" + body["backfill_commit"], "^" + self.integrated_main).splitlines()
         registered = {item["commit"]: item for item in body["later_commits"]}
         for commit in actual:
             if commit not in registered:
                 self.stop("UNATTRIBUTED_COMMIT", commit, "回填之后的这笔提交没有登记来由", self.candidate)
         for commit, item in registered.items():
-            announced = next((line for line in self.upstream["progress"] or ()
+            announced = next((line for line in self.progress or ()
                               if line.get("call") == item["receipt"]["call"] and line["outcome"] == "started"), {})
             # One push can carry several commits; its receipt names the last of them.
             head = announced.get("expected_head")
@@ -694,7 +728,7 @@ class _Check:
         for commit in dict.fromkeys(commits):
             roles = self.roles(commit)
             if roles is None:
-                problems.append(f"提交 {commit} 的 Summary 没有绑定 roles，证明不了谁出的方案")
+                problems.append(f"提交 {commit} 的 Summary 没有绑定认得出的 roles，证明不了谁出的方案")
             else:
                 planners.add(roles["planner"])
                 implementers.add(roles["implementer"])
@@ -717,21 +751,20 @@ class _Check:
             roles = parse_front_matter(text).get("roles")
         except ContractError:
             return None
-        return roles if isinstance(roles, dict) and {"planner", "implementer"} <= set(roles) else None
+        # Another spelling of a provider would not be recognized as the same one.
+        known = isinstance(roles, dict) and all(roles.get(name) in PROVIDERS for name in ("planner", "implementer"))
+        return roles if known else None
 
     def removals(self) -> None:
         """Whatever an earlier version held and the current one does not was named by the owner."""
         if self.content is None:
             return
-        def held(content: Dict[str, Any]) -> set:
-            return {(scenario["id"], case["id"]) for scenario, case in _cases(content, "pass", "refusal", "defect")}
-
         for index, (record, older) in enumerate(self.versions[:-1]):
             if older is None:
                 continue
             named = {(item["scenario"], item["case"]) for later, _ in self.versions[index + 1:]
                      for item in later.body["removed"]}
-            for scenario, case in sorted(held(older) - held(self.content)):
+            for scenario, case in sorted(_held(older) - _held(self.content)):
                 subject = f"{scenario} {case}"
                 if not {(scenario, None), (scenario, case)} & named \
                         and subject not in {item.subject for item in self.findings}:
@@ -835,9 +868,6 @@ class _Check:
             return
         seen, assertions = body["observed_defect"], body["assertions"]
         named = next((index for index, item in enumerate(assertions) if item["id"] == case["assertion"]), len(assertions))
-        # The same operation on the same state has one frozen expectation, defect or not.
-        frozen = [normal["expected"] for _, normal in _cases(self.content, "pass", "refusal")
-                  if all(normal[name] == case[name] for name in ("initial", "operation", "assertion"))]
         reason = None
         if seen["status"] in records.UNFINISHED:
             reason = seen["status"]
@@ -849,7 +879,7 @@ class _Check:
             self.stop("CASE_INCONCLUSIVE", case["id"], f"{reason}: 不算抓到错误", record)
         elif named == len(assertions) or not _failed(assertions[named]):
             self.stop("DEFECT_NOT_CAUGHT", case["id"], f"错误出现了，指定断言 {case['assertion']} 没有失败", record)
-        elif frozen and not any(_same(assertions[named]["expected"], value) for value in frozen):
+        elif not _same(assertions[named]["expected"], case["expected"]):
             self.stop("DEFECT_NOT_CAUGHT", case["id"], f"断言 {case['assertion']} 用的预期值不是冻结的那个", record)
         elif assertions[named]["classification"] != case["classification"]:
             self.stop("DEFECT_NOT_CAUGHT", case["id"], f"失败分类是 {assertions[named]['classification']}，"
@@ -996,9 +1026,13 @@ class _Check:
         for item in run.body["results"]:
             case = cases.get(item["case"])
             for assertion in item["assertions"] if case is not None and item["status"] == "executed" else ():
-                # An expectation that was computed on the spot compares the system with itself.
-                frozen = assertion["id"] != case["assertion"] or _same(assertion["expected"], case["expected"])
-                (passed if frozen and not _failed(assertion) else doubtful).add(assertion["id"])
+                # Only the case that owns the assertion froze its expectation. One that was
+                # computed on the spot compares the system with itself.
+                if assertion["id"] == case["assertion"] and _same(assertion["expected"], case["expected"]) \
+                        and not _failed(assertion):
+                    passed.add(assertion["id"])
+                elif assertion["id"] == case["assertion"] or _failed(assertion):
+                    doubtful.add(assertion["id"])
         reported = {name for entry in judged.cases for name in entry["failed"]} | {
             cases[entry["case"]]["assertion"] for entry in judged.cases
             if entry["outcome"] in ("missing", "inconclusive") and entry["case"] in cases}
@@ -1009,6 +1043,10 @@ class _Check:
 
     def first_failure(self, run: records.Record) -> None:
         """A later run of the same version names the first one that failed."""
+        named = run.body["first_failure"]
+        if named is not None and not any(item.id == named and item.seq < run.seq for item in self.state.kind("run")):
+            self.stop("FIRST_FAILURE_LOST", f"run {run.id}", f"写明的第一次失败 {named} 不在记录里", run)
+            return
         for earlier in self.state.kind("run"):
             if earlier is run or earlier.seq > run.seq or earlier.writer != records.KEEPER \
                     or self.commit_of(earlier) != self.commit_of(run):
