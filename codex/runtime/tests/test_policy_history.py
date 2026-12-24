@@ -36,7 +36,7 @@ MAPPING_KEYS = {"version", "path", "source_path", "source_commit"}
 BASELINE_COMMIT = "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9"
 BASELINE_CARDS, BASELINE_WITH_PROVIDER = 35, 22
 ARCHIVE_HINT = ("；先归档再修改：把新内容的原文存进 codex/policy-history/，"
-                "并在 manifest.json 按摘要新增一条，已有条目不改（#482）")
+                "并在 manifest.json 按摘要新增一条，source_commit 写改动所在提交，已有条目不改（#482）")
 
 
 def sha256(data: bytes) -> str:
@@ -103,19 +103,20 @@ class PolicyHistoryTests(unittest.TestCase):
 
     def test_archived_files_match_their_source_commit(self):
         # A shallow or exported tree has no history; the digests above still hold there.
+        # With history present, an unreadable source commit is a wrong registration.
+        if source_bytes(BASELINE_COMMIT, POLICY) is None:
+            self.skipTest("no Git history in this tree")
         for digest, entry in self.policies.items():
             policy = source_bytes(entry["source_commit"], POLICY)
-            if policy is None:
-                continue
             with self.subTest(policy=digest):
+                self.assertIsNotNone(policy, f"来源提交 {entry['source_commit']} 读不到")
                 self.assertEqual(sha256(policy), digest)
                 for path, expected in entry["interpreters"].items():
                     self.assertEqual(sha256(source_bytes(entry["source_commit"], path)), expected, path)
         for digest, entry in self.mappings.items():
             document = source_bytes(entry["source_commit"], MAPPING)
-            if document is None:
-                continue
             with self.subTest(mapping=digest):
+                self.assertIsNotNone(document, f"来源提交 {entry['source_commit']} 读不到")
                 self.assertEqual(sha256(mapping_section(document)), digest)
 
     def test_live_policy_and_mapping_are_archived(self):
