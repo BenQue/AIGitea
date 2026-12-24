@@ -3,7 +3,7 @@
   "schema_version": "1.0",
   "profile_id": "linux-node-sqlite-v1",
   "version": "1.0.0",
-  "catalog_revision": "2026.09.0",
+  "catalog_revision": "2026.12.0",
   "status": "active",
   "description": "Ubuntu LTS, Node LTS, Next, React, Prisma and embedded SQLite baseline for a single-writer application delivered either as a native process or as a container image.",
   "required_components": [

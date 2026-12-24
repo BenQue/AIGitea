@@ -68,8 +68,8 @@ CLI 与 `codex/tools/aisoft-project-check.sh` 都从**脚本所在平台 checkou
 - **已发布 revision 不可变**。被新 revision 取代的 catalog 连同当时的 profiles 原样存为
   `catalog-releases/<revision>/catalog.json` 与 `catalog-releases/<revision>/profiles/`，内容取自该 revision
   在 git 中的最后一次提交，之后不再修改（`codex/runtime/tests/test_architecture_pin.py` 钉住其哈希，随发布包
-  分发）。当前 revision 仍是 `catalog.json` 与 `profiles/`。目前保留的历史 revision：`2026.08.3`；其余历史
-  revision 没有已知 lock，需要时由新 Issue 从 git 补回。
+  分发）。当前 revision 仍是 `catalog.json` 与 `profiles/`。目前保留的历史 revision：`2026.08.3`、
+  `2026.09.0`；其余历史 revision 没有已知 lock，需要时由新 Issue 从 git 补回。
 - **pin 语义**。传 `--catalog-releases <dir>` 时，declaration 的 `catalog_revision` 若早于当前 catalog，按
   `<dir>/<revision>/` 的快照走全部既有校验，`PROJECT_CATALOG_MISMATCH` 对所选 catalog 照旧生效；不是已发布
   的历史 revision（未知、比当前新、格式不对）→ `CATALOG_REVISION_UNKNOWN`。不传该参数时行为与以前相同。
@@ -232,6 +232,20 @@ V2 的纯说明编辑无需下游重 lock。机器/constraints/catalog/declarati
 回滚时，若已有消费者接受 V2，应保留支持双格式的 reader，或在应用独立 Change 中审阅
 V1 兼容候选。旧 CLI 无法读 V2，不能只 revert 平台实现就宣称消费者已恢复。
 
+### 复审与发布新 revision（#480）
+
+1. 当前 `catalog.json` 与五份 profile 原样存进 `catalog-releases/<旧 revision>/`，`test_architecture_pin.py` 登记
+   目录规范化哈希和每个文件的字节哈希，存档目录按 ADR 0001 登记例外。存档先于任何内容修改提交。
+2. 逐个 component 读官方来源，记录来源、日期和结论。读不到就记 `NOT RUN` 并停下，不沿用旧结论。
+   来源冲突按 [ADR-0002](decisions/0002-official-lifecycle-and-state.md) 处理，两个说法都写进依据。
+3. `preferred`、`supported` 更新到同一系列当天的最新稳定版，系列以 component ID 为界。`sunset`、`prohibited`
+   的版本不动，只更新依据，写明此后有没有安全更新。换系列、改 `state`、延长平台期限要另行决定。
+4. revision 按发布当月取号。`published_at` 与 `retrieved_at` 写实际复核日，目录和全部来源用同一个 `review_by`，
+   等于最早一条复核日加 90 天，这样到期日只有一个。
+5. 同步 profile 的 `catalog_revision` 与说明、夹具、模板和测试日期。固定旧 revision 的测试声明从对应存档取
+   component 版本，不能只换 revision 字符串。
+6. 随使用发布包发新版本。固定旧 revision 的项目不受影响，升级由项目自己的 Issue 办理。
+
 Catalog 更新必须建立 Issue、complex spec/plan、兼容证据、PR/CI 和人工合并。Security 更新可走
 快速通道但不能绕过这些门；patch 每月复审，minor 每季度复审，major 必须进入应用仓的 complex
 Change。多个相互依赖 major 可以由一个 umbrella Change 统一治理，但必须逐 component 记录
@@ -248,6 +262,7 @@ SBOM/provenance/OCI attestations，导入批准 mirror，再由人工 PR 更新 
 ## 状态边界
 
 `architecture/reference/` 只保留合成的 profile 合同参考（`windows/`、`sqlite/`），不对应任何已注册项目。
+两份参考固定 catalog `2026.09.0` 与 V1 lock，平台不重写（ADR-0007），校验时要传 `--catalog-releases`。
 具体项目的 target-candidate、gap report 与迁移跟踪属于项目仓；原先的项目 reference 已由 #383 迁出，
 历史版本见 [迁出说明](../archive/reference-implementations-exit-261019.md)。
 

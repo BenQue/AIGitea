@@ -1,5 +1,6 @@
 """Catalog pinning by revision and project-owned profiles (#409, ADR 0001 D5)."""
 
+from datetime import date, timedelta
 from pathlib import Path
 import hashlib
 import json
@@ -73,8 +74,18 @@ class CatalogPinTests(unittest.TestCase):
         return args
 
     def pinned_project(self, revision: str = "2026.08.3") -> Path:
+        """A declaration as a project wrote it while `revision` was current.
+
+        Component versions come from that snapshot: relabelling the current
+        fixture would be a declaration no project ever had.
+        """
         project = json.loads((ARCH / "fixtures/valid/windows-project.json").read_text())
         project["catalog_revision"] = revision
+        snapshot = RELEASES / revision / "catalog.json"
+        if revision in PUBLISHED:
+            versions = {item["id"]: item["version"] for item in json.loads(snapshot.read_text())["components"]}
+            for declared in project["components"]:
+                declared["version"] = versions[declared["component_id"]]
         path = self.tmp / "pinned.json"
         path.write_text(json.dumps(project))
         return path
@@ -100,24 +111,28 @@ class CatalogPinTests(unittest.TestCase):
                 self.assertEqual(files, PUBLISHED_FILES[revision])
 
     def test_an_older_pinned_revision_validates_and_locks_against_its_snapshot(self) -> None:
-        project = self.pinned_project()
-        lock = self.tmp / "lock.json"
-        result = self.run_cli(["lock", *self.common(project), "--output", str(lock)])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(lock.read_text())["source_checksums"]["catalog_sha256"], PUBLISHED["2026.08.3"])
-        result = self.run_cli(["validate", *self.common(project), "--lock", str(lock)])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        payload = json.loads(result.stdout)
-        self.assertEqual(payload["catalog_behind"], {"pinned": "2026.08.3", "current": "2026.09.0"})
-        self.assertFalse(payload["catalog_review_overdue"])
-        self.assertEqual(payload["profile_source"], "platform")
+        current = json.loads((ARCH / "catalog.json").read_text())["revision"]
+        self.assertNotIn(current, PUBLISHED)
+        for revision in PUBLISHED:
+            with self.subTest(revision=revision):
+                project = self.pinned_project(revision)
+                lock = self.tmp / f"lock-{revision}.json"
+                result = self.run_cli(["lock", *self.common(project), "--output", str(lock)])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(lock.read_text())["source_checksums"]["catalog_sha256"], PUBLISHED[revision])
+                result = self.run_cli(["validate", *self.common(project), "--lock", str(lock)])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                payload = json.loads(result.stdout)
+                self.assertEqual(payload["catalog_behind"], {"pinned": revision, "current": current})
+                self.assertFalse(payload["catalog_review_overdue"])
+                self.assertEqual(payload["profile_source"], "platform")
 
     def test_without_the_release_directory_the_old_mismatch_stands(self) -> None:
-        result = self.run_cli(["validate", *self.common(self.pinned_project(), releases=None)])
+        result = self.run_cli(["validate", *self.common(self.pinned_project(), releases=None, today="2026-12-24")])
         self.assertEqual(self.code(result), "PROJECT_CATALOG_MISMATCH")
 
     def test_unknown_newer_or_malformed_revisions_are_refused(self) -> None:
-        for revision in ("2026.08.2", "2027.01.0", "../2026.08.3", "2026.8.3x"):
+        for revision in ("2026.08.2", "9999.01.0", "../2026.08.3", "2026.8.3x"):
             with self.subTest(revision=revision):
                 result = self.run_cli(["validate", *self.common(self.pinned_project(revision))])
                 self.assertEqual(self.code(result), "CATALOG_REVISION_UNKNOWN")
@@ -129,7 +144,11 @@ class CatalogPinTests(unittest.TestCase):
         self.assertTrue(json.loads(result.stdout)["catalog_review_overdue"])
 
     def test_the_current_catalog_still_fails_when_overdue(self) -> None:
-        result = self.run_cli(["validate", *self.common(ARCH / "fixtures/valid/windows-project.json", today="2027-01-01")])
+        project = ARCH / "fixtures/valid/windows-project.json"
+        review_by = date.fromisoformat(json.loads((ARCH / "catalog.json").read_text())["review_by"])
+        result = self.run_cli(["validate", *self.common(project, today=review_by.isoformat())])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli(["validate", *self.common(project, today=(review_by + timedelta(days=1)).isoformat())])
         self.assertEqual(self.code(result), "CATALOG_REVIEW_OVERDUE")
 
     def copy_releases(self) -> Path:
@@ -171,7 +190,7 @@ class ProjectProfileTests(unittest.TestCase):
             "--profiles-dir", str(ARCH / "profiles"),
             "--schema-dir", str(ARCH / "schemas"),
             "--project", str(project),
-            "--today", "2026-10-21",
+            "--today", "2026-12-24",
         ]
         if profiles is not None:
             args += ["--project-profiles-dir", str(profiles)]

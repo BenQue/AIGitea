@@ -4,13 +4,13 @@
   "project_id": "invalid-semver-range",
   "profile_id": "small-embedded-sqlite-v1",
   "profile_version": "1.0.0",
-  "catalog_revision": "2026.09.0",
+  "catalog_revision": "2026.12.0",
   "delivery_contract": "embedded-sqlite/v1",
   "components": [
-    {"component_id": "os.ubuntu.24-04-4", "version": "24.04.4"},
-    {"component_id": "runtime.node.24", "version": "^24.18.0"},
-    {"component_id": "package.npm.11", "version": "11.19.0"},
-    {"component_id": "database.sqlite.3", "version": "3.53.3"}
+    {"component_id": "os.ubuntu.24-04-4", "version": "24.04.5"},
+    {"component_id": "runtime.node.24", "version": "^24.24.0"},
+    {"component_id": "package.npm.11", "version": "11.21.3"},
+    {"component_id": "database.sqlite.3", "version": "3.55.0"}
   ],
   "exceptions": []
 }

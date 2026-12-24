@@ -13,15 +13,19 @@ CLI = ARCH / "bin/aisoft-architecture"
 
 
 class ArchitectureCliTests(unittest.TestCase):
-    def common(self, project: Path) -> list[str]:
+    def common(self, project: Path, today: str = "2026-12-24") -> list[str]:
         return [
             "--catalog", str(ARCH / "catalog.json"),
             "--profiles-dir", str(ARCH / "profiles"),
             "--schema-dir", str(ARCH / "schemas"),
             "--project", str(project),
             "--repo-root", str(ARCH),
-            "--today", "2026-09-05",
+            "--today", today,
         ]
+
+    def pinned(self, project: Path, today: str = "2026-12-24") -> list[str]:
+        """The references and historical fixtures keep a published revision."""
+        return [*self.common(project, today), "--catalog-releases", str(ARCH / "catalog-releases")]
 
     def run_cli(self, args: list[str]) -> subprocess.CompletedProcess[str]:
         environment = dict(os.environ)
@@ -62,7 +66,11 @@ class ArchitectureCliTests(unittest.TestCase):
         payload = json.loads(result.stderr)
         self.assertFalse(payload["valid"])
         self.assertEqual(payload["diagnostics"][0]["code"], "OCI_DIGEST_REQUIRED")
-        self.assertNotIn("6f7b03", result.stderr)
+        catalog = json.loads((ARCH / "catalog.json").read_text())
+        pins = [item["pin"]["value"] for item in catalog["components"] if item["pin"]["strategy"] == "oci-digest"]
+        self.assertEqual(len(pins), 2)
+        for pin in pins:
+            self.assertNotIn(pin.removeprefix("sha256:")[:6], result.stderr)
 
     def test_all_legacy_references_validate_without_rewriting(self) -> None:
         for reference in ("windows", "sqlite"):
@@ -70,7 +78,7 @@ class ArchitectureCliTests(unittest.TestCase):
                 root = ARCH / "reference" / reference
                 lock = root / "architecture.lock.json"
                 original = lock.read_bytes()
-                result = self.run_cli(["validate", *self.common(root / "architecture.json"), "--lock", str(lock)])
+                result = self.run_cli(["validate", *self.pinned(root / "architecture.json"), "--lock", str(lock)])
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(lock.read_bytes(), original)
 
@@ -80,23 +88,23 @@ class ArchitectureCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             candidates = [Path(directory) / "candidate.json", Path(directory) / "repeat.json"]
             for candidate in candidates:
-                result = self.run_cli(["lock", *self.common(root / "architecture.json"), "--output", str(candidate)])
+                result = self.run_cli(["lock", *self.pinned(root / "architecture.json"), "--output", str(candidate)])
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(json.loads(candidate.read_text())["schema_version"], "2.0")
-                result = self.run_cli(["validate", *self.common(root / "architecture.json"), "--lock", str(candidate)])
+                result = self.run_cli(["validate", *self.pinned(root / "architecture.json"), "--lock", str(candidate)])
                 self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(candidates[0].read_bytes(), candidates[1].read_bytes())
             self.assertEqual(sorted(p.name for p in Path(directory).iterdir()), ["candidate.json", "repeat.json"])
         self.assertEqual((root / "architecture.lock.json").read_bytes(), original)
 
     def test_historical_prose_and_valid_machine_drift_through_cli(self) -> None:
-        project = ARCH / "fixtures/valid/node-sqlite-native-project.json"
+        project = ARCH / "fixtures/profile-checksum/project.json"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             profile = root / "linux-node-sqlite-v1.json"
             output = root / "lock.json"
-            common = self.common(project)
-            common[common.index("--profiles-dir") + 1] = str(root)
+            # The historical declaration carries exceptions that ended 2026-12-01.
+            common = [*self.pinned(project, "2026-09-05"), "--project-profiles-dir", str(root)]
             profile.write_bytes((ARCH / "fixtures/profile-checksum/before-prose.json").read_bytes())
             result = self.run_cli(["lock", *common, "--output", str(output)])
             self.assertEqual(result.returncode, 0, result.stderr)
