@@ -76,6 +76,7 @@ OTHER_BRANCH = "change/8-sample-ticket"
 
 keys = None
 project = None
+checkouts = {}
 _module_dir = None
 
 
@@ -155,6 +156,7 @@ def setUpModule():
         "AISOFT_GOVERNANCE_MANIFEST": str(root / "gitea-governance.json")})
     environment.start()
     unittest.addModuleCleanup(environment.stop)
+    unittest.addModuleCleanup(checkouts.clear)
     project = ProjectRepository(root)
 
 
@@ -224,11 +226,18 @@ class World(unittest.TestCase):
         self.store = records.GitStore(self.root / "records.git", self.root / "heads")
         self.clock = Clock()
         self.seal = records.ssh_signer(keys["keeper"], records.SEAL_NAMESPACE)
-        self.checkout = self.checkout_for()
+        # Finding the registered project runs the shared resolver once per Issue.
+        self.checkout = self.shared_checkout(ISSUE)
         self.contract = self.checkout.contract(project.first)
 
     def trust(self, *lines):
         self.signers.write_text("".join(line + "\n" for line in lines))
+
+    @staticmethod
+    def shared_checkout(issue):
+        if issue not in checkouts:
+            checkouts[issue] = cli.AcceptanceCheckout(project.path, issue, MAIN_REF)
+        return checkouts[issue]
 
     def checkout_for(self, issue=ISSUE):
         return cli.AcceptanceCheckout(project.path, issue, MAIN_REF)
@@ -264,7 +273,7 @@ class World(unittest.TestCase):
             source = "keeper" if isinstance(value, bytes) or value["writer"] == "owner" else value["writer"]
         if checkout is None:
             issue = ISSUE if isinstance(value, bytes) else value["issue"]
-            checkout = self.checkout if issue == ISSUE else self.checkout_for(issue)
+            checkout = self.checkout if issue == ISSUE else self.shared_checkout(issue)
         return records.append(
             store or self.store, self.signers, data, source=source, seal=seal or self.seal,
             clock=self.clock, checkout=checkout)
@@ -1019,6 +1028,23 @@ class S10Refusals(World):
         self.add("candidate", candidate_body(
             project.commit({DOCS + "plan-sample-ticket-261224.md": status}, [project.first])))
 
+    def test_each_record_is_judged_by_the_commit_it_speaks_about(self):
+        self.with_a_run()
+        amended = project.commit({DOCS + "spec-sample-ticket-261224.md": SPEC + "\n改了\n"}, [project.first])
+        self.approve("approval-2", spec_sha256=self.checkout.contract(amended)["spec_sha256"])
+        # The old candidate still carries the old contract.
+        with self.refused("CONTRACT_CHANGED"):
+            self.add("run", run_body(), "run-2")
+        old = {"approval": "approval-2"}
+        with self.refused("CONTRACT_CHANGED"):
+            self.add("round", round_body(**old))
+        # Work under the new contract can start from a commit that has it.
+        self.add("round", round_body(start_commit=amended, **old))
+        self.add("candidate", candidate_body(amended, round_id="round-1"), "candidate-2")
+        with self.refused("CONTRACT_CHANGED"):
+            self.add("run", run_body(), "run-2")
+        self.assertTrue(self.add("run", run_body(candidate="candidate-2"), "run-2").added)
+
     def test_an_action_that_was_not_granted(self):
         self.approve(grants={"develop": {"expires_at": None}})
         self.add("candidate", candidate_body())
@@ -1598,6 +1624,24 @@ class S15Declaration(World):
                                                     "note": "x"}, {"writer": "owner"})):
             with self.subTest(kind), self.refused("CONTRACT_CHANGED"):
                 self.add(kind, body, branch=other, **options)
+
+    def test_a_file_in_the_worktree_cannot_rename_a_registered_project(self):
+        declaration = project.path / ".aisoft/project.json"
+        declaration.parent.mkdir()
+        self.addCleanup(declaration.parent.rmdir)
+        declaration.write_text(json.dumps({"repository": "owner/sample"}))
+        self.addCleanup(declaration.unlink)
+        self.assertEqual(self.checkout_for().project, PROJECT)
+
+    def test_a_changed_branch_in_the_repository_cannot_stop_a_revocation(self):
+        self.approve()
+        name = DOCS + "summary-sample-ticket-261224.md"
+        changed = project.commit({name: SUMMARY.replace(BRANCH, "change/7-other-ticket")}, [project.first])
+        project.git("update-ref", "refs/heads/" + BRANCH, changed)
+        self.addCleanup(project.git, "update-ref", "refs/heads/" + BRANCH, project.first)
+        with self.refused("CONTRACT_CHANGED"):
+            self.add("intent", {"action": "develop", "description": "推送"}, writer="developer")
+        self.assertTrue(self.add("revocation", self.REVOKE_ALL).added)
 
     def test_a_repository_that_is_not_registered_has_no_identity(self):
         project.git("remote", "set-url", "origin", "http://gitea.test/owner/unknown.git")

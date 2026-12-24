@@ -1120,8 +1120,9 @@ def _demands(kind: str, body: Dict[str, Any]) -> List[Tuple[str, bool]]:
     return []
 
 
-# Always allowed by the authorization table, so an unreadable contract does not stop
-# them: the owner can still revoke, and an open round can still be closed.
+# Always allowed by the authorization table. They are held against the registered project
+# and the approval, not against what the repository says now: nothing the developer
+# commits may keep the owner from revoking, or an open round from being closed.
 ALWAYS_ALLOWED = ("revocation", "decision", "settlement", "correction", "round")
 
 
@@ -1138,9 +1139,9 @@ class Facts:
 def _facts(value: Dict[str, Any], state: State, checkout: Any) -> Facts:
     if checkout is None:
         raise InputError("要和项目仓库的登记和合同比较，没有给出项目仓库")
-    previous = None if state.candidate is None else state.candidate.body["final_commit"]
     if value["kind"] != "candidate":
-        return Facts(checkout.project, checkout.contract(previous))
+        return Facts(checkout.project, checkout.contract(_subject_commit(value, state)))
+    previous = None if state.candidate is None else state.candidate.body["final_commit"]
     final = value["body"]["final_commit"]
     contract = checkout.contract(final)
     if contract is None or state.approval is None:
@@ -1149,15 +1150,33 @@ def _facts(value: Dict[str, Any], state: State, checkout: Any) -> Facts:
                  "none" if previous is None else checkout.integration(previous, final))
 
 
+def _subject_commit(value: Dict[str, Any], state: State) -> Optional[str]:
+    """The commit whose contract counts for a record: the one it speaks about.
+
+    None stands for the current commit of the repository. A round is held against its
+    starting point, so that work under a newly approved contract can begin.
+    """
+    kind, body = value["kind"], value["body"]
+    for name in ("start_commit", "source_commit", "commit"):
+        if name in body:
+            return body[name]
+    if kind == "intent" and body["action"] in ("develop", "rework"):
+        return None
+    named = state.find("candidate", body["candidate"]) if "candidate" in body else None
+    candidate = named or state.candidate
+    return None if candidate is None else candidate.body["final_commit"]
+
+
 def _identity_findings(value: Dict[str, Any], state: State, facts: Facts) -> List[Finding]:
     """The submission, the approval and the repository name one project and one branch."""
     known = [("登记的项目", {"project": facts.project})]
-    if facts.contract is not None:
-        known.append(("仓库里的合同", facts.contract))
-    elif not _demands(value["kind"], value["body"]) and value["kind"] not in ALWAYS_ALLOWED:
-        return [Finding("CONTRACT_CHANGED", "读不出当前合同，无法核对项目和分支")]
     if state.approval is not None and value["kind"] != "approval":
         known.append(("批准", state.approval.data))
+    if state.approval is None or value["kind"] not in ALWAYS_ALLOWED:
+        if facts.contract is not None:
+            known.append(("仓库里的合同", facts.contract))
+        elif not _demands(value["kind"], value["body"]):
+            return [Finding("CONTRACT_CHANGED", "读不出当前合同，无法核对项目和分支")]
     differing = [f"{name} 和{source}" for source, facts_ in known for name in ("project", "branch")
                  if name in facts_ and facts_[name] != value[name]]
     return [Finding("CONTRACT_CHANGED", "提交写的不同: " + "，".join(differing))] if differing else []

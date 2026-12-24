@@ -315,11 +315,14 @@ def _registered_project(repo: Path) -> str:
     """The project id this repository is registered as, from the one shared resolver.
 
     It matches the Git remote against the site registration, or against the project's
-    own declaration, and fails when neither names exactly one project.
+    own declaration, and fails when neither names exactly one project. A site
+    registration decides the id: a declaration is a file in the worktree and must not
+    turn a registered project into one that nobody enabled.
     """
     from .route_policy import ROOT
-    script = ('source "$1"; aisoft_resolve_project_target "$2" "$3" "" || exit 2; '
-              'printf "%s" "$AISOFT_PROJECT_ID"')
+    script = ('source "$1"; aisoft_resolve_project_target "$2" "$3" "" || exit 2; id="$AISOFT_PROJECT_ID"; '
+              'if aisoft_resolve_site_target "$2" "$3" ""; then id="$AISOFT_PROJECT_ID"; '
+              'elif [ -z "$AISOFT_PROJECT_TARGET_MISS" ]; then exit 2; fi; printf "%s" "$id"')
     environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     try:
         result = subprocess.run(
