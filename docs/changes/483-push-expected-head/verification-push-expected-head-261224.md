@@ -168,6 +168,145 @@ updated: 2026-12-24
           "evidence": "见「T01 反向证明」。"
         }
       ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 483,
+          "branch": "change/483-push-expected-head",
+          "owner": "cf773deb-a2b2-433c-b681-881a6ac2eb19",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-483-push-expected-head",
+          "provider": "claude",
+          "plan_path": "docs/changes/483-push-expected-head/plan-push-expected-head-261224.md",
+          "semantic_hash": "c0f76e3cb2c3eff53814347e0da94d1552b5d39b54341b1de61a47dd1abb1b1d"
+        },
+        "ticket": "T02",
+        "ticket_base": "66bbdaf26491752c2caae5a990e54b7556a3c0e6",
+        "raw_plan_sha256": "aabfa3cd1f19b6feb83d2c8ffa4b35dc177ee62f4dd87447a66a5daadd5a01ad",
+        "scope": [
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "06-运维手册与踩坑集.md",
+          "codex/config/host-access-broker.json",
+          "codex/runtime/aisoft_host_access/contract.py",
+          "codex/runtime/aisoft_host_access/broker.py",
+          "codex/runtime/aisoft_host_access/cli.py",
+          "codex/runtime/aisoft_host_access/project_cli.py",
+          "codex/runtime/aisoft_host_access/project_source.py",
+          "codex/runtime/aisoft_main_integration.py",
+          "codex/tests/fixtures/manifests/host-access-broker.json",
+          "codex/tests/test-host-access-broker.sh",
+          "codex/tests/test-install-host-access-broker.sh",
+          "codex/runtime/tests/test_host_access.py",
+          "codex/runtime/tests/test_main_integration.py",
+          "codex/runtime/tests/test_project_declared_source.py",
+          "codex/runtime/tests/test_project_source_e2e.py",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/483-push-expected-head/summary-push-expected-head-261224.md",
+          "docs/changes/483-push-expected-head/spec-push-expected-head-261224.md",
+          "docs/changes/483-push-expected-head/plan-push-expected-head-261224.md",
+          "docs/changes/483-push-expected-head/verification-push-expected-head-261224.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/483/issue-483-1121e2d10d4f6b75-c0f76e3cb2c3eff5.md",
+        "scratch": ".superpowers/sdd/issue-483-1121e2d10d4f6b75-c0f76e3cb2c3eff5",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider+security",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "66bbdaf26491752c2caae5a990e54b7556a3c0e6",
+      "head": "e8477db8e1cdc7d12e4b53b2406a4763dae24e55",
+      "semantic_hash": "c0f76e3cb2c3eff53814347e0da94d1552b5d39b54341b1de61a47dd1abb1b1d",
+      "validation_sha256": "6e4a885411eb9efa3671e78e84c203259783c7a420c667505dc25da4cfa27060",
+      "ac": {
+        "AC-10": "PASS",
+        "AC-6": "PASS",
+        "AC-7": "PASS",
+        "AC-8": "PASS",
+        "AC-9": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "工作树、ticket_base..候选、change_base..候选各一次，都退出 0。"
+        },
+        {
+          "command": "bash codex/tests/test-host-access-broker.sh",
+          "result": "PASS",
+          "evidence": "退出 0。"
+        },
+        {
+          "command": "bash codex/tests/test-install-host-access-broker.sh",
+          "result": "PASS",
+          "evidence": "退出 0，含 S22 到 S25。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_host_access tests.test_main_integration tests.test_project_declared_source tests.test_project_source_e2e tests.test_worktree_owner",
+          "result": "PASS",
+          "evidence": "321 项 OK。同样五个模块拆成 161 项和 160 项两个进程并行跑，前面加了 env -u GIT_EDITOR。跑在 19daec8f 上，之后只改了安装测试脚本。"
+        },
+        {
+          "command": "bash codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "221 个变更目录，gap=0。"
+        },
+        {
+          "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref \"${AISOFT_USAGE_BASELINE_REF:-origin/main}\"",
+          "result": "PASS",
+          "evidence": "基线 13d9fc89。VERIFIED 1.32.0 sha256:7146c298461cdc60596404cbba211d36a9e96137cd6df6d259476dcacf077bba。"
+        },
+        {
+          "command": "bash codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "退出 0，含运行时单测 1071 项。第一次因安装测试脚本的一条 ShellCheck 提示失败，改后重跑通过。"
+        },
+        {
+          "command": "样例 S12 到 S26",
+          "result": "PASS",
+          "evidence": "见「T02 样例对照」。"
+        },
+        {
+          "command": "反向证明 M6 到 M11",
+          "result": "PASS",
+          "evidence": "见「T02 反向证明」。M1 到 M5 在最终代码上也重跑通过。"
+        },
+        {
+          "command": "旧版本发布记录逐字节比较",
+          "result": "PASS",
+          "evidence": "基线 40 条记录按原文切出来，和候选逐字节相同，只多 1.32.0。"
+        }
+      ]
     }
   }
 }
@@ -182,6 +321,14 @@ updated: 2026-12-24
 - 不是写者的会话，`push.expected_head` 照样回显它自己填的值，不说明对不对，也不带本地的版本。
 
 G0 的规则文字由总控对照合同逐条核对过。Codex 的核对并到 T01 的审查里一起做，此时尚未进行。
+
+T02 实现时又定了下面几条，合同没有写到，交整票审查核对：
+
+- 磁盘或权限错误本身没有错误码。记账时用 `LEDGER_WRITE_FAILED`，传输后清理临时文件失败用 `GUARD_CLEANUP_FAILED`。两个都是新码，`06` 的表里没有。
+- 新操作的 `message` 按步骤用固定文字，不转抄异常内容。只有参数错误和 `EXPECTED_HEAD_MISMATCH` 另写具体原因。所以写者不符时，不再像旧操作那样写出归属的会话 id。
+- 传输成功、只有清理失败时，照样记账，`ledger` 是 `RECORDED`。不记的话，下一次推送会因为记录和远端对不上而被拒绝。
+- 再读记录时，读到的既不是旧值也不是新值，也算 `UNKNOWN`。
+- 还没进到 Broker 就失败的请求，例如操作清单和运行时不匹配、项目声明缺失，`stage` 是 `local`。
 
 ## 审查安排的变化
 
@@ -203,13 +350,22 @@ G0 的规则文字由总控对照合同逐条核对过。Codex 的核对并到 T
 | `bash codex/tests/test-host-access-broker.sh`（T01） | PASS | 退出 0，操作数 35 |
 | T01 的四个单测模块，命令前加 `env -u GIT_EDITOR` | PASS | 296 项 |
 | `bash codex/tests/smoke.sh`（T01 候选，Plan 没有要求，多跑一次） | PASS | 退出 0，含运行时单测 1052 项 |
+| `git diff --check`（T02） | PASS | 工作树、`66bbdaf2..e8477db8`、`13d9fc89..e8477db8` 各一次，退出 0 |
+| `bash codex/tests/test-host-access-broker.sh`（T02） | PASS | 退出 0 |
+| `bash codex/tests/test-install-host-access-broker.sh`（T02） | PASS | 退出 0，含 S22 到 S25 |
+| T02 的五个单测模块，命令前加 `env -u GIT_EDITOR` | PASS | 321 项，拆成两个进程并行跑 |
+| `bash codex/tools/aisoft check-change-documents`（T02） | PASS | 221 个变更目录，gap=0 |
+| `bash codex/tools/usage-bundle.sh --verify`（T02，基线 `change_base`） | PASS | 1.32.0，摘要 `7146c298…` |
+| 旧版本发布记录逐字节比较 | PASS | 40 条全部相同，只多 1.32.0 |
+| `bash codex/tests/smoke.sh`（T02，`19daec8f`） | FAIL | ShellCheck SC2031，安装测试脚本里的环境变量设置方式。`e8477db8` 已改 |
+| `bash codex/tests/smoke.sh`（T02，`e8477db8`） | PASS | 退出 0，含运行时单测 1071 项，使用包基线是 `change_base` |
 
 ### T01 会话与步骤
 
 - 实现会话 `cf773deb-a2b2-433c-b681-881a6ac2eb19`，由总控派出。会话记录里读回的型号和强度是 Opus 5.6 / high，和 Plan 一致。
 - 候选是 `cf6bd971a81d3ba4a45f4e9c2a80004547d59375`，ticket_base 是 `31dfd1dcc439b10daf940b6e51e8f861b2ac1865`。
 - 先写测试再写实现。写实现之前跑一遍，新增用例有 61 处失败、15 处出错，原因是操作不存在，或者宽松的解析把请求放了过去。样例的预期之后没有改过，只把 S11 两种混写顺序的断言拆开。
-- `aisoft_main_integration.py`、`aisoft_worktree_owner.py`、`runner.py` 和 `codex/tools` 相对 `change_base` 没有差异。
+- 在 T01 的候选里，`aisoft_main_integration.py`、`aisoft_worktree_owner.py`、`runner.py` 和 `codex/tools` 相对 `change_base` 没有差异。
 
 ### T01 样例对照
 
@@ -250,6 +406,63 @@ G0 的规则文字由总控对照合同逐条核对过。Codex 的核对并到 T
 - M5 去掉规则以后，先新后旧那种仍被「缺少 `--sha`」拦住，缩写那种仍被「只认写全的名字」拦住。所以失守的只有先旧后新、写全名的混写。
 - M1 去掉规则以后，S09 按理也会失守，因为它靠的是同一个比较。Plan 只要求跑 S01，没有跑 S09。
 
+### T02 会话与步骤
+
+- 和 T01 同一个会话，型号和强度没有变。候选是 `e8477db8e1cdc7d12e4b53b2406a4763dae24e55`，ticket_base 是 `66bbdaf26491752c2caae5a990e54b7556a3c0e6`。
+- S12 到 S21 先写测试再写实现。写实现之前跑一遍，有 42 处失败、54 处出错，原因是没有 `push` 字段，或者读远端的错误盖掉了传输错误。S22 到 S26 核对安装和导出包，在实现之后写，第一次跑就通过。
+- T01 有两处断言随失败结构更新：参数拒绝的输出多了 `push`，提交号只要求不出现在 `message` 里。拒绝与否的预期没有变。
+- 使用包先恢复成 `change_base` 的发布记录再发布，版本号仍是 1.32.0。成员登记没有变。
+- 安装样例里的上一版是从 `13d9fc89` 真实导出的，所以跑这两份测试要求仓库里有这个提交。CI 会取完整历史。
+
+### T02 样例对照
+
+每个失败样例都把 `push` 的全部字段和预期整体比较，不只比其中几个。
+
+| 样例 | 结论 | 实际结果 |
+|---|---|---|
+| S12 | PASS | `transport`，`UNKNOWN`，远端是目标，`ledger` 是 `FAILED` 带 `WORKTREE_CLAIM_INVALID` |
+| S13 | PASS | 站点入口和项目入口的命令行都退出 20，标准输出为空，`push` 和 S12 相同 |
+| S14 | PASS | 四种读回，第一个错误都是 `transport`。远端依次是未知、目标、别的版本、已知没有这个分支 |
+| S15 | PASS | 磁盘和权限错误各在传输报错后、传输成功后跑。再读是旧值时 `FAILED`，已是新值或读不到时 `UNKNOWN`。只有清理失败时保留 `PUBLISHED` 和远端结果。传输先报错、清理又失败时，第一个错误仍是传输 |
+| S16 | PASS | 没有传输时记账失败是 `ledger` 和 `NOOP`。主干随后前进是 `readback`，记账分别是 `UNCHANGED` 和 `RECORDED`。固定远端起点失败是 `ledger` 和 `NOT_ATTEMPTED` |
+| S17 | PASS | 五种都是 `readback`。前两种 `UNKNOWN`，其余 `PUBLISHED`。另测了推送成功后读到别的版本 |
+| S18 | PASS | 都是 `REFUSED`。远端恰好是目标时 `ledger` 是 `RECORDED` |
+| S19 | PASS | 在凭据、请求、本地命令、写者标记、传输、记账六处放进假的凭据、环境变量、命令行和绝对路径，输出里都没有。不合格的参数值也没有，对应字段是 null |
+| S20 | PASS | 见「T02 旧操作对照」 |
+| S21 | PASS | 项目入口的操作逐个写出来比较，只多了新操作。维护类操作都拒绝 |
+| S22 | PASS | 两个方向都是全部拒绝，`CONTRACT_INVALID` |
+| S23 | PASS | 已安装的上一版返回 `REQUEST_DENIED`。同一请求走旧操作会得到 `TARGET_UNAVAILABLE`，说明没有调用旧操作 |
+| S24 | PASS | 换清单之前停下，新旧操作都明确拒绝。之后停下不报告装完。各重跑一遍后，文件和源码逐个相同，新操作可用 |
+| S25 | PASS | 装回上一版后新操作 `REQUEST_DENIED`，旧操作照常，文件和上一版相同 |
+| S26 | PASS | 导出的项目入口跑 S04 和 S12，结果和源码入口相同。旧使用包的入口返回 `REQUEST_DENIED`，没有连接远端，旧操作照常发布 |
+
+安装样例都在临时安装根目录里跑。包装脚本把路径换成临时目录，并从 Python 的加载记录确认，Broker 模块全部来自那里。Spec 第 4 节表里传输之前的步骤也逐个测了：`local`、`owner`、`expected`、`identity`、`remote`。
+
+### T02 旧操作对照
+
+方法和 T01 相同，场景加上了读回失败、磁盘错误、清理失败、固定起点失败和没有传输的各种情形。两个入口各 46 个场景、63 次命令行调用。只把合同允许的 `guard_program_sha256`、`guard_hook_sha256` 和 `guard_argv` 里的程序摘要换成占位符，两边替换的次数相同。换完以后，标准输出、标准错误、退出码、凭据和请求次数、Git 命令序列、远端和写者记录逐字节相同。
+
+| 入口 | 换完以后两边相同的 SHA-256 |
+|---|---|
+| 站点 | `26341d79c4847c2eb3157e784066b6517beef3b078414b8f346c47315ec91e93` |
+| 项目 | `82ea7669a099699f1b5949727026a3085ce1d431d3bf86b983ed3b7df1ef5bca` |
+
+### T02 反向证明
+
+在 `19daec8f` 导出的临时副本里各改一处，之后只改过安装测试脚本。没改的副本全部通过，改后正例都通过。
+
+| 编号 | 失守的反例 | 实际和预期的差别 |
+|---|---|---|
+| M6 | S12、S13 两个入口 | `ledger` 变成 `NOT_ATTEMPTED`，预期 `FAILED` |
+| M7 | S14 前两种 | `'TRANSPORT_ERROR' != 'REMOTE_BRANCH_MOVED'`，后两种仍通过 |
+| M8 | S14 第一种 | `remote_known` 变成 `true` 并填了指定的提交，其余三种仍通过 |
+| M9 | S12、S13 两个入口 | `write_status` 变成 `PUBLISHED`，预期 `UNKNOWN` |
+| M10 | S15 磁盘和权限出错的八个子例 | `ledger` 变成 `NOT_ATTEMPTED` |
+| M11 | S20 | 旧操作的错误文字变了，站点入口的逐字节对照也不再相同 |
+
+- M1 到 M5 在这份代码上重跑，失守的反例和 T01 相同。第一次重跑时，M2 和 M3 的改法漏搬了步骤标记，等于改了两处，补上后重跑通过。
+- M9 去掉规则以后，S14 第二种按理也会失守，因为它也是传输报错、远端已是目标。Plan 只要求跑 S12 和 S13，没有跑它。
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
@@ -259,11 +472,11 @@ G0 的规则文字由总控对照合同逐条核对过。Codex 的核对并到 T
 | AC-3 | PASS | T01 S06。用临时仓库和假凭据，不含真实远端和已安装的 Broker |
 | AC-4 | PASS | T01 S07。用临时仓库和假凭据，不含真实远端和已安装的 Broker |
 | AC-5 | PASS | T01 S08、S10、S11，反向证明 M4、M5。用临时仓库和假凭据，不含真实远端和已安装的 Broker |
-| AC-6 | NOT RUN | 归 T02 |
-| AC-7 | NOT RUN | 归 T02 |
-| AC-8 | NOT RUN | 归 T02 |
-| AC-9 | NOT RUN | 归 T02 |
-| AC-10 | NOT RUN | 归 T02 |
+| AC-6 | PASS | T02 S12、S13，反向证明 M6、M9 |
+| AC-7 | PASS | T02 S14 到 S19 和传输之前的各步，反向证明 M7、M8、M10 |
+| AC-8 | PASS | T02 S20，反向证明 M11，原有测试通过 |
+| AC-9 | PASS | T02 S13、S21、S26 |
+| AC-10 | PASS | T02 S22 到 S26，全量测试和 smoke 通过。`03`、`06` 和实际行为是否一致，由整票审查核对 |
 
 ## 交叉审查
 
@@ -275,5 +488,6 @@ G0 的规则文字由总控对照合同逐条核对过。Codex 的核对并到 T
 
 ## 遗留风险与未完成项
 
-- T01 已实现并自测。T02、整票审查、合并和安装都没有开始。
-- 新操作的失败输出现在沿用旧结构。沿用的错误文字里有本机绝对路径，例如没有归属标记时的标记路径、传输失败时附带的保护脚本路径和推送命令。Spec 第 4 节不允许，留给 T02 处理。
+- T01 和 T02 已实现并自测。整票审查、两边实际试跑、确认点 2、合并和安装都没有开始。
+- 没有覆盖真实远端、真实安装、重装后的读回和真实推送。
+- 审查证据索引里本票那一行，等整票审查有结论以后再补。
