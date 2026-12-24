@@ -32,7 +32,7 @@ updated: 2026-12-24
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 策略快照、来源清单、历史卡基线和核对测试 | - | pending |
+| T01 | 策略快照、来源清单、历史卡基线和核对测试 | - | done |
 | T02 | ADR 0004、两处指引和盘点记录 | T01 | pending |
 
 ## T01：策略快照与历史卡基线

@@ -67,19 +67,28 @@ updated: 2026-12-24
 
 **设计归档**　原件 SHA-256 `d4868095c7f9b601756282cc4827ae15d95aff83973488d5d86eaa3f1702545b`，归档件 `12c122dfbb3772b0473405619d007f670647de1c110fe8e58d8735b1ae4fa426`。差异只有链接，仓内链接改为相对路径，四处仓外链接改为文字说明。
 
+## 实现说明
+
+- 清单最初把映射放在路由表条目之内。自查发现，只改 `08` §7.3 而不改路由表时无法登记，而负责人之后要单独确认新映射。现改为两者按各自摘要登记。文件位置与 spec 一致。
+- 归档的来源提交须是改动所在提交，所以修改与归档要分两笔提交。失败提示已写明。
+
 ## 执行结果
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| T01、T02 全部验证 | NOT RUN | 合同未批准 |
+| T01 先失败后通过 | PASS | 只有测试、没有数据时 6 项均 ERROR。写入数据后 `test_policy_history.py` 6 项通过，`test_route_policy.py` 35 项通过 |
+| T01 反向证明，应失败 11 种 | PASS | 在 `bfb3b151` 的归档副本中逐一改动，全部失败并指出对象。改快照路由表一字节、改快照映射、多出未登记文件、改当前路由表未归档、改当前 `08` §7.3 未归档、改 #457 的 `effort`（其理由已含该词）、改 #474 的 `tier`、改 #474 的 provider、改 #457 的覆盖理由、删除 #457、从基线抽掉一张卡 |
+| T01 反向证明，应通过 5 种 | PASS | 未改动、新增未登记卡、改 `08` §7.4、单独更换映射并归档、路由表更新并归档 |
+| T01 错误来源提交 | PASS | 在共享对象库的临时克隆中把来源提交改成不存在的值，测试失败并报「来源提交读不到」。无 Git 历史的副本跳过此项，仍按摘要核对 |
+| T02 全部验证 | NOT RUN | 待执行 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | 待核 | 未开始 |
-| AC-2 | 待核 | 未开始 |
-| AC-3 | 待核 | 未开始 |
+| AC-1 | PASS | 快照用例与字节反证，见「执行结果」 |
+| AC-2 | PASS | 登记用例与未归档反证 |
+| AC-3 | PASS | 35 张卡登记，改值、删卡和新增卡反证 |
 | AC-4 | 待核 | 未开始 |
 | AC-5 | 待核 | 起草阶段盘点已记录，待复核 |
 | AC-6 | 待核 | 未开始 |
@@ -97,7 +106,97 @@ updated: 2026-12-24
 ```aisoft-execution
 {
   "change_base": "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9",
-  "tickets": {}
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 482,
+          "branch": "change/482-model-selection-governance",
+          "owner": "ca2c9948-eaeb-4ddb-a42c-202aec4ef35f",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-482-model-selection-governance",
+          "provider": "claude",
+          "plan_path": "docs/changes/482-model-selection-governance/plan-model-selection-governance-261224.md",
+          "semantic_hash": "41941d9a4d410da166ec0f8e1cb48590c43bf1851f40311bdfd5aa00287e81ea"
+        },
+        "ticket": "T01",
+        "ticket_base": "60a46a559a6f6acda8e7040c1e442fdb8e6a02c8",
+        "raw_plan_sha256": "e07da51ec6478d152fcbf8400e9062332d4f4617bb05013caad1d8d67c886e1e",
+        "scope": [
+          "docs/changes/482-model-selection-governance/summary-model-selection-governance-261224.md",
+          "docs/changes/482-model-selection-governance/spec-model-selection-governance-261224.md",
+          "docs/changes/482-model-selection-governance/plan-model-selection-governance-261224.md",
+          "docs/changes/482-model-selection-governance/verification-model-selection-governance-261224.md",
+          "docs/changes/482-model-selection-governance/evidence/implementation-design-r4.md",
+          "codex/policy-history/manifest.json",
+          "codex/policy-history/e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae/route-policy.md",
+          "codex/policy-history/e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae/tier-mapping.md",
+          "codex/runtime/tests/fixtures/route-cards-baseline.json",
+          "codex/runtime/tests/test_policy_history.py",
+          "docs/adr/0004-model-selection-separation.md",
+          "docs/adr/0002-deterministic-development-flow.md",
+          "README.md",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/482/issue-482-99b6ae165f2ba2c9-41941d9a4d410da1.md",
+        "scratch": ".superpowers/sdd/issue-482-99b6ae165f2ba2c9-41941d9a4d410da1",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "60a46a559a6f6acda8e7040c1e442fdb8e6a02c8",
+      "head": "bfb3b1516eaaed914391bc55791f9c7ed339277e",
+      "semantic_hash": "41941d9a4d410da166ec0f8e1cb48590c43bf1851f40311bdfd5aa00287e81ea",
+      "validation_sha256": "2f575fbcfd49ceb8cb3e730677b933bef0a9909447fbba8293f0929ec5d375c6",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-2": "PASS",
+        "AC-3": "PASS"
+      },
+      "checks": [
+        {
+          "command": "env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_policy_history.py",
+          "result": "PASS",
+          "evidence": "bfb3b151 上 Ran 6 tests OK。无数据时先运行一次，6 项均 ERROR。反向证明见「执行结果」"
+        },
+        {
+          "command": "env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime -p test_route_policy.py",
+          "result": "PASS",
+          "evidence": "bfb3b151 上 Ran 35 tests OK"
+        }
+      ]
+    }
+  }
 }
 ```
 
