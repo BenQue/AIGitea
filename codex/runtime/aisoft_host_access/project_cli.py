@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 
 from .broker import BrokerError, ReadCollection
-from .cli import EXPECTED_PUSH_OPERATION, _json, _validate_scope, _receipt_error, run_expected_push
+from . import cli as shared
+from .cli import _json, _validate_scope, _receipt_error
 from .project_source import ProjectSourceBroker, load_project_declaration
 
 
@@ -39,13 +40,17 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
 
-    def push(values: dict[str, str]) -> object:
+    def push(request) -> object:
         broker = ProjectSourceBroker(load_project_declaration("."), label_manifest_path=str(LABEL_MANIFEST))
-        return broker.execute(None, EXPECTED_PUSH_OPERATION, branch=values["--branch"], sha=values["--sha"])
+        return broker.execute(None, shared.EXPECTED_PUSH_OPERATION, branch=request.branch,
+                              sha=request.sha, exact=request)
 
-    code = run_expected_push(argv, ("--operation", "--branch", "--sha"), push)
-    if code is not None:
-        return code
+    # An older cli.py has no strict path. The request then takes the ordinary one
+    # below, where the broker refuses this operation without the check (#483).
+    if hasattr(shared, "run_expected_push"):
+        code = shared.run_expected_push(argv, push)
+        if code is not None:
+            return code
     args = build_parser().parse_args(argv)
     try:
         declaration = load_project_declaration(".")

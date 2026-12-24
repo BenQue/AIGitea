@@ -455,6 +455,47 @@ class PushFacts(_UntrackedPush):
         return error
 
 
+class ExactPushRequest:
+    """The arguments of one expected-head push, read strictly from the command line.
+
+    Holding an instance means the check passed; execute() accepts this operation
+    only with one, so a caller that parsed leniently, such as a command line from
+    another version, cannot reach the push.
+    """
+
+    def __init__(self, argv: Sequence[str], *, project_argument: bool = False) -> None:
+        names = (*(("--project",) if project_argument else ()), "--operation", "--branch", "--sha")
+        given: list[str] = []
+        operations: set[str] = set()
+        values: dict[str, str] = {}
+        tokens = iter(argv)
+        for token in tokens:
+            name, joined, value = token.partition("=")
+            if name not in names:
+                self._refuse("takes only " + ", ".join(names) + ", each spelled in full")
+            if not joined:
+                value = next(tokens, "-")
+                if value.startswith("-"):
+                    self._refuse("argument " + name + " has no value")
+            if name == "--operation":
+                operations.add(value)
+            given.append(name)
+            values[name] = value
+        if operations - {EXPECTED_PUSH_OPERATION}:
+            self._refuse("cannot be combined with another operation")
+        if len(set(given)) != len(given):
+            self._refuse("takes each argument only once")
+        if set(given) != set(names):
+            self._refuse("requires " + ", ".join(names))
+        self.project = values.get("--project")
+        self.branch = values["--branch"]
+        self.sha = values["--sha"]
+
+    @staticmethod
+    def _refuse(message: str) -> None:
+        raise BrokerError("ARGUMENT_MISMATCH", EXPECTED_PUSH_OPERATION + " " + message)
+
+
 def _strict_collaborator_permission(
     value: object,
     requested_identity: str,
@@ -1223,6 +1264,7 @@ class HostAccessBroker:
         color: str | None = None,
         description: str | None = None,
         token_kind: str | None = None,
+        exact: object = None,
     ) -> object:
         arguments = {
             "number": number,
@@ -1249,7 +1291,7 @@ class HostAccessBroker:
             if value is not None
         }
         if operation_name == EXPECTED_PUSH_OPERATION:
-            return self._expected_push(project_id, branch, sha, supplied)
+            return self._expected_push(project_id, branch, sha, supplied, exact)
         try:
             project = self.contract.project(project_id)
             operation = self.contract.operation(operation_name)
@@ -2803,7 +2845,8 @@ class HostAccessBroker:
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise BrokerError("RESPONSE_SCHEMA_INVALID", "Gitea returned invalid JSON") from exc
 
-    def _expected_push(self, project_id: str, branch: object, sha: object, supplied: set[str]) -> object:
+    def _expected_push(self, project_id: str, branch: object, sha: object, supplied: set[str],
+                       exact: object) -> object:
         """Send exactly one named commit; every failure carries `push` facts (#483)."""
         facts = PushFacts(branch, sha)
         value: object = None
@@ -2811,6 +2854,9 @@ class HostAccessBroker:
         try:
             if supplied != {"branch", "sha"}:
                 raise BrokerError("ARGUMENT_MISMATCH", "operation arguments do not match the typed contract")
+            if type(exact) is not ExactPushRequest or (exact.branch, exact.sha) != (branch, sha):
+                raise BrokerError("ARGUMENT_MISMATCH", "the request did not pass the strict argument check; "
+                                  "the broker files may be from different versions")
             facts.require_values()
             facts.enter("local")
             try:

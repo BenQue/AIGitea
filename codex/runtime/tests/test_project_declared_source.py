@@ -1,6 +1,7 @@
 """Project-declared source of the typed access engine (#434, ADR 0003)."""
 from __future__ import annotations
 
+import errno
 import io
 import json
 import os
@@ -13,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from aisoft_host_access.broker import BrokerError, HostAccessBroker
+from aisoft_host_access.broker import BrokerError, ExactPushRequest, HostAccessBroker
 from aisoft_host_access.contract import EXPECTED_OPERATIONS
 from aisoft_host_access import project_source
 import aisoft_host_access.project_cli as project_cli_module
@@ -500,6 +501,9 @@ class OperationsTest(ProjectSourceCase):
 
     EXPECTED_PUSH = "git.push.change.expected"
 
+    def exact(self, branch, sha):
+        return ExactPushRequest(["--operation", self.EXPECTED_PUSH, "--branch", branch, "--sha", sha])
+
     def test_expected_push_publishes_only_the_named_head(self) -> None:
         h0 = git(["rev-parse", "HEAD"], cwd=self.linked)
         (self.linked / "change.txt").write_text("change 7, again\n")
@@ -507,14 +511,15 @@ class OperationsTest(ProjectSourceCase):
         x = git(["rev-parse", "HEAD"], cwd=self.linked)
         fill = static_fill()
         error = self.assertRefused("EXPECTED_HEAD_MISMATCH", lambda: self.broker(fill=fill).execute(
-            None, self.EXPECTED_PUSH, branch=BRANCH, sha=h0))
+            None, self.EXPECTED_PUSH, branch=BRANCH, sha=h0, exact=self.exact(BRANCH, h0)))
         self.assertIn(h0, str(error))
         self.assertIn(x, str(error))
         self.assertEqual((fill.calls, self.gitea.requests), ([], []))
         self.assertEqual([argv for argv, _env in self.commands
                           if argv[1] in {"fetch", "ls-remote", "push"}], [])
         self.assertEqual(self._remote_branch(), "")
-        value = self.broker().execute(None, self.EXPECTED_PUSH, branch=BRANCH, sha=x)
+        value = self.broker().execute(None, self.EXPECTED_PUSH, branch=BRANCH, sha=x,
+                                      exact=self.exact(BRANCH, x))
         self.assertEqual((value["code"], value["operation"], value["branch"]),
                          ("PUBLISHED", self.EXPECTED_PUSH, BRANCH))
         self.assertEqual([value[key] for key in (
@@ -526,7 +531,7 @@ class OperationsTest(ProjectSourceCase):
         fill = static_fill()
         with patch.dict(os.environ, {SESSION_ENV: "another-session"}):
             error = self.assertRefused("WORKTREE_OWNER_MISMATCH", lambda: self.broker(fill=fill).execute(
-                None, self.EXPECTED_PUSH, branch=BRANCH, sha="a" * 40))
+                None, self.EXPECTED_PUSH, branch=BRANCH, sha="a" * 40, exact=self.exact(BRANCH, "a" * 40)))
         self.assertNotIn(head, str(error))
         self.assertEqual(fill.calls, [])
 
@@ -549,8 +554,9 @@ class OperationsTest(ProjectSourceCase):
             "--operation", new, "--branch=" + BRANCH, "--sha", sha)
         self.assertEqual((code, stderr), (0, ""))
         self.assertEqual(execute.call_args.args, (None, new))
-        self.assertEqual({key: value for key, value in execute.call_args.kwargs.items() if value is not None},
-                         {"branch": BRANCH, "sha": sha})
+        supplied = {key: value for key, value in execute.call_args.kwargs.items() if value is not None}
+        self.assertIsInstance(supplied.pop("exact"), ExactPushRequest)
+        self.assertEqual(supplied, {"branch": BRANCH, "sha": sha})
         base = ["--operation", new, "--branch", BRANCH, "--sha", sha]
         for label, argv in {
             "sha twice": ["--operation", new, "--branch", BRANCH, "--sha", "c" * 40, "--sha", sha],
@@ -656,6 +662,8 @@ class OperationsTest(ProjectSourceCase):
         broker = self.broker()
         if runner:
             broker.runner = runner
+        if operation == self.EXPECTED_PUSH:
+            arguments["exact"] = self.exact(BRANCH, arguments["sha"])
         # Replace only this module's references: the guard has its own directory.
         with patch.object(project_source, "tempfile", SimpleNamespace(mkdtemp=lambda prefix: str(directory))), \
                 patch.object(project_source, "shutil", SimpleNamespace(rmtree=lambda *_args, **_options: None)):
@@ -703,6 +711,55 @@ class OperationsTest(ProjectSourceCase):
         self.assertEqual(error.push, self._stuck_facts(head, "GUARD_CLEANUP_FAILED", "PUBLISHED", "RECORDED"))
         self.assertEqual(self._remote_branch(), head)
         self.assertTrue((directory / "credential").exists())
+
+    def test_expected_push_reports_a_credential_directory_it_cannot_look_up(self) -> None:
+        """Review round 2, B4: only a certain absence counts as removed."""
+        for name in ("EACCES", "EIO"):
+            with self.subTest(name), tempfile.TemporaryDirectory() as temporary:
+                self.remote, self.canonical, self.linked = build_project(temporary)
+                self.commands = []
+                head = git(["rev-parse", "HEAD"], cwd=self.linked)
+                directory = Path(temporary) / "stuck-credential"
+                directory.mkdir()
+                removals, lstat = [], os.lstat
+
+                def denied(path, *args, **options):
+                    if os.fspath(path) == str(directory):
+                        raise OSError(getattr(errno, name), "lookup failed", str(directory))
+                    return lstat(path, *args, **options)
+                broker = self.broker()
+                with patch.object(project_source, "tempfile",
+                                  SimpleNamespace(mkdtemp=lambda prefix: str(directory))), \
+                        patch.object(project_source, "shutil", SimpleNamespace(
+                            rmtree=lambda path, **_options: removals.append(path))), \
+                        patch.object(os, "lstat", denied), self.assertRaises(BrokerError) as caught:
+                    broker.execute(None, self.EXPECTED_PUSH, branch=BRANCH, sha=head,
+                                   exact=self.exact(BRANCH, head))
+                self.assertEqual(caught.exception.push, self._stuck_facts(
+                    head, "GUARD_CLEANUP_FAILED", "PUBLISHED", "RECORDED"))
+                self.assertIn("the temporary credential file may still exist", str(caught.exception))
+                self.assertNotIn(str(directory), str(caught.exception))
+                self.assertEqual(removals, [str(directory)] * 2, "the entry must try once more")
+
+    def test_expected_push_accepts_a_credential_directory_that_is_gone(self) -> None:
+        """B4 control: the real removal, seen as ENOENT."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        value = self.broker().execute(None, self.EXPECTED_PUSH, branch=BRANCH, sha=head,
+                                      exact=self.exact(BRANCH, head))
+        self.assertEqual(value["code"], "PUBLISHED")
+
+    def test_expected_push_needs_a_strictly_checked_request(self) -> None:
+        """Review round 2, B5: a lenient caller reaches the broker and stops there."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        fill = static_fill()
+        for exact in (None, True, {"branch": BRANCH, "sha": head}, self.exact(BRANCH, "c" * 40),
+                      self.exact("change/8-other-change", head)):
+            with self.subTest(exact=type(exact).__name__):
+                error = self.assertRefused("ARGUMENT_MISMATCH", lambda: self.broker(fill=fill).execute(
+                    None, self.EXPECTED_PUSH, branch=BRANCH, sha=head, exact=exact))
+                self.assertEqual(error.push["first_error"], {"stage": "arguments", "code": "ARGUMENT_MISMATCH"})
+        self.assertEqual((fill.calls, self.gitea.requests, self.commands), ([], [], []))
+        self.assertEqual(self._remote_branch(), "")
 
     def test_the_old_push_still_ignores_a_credential_leftover(self) -> None:
         value, _directory = self._push_with_stuck_credential("git.push.change")

@@ -21,6 +21,7 @@ import aisoft_worktree_owner as owner_module
 from aisoft_host_access.broker import (
     BrokerError,
     CredentialResolver,
+    ExactPushRequest,
     HostAccessBroker,
     ResolvedCredential,
     _parse_credential_protocol,
@@ -4316,8 +4317,13 @@ class HostAccessBrokerTests(unittest.TestCase):
         self._git(["checkout", "-q", "-B", self.FF_BRANCH, sha], cwd=linked)
 
     def _expected_push(self, broker, sha, branch=None):
-        return broker.execute("aisoft-platform", self.EXPECTED_PUSH,
-                              branch=branch or self.FF_BRANCH, sha=sha)
+        branch = branch or self.FF_BRANCH
+        return broker.execute("aisoft-platform", self.EXPECTED_PUSH, branch=branch, sha=sha,
+                              exact=self._exact(branch, sha))
+
+    def _exact(self, branch, sha):
+        return ExactPushRequest(["--project", "aisoft-platform", "--operation", self.EXPECTED_PUSH,
+                                 "--branch", branch, "--sha", sha], project_argument=True)
 
     def _refused_expected_push(self, broker, code, sha, branch=None):
         with self.assertRaises(BrokerError) as caught:
@@ -4413,7 +4419,8 @@ class HostAccessBrokerTests(unittest.TestCase):
         for name in ("git.push.change", self.EXPECTED_PUSH):
             with tempfile.TemporaryDirectory() as temporary:
                 *_rest, broker, _seen, h0, _x = self._expected_push_fixture(temporary)
-                extra = {"sha": h0} if name == self.EXPECTED_PUSH else {}
+                extra = ({"sha": h0, "exact": self._exact(self.FF_BRANCH, h0)}
+                         if name == self.EXPECTED_PUSH else {})
                 receipts[name] = broker.execute("aisoft-platform", name, branch=self.FF_BRANCH, **extra)
         self.assertEqual(set(receipts[self.EXPECTED_PUSH]) - set(receipts["git.push.change"]),
                          {"branch", "expected_head"})
@@ -4556,6 +4563,7 @@ class HostAccessBrokerTests(unittest.TestCase):
                 self.assertEqual((code, stderr), (0, ""))
                 self.assertEqual(execute.call_args.args, ("aisoft-platform", self.EXPECTED_PUSH))
                 supplied = {key: value for key, value in execute.call_args.kwargs.items() if value is not None}
+                self.assertIsInstance(supplied.pop("exact"), ExactPushRequest)
                 self.assertEqual(supplied, {"branch": self.FF_BRANCH, "sha": "b" * 40})
 
     def test_cli_expected_push_refuses_a_repeated_argument(self) -> None:
@@ -5124,6 +5132,20 @@ class HostAccessBrokerTests(unittest.TestCase):
             receipt = caught.exception.publication_reference
             self.assertEqual((receipt["possible_write"], receipt["write_status"]), (True, "UNKNOWN"))
             self.assertEqual(self._pushes(seen), [])
+
+    def test_expected_push_needs_a_strictly_checked_request(self) -> None:
+        """Review round 2, B5: the broker does not rely on which command line called it."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, _canonical, _linked, broker, seen, h0, x = self._expected_push_fixture(temporary)
+            for exact in (None, True, {"branch": self.FF_BRANCH, "sha": h0}, self._exact(self.FF_BRANCH, x),
+                          self._exact("change/71-other-change", h0)):
+                with self.subTest(exact=type(exact).__name__), self.assertRaises(BrokerError) as caught:
+                    broker.execute("aisoft-platform", self.EXPECTED_PUSH, branch=self.FF_BRANCH, sha=h0,
+                                   exact=exact)
+                self.assertEqual(caught.exception.push, self._facts(
+                    h0, "arguments", "ARGUMENT_MISMATCH", "NOT_ATTEMPTED"))
+            self.assertEqual(seen["commands"], [])
+            self.assertNothingLeftTheBroker(seen, remote)
 
     def test_the_operation_name_is_the_same_in_every_module(self) -> None:
         """B5: each file spells it out, so no file needs another one's version."""

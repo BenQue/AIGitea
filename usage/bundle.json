@@ -21427,7 +21427,7 @@
     {
       "version": "1.32.0",
       "released": "2026-12-24",
-      "bundle_digest": "sha256:3c97ba65b82a5924aaabe3bdf25fc0b6105e94bf542c1f07923d851dbd460370",
+      "bundle_digest": "sha256:6b58212464c5265dee168516936d5fa9730a8a6d251dd6aeea052080a0c19747",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -21803,28 +21803,28 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/broker.py",
           "check": "tool-provenance",
-          "sha256": "aaeec09a67a3a6ad963e73d43ba02237792941ec5d8812d80b3ad88392a7f68d"
+          "sha256": "a1c0a946a6839d799744aeff4cee0057a789ecea1d741285de2f152d7baf7b96"
         },
         {
           "source": "codex/runtime/aisoft_host_access/cli.py",
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/cli.py",
           "check": "tool-provenance",
-          "sha256": "d12f600d0c4ed6f21e73d8f385b3f5ff91bf12019eb8595a49ce5e85995c6ce3"
+          "sha256": "728cf161e938da1992650adef318181cb44995524cf60aa35f38b6d4476f10cf"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_source.py",
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/project_source.py",
           "check": "tool-provenance",
-          "sha256": "816cbab209f5396f8c682ce3c9ccc134a8a277ebb4b53ec29fc71e34cae1b4f6"
+          "sha256": "139c0635503edd267e0bf67eb5531bf95d7686bf1bc288148a943be05e00dd91"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_cli.py",
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/project_cli.py",
           "check": "tool-provenance",
-          "sha256": "530efaf340fa7462c742c6d6b97464abb7478dfd075be9285a9e59339ba41529"
+          "sha256": "47a858335bbe0b61d1f2c84551683f7d1e8a18a41a5eb28521f41837c36500fe"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_git_helper.py",

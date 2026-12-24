@@ -329,28 +329,37 @@ mv "$TMP/shim-count" "$TMP/shim-each/install"
 chmod +x "$TMP/shim-each/install"
 
 cat >"$TMP/mixed-push.py" <<'PY'
-"""Push from a throwaway repository with exactly the installed files in argv[1]."""
+"""Run requests from throwaway repositories with exactly the files installed in argv[1].
+
+Usage: mixed-push.py ROOT SOURCE site|project REQUEST... ; prints one code per request.
+"repeated" is the new operation with --sha given twice, the right value last.
+"""
 import contextlib, dataclasses, io, json, os, sys, tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-root, source, operation = Path(sys.argv[1]).resolve(), sys.argv[2], sys.argv[3]
+root, source, entry = Path(sys.argv[1]).resolve(), sys.argv[2], sys.argv[3]
 library = root / "usr/local/lib/aisoft-host-access"
 sys.path[:0] = [str(library), source + "/codex/runtime"]
-import aisoft_host_access.cli as cli
 import aisoft_host_access.broker as broker
 import aisoft_host_access.contract as contract
 import aisoft_main_integration as integration
-from tests.project_source_fixture import BRANCH, SESSION, build_project, git, remote_runner
+if entry == "site":
+    import aisoft_host_access.cli as cli
+else:
+    import aisoft_host_access.project_cli as cli
+    import aisoft_host_access.project_source as project_source
+from tests.project_source_fixture import (
+    AGENT, BRANCH, SENTINEL, SESSION, FakeGitea, build_project, git, remote_runner)
 for module in (cli, broker, contract, integration):
     assert Path(module.__file__).is_relative_to(library), module.__file__
-
 os.environ["AISOFT_SESSION_ID"] = SESSION
 share = root / "usr/local/share/aisoft"
-load, real = cli.load_access_contract, broker.HostAccessBroker
-with tempfile.TemporaryDirectory() as temporary:
-    remote, canonical, linked = build_project(
-        temporary, remote_url="http://gitea-ci.orb.local:3000/admin/aisoft-platform.git")
+
+
+@contextlib.contextmanager
+def site(remote, canonical, linked):
+    load, real = cli.load_access_contract, broker.HostAccessBroker
 
     class Credentials:
         def resolve(self, project, _operation):
@@ -367,27 +376,57 @@ with tempfile.TemporaryDirectory() as temporary:
                     transport=lambda *_args, **_options: (
                         200, {}, b'{"login":"aisoft-platform-agent","is_admin":false}'),
                     invocation_cwd=str(linked), **options)
-
-    head = git(["rev-parse", "HEAD"], cwd=linked)
-    argv = ["--access-manifest", str(share / "host-access-broker.json"),
-            "--governance-manifest", str(share / "gitea-governance.json"), "broker",
-            "--project", "aisoft-platform", "--operation", operation, "--branch", BRANCH]
-    if operation.endswith(".expected"):
-        argv += ["--sha", head]
-    stdout, stderr = io.StringIO(), io.StringIO()
     with patch.object(cli, "load_access_contract", local_contract), \
-            patch.object(cli, "HostAccessBroker", local_broker), \
-            contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-        code = cli.main(argv)
-    value = json.loads(stdout.getvalue() if code == 0 else stderr.getvalue())
-    published = git(["for-each-ref", "--format=%(objectname)", "refs/heads/" + BRANCH], cwd=remote)
-    assert published == (head if code == 0 else ""), (code, published)
-    print(value["code"])
+            patch.object(cli, "HostAccessBroker", local_broker):
+        yield ["--access-manifest", str(share / "host-access-broker.json"),
+               "--governance-manifest", str(share / "gitea-governance.json"),
+               "broker", "--project", "aisoft-platform"]
+
+
+@contextlib.contextmanager
+def project(remote, _canonical, linked):
+    real = project_source.ProjectSourceBroker
+
+    def local_broker(declared, **options):
+        credentials = project_source.ProjectCredentials(declared, fill=lambda _declared: (AGENT, SENTINEL))
+        return real(declared, credentials=credentials, transport=FakeGitea(),
+                    runner=remote_runner(remote, []), **options)
+    with patch.object(cli, "ProjectSourceBroker", local_broker):
+        yield []
+
+
+def run(request):
+    with tempfile.TemporaryDirectory() as temporary:
+        options = {} if entry == "project" else {
+            "remote_url": "http://gitea-ci.orb.local:3000/admin/aisoft-platform.git"}
+        remote, canonical, linked = build_project(temporary, **options)
+        head = git(["rev-parse", "HEAD"], cwd=linked)
+        argv = ["--operation", "git.push.change", "--branch", BRANCH]
+        if request != "old":
+            argv[1] += ".expected"
+            argv += ["--sha", "c" * 40] * (request == "repeated") + ["--sha", head]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        previous = os.getcwd()
+        os.chdir(linked)
+        try:
+            with (site if entry == "site" else project)(remote, canonical, linked) as prefix, \
+                    contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = cli.main([*prefix, *argv])
+        finally:
+            os.chdir(previous)
+        value = json.loads(stdout.getvalue() if code == 0 else stderr.getvalue())
+        published = git(["for-each-ref", "--format=%(objectname)", "refs/heads/" + BRANCH], cwd=remote)
+        assert published == (head if code == 0 else ""), (request, code, published)
+        return value["code"]
+
+
+for item in sys.argv[4:]:
+    print(run(item))
 PY
 
 mixed_push() {
-  python3 "$TMP/mixed-push.py" "$1" "$ROOT" "$2" 2>&1 ||
-    fail "B5 after $3 file(s): $2 ended in an unhandled error"
+  python3 "$TMP/mixed-push.py" "$1" "$ROOT" site "$2" 2>&1 ||
+    fail "B5 after $3 file(s): the $2 push ended in an unhandled error"
 }
 
 seed="$TMP/root-seed"
@@ -403,11 +442,13 @@ for ((ALLOWED = 0; ALLOWED < 40; ALLOWED++)); do
     result="$("request_$operation" "$root")" || fail "B5 after $ALLOWED file(s): $result"
     case "$result" in
       "$old_available" | "$new_available" | 'CONTRACT_INVALID '* | 'REQUEST_DENIED '*) ;;
+      # An older command line reaches the new broker without the strict check.
+      'ARGUMENT_MISMATCH '*) [[ "$operation" == new ]] || fail "B5 after $ALLOWED file(s): $result" ;;
       *) fail "B5 after $ALLOWED file(s): unexpected $operation result: $result" ;;
     esac
   done
-  old="$(mixed_push "$root" git.push.change "$ALLOWED")" || fail "$old"
-  new="$(mixed_push "$root" git.push.change.expected "$ALLOWED")" || fail "$new"
+  old="$(mixed_push "$root" old "$ALLOWED")" || fail "$old"
+  new="$(mixed_push "$root" new "$ALLOWED")" || fail "$new"
   [[ "$old" == PUBLISHED || "$old" == CONTRACT_INVALID ]] ||
     fail "B5 after $ALLOWED file(s): unexpected old push result: $old"
   if [[ "$finished" == 1 ]]; then
@@ -418,6 +459,58 @@ for ((ALLOWED = 0; ALLOWED < 40; ALLOWED++)); do
   printf 'B5 stopped before %s: old %s, new %s\n' "$(tail -n 1 "$COUNT_FILE")" "$old" "$new"
 done
 [[ "$finished" == 1 && "$ALLOWED" -ge 7 ]] || fail "B5: the installer was not stopped between its files"
+
+# Review round 2, B5: any mixture of the two versions, not only the ones the
+# installer's order can leave. The site entry runs every combination of the
+# files it loads; the project entry runs one file old and one file new for each.
+# The new operation writes only when every file is new, a repeated --sha never
+# writes, and the old operation works or is refused as a whole.
+cat >"$TMP/matrix.py" <<'PY'
+import itertools, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+driver, previous, current, source, work = map(Path, sys.argv[1:])
+package = "usr/local/lib/aisoft-host-access/aisoft_host_access/"
+shared = [package + "broker.py", package + "cli.py", package + "contract.py",
+          "usr/local/lib/aisoft-host-access/aisoft_main_integration.py"]
+files = {"site": [*shared, "usr/local/share/aisoft/host-access-broker.json"],
+         "project": [*shared, package + "project_cli.py", package + "project_source.py"]}
+cases = [("site", mask) for mask in itertools.product((0, 1), repeat=5)]
+for index in range(6):
+    alone = tuple(int(item == index) for item in range(6))
+    cases += [("project", alone), ("project", tuple(1 - item for item in alone))]
+cases.append(("project", (1,) * 6))
+
+
+def run(case):
+    entry, mask = case
+    root = work / (entry + "".join(map(str, mask)))
+    shutil.copytree(previous, root)
+    for name, new in zip(files[entry], mask):
+        if new:
+            shutil.copy(current / name, root / name)
+    result = subprocess.run([sys.executable, str(driver), str(root), str(source), entry,
+                             "old", "new", "repeated"], capture_output=True, text=True, check=False)
+    shutil.rmtree(root)
+    if result.returncode != 0:
+        return [entry, mask, "unhandled: " + result.stderr.strip().splitlines()[-1]]
+    old, new, repeated = result.stdout.split()
+    good = (old in {"PUBLISHED", "CONTRACT_INVALID"} and (new == "PUBLISHED") == all(mask)
+            and new != "NOOP" and repeated not in {"PUBLISHED", "NOOP"})
+    return None if good else [entry, mask, old, new, repeated]
+
+
+with ThreadPoolExecutor(2) as pool:
+    bad = [item for item in pool.map(run, cases) if item]
+for item in bad:
+    print("B5 mixture", *item, file=sys.stderr)
+print(f"B5 mixtures: {len(cases)} run, {len(bad)} wrong")
+sys.exit(bool(bad))
+PY
+mkdir -p "$TMP/matrix"
+python3 "$TMP/matrix.py" "$TMP/mixed-push.py" "$seed" "$TMP/root-stopped-after" "$ROOT" "$TMP/matrix" ||
+  fail 'B5: a mixture of versions is not handled'
 
 # S25: installing the matching previous version again removes the operation.
 install_fixture "$TMP/current" "$upgrade" >/dev/null || fail 'S25: the upgrade failed'

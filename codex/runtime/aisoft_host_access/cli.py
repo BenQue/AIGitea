@@ -13,8 +13,8 @@ from aisoft_change_name import ChangeName, ChangeNameError
 from .contract import AccessContractError, load_access_contract
 
 
-# Same value as in broker.py, and like PushFacts below not imported at load time:
-# a half-replaced runtime must still answer (#483).
+# Same value as in broker.py. Like the two names run_expected_push needs, it is not
+# imported at load time: a half-replaced runtime must still answer (#483).
 EXPECTED_PUSH_OPERATION = "git.push.change.expected"
 
 
@@ -87,38 +87,6 @@ def _named_operations(argv: list[str]) -> list[str | None]:
         if len(name) > 2 and "--operation".startswith(name):
             operations.append(value if joined else next(iter(argv[index + 1:index + 2]), None))
     return operations
-
-
-def check_expected_push_arguments(argv: list[str], names: tuple[str, ...]) -> dict[str, str]:
-    """The exact arguments of the expected-head push, or a refusal (#483).
-
-    argparse keeps the last of a repeated argument, so a request naming two
-    operations would silently become the other one. Only a request that names
-    the new one is held to this; all others keep the existing parser untouched.
-    """
-    def refuse(message: str) -> None:
-        raise BrokerError("ARGUMENT_MISMATCH", EXPECTED_PUSH_OPERATION + " " + message)
-
-    if any(operation != EXPECTED_PUSH_OPERATION for operation in _named_operations(argv)):
-        refuse("cannot be combined with another operation")
-    given: list[str] = []
-    values: dict[str, str] = {}
-    tokens = iter(argv)
-    for token in tokens:
-        name, joined, value = token.partition("=")
-        if name not in names:
-            refuse("takes only " + ", ".join(names) + ", each spelled in full")
-        if not joined:
-            value = next(tokens, "-")
-            if value.startswith("-"):
-                refuse("argument " + name + " has no value")
-        given.append(name)
-        values[name] = value
-    if len(set(given)) != len(given):
-        refuse("takes each argument only once")
-    if set(given) != set(names):
-        refuse("requires " + ", ".join(names))
-    return values
 
 
 def _once(argv: list[str], name: str) -> str | None:
@@ -220,16 +188,19 @@ def _json(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False, sort_keys=True))
 
 
-def run_expected_push(argv: list[str], names: tuple[str, ...], push) -> int | None:
+def run_expected_push(argv: list[str], push, *, project_argument: bool = False) -> int | None:
     """The expected-head push for both entries; None when argv asks for anything else.
 
-    push receives the checked branch and sha. Whatever stops the request, the
-    output is one JSON object with the same `push` facts.
+    argparse keeps the last of a repeated argument, so a request naming two
+    operations would silently become the other one. A request that names this
+    one never reaches argparse unchecked; all others keep the existing parser.
+    push receives the checked request. Whatever stops it, the output is one JSON
+    object with the same `push` facts.
     """
     if EXPECTED_PUSH_OPERATION not in _named_operations(argv):
         return None
     try:
-        from .broker import PushFacts
+        from .broker import ExactPushRequest, PushFacts
     except ImportError:
         print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": "CONTRACT_INVALID",
                           "message": "the installed broker files are from different versions; "
@@ -237,10 +208,10 @@ def run_expected_push(argv: list[str], names: tuple[str, ...], push) -> int | No
         return 20
     facts = PushFacts(_once(argv, "--branch"), _once(argv, "--sha"))
     try:
-        values = check_expected_push_arguments(argv, names)
+        request = ExactPushRequest(argv, project_argument=project_argument)
         facts.require_values()
         facts.enter("local")
-        value = push(values)
+        value = push(request)
     except Exception as exc:
         error = exc if getattr(exc, "push", None) else facts.failure(exc)
         print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": error.code, "message": str(error),
@@ -253,13 +224,13 @@ def run_expected_push(argv: list[str], names: tuple[str, ...], push) -> int | No
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
 
-    def push(values: dict[str, str]) -> object:
+    def push(request) -> object:
         args = build_parser().parse_args(argv)
         contract = load_access_contract(args.access_manifest, args.governance_manifest)
         return HostAccessBroker(contract, label_manifest_path=args.label_manifest).execute(
-            values["--project"], EXPECTED_PUSH_OPERATION, branch=values["--branch"], sha=values["--sha"])
+            request.project, EXPECTED_PUSH_OPERATION, branch=request.branch, sha=request.sha, exact=request)
 
-    code = run_expected_push(_broker_arguments(argv), ("--project", "--operation", "--branch", "--sha"), push)
+    code = run_expected_push(_broker_arguments(argv), push, project_argument=True)
     if code is not None:
         return code
     args = build_parser().parse_args(argv)
