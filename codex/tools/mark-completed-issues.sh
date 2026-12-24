@@ -351,13 +351,17 @@ for issue in "${issues[@]}"; do
   # #478: an Issue that uses independent acceptance reaches completed only through
   # the check after its merge, and waits for no deployment. Everything that is
   # clearly not enabled goes on exactly as before; what cannot be proven either way
-  # is skipped with a reason.
+  # is skipped with a reason. The answer is exactly one object that says one of three
+  # things; a second one, or one that contradicts itself, is no answer.
   gate=""
   if ! gate="$(
     acceptance_check "$issue" --repo "$repo" --tools "$tool_dir" --writes-to "$writes_to" \
       --writes-project "$writes_project" 2>/dev/null
-  )" || ! jq -e '.gate == "none" or .gate == "skip"
-      or (.gate == "complete" and (.target.entry | type) == "string")' <<<"$gate" >/dev/null 2>&1; then
+  )" || ! gate="$(jq -ces 'select(length == 1) | .[0] | select(type == "object") | select(
+      (.gate == "none" and .declared == false)
+      or ((.declared | type) == "boolean" and (.reason | type) == "string"
+        and (.gate == "skip" or (.gate == "complete" and (.target.entry | type) == "string"))))' \
+      <<<"$gate" 2>/dev/null)"; then
     emit "$issue" skip acceptance-records-unavailable \
       "the independent acceptance check for Issue #$issue did not run, so it cannot be told whether it is enabled" \
       false ''
@@ -393,6 +397,15 @@ for issue in "${issues[@]}"; do
     emit "$issue" skip "$(jq -r '.reason' <<<"$gate")" "$gate_detail" false ''
     continue
   fi
+  # Only these two go on to a write. Not having matched anything above is no permission.
+  case "$gate_kind" in
+    none | complete) ;;
+    *)
+      emit "$issue" skip acceptance-records-unavailable \
+        "the independent acceptance check for Issue #$issue gave no usable answer" false ''
+      continue
+      ;;
+  esac
 
   # Two questions, and before #163 this one condition was made to answer both.
   # "Does this change owe a verification document?" is what required_docs says.

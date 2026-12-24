@@ -13,6 +13,7 @@ Python 3.9. Facts about the project repository come from the caller (`checkout`)
 
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import fcntl
@@ -1681,12 +1682,18 @@ def require_test_key(seal: Callable[[bytes], str]) -> None:
     """Refuse a key that the installed list of signers takes for the keeper's.
 
     Nothing in a record says which configuration it was written with. Sealed with that key,
-    it would count as formal once it lies in the installed store.
+    it would count as formal once it lies in the installed store. A key that is listed at all
+    is refused, whenever it is valid: it could become valid before the record is written.
     """
     installed = load_site(SITE_DIRECTORY)
     if installed is not None:
         probe = canonical({"purpose": "test-key-check"})
-        if signature_holds(installed.signers, KEEPER, SEAL_NAMESPACE, probe, seal(probe), system_clock()):
+        signature = seal(probe)
+        # An SSH signature starts with 6 bytes of magic, 4 of version and the length of its public key.
+        raw = base64.b64decode("".join(signature.splitlines()[1:-1]))
+        key = base64.b64encode(raw[14:14 + int.from_bytes(raw[10:14], "big")])
+        if signature_holds(installed.signers, KEEPER, SEAL_NAMESPACE, probe, signature, system_clock()) \
+                or key in installed.signers.read_bytes().split():
             raise InputError("测试配置不能用正式的加封密钥，要另外生成一把")
 
 

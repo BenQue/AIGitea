@@ -887,7 +887,12 @@ jq -e '.action == "skip"' <<<"$(gated 501)" >/dev/null
 
 # A check that did not run is not the same as not enabled: it skips. Neither is
 # one that would write but does not say through what.
-for broken in 'not-json' '{}' '{"gate":"maybe"}' '' '{"gate":"complete","reason":"acceptance-accepted"}'; do
+# Two answers are none, whatever each of them says, and "none" for an Issue that
+# declares itself contradicts itself.
+none='{"gate":"none","declared":false}'
+why='{"gate":"skip","declared":false,"reason":"acceptance-records-unavailable","detail":"why"}'
+for broken in 'not-json' '{}' '{"gate":"maybe"}' '' '{"gate":"complete","reason":"acceptance-accepted"}' \
+  "$why$why" "$none$none" "$why"$'\n'"$none" "[$none]" "$none x" '{"gate":"none","declared":true}' '{"gate":"none"}'; do
   GATE="$broken"
   unread="$(gated --project no-deploy-project --apply 501)"
   jq -e '.action == "skip" and .reason == "acceptance-records-unavailable"' <<<"$unread" >/dev/null
@@ -922,20 +927,21 @@ from_the_caller() {
     bash "$BIN/placed.sh" --repo "$REPO" --project aisoft-platform --apply 501
 }
 jq -e '.action == "set-completed" and .applied == true and has("reason") == false' <<<"$(from_the_caller)" >/dev/null
-stopped_by_the_site() {
+stopped() {
   : >"$TMP/broker.log"
   jq -e '.action == "skip" and .applied == false and .reason == "acceptance-records-unavailable"' \
     <<<"$(from_the_caller)" >/dev/null
   [ ! -s "$TMP/broker.log" ]
 }
+for GATE in "$why$why" "$none$none" '{"gate":"none","declared":true}'; do stopped; done # no site either
 mkdir -p "$SITE"
-stopped_by_the_site
+for GATE in "$why$why" "$none$none" "$none"; do stopped; done
 chmod 000 "$TMP/site-parent" # it is there, but cannot be looked at
-stopped_by_the_site
+stopped
 chmod 700 "$TMP/site-parent"
 rmdir "$SITE"
 ln -s /nowhere "$SITE"
-stopped_by_the_site
+stopped
 rm "$SITE"
 jq -e '.action == "set-completed" and .applied == true' <<<"$(from_the_caller)" >/dev/null
 GATE="{\"gate\":\"complete\",\"declared\":true,\"reason\":\"acceptance-accepted\",\"detail\":\"accepted\",\"target\":$target}"

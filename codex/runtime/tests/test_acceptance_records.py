@@ -1717,6 +1717,11 @@ class S14FormalLevel(World):
 
         for given in ((), ("--registry", str(registry))):
             for label, content, word in (("the installed key", installed_list, "加封密钥"),
+                                         # It could become valid between this check and the record.
+                                         ("a key that is not valid yet", installed_list.replace(
+                                             "keeper ", 'keeper valid-after="29990101" '), "加封密钥"),
+                                         ("a key that ran out", installed_list.replace(
+                                             "keeper ", 'keeper valid-before="20200101" '), "加封密钥"),
                                          ("a list that cannot be read", None, "签名人名单")):
                 with self.subTest(label, given=given):
                     signers.unlink(missing_ok=True)
