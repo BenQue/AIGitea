@@ -193,8 +193,9 @@ export PYTHONDONTWRITEBYTECODE=1
 # These trees are not checkouts; keep git from finding a repository above them.
 install_fixture() { GIT_CEILING_DIRECTORIES="$TMP" run_installer "$@"; }
 mkdir -p "$TMP/previous-export"
-git -C "$ROOT" archive "$PREVIOUS_COMMIT" codex | tar -x -C "$TMP/previous-export" ||
-  fail "previous version $PREVIOUS_COMMIT is not in this checkout's history"
+git -C "$ROOT" cat-file -e "$PREVIOUS_COMMIT^{commit}" 2>/dev/null ||
+  fail "commit $PREVIOUS_COMMIT is not in this checkout: these samples install the previous version from history and need a full clone (git fetch --unshallow)"
+git -C "$ROOT" archive "$PREVIOUS_COMMIT" codex | tar -x -C "$TMP/previous-export"
 make_source_tree "$TMP/previous" "$TMP/previous-export"
 make_source_tree "$TMP/current"
 for name in host-access-broker gitea-governance; do
@@ -309,6 +310,114 @@ for STOP in before after; do
   expect "S24 $STOP: new operation after the rerun" "$(request_new "$root")" "$new_available"
   expect "S24 $STOP: old operation after the rerun" "$(request_old "$root")" "$old_available"
 done
+
+# Review round 1, B5: stop before each file the upgrade writes, in the order the
+# installer writes them. Whatever mixture that leaves, both operations must end
+# in a result or in one JSON refusal. A real push against a local bare remote
+# also covers the calls between the files, which a refusal alone never reaches.
+cat >"$TMP/shim-count" <<SHIM
+#!/usr/bin/env bash
+target="\${!#}"
+if [[ "\$1" != -d && "\$target" != *.previous ]]; then
+  printf '%s\n' "\${target##*/}" >>"\$COUNT_FILE"
+  [[ "\$(wc -l <"\$COUNT_FILE")" -le "\$ALLOWED" ]] || exit 9
+fi
+exec "$real_install" "\$@"
+SHIM
+mkdir -p "$TMP/shim-each"
+mv "$TMP/shim-count" "$TMP/shim-each/install"
+chmod +x "$TMP/shim-each/install"
+
+cat >"$TMP/mixed-push.py" <<'PY'
+"""Push from a throwaway repository with exactly the installed files in argv[1]."""
+import contextlib, dataclasses, io, json, os, sys, tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+root, source, operation = Path(sys.argv[1]).resolve(), sys.argv[2], sys.argv[3]
+library = root / "usr/local/lib/aisoft-host-access"
+sys.path[:0] = [str(library), source + "/codex/runtime"]
+import aisoft_host_access.cli as cli
+import aisoft_host_access.broker as broker
+import aisoft_host_access.contract as contract
+import aisoft_main_integration as integration
+from tests.project_source_fixture import BRANCH, SESSION, build_project, git, remote_runner
+for module in (cli, broker, contract, integration):
+    assert Path(module.__file__).is_relative_to(library), module.__file__
+
+os.environ["AISOFT_SESSION_ID"] = SESSION
+share = root / "usr/local/share/aisoft"
+load, real = cli.load_access_contract, broker.HostAccessBroker
+with tempfile.TemporaryDirectory() as temporary:
+    remote, canonical, linked = build_project(
+        temporary, remote_url="http://gitea-ci.orb.local:3000/admin/aisoft-platform.git")
+
+    class Credentials:
+        def resolve(self, project, _operation):
+            return broker.ResolvedCredential(project.project_agent, "fake-token")
+
+    def local_contract(*paths):
+        value = load(*paths)
+        return dataclasses.replace(value, projects=tuple(
+            dataclasses.replace(item, mac_checkout=str(canonical))
+            if item.project_id == "aisoft-platform" else item for item in value.projects))
+
+    def local_broker(value, **options):
+        return real(value, credentials=Credentials(), runner=remote_runner(remote, []),
+                    transport=lambda *_args, **_options: (
+                        200, {}, b'{"login":"aisoft-platform-agent","is_admin":false}'),
+                    invocation_cwd=str(linked), **options)
+
+    head = git(["rev-parse", "HEAD"], cwd=linked)
+    argv = ["--access-manifest", str(share / "host-access-broker.json"),
+            "--governance-manifest", str(share / "gitea-governance.json"), "broker",
+            "--project", "aisoft-platform", "--operation", operation, "--branch", BRANCH]
+    if operation.endswith(".expected"):
+        argv += ["--sha", head]
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with patch.object(cli, "load_access_contract", local_contract), \
+            patch.object(cli, "HostAccessBroker", local_broker), \
+            contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = cli.main(argv)
+    value = json.loads(stdout.getvalue() if code == 0 else stderr.getvalue())
+    published = git(["for-each-ref", "--format=%(objectname)", "refs/heads/" + BRANCH], cwd=remote)
+    assert published == (head if code == 0 else ""), (code, published)
+    print(value["code"])
+PY
+
+mixed_push() {
+  python3 "$TMP/mixed-push.py" "$1" "$ROOT" "$2" 2>&1 ||
+    fail "B5 after $3 file(s): $2 ended in an unhandled error"
+}
+
+seed="$TMP/root-seed"
+install_fixture "$TMP/previous" "$seed" >/dev/null || fail 'B5: previous version did not install'
+export COUNT_FILE="$TMP/installed-files" ALLOWED
+for ((ALLOWED = 0; ALLOWED < 40; ALLOWED++)); do
+  root="$TMP/root-each-$ALLOWED"
+  cp -R "$seed" "$root"
+  : >"$COUNT_FILE"
+  finished=0
+  PATH="$TMP/shim-each:$PATH" install_fixture "$TMP/current" "$root" >/dev/null && finished=1
+  for operation in old new; do
+    result="$("request_$operation" "$root")" || fail "B5 after $ALLOWED file(s): $result"
+    case "$result" in
+      "$old_available" | "$new_available" | 'CONTRACT_INVALID '* | 'REQUEST_DENIED '*) ;;
+      *) fail "B5 after $ALLOWED file(s): unexpected $operation result: $result" ;;
+    esac
+  done
+  old="$(mixed_push "$root" git.push.change "$ALLOWED")" || fail "$old"
+  new="$(mixed_push "$root" git.push.change.expected "$ALLOWED")" || fail "$new"
+  [[ "$old" == PUBLISHED || "$old" == CONTRACT_INVALID ]] ||
+    fail "B5 after $ALLOWED file(s): unexpected old push result: $old"
+  if [[ "$finished" == 1 ]]; then
+    expect 'B5 finished: old push' "$old" PUBLISHED
+    expect 'B5 finished: new push' "$new" PUBLISHED
+    break
+  fi
+  printf 'B5 stopped before %s: old %s, new %s\n' "$(tail -n 1 "$COUNT_FILE")" "$old" "$new"
+done
+[[ "$finished" == 1 && "$ALLOWED" -ge 7 ]] || fail "B5: the installer was not stopped between its files"
 
 # S25: installing the matching previous version again removes the operation.
 install_fixture "$TMP/current" "$upgrade" >/dev/null || fail 'S25: the upgrade failed'

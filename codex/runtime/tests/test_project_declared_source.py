@@ -4,11 +4,13 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from aisoft_host_access.broker import BrokerError, HostAccessBroker
@@ -626,6 +628,85 @@ class OperationsTest(ProjectSourceCase):
         self.assertEqual(value["push"]["first_error"],
                          {"stage": "local", "code": "PROJECT_DECLARATION_INVALID"})
         self.assertEqual((value["push"]["branch"], value["push"]["expected_head"]), (BRANCH, "b" * 40))
+
+    def test_project_cli_refuses_every_odd_value_the_same_way(self) -> None:
+        """Review round 1, B1, project entry; and values come before the declaration."""
+        (self.linked / ".aisoft/project.json").unlink()
+        odd = ("change/" + "1" * 5000, "change/" + "1" * 5000 + "-long-issue", "", "/", "///", "change/",
+                    "change/7\n", "change/7-demo-change\n", "change/\u0667", "change/\uff17-demo-change",
+                    "\udcff")
+        for branch, sha in [(value, "b" * 40) for value in odd] + [(BRANCH, value) for value in (
+                "1" * 5000, "", "/", "b" * 40 + "\n", "\u0661" * 40, "\udcff")]:
+            with self.subTest(branch=branch[:20], sha=sha[:20]):
+                code, stdout, stderr, execute = self._project_cli(
+                    "--operation", self.EXPECTED_PUSH, "--branch", branch, "--sha", sha)
+                execute.assert_not_called()
+                self.assertEqual((code, stdout), (20, ""))
+                value = json.loads(stderr)
+                self.assertEqual((value["code"], value["push"]["first_error"]), (
+                    "ARGUMENT_INVALID", {"stage": "arguments", "code": "ARGUMENT_INVALID"}))
+                self.assertEqual((value["push"]["branch"], value["push"]["expected_head"]),
+                                 (None, "b" * 40) if branch != BRANCH else (BRANCH, None))
+                self.assertLess(len(stderr), 1000)
+
+    def _push_with_stuck_credential(self, operation, *, runner=None, **arguments):
+        """The credential directory cannot be removed; only a fake token is in it."""
+        directory = Path(self.temporary.name) / "stuck-credential"
+        directory.mkdir()
+        broker = self.broker()
+        if runner:
+            broker.runner = runner
+        # Replace only this module's references: the guard has its own directory.
+        with patch.object(project_source, "tempfile", SimpleNamespace(mkdtemp=lambda prefix: str(directory))), \
+                patch.object(project_source, "shutil", SimpleNamespace(rmtree=lambda *_args, **_options: None)):
+            try:
+                return broker.execute(None, operation, branch=BRANCH, **arguments), directory
+            except BrokerError as error:
+                return error, directory
+
+    def _stuck_facts(self, head, code, write, ledger):
+        return {
+            "operation": self.EXPECTED_PUSH, "branch": BRANCH, "expected_head": head,
+            "first_error": {"stage": "transport", "code": code},
+            "possible_write": write != "NOOP", "write_status": write,
+            "remote_known": True, "observed_remote_head": head,
+            "ledger": {"status": ledger, "code": None}}
+
+    def test_expected_push_reports_a_credential_file_it_could_not_remove(self) -> None:
+        """Review round 1, B4: the push facts stay, and the leftover is not hidden."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        inner = remote_runner(self.remote, self.commands)
+
+        def lost_reply(argv, *, cwd=None, env=None):
+            result = inner(argv, cwd=cwd, env=env)
+            return (subprocess.CompletedProcess(argv, 1, result.stdout, "")
+                    if list(argv)[:2] == ["git", "push"] else result)
+
+        for label, runner, code, write, ledger in (
+            ("transport failed first", lost_reply, "REMOTE_BRANCH_MOVED", "UNKNOWN", "RECORDED"),
+            ("nothing to send", None, "GUARD_CLEANUP_FAILED", "NOOP", "UNCHANGED"),
+        ):
+            with self.subTest(label):
+                error, directory = self._push_with_stuck_credential(self.EXPECTED_PUSH, runner=runner, sha=head)
+                self.assertIsInstance(error, BrokerError)
+                self.assertEqual((error.code, error.push), (code, self._stuck_facts(head, code, write, ledger)))
+                self.assertIn("the temporary credential file may still exist", str(error))
+                for text in (SENTINEL, str(directory), "stuck-credential", "/"):
+                    self.assertNotIn(text, str(error))
+                shutil.rmtree(directory)
+
+    def test_expected_push_that_published_reports_a_credential_leftover(self) -> None:
+        """B4: a successful first push, through the command line."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        error, directory = self._push_with_stuck_credential(self.EXPECTED_PUSH, sha=head)
+        self.assertIsInstance(error, BrokerError)
+        self.assertEqual(error.push, self._stuck_facts(head, "GUARD_CLEANUP_FAILED", "PUBLISHED", "RECORDED"))
+        self.assertEqual(self._remote_branch(), head)
+        self.assertTrue((directory / "credential").exists())
+
+    def test_the_old_push_still_ignores_a_credential_leftover(self) -> None:
+        value, _directory = self._push_with_stuck_credential("git.push.change")
+        self.assertEqual(value["code"], "PUBLISHED")
 
     def test_project_cli_leaves_other_operations_lenient(self) -> None:
         old, new = "git.push.change", self.EXPECTED_PUSH

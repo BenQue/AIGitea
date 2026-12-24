@@ -21427,7 +21427,7 @@
     {
       "version": "1.32.0",
       "released": "2026-12-24",
-      "bundle_digest": "sha256:7146c298461cdc60596404cbba211d36a9e96137cd6df6d259476dcacf077bba",
+      "bundle_digest": "sha256:3c97ba65b82a5924aaabe3bdf25fc0b6105e94bf542c1f07923d851dbd460370",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -21789,7 +21789,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/contract.py",
           "check": "tool-provenance",
-          "sha256": "43cc77f14ea825100fec9df75e9b88507110574ef001cab3828fc7e1263e14f6"
+          "sha256": "85d2cf5a3014306577cf24f7a3e4c5371327fa54b34bfa26846fc9cb823fe2ff"
         },
         {
           "source": "codex/runtime/aisoft_host_access/dependencies.py",
@@ -21803,28 +21803,28 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/broker.py",
           "check": "tool-provenance",
-          "sha256": "0645f2ceb343d8129a869a42be7985c255a8743005a6f4a823f51762fd380c4c"
+          "sha256": "aaeec09a67a3a6ad963e73d43ba02237792941ec5d8812d80b3ad88392a7f68d"
         },
         {
           "source": "codex/runtime/aisoft_host_access/cli.py",
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/cli.py",
           "check": "tool-provenance",
-          "sha256": "20fec5a4b59d55d0a7e67dadf6891e29597ee953c41ce75d9d70d559a079f1f4"
+          "sha256": "d12f600d0c4ed6f21e73d8f385b3f5ff91bf12019eb8595a49ce5e85995c6ce3"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_source.py",
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/project_source.py",
           "check": "tool-provenance",
-          "sha256": "61a4e372eff1fafa4432d3d9607913e6fc609730e73fb459fba5e7c2d4260395"
+          "sha256": "816cbab209f5396f8c682ce3c9ccc134a8a277ebb4b53ec29fc71e34cae1b4f6"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_cli.py",
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/project_cli.py",
           "check": "tool-provenance",
-          "sha256": "5e77f7aa145398e05d8d61cb07db525d0ffc04870dc9fc580e3c6fe5d41d6969"
+          "sha256": "530efaf340fa7462c742c6d6b97464abb7478dfd075be9285a9e59339ba41529"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_git_helper.py",
@@ -21838,7 +21838,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_main_integration.py",
           "check": "tool-provenance",
-          "sha256": "371b9afd545f83fdd7e62d014bb96323afd6247cb5a096470a681df5ed2ac7e2"
+          "sha256": "e373929af0b914f240dc99740b207124ca767da9ff12bc6ab4d607d75596223a"
         },
         {
           "source": "codex/config/gitea-labels.json",

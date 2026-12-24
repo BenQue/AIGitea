@@ -531,6 +531,9 @@ class PushGuard:
 
     def run(self, runner=None):
         self.assert_pinned()
+        if self.facts is not None:
+            # #483: only from here on can anything have been written.
+            self.facts.receipt.update(possible_write=True, write_status="UNKNOWN")
         return (runner or self.repository.runner)(self.argv, cwd=str(self.repository.repo), env=self.env)
 
     def receipt(self):
@@ -546,7 +549,9 @@ class PushGuard:
                 "guard receipt binding differs", "GUARD_DENIED")
         return data
 
-    def __exit__(self, kind, *_args):
+    def __exit__(self, kind, error, _traceback):
+        if self.facts is not None and error is not None:
+            self.facts.note("transport", error)
         try:
             self.temporary.cleanup()
         except Exception as exc:
@@ -554,10 +559,10 @@ class PushGuard:
                 raise
             # #483: a failed cleanup is reported, but never replaces the error or
             # the write status the transport already established.
-            error = GitError("GUARD_CLEANUP_FAILED", "guard cleanup failed", dict(self.facts.receipt))
-            self.facts.note("transport", error)
+            failure = GitError("GUARD_CLEANUP_FAILED", "guard cleanup failed", dict(self.facts.receipt))
+            self.facts.note("transport", failure)
             if kind is None:
-                raise error from exc
+                raise failure from exc
 
 
 def _require_verified_update(result, executed, head, branch):
@@ -576,7 +581,8 @@ def ordinary_push(repository, *, remote_name, branch, head, remote, read_remote,
 
     facts comes only from the expected-head push (#483). It is told about each
     failure when it happens, so a later one cannot take its place. It does not
-    change what runs; the one difference is that a failed guard cleanup is raised
+    change what runs. Two things differ from the old push: a write counts as
+    possible only once the command starts, and a failed guard cleanup is raised
     with the receipt instead of hiding it.
     """
     receipt = {"head": oid(head), "previous_head": oid(remote, True),
@@ -588,8 +594,9 @@ def ordinary_push(repository, *, remote_name, branch, head, remote, read_remote,
         receipt.update(argv=guard.argv, guard_program_sha256=guard.program_hash,
                        guard_hook_sha256=guard.hook_hash, guard_argv=guard.guard_argv)
         guard.assert_pinned()
-        receipt["possible_write"] = True
-        receipt["write_status"] = "UNKNOWN"
+        if facts is None:
+            receipt["possible_write"] = True
+            receipt["write_status"] = "UNKNOWN"
         stage = "transport"
         try:
             result = guard.run(runner)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
@@ -4969,13 +4970,20 @@ class HostAccessBrokerTests(unittest.TestCase):
         def unclaim(linked):
             owner_module.marker_path(self._git(["rev-parse", "--absolute-git-dir"], cwd=linked)).unlink()
 
-        for label, stage, prepare, options in (
-            ("credential", "identity", lambda broker, _linked: setattr(broker, "credentials", HostileCredentials()), {}),
-            ("request", "identity", lambda broker, _linked: setattr(broker, "transport", hostile_transport), {}),
-            ("command", "local", lambda broker, _linked: setattr(broker, "runner", hostile_runner), {}),
-            ("marker path", "owner", lambda _broker, linked: unclaim(linked), {}),
-            ("transport", "transport", lambda _broker, _linked: None, {"lost_reply": True}),
-            ("ledger", "ledger", lambda _broker, _linked: None, {}),
+        failed_ledger = {"known": True, "ledger": "FAILED", "ledger_code": "WORKTREE_CLAIM_INVALID"}
+        for label, first, prepare, options, facts in (
+            ("credential", ("identity", "CREDENTIAL_INVALID", "NOT_ATTEMPTED"),
+             lambda broker, _linked: setattr(broker, "credentials", HostileCredentials()), {}, {}),
+            ("request", ("identity", "HTTP_ERROR", "NOT_ATTEMPTED"),
+             lambda broker, _linked: setattr(broker, "transport", hostile_transport), {}, {}),
+            ("command", ("local", "HOST_COMMAND_FAILED", "NOT_ATTEMPTED"),
+             lambda broker, _linked: setattr(broker, "runner", hostile_runner), {}, {}),
+            ("marker path", ("owner", "WORKTREE_UNCLAIMED", "NOT_ATTEMPTED"),
+             lambda _broker, linked: unclaim(linked), {}, {}),
+            ("transport", ("transport", "REMOTE_BRANCH_MOVED", "UNKNOWN"),
+             lambda _broker, _linked: None, {"lost_reply": True}, failed_ledger),
+            ("ledger", ("ledger", "WORKTREE_CLAIM_INVALID", "PUBLISHED"),
+             lambda _broker, _linked: None, {}, failed_ledger),
         ):
             with self.subTest(label), tempfile.TemporaryDirectory() as temporary:
                 _remote, _canonical, linked, broker, _seen, h0, _x = self._expected_push_fixture(
@@ -4985,7 +4993,9 @@ class HostAccessBrokerTests(unittest.TestCase):
                     code, stdout, stderr = self._run_site_cli(
                         broker, "--operation", self.EXPECTED_PUSH, "--branch", self.FF_BRANCH, "--sha", h0)
                 self.assertEqual((code, stdout), (20, ""))
-                self.assertEqual(json.loads(stderr)["push"]["first_error"]["stage"], stage)
+                if facts:
+                    facts = dict(facts, remote=h0)
+                self.assertEqual(json.loads(stderr)["push"], self._facts(h0, *first, **facts))
                 for text in (*self.SECRETS, temporary, os.path.realpath(temporary), "/", "token-agent",
                              self.OWNER_SESSION, "--porcelain", SESSION_ENV):
                     # A branch name is the only value that holds a slash.
@@ -5007,6 +5017,119 @@ class HostAccessBrokerTests(unittest.TestCase):
                     expected["branch" if hidden == branch else "expected_head"] = None
                     self.assertEqual(value["push"], expected)
             self.assertEqual(seen["commands"], [])
+
+    def test_no_argument_value_escapes_as_anything_but_the_refusal(self) -> None:
+        """Review round 1, B1: also values the name parser itself chokes on."""
+        odd = ("change/" + "1" * 5000, "change/" + "1" * 5000 + "-long-issue", "", "/", "///", "change/",
+                    "change/7\n", "change/7-demo-change\n", "change/\u0667", "change/\uff17-demo-change",
+                    "\udcff")
+        for branch, sha in [(value, "b" * 40) for value in odd] + [(self.FF_BRANCH, value) for value in (
+                "1" * 5000, "", "/", "b" * 40 + "\n", "\u0661" * 40, "\uff11" * 40, "\udcff")]:
+            with self.subTest(branch=branch[:20], sha=sha[:20]):
+                code, stdout, stderr, execute = self._site_cli(
+                    "--project", "aisoft-platform", "--operation", self.EXPECTED_PUSH,
+                    "--branch", branch, "--sha", sha)
+                execute.assert_not_called()
+                self.assertEqual((code, stdout), (20, ""))
+                value = json.loads(stderr)
+                expected = self._facts("b" * 40, "arguments", "ARGUMENT_INVALID", "NOT_ATTEMPTED")
+                expected["branch" if branch != self.FF_BRANCH else "expected_head"] = None
+                self.assertEqual((value["code"], value["push"]), ("ARGUMENT_INVALID", expected))
+                self.assertLess(len(stderr), 1000)
+
+    def test_values_are_checked_before_the_contract_is_loaded(self) -> None:
+        """Review round 1: both entries judge the request before their own setup."""
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = host_access_cli_main(["--access-manifest", "/nonexistent", "--governance-manifest",
+                                         "/nonexistent", "broker", "--project", "aisoft-platform",
+                                         "--operation", self.EXPECTED_PUSH, "--branch", self.FF_BRANCH,
+                                         "--sha", "B" * 40])
+        self.assertEqual((code, json.loads(stderr.getvalue())["code"]), (20, "ARGUMENT_INVALID"))
+
+    def test_push_facts_keep_the_observed_ref_when_the_name_is_refused(self) -> None:
+        """Review round 1, B2: the read worked; only the naming rule refused."""
+        with self.subTest("legacy branch absent"), tempfile.TemporaryDirectory() as temporary:
+            remote, canonical, linked = self._remote_backed_change_worktree(temporary, "change/70")
+            self._git(["update-ref", "-d", "refs/heads/change/70"], cwd=remote)
+            head = self._git(["rev-parse", "HEAD"], cwd=linked)
+            broker = self._remote_backed_broker(canonical, linked, self._remote_backed_runner(remote, []))
+            error = self._refused_expected_push(broker, "LEGACY_BRANCH_MISSING", head, "change/70")
+            self.assertEqual(error.push, dict(self._facts(
+                head, "remote", "LEGACY_BRANCH_MISSING", "NOT_ATTEMPTED", known=True), branch="change/70"))
+        for label, exact in (("exact branch present", True), ("exact branch absent", False)):
+            with self.subTest(label), tempfile.TemporaryDirectory() as temporary:
+                remote, _canonical, linked, broker, _seen, h0, x = self._expected_push_fixture(temporary)
+                refs = [x + ":refs/heads/change/70-another-name"]
+                if exact:
+                    refs.append(x + ":refs/heads/" + self.FF_BRANCH)
+                self._git(["push", "-q", str(remote), *refs], cwd=linked)
+                self.assertPushFacts(broker, h0, self._facts(
+                    h0, "remote", "CHANGE_NAME_CONFLICT", "NOT_ATTEMPTED", known=True,
+                    remote=x if exact else None))
+        with self.subTest("the read itself fails"), tempfile.TemporaryDirectory() as temporary:
+            def unreadable(_state, _linked, argv, result):
+                if argv[:2] == ["git", "ls-remote"] and argv[-1].startswith("refs/heads/change/"):
+                    return subprocess.CompletedProcess(argv, 128, "", "")
+                return result
+            *_rest, broker, _seen, h0, _x = self._expected_push_fixture(
+                temporary, runner=self._faults(change=unreadable))
+            self.assertPushFacts(broker, h0, self._facts(h0, "remote", "TRANSPORT_ERROR", "NOT_ATTEMPTED"))
+
+    @staticmethod
+    def _guard_drift(*, after_checks):
+        """Tamper with the pinned guard program once it passed `after_checks` checks."""
+        real, checks = integration_module.PushGuard.assert_pinned, []
+
+        def assert_pinned(guard):
+            if len(checks) == after_checks:
+                guard.program.chmod(0o600)
+                guard.program.write_text("raise SystemExit(0)\n")
+            checks.append(1)
+            return real(guard)
+        return patch.object(integration_module.PushGuard, "assert_pinned", assert_pinned)
+
+    def test_push_facts_when_the_guard_drifts_before_the_command_runs(self) -> None:
+        """Review round 1, B3: nothing was sent, and the drift came first."""
+        for after_checks in (0, 1):
+            for cleanup_fails in (False, True):
+                with self.subTest(after_checks=after_checks, cleanup_fails=cleanup_fails), \
+                        tempfile.TemporaryDirectory() as temporary, contextlib.ExitStack() as faults:
+                    remote, _canonical, linked, broker, seen, h0, _x = self._expected_push_fixture(temporary)
+                    faults.enter_context(self._guard_drift(after_checks=after_checks))
+                    if cleanup_fails:
+                        faults.enter_context(self._failing_guard_cleanup())
+                    self.assertPushFacts(broker, h0, self._facts(
+                        h0, "transport", "GUARD_DRIFT", "NOT_ATTEMPTED", known=True))
+                    self.assertEqual(self._pushes(seen), [])
+                    self.assertEqual(self._remote_sha(remote, self.FF_BRANCH), "")
+                    self.assertIsNone(self._owner_marker(linked).last_push_head)
+
+    def test_push_facts_when_the_guard_drifts_after_the_command_ran(self) -> None:
+        """B3 control: from the command on, the write is possible."""
+        with tempfile.TemporaryDirectory() as temporary:
+            *_rest, broker, seen, h0, _x = self._expected_push_fixture(temporary)
+            with self._guard_drift(after_checks=2):
+                self.assertPushFacts(broker, h0, self._facts(
+                    h0, "transport", "GUARD_DRIFT", "UNKNOWN", known=True, remote=h0, ledger="RECORDED"))
+            self.assertEqual(len(self._pushes(seen)), 1)
+
+    def test_the_old_push_keeps_its_guard_drift_receipt(self) -> None:
+        """B3: the old operation still reports a possible write there."""
+        with tempfile.TemporaryDirectory() as temporary:
+            *_rest, broker, seen, _h0, _x = self._expected_push_fixture(temporary)
+            with self._guard_drift(after_checks=1), self.assertRaises(BrokerError) as caught:
+                broker.execute("aisoft-platform", "git.push.change", branch=self.FF_BRANCH)
+            self.assertEqual(caught.exception.code, "GUARD_DRIFT")
+            receipt = caught.exception.publication_reference
+            self.assertEqual((receipt["possible_write"], receipt["write_status"]), (True, "UNKNOWN"))
+            self.assertEqual(self._pushes(seen), [])
+
+    def test_the_operation_name_is_the_same_in_every_module(self) -> None:
+        """B5: each file spells it out, so no file needs another one's version."""
+        self.assertEqual((broker_module.EXPECTED_PUSH_OPERATION, cli_module.EXPECTED_PUSH_OPERATION),
+                         (self.EXPECTED_PUSH, self.EXPECTED_PUSH))
+        self.assertEqual(self.contract.operation(self.EXPECTED_PUSH).arguments, ("branch", "sha"))
 
     def test_the_old_push_keeps_its_failure_shape(self) -> None:
         """S20 guard: neither the structure nor the second error reaches it."""

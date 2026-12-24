@@ -368,6 +368,16 @@ class ProjectSourceBroker(HostAccessBroker):
         self._git_env = git_environment(fixed)
         return self._git_env
 
+    def _release_push_credential(self) -> bool:
+        # The expected-head push must not hide a credential left on disk (#483),
+        # so look instead of trusting the removal; execute() still tries again.
+        directory = self._credential_dir
+        self._drop_credential_file()
+        if directory is None or not os.path.lexists(directory):
+            return True
+        self._credential_dir = directory
+        return False
+
     def _drop_credential_file(self) -> None:
         self._git_env = None
         if self._credential_dir is not None:

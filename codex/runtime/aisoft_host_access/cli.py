@@ -6,11 +6,16 @@ import hashlib
 import os
 import sys
 
-from .broker import (BrokerError, HostAccessBroker, PushFacts, ReadCollection, credential_from_protocol,
+from .broker import (BrokerError, HostAccessBroker, ReadCollection, credential_from_protocol,
                      _pull_stdout, PULL_LIMIT, PULL_MAX_PAGES, PULL_MAX_COUNT,
                      CHANGE_READ_MAX_REFS, COMMIT_SHA_RE)
 from aisoft_change_name import ChangeName, ChangeNameError
-from .contract import AccessContractError, EXPECTED_PUSH_OPERATION, load_access_contract
+from .contract import AccessContractError, load_access_contract
+
+
+# Same value as in broker.py, and like PushFacts below not imported at load time:
+# a half-replaced runtime must still answer (#483).
+EXPECTED_PUSH_OPERATION = "git.push.change.expected"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -223,9 +228,17 @@ def run_expected_push(argv: list[str], names: tuple[str, ...], push) -> int | No
     """
     if EXPECTED_PUSH_OPERATION not in _named_operations(argv):
         return None
+    try:
+        from .broker import PushFacts
+    except ImportError:
+        print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": "CONTRACT_INVALID",
+                          "message": "the installed broker files are from different versions; "
+                                     "run the installer again"}, sort_keys=True), file=sys.stderr)
+        return 20
     facts = PushFacts(_once(argv, "--branch"), _once(argv, "--sha"))
     try:
         values = check_expected_push_arguments(argv, names)
+        facts.require_values()
         facts.enter("local")
         value = push(values)
     except Exception as exc:

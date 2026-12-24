@@ -12,8 +12,7 @@ import sys
 from pathlib import Path
 
 from .broker import BrokerError, ReadCollection
-from .cli import _json, _validate_scope, _receipt_error, run_expected_push
-from .contract import EXPECTED_PUSH_OPERATION
+from .cli import EXPECTED_PUSH_OPERATION, _json, _validate_scope, _receipt_error, run_expected_push
 from .project_source import ProjectSourceBroker, load_project_declaration
 
 

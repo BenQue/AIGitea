@@ -258,9 +258,13 @@ class ProjectSourceEndToEndTest(unittest.TestCase):
         def export_previous(checkout: Path) -> None:
             source = Path(self.temporary.name) / "previous"
             source.mkdir()
-            archive = subprocess.run(["git", "archive", self.PREVIOUS_COMMIT], cwd=ROOT, check=True,
-                                     stdout=subprocess.PIPE).stdout
-            subprocess.run(["tar", "-x", "-C", str(source)], input=archive, check=True)
+            archive = subprocess.run(["git", "archive", self.PREVIOUS_COMMIT], cwd=ROOT, check=False,
+                                     capture_output=True)
+            if archive.returncode != 0:
+                self.fail(f"commit {self.PREVIOUS_COMMIT} is not in this checkout: this test runs the "
+                          "previous usage bundle from history and needs a full clone "
+                          "(git fetch --unshallow)")
+            subprocess.run(["tar", "-x", "-C", str(source)], input=archive.stdout, check=True)
             subprocess.run(["bash", str(source / "codex/tools/usage-bundle.sh"), "--adopt", str(checkout),
                             "--tools", "claude"], check=True, capture_output=True)
         with patch(f"{__name__}.export_tool_kit", export_previous):
