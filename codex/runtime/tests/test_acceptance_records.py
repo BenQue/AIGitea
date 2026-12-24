@@ -563,26 +563,34 @@ class S03SameIdentifier(World):
 
 
 class RacingStore(records.GitStore):
-    """All requests reach the reference together, once per thread.
+    """Six requests compete for one reference.
 
-    With `locked` the first request takes the lock on the reference and waits there,
-    before its last check, until every other request is waiting for that lock.
+    Without `locked` all six meet right before any of them asks for the lock. With it the
+    request that gets the lock first holds it, before its last check, until the other
+    five have reached the reference as well; then the action runs, still under the lock.
     """
 
     def __init__(self, store, action, *, locked):
         super().__init__(store.records, store.heads)
         self.action, self.locked, self.seen = action, locked, threading.local()
-        self.together = threading.Barrier(6, action=None if locked else action)
-        self.once = threading.Lock()
+        self.together = threading.Barrier(6, action=action)
+        self.arrived = threading.Semaphore(0)
+        self.first = threading.Lock()
+        self.held_for_all = False
 
     def swap(self, project, issue, new, old, approve):
         if not getattr(self.seen, "waited", False):
             self.seen.waited = True
-            self.together.wait(60)
+            if self.locked:
+                self.arrived.release()
+            else:
+                self.together.wait(60)
 
         def held():
-            if self.locked and self.once.acquire(blocking=False) and self.action:
-                self.action()
+            if self.locked and self.first.acquire(blocking=False):
+                self.held_for_all = all(self.arrived.acquire(timeout=60) for _ in range(6))
+                if self.action:
+                    self.action()
             approve()
 
         return super().swap(project, issue, new, old, held)
@@ -627,6 +635,8 @@ class S04SixRequestsForTheLastRound(World):
             thread.start()
         for thread in threads:
             thread.join(120)
+        if where == "locked":
+            self.assertTrue(store.held_for_all, "the lock was not held until all six were there")
         return sorted(outcomes), records.derive(self.chain()).rounds_used
 
     def revoke(self, approval="approval-1"):
