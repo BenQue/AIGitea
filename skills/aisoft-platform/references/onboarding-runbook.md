@@ -346,7 +346,8 @@ VM 上的 Development Loop 已随 #391 退出（ADR 0002）；开发由 Mac 上�
 
 ### 合并后收尾
 
-1. 证明 exact merge commit 已在主干后，先运行
+1. 证明 exact merge commit 已在主干后，先按 `issue-session-flow` 收尾第 2 步把本机主 checkout 的 `main`
+   快进到远端，前置条件不满足就停下报告；再运行
    `aisoft complete --project <id> --range <range>`
    读取判定计划。核对第一行 `commits` 与逐 Issue 的 `commit` 就是本次 exact merge；
    然后用计划回给的 `pinned` Issue 编号运行
