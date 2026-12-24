@@ -90,8 +90,12 @@ def main(argv: list[str] | None = None) -> int:
     check_documents = subparsers.add_parser(
         "check-change-documents",
         help="assert the change document front matter contract across one checkout",
+        allow_abbrev=False,
     )
     check_documents.add_argument("--repo", required=True, type=Path)
+    check_documents.add_argument("--issue", action="append")
+    check_documents.add_argument("--evidence", action="count", default=0)
+    check_documents.add_argument("--ac", action="append")
     check_documents.add_argument(
         "--porcelain",
         action="store_true",
@@ -189,6 +193,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "backfill-pr-url":
         return _backfill_pr_url(args.repo, args.issue, args.pr_url)
     if args.command == "check-change-documents":
+        if args.issue or args.evidence or args.ac:
+            if (len(args.issue or []) != 1 or args.evidence != 1
+                    or len(args.ac or []) > 1 or args.porcelain):
+                check_documents.error("expected --issue N --evidence [--ac AC-n] without --porcelain")
+            from .acceptance_evidence import InputError, diagnose
+            try:
+                report, blocked = diagnose(args.repo, args.issue[0], args.ac[0] if args.ac else None)
+            except (OSError, ValueError, RecursionError) as exc:
+                # Never echo document contents, malformed fields or absolute paths.
+                reason = str(exc) if isinstance(exc, InputError) else "合同或输入无效"
+                print(f"evidence: {reason}", file=sys.stderr)
+                return 2
+            print(report)
+            return int(blocked)
         return _check_change_documents(args.repo, args.porcelain)
     if args.command == "scan-worktrees":
         return _scan_worktrees(args.repo, args.porcelain)

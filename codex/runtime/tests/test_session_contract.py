@@ -4,6 +4,7 @@ Moved out of test_routine_merge.py when the routine merge operation left main
 (#391, ADR 0002); the routine broker and eligibility tests went with it.
 """
 from pathlib import Path
+import re
 import unittest
 
 
@@ -17,6 +18,7 @@ class SessionContractTests(unittest.TestCase):
     SESSION_FLOW = "skills/issue-session-flow/SKILL.md"
     PLATFORM = "skills/aisoft-platform/SKILL.md"
     ROUTE_POLICY = "skills/aisoft-platform/references/route-policy.md"
+    EXECUTION_ADAPTER = "skills/aisoft-platform/references/execution-adapter.md"
     ISSUE_FLOW = "03-Issue-Spec-Plan与单闸门开发流程.md"
     CONFIRM_1 = "## 确认点 1：合同/启动"
     CONFIRM_2 = "## 确认点 2：准备提交最终 PR"
@@ -220,6 +222,117 @@ class SessionContractTests(unittest.TestCase):
             with self.subTest(path=path):
                 self._check_role_contract(path, heading, mutations)
 
+    # #472: scope the checks to the instruction the reader will actually use.
+    # These are contract tests, not evidence of a live message or archive.
+    def test_planning_slices_by_deliverable_before_implementation(self):
+        flow = self._section(self._source("skills/aisoft-matt-workflow/SKILL.md"), "## Per-Issue flow")
+        link = "(../aisoft-platform/references/execution-adapter.md#拆票原则)"
+
+        def validate(content):
+            self.assertIn("\n4. ", content)
+            planning, boundary, _ = content.split("\n4. ", 1)[1].partition("\n5. ")
+            self.assertTrue(boundary)
+            self._require(planning, "$to-tickets #N", "Apply the shared", link)
+
+        validate(flow)
+        self._assert_rejects_mutations(validate, flow, (
+            (link, ""),
+            ("Apply the shared", "Ignore the shared"),
+            (link, "\n5. " + link),
+        ))
+        self._check_role_contract(self.EXECUTION_ADAPTER, "### 拆票原则", (
+            ("可独立交付", "文件数量"),
+            ("优先合为一票", "必须分票"),
+            ("保留全部 AC", "仅保留部分 AC"),
+            ("隔离要求", ""),
+            ("不能为了启动下一票提前写 done", "可提前写 done"),
+        ))
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## 开始、摘要与恢复", (
+            ("追到已知历史例外", "不查历史例外"),
+            ("记录首答漏项和补证", "用补证覆盖首答"),
+        ))
+
+    def test_review_reuse_requires_the_same_scope_and_valid_evidence(self):
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## 逐票与整批审查", (
+            ("逐票审查与整批审查不能相互替代", "逐票审查替代整批审查"),
+            ("固定 BASE/HEAD", "同一 HEAD"),
+            ("范围、职责和适用合同都相同", "职责可以不同"),
+            ("分支和 owner 未变", "分支不限"),
+            ("无新反证时，复用有效审查", "有反证仍可复用"),
+            ("旧 PASS 不能直接沿用", "旧 PASS 可直接沿用"),
+            ("原审查会话核对", "免核对"),
+        ))
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## 持久证据与治理交接", (
+            ("首答、失败和审查原文", "最后结论"),
+            ("部分验证不能记作完整 PASS", "部分验证可记 PASS"),
+        ))
+
+    def test_delegated_handoff_keeps_the_target_and_attempt_history(self):
+        self._check_role_contract(self.SESSION_FLOW, "## 派单", (
+            ("原调度会话的准确标识", "会话标题"),
+            ("授权出处和报告责任", ""),
+            ("不能改按独立开票处理", "改按独立开票处理"),
+        ))
+        self._check_role_contract(self.SESSION_FLOW, "## change worktree 的单写者归属", (
+            ("不得跨写者 `--resume`", "可跨写者 `--resume`"),
+            ("传递原调度目标", "另选会话"),
+            ("已发消息、补发次数", "最后一次结果"),
+            ("原写者停写、停发", "原写者继续发送"),
+            ("复核授权覆盖自己后继承回报进度", "接手后从头发送"),
+            ("不重置同一次交付", "重置次数"),
+        ))
+        self._check_role_contract(self.SESSION_FLOW, self.CONFIRM_1, (
+            ("不能代替负责人的直接授权", "凭地址即可回报"),
+        ))
+
+    def test_report_delivery_precedes_archive_even_on_the_last_ticket(self):
+        self._check_role_contract(self.SESSION_FLOW, "## 只在这些情况暂停", (
+            ("及时按下文「送达与归档」", "等调度提醒后再按下文「送达与归档」"),
+            ("收尾未完成时只能报告进展或阻塞", "收尾前任意回报"),
+            ("不能发最终报告", "可以发最终报告"),
+        ))
+        closeout = self._section(self._source(self.SESSION_FLOW), self.COMPLETION)
+        delivery = self._section(closeout, "### 送达与归档").split("\n### ", 1)[0]
+        steps = (
+            ("核实权限和目标", ("消息类别及回读的直接授权", "只向该原调度会话发送", "不能替代送达")),
+            ("发送前查重", ("仓库、Issue、报告种类和完整交付 SHA", "任务、阶段和具体事件", "已有相符消息不重发")),
+            ("回读送达", ("实际入站的消息原文", "派单或合法交接链上的执行者", "已读标志均不足", "无需用户或调度回复")),
+            ("失败或中断先查收", ("超时也先查原目标", "仅当明确未送达", "尚未补发且授权仍有效",
+                                  "最多自动补发一次", "补发后仍须回读", "保留现场，不补发")),
+            ("归档前复核", ("仅在全部收尾条件满足", "最终报告已核实送达后归档", "不重复收尾或发信")),
+        )
+
+        def validate(content):
+            intro, *items = re.split(r"(?m)^(?=\d+\. \*\*)", content)
+            self._require(intro, "完成内容", "交付版本", "完整 merge SHA", "验证结果与证据入口",
+                          "问题处置", "待决事项", "下一步", "明确独立的 Issue 无需调度地址",
+                          "即使是末票", "主动向原调度发送最终报告", "不等提醒", "不能替代最终报告或触发归档")
+            self.assertEqual(len(items), len(steps))
+            for number, (item, (step, rules)) in enumerate(zip(items, steps), 1):
+                self.assertTrue(item.startswith(f"{number}. **{step}。**"), step)
+                self._require(item, *rules)
+
+        validate(delivery)
+        self._assert_rejects_mutations(validate, delivery, (
+            ("明确独立的 Issue 无需调度地址", "所有 Issue 都无需调度地址"),
+            ("主动向原调度发送最终报告", "等调度催促"),
+            ("不能替代最终报告或触发归档", "演练也可触发归档"),
+            ("3. **回读送达。**", "3. **归档前复核。**"),
+            ("已核实送达后归档", "先归档再核实"),
+            ("最多自动补发一次", "反复自动补发"),
+            ("仅当明确未送达", "暂未查到就重发"),
+        ) + tuple((rule, "") for _, rules in steps for rule in rules))
+
+    def test_dispatcher_recovers_missing_reports_without_repeating_work(self):
+        self._check_role_contract(self.SESSION_FLOW, "### 调度恢复与核收", (
+            ("只补查已派发但缺回报的已知项", "重新扫描所有项目"),
+            ("已关闭 Issue", "仅开放 Issue"),
+            ("重复报告只核收一次", "每次到达都重新核收"),
+            ("不得因收到回报自动批准、派新任务", "收报自动派单"),
+            ("未找到报告不能断定从未发送", "未找到即证明未发"),
+            ("补查也不能算主动送达", "补查可替代主动送达"),
+        ))
+
     def test_role_policy_scope_and_review_rules(self):
         self._check_role_contract(self.ROUTE_POLICY, "## 角色（可选）", (
             ("开发阶段项目的开发类 Issue", "所有项目的 Issue"),
@@ -347,12 +460,11 @@ class SessionContractTests(unittest.TestCase):
         ))
 
     def test_development_stage_skips_skill_reviews(self):
-        adapter = "skills/aisoft-platform/references/execution-adapter.md"
-        self._check_role_contract(adapter, "## Matt 候选与双轴审查", (
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## Matt 候选与双轴审查", (
             ("开发阶段（路由 `process` 为 `complex-development`）只做第 1–4 步，不做第 5–6 步的两轴审查",
              "开发阶段照常做两轴审查"),
         ))
-        self._check_role_contract(adapter, "## 逐票与整批审查", (
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## 逐票与整批审查", (
             ("开发阶段不做逐票与整批代码审查", "开发阶段照常做逐票与整批代码审查"),
         ))
         self._check_file_phrases("skills/aisoft-matt-workflow/SKILL.md", (
@@ -422,7 +534,7 @@ class SessionContractTests(unittest.TestCase):
                 self._check_file_phrases(path, (
                     (bound, "an Issue that binds `roles.code_reviewer` skips that review too"),
                 ))
-        self._check_role_contract("skills/aisoft-platform/references/execution-adapter.md", "## 逐票与整批审查", (
+        self._check_role_contract(self.EXECUTION_ADAPTER, "## 逐票与整批审查", (
             ("绑定了 `roles.code_reviewer` 的 Issue 仍在 `aisoft open-pr` 之前完成那次审查",
              "绑定了 `roles.code_reviewer` 的 Issue 同样不审"),
         ))

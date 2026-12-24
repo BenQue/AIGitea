@@ -52,21 +52,29 @@ def safe_path(repo: Path, relative: str) -> Path:
 
 def visible_lines(text: str) -> list[str]:
     """Mask fenced content, preserving line positions; reject unclosed fences."""
+    return markdown_lines(text)[0]
+
+
+def markdown_lines(text: str) -> tuple[list[str], dict[int, int]]:
+    """Return visible lines and disjoint, one-based inclusive fence spans."""
     result, fence = [], None
+    spans = {}
     for line in text.splitlines(keepends=True):
         match = re.match(r'^ {0,3}(`{3,}|~{3,})', line)
         if fence:
             if match and match[1][0] == fence[0] and len(match[1]) >= len(fence) and not line[match.end():].strip():
                 fence = None
+                spans[begin] = len(result) + 1
             result.append('\n')
         elif match:
+            begin = len(result) + 1
             fence = match[1]
             result.append('\n')
         else:
             result.append(line)
     if fence:
         raise ContractError('unclosed code fence')
-    return result
+    return result, spans
 
 
 def field(body: str, names: str) -> str:

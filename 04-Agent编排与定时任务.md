@@ -1,13 +1,15 @@
 # 04 · Matt 编排与自动化迁出说明
 
-> 现行合同：本册定义 Matt 技能在平台流程里的位置、判级输出的字段与标签变更规则，以及已迁出的 VM 自动化引擎今后从哪里重建。每条 Issue 由 Mac 上的交互会话（或协调者派单的线程）按两个确认点做到唯一最终 PR，人合并；没有无人值守的执行引擎（[ADR 0002](docs/adr/0002-deterministic-development-flow.md)）。删除清单与重建形状见 [迁出说明](archive/automation-engine-exit-261020.md)。
+> 现行合同：本册定义 Matt 技能在平台流程里的位置、判级输出的字段与标签变更规则，以及已迁出的 VM 自动化引擎今后从哪里重建。每条 Issue 由 Mac 上的交互会话（或协调者派单的线程）按路由做到唯一最终 PR。平台维护和生产项目由人确认启动和提交 PR，开发阶段仅确认启动，最终均由人合并；没有无人值守的执行引擎（[ADR 0002](docs/adr/0002-deterministic-development-flow.md)）。删除清单与重建形状见 [迁出说明](archive/automation-engine-exit-261020.md)。
 
 ## 1. 设计原则
 
 - Matt `triage → to-spec → to-tickets` 对齐平台需求与计划阶段，执行入口由 [路由表](skills/aisoft-platform/references/route-policy.md)
   的显式 provider 映射决定，保持现有默认分工。上游技能原文不改，平台合同通过 adapter 约束其副作用。
-- Issue、summary 与路由要求的 spec/plan 是会话不可擅自改写的执行合同；`approved` 只授权开始实现。
-- 会话按 frontier `Txx` 在 exact `change/N-short-description` 创建本地原子 commit；push、PR 与判级投影走 broker，确认点 2 之前不推送（route 卡 `confirm: 1` 的开发阶段在本地验证后直接推送并开 PR）。
+- Issue、summary、Spec 和适用的 Plan 构成执行合同。small 免 Plan，complex 都要 Plan。开发普通 D3 用简版 Spec，开发高风险 D2 和生产 D4 用完整版。仅 #444 前已批准且未声明 Plan 的 D3 旧合同可按 Spec 合成 T01，详见[路由表「文档义务」](skills/aisoft-platform/references/route-policy.md#文档义务)和 [03 §6](03-Issue-Spec-Plan与单闸门开发流程.md#6-复杂变更路径)。
+- 人确认启动且会话复核 `approved` 后，在 `change/N-short-description` 本地原子提交，有计划时每次只做一张前置已完成的 Txx。提交 PR 前完成本地验证、文档检查、判级读回 `projected` 及适用审查。
+- 未声明交付阶段或读取失败按生产处理。平台和生产项目等确认点 2 才能推送与提 PR。只有明确声明 `change_control: development` 时按 C1 执行，`approved` 同时授权该 Issue 确切分支 push 与唯一 PR，满足条件即提交。开发阶段默认阶段审查，已指定或绑定的逐票审查仍要执行。
+- 平台仓的推送、PR 和判级投影走 broker。项目按[使用合同](usage/CONTRACT.md)选择受控访问来源，项目自声明来源用 `aisoft-access`。按[治理配置](codex/config/gitea-governance.json)与[工作流](.gitea/workflows/ci.yml)，平台 PR 看 `CI / verify (pull_request)`，主线 `CI / verify (push)` 和技能、Linux 专题里的旧 test 示例均不能替代。项目仓看自己的保护规则与工作流，缺现场读回标待核。
 - Claude Code 与 Codex 对等，共用同一合同；平台仓 complex 由未参与实现的一方只读交叉审查。
 - 最终 PR 只由人合并；生产部署不由任何会话执行。
 
@@ -18,7 +20,7 @@
 ### Matt 源码适配
 
 保持上述确定性流程。完整快照中的 `implement-spec` 默认不启用其写入编排；
-`pr` 提供 Summary/Evidence/Merge Danger 内容，提交仍在确认点 2 之后经 broker 进行；
+`pr` 提供 Summary/Evidence/Merge Danger 内容，提交遵循上面的阶段授权和受控访问规则；
 `retro` 仅由人明确选择 Matt 来源后运行，输出待审候选，不自动改规则或持续自调用。
 新项目采用 [GLOSSARY.md](GLOSSARY.md)；旧 CONTEXT 文档按 [domain 合同](docs/agents/domain.md) 保留业务规则与引用。
 每个 ticket 按自身 AC 验证，全部完成后再做整个 spec 的完整性检查；已有合同决策不重复询问。
@@ -55,14 +57,14 @@ override_reason:
 - `assessed_complexity: needs-human-decision`、`contract_effect: unclear`、低置信度冲突或风险边界不明：移除两个 complexity 标签，保持 `awaiting-triage`。
 - Issue 显式要求 `complexity/complex` 时不得降级；显式 `complexity/small` 触发强制复杂规则时必须覆盖为 complex，并在 summary 和 Issue 评论记录 `override_reason`。
 
-判级投影由 `codex/tools/apply-classification-labels.sh` 从 summary 读取并经 broker 写入，合并前读回 `projected`（见 `03`）。
+平台仓的判级投影由 `codex/tools/apply-classification-labels.sh` 从 summary 读取并经 broker 写入，合并前读回 `projected`（见 `03`）。
 
 ## 3. 迁出的自动化引擎
 
 | 原组件 | 状态 | 去向 |
 |---|---|---|
 | analyzer 轮询（VM 定时器 + analyzer 脚本） | 已删除 | 判级在会话里完成；阶段 2 可在 Mac 上用只读 `codex exec` / `claude -p` 跑候选（ADR 0002 D3） |
-| Loop controller、provider adapter、verifier、state | 已删除 | 会话按两个确认点执行；重建只在 Mac 上，产出止于 PR 候选 |
+| Loop controller、provider adapter、verifier、state | 已删除 | 会话按路由卡的确认次数执行；重建只在 Mac 上，产出止于 PR 候选 |
 | routine 自动合并 | 已删除 | 合并永远是人（ADR 0002 D4） |
 | VM profile 与 `install-vm` 安装面 | 已删除 | VM 只保留 broker 安装面；旧单元与状态由负责人清理 |
 
