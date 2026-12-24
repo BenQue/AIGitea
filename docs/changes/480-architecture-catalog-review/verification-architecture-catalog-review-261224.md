@@ -393,7 +393,7 @@ LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，
 
 - 接手会话 `061cdc84-2451-48b1-996f-fc3e3b17543e`，`claim-worktree --takeover` 读回 `taken-over`。开工前从会话环境读回了实际型号与强度，与路由和计划的预期相符。接手时 HEAD 为 `ea1f67a902ed208193c683733dc8feee00a5d7c5`，工作树干净。
 - 首次 `prepare-ticket 480 T01` 被拒，原因是线上 Issue 标签还是 `needs-analysis`。实施会话没有写标签。交出方补做这一步并读回 `approved` 后，重跑取得开始回执。这期间只读了官方来源，没有改仓库文件。
-- 新 revision 为 `2026.12.0`，`published_at` 与全部 `retrieved_at` 为 2026-12-24（UTC），`review_by` 统一为 2027-03-24，即加 90 天。组件 ID、`state`、期限字段、profile 的槽位和 `version` 都没有变。Node 24 及其镜像的 `lifecycle.status` 改为 `maintenance`。
+- 新 revision 为 `2026.12.0`，`published_at` 与全部 `retrieved_at` 为 2026-12-24（UTC），`review_by` 统一为 2027-03-24，即加 90 天。组件 ID、`state`、`support_end`、`eol`、`migrate_by`、profile 的槽位和 `version` 都没有变。Node 24 及其镜像的 `lifecycle.status` 改为 `maintenance`。
 - 固定旧 revision 的测试声明从对应存档取组件版本，`2026.08.3` 与 `2026.09.0` 都测。两个参考和历史 profile 夹具对照存档测试。
 - 实现提交 `8049b0e142b13247676f5963d68e0578e4f22351`。
 
@@ -401,7 +401,7 @@ LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，
 
 31 个组件的拟定版本与 D4 初查逐个相同，没有版本差异。期限有一条来源冲突：
 
-- **EF Core 10**：EF Core 版本页（`learn.microsoft.com/en-us/ef/core/what-is-new/`）写 2028-11-10。.NET 产品生命周期页、支持政策页和发布元数据写 2028-11-14。D4 只写了后者。目录保持 2028-11-14，依据是 ADR-0002「发现来源冲突时，以产品 lifecycle/source release metadata 为主」。这是交出方按现有 ADR 作的判断，不是负责人的新裁决，交出方另行告知负责人。Npgsql EF 10 按 EF Core 10 的兼容关系跟随。两个日期都写进目录依据与 `official-sources.md`。
+- **EF Core 10**：EF Core 版本页（`learn.microsoft.com/en-us/ef/core/what-is-new/`）写 2028-11-10。.NET 产品生命周期页、支持政策页和发布元数据写 2028-11-14。D4 只写了后者。目录保持 2028-11-14，依据是 ADR-0002「发现来源冲突时，以产品 lifecycle/source release metadata 为主」。这先是交出方按现有 ADR 作的判断。负责人 2026-12-24 21:53（北京时间）在本票线程就此答复「同意」，保留 2028-11-14，并把两个日期都写进依据。Npgsql EF 10 按 EF Core 10 的兼容关系跟随。两个日期都写进目录依据与 `official-sources.md`。
 
 D4 没有写到、复核时另外记下的事实，都不改变结论：
 
@@ -416,14 +416,14 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 | Component | 2026.09.0 → 2026.12.0 | 官方来源 | 结论 |
 |---|---|---|---|
 | `os.ubuntu.24-04-4` | 24.04.4 → 24.04.5 | <https://documentation.ubuntu.com/release-notes/24.04/>, <https://documentation.ubuntu.com/project/release-team/list-of-releases/> | 24.04.5 released 2026-09-10. Standard support to 2029-05-31, EOL April 2039: unchanged. The release list shows June 2029; the exact date in the release notes governs. |
-| `os.ubuntu.26-04` | 26.04, unchanged | <https://documentation.ubuntu.com/project/release-team/list-of-releases/>, <https://documentation.ubuntu.com/release-notes/26.04/> | 26.04.1 released 2026-08-27. Still prohibited: no platform soak evidence. The release list gives standard support to May 2031, the release notes April 2031; the recorded 2031-05-31 is unchanged and gates nothing while the entry is prohibited. |
+| `os.ubuntu.26-04` | 26.04, unchanged | <https://documentation.ubuntu.com/project/release-team/list-of-releases/>, <https://documentation.ubuntu.com/release-notes/26.04/> | 26.04.1 released 2026-08-27. Still prohibited: no platform soak evidence. The release list gives standard support to May 2031, the release notes April 2031; the recorded 2031-05-31 is unchanged and gates nothing while the entry is prohibited. Later security updates: yes, see below. |
 | `os.windows-server.2025` | build 26100, unchanged | <https://learn.microsoft.com/en-us/lifecycle/products/windows-server-2025>, <https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info> | Mainstream 2029-11-13, extended 2034-11-14: unchanged. |
 | `runtime.node.24` | 24.18.0 → 24.24.0 | <https://nodejs.org/dist/index.json>, <https://raw.githubusercontent.com/nodejs/Release/main/schedule.json>, <https://nodejs.org/en/about/previous-releases> | Security release of 2026-12-07; 24.18.1, 24.22.1 and 24.22.3 were security releases too. Maintenance LTS since 2026-10-20, so `lifecycle.status` becomes `maintenance`. EOL 2028-04-30: unchanged. |
 | `runtime.node.22` | 22.22.3, unchanged | <https://nodejs.org/en/download/archive/v22.22.3>, <https://nodejs.org/dist/index.json> | EOL 2027-04-30: unchanged. Five later security releases: 22.23.0, 22.23.2, 22.23.4, 22.23.5, 22.24.0. |
 | `package.npm.11` | 11.19.0 → 11.21.3 | <https://registry.npmjs.org/npm/11.21.3> | Published 2026-11-18, highest stable 11.x. No fixed EOL. npm 12.2.3 is `latest` and is not catalogued. |
-| `package.npm.10` | 10.0.0, unchanged | <https://docs.npmjs.com/cli/v10/using-npm/changelog/>, <https://registry.npmjs.org/npm/10.0.0> | Platform deadline 2027-01-31: unchanged. Later releases up to 10.9.11; no advisory for the npm package at 10.0.0. |
+| `package.npm.10` | 10.0.0, unchanged | <https://docs.npmjs.com/cli/v10/using-npm/changelog/>, <https://registry.npmjs.org/npm/10.0.0> | Platform deadline 2027-01-31: unchanged. Later security updates: yes, through bundled dependencies up to 10.9.11, see below. |
 | `orm.prisma.7` | 7.9.1 → 7.10.1 | <https://github.com/prisma/prisma/releases/tag/7.10.1>, Registry [prisma](https://registry.npmjs.org/prisma/7.10.1), [client](https://registry.npmjs.org/%40prisma%2Fclient/7.10.1), [adapter-pg](https://registry.npmjs.org/%40prisma%2Fadapter-pg/7.10.1) | All three published to npm 2026-10-15; the GitHub release is dated 2026-10-19. No fixed EOL. The `prisma` CLI `latest` tag is 8.0.1 (2026-12-22) while client and adapter stay on 7.10.1; Prisma 8 is not catalogued. |
-| `orm.prisma.5` | 5.22.0, unchanged | <https://github.com/prisma/prisma/releases/tag/5.22.0> | Final v5 release, no advisory. The platform `migrate_by` 2026-11-02 has passed: no new exception can be valid. |
+| `orm.prisma.5` | 5.22.0, unchanged | <https://github.com/prisma/prisma/releases/tag/5.22.0> | Final v5 release, so no later security update exists. The platform `migrate_by` 2026-11-02 has passed: no new exception can be valid. |
 | `orm.kysely.0-29` | 0.29.5 → 0.29.10 | <https://github.com/kysely-org/kysely/releases/tag/v0.29.10>, <https://registry.npmjs.org/kysely> | Published 2026-12-17, `latest`, engines node `>=22.0.0`. No support table. |
 | `database.postgresql.18` | 18.4 → 18.7 | <https://www.postgresql.org/support/versioning/>, <https://www.postgresql.org/docs/release/18.7/> | Released 2026-11-12 with security fixes. Final release 2030-11-14: unchanged. 19 was released 2026-11-19 and is not catalogued. |
 | `database.postgresql.16` | 16.14 → 16.16 | <https://www.postgresql.org/support/versioning/>, <https://www.postgresql.org/docs/release/16.16/> | Released 2026-11-12 with security fixes. Final release 2028-11-09: unchanged. |
@@ -438,20 +438,20 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 | `orm.npgsql-ef.10` | 10.0.3 → 10.0.4 | <https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL/10.0.4> | Published 2026-11-20, depends on EF Core `[10.0.15, 11.0.0)`. Date follows EF Core 10, not a promise by Npgsql. |
 | `framework.iis.server-2025` | unchanged | <https://learn.microsoft.com/en-us/windows-server/administration/server-core/server-core-roles-and-services> | `Web-Server` role; lifecycle inherits Windows Server 2025. |
 | `framework.next.16` | 16.3.0 → 16.5.3 | <https://registry.npmjs.org/next/16.5.3>, <https://nextjs.org/support-policy> | Published 2026-12-17. Active LTS, no fixed EOL. Advisories: 19 (5 critical) for 16.3.0, none for 16.5.3. Peers now also accept React `^18.2.0`. |
-| `framework.next.14` | 14.2.33, unchanged | <https://nextjs.org/support-policy>, <https://registry.npmjs.org/next> | Still unsupported and prohibited. npm marks 14.2.33 deprecated for a security vulnerability; 14.2.35 is the last 14.x release. |
+| `framework.next.14` | 14.2.33, unchanged | <https://nextjs.org/support-policy>, <https://registry.npmjs.org/next> | Still unsupported and prohibited. npm marks 14.2.33 deprecated for a security vulnerability. Later security updates: yes, 14.2.34 and 14.2.35, see below. `lifecycle.status` stays `maintenance` only because the schema has no unsupported value. |
 | `framework.fastify.5` | 5.12.3 → 5.12.10 | <https://registry.npmjs.org/fastify/5.12.10>, <https://fastify.dev/docs/latest/Reference/LTS/> | Published 2026-12-15. End of LTS still TBD. Advisories: 2 for 5.12.3, none for 5.12.10. 6.0.0 is a release candidate. |
 | `frontend.react.19` | 19.2.8 → 19.3.1 | <https://react.dev/versions>, Registry [react](https://registry.npmjs.org/react/19.3.1), [react-dom](https://registry.npmjs.org/react-dom/19.3.1) | Published 2026-10-14. No fixed EOL. The earlier statement that 19.3.0 is not installable no longer holds: it was released 2026-09-09. |
-| `frontend.react.18` | 18.3.1, unchanged | <https://github.com/facebook/react/blob/main/CHANGELOG.md>, <https://registry.npmjs.org/react> | Platform deadline 2027-01-31: unchanged. No later 18.x release, no advisory. |
+| `frontend.react.18` | 18.3.1, unchanged | <https://github.com/facebook/react/blob/main/CHANGELOG.md>, <https://registry.npmjs.org/react> | Platform deadline 2027-01-31: unchanged. No later 18.x release, so no later security update exists. |
 | `toolchain.typescript.6` | 6.0.2 → 6.0.3 | <https://registry.npmjs.org/typescript/6.0.3>, <https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html> | Published 2026-04-16, highest stable 6.x. No fixed EOL. 7.1.2 is `latest` and is not catalogued. |
-| `toolchain.typescript.5` | 5.8.3, unchanged | <https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-8.html>, <https://registry.npmjs.org/typescript/5.8.3> | Platform deadline 2027-01-31: unchanged. Later 5.x releases up to 5.9.3; no advisory for 5.8.3. |
+| `toolchain.typescript.5` | 5.8.3, unchanged | <https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-8.html>, <https://registry.npmjs.org/typescript/5.8.3> | Platform deadline 2027-01-31: unchanged. Later 5.x releases 5.9.2 and 5.9.3. Later security updates: none on record, see below. |
 | `oci.node.24-bookworm-slim` | 24.18.0 → 24.24.0 | <https://hub.docker.com/_/node> and Docker Registry V2 manifest | Index `sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202` (amd64, arm64/v8, ppc64le), pushed 2026-12-19, docker-node revision `b2c4882e`. Status and dates follow Node 24. |
 | `oci.node.22-bookworm-slim` | 22.22.3, unchanged | <https://hub.docker.com/_/node> and Docker Registry V2 manifest | Index and linux/amd64 child digests read back unchanged. Does not contain the later Node 22 security releases. |
 
 ## T02 执行记录
 
-- 同一会话接续 T01，`ticket_base` 为 `cbf38dd825827d22c85354622630fb1ca4b5843b`。实现提交 `e119f83797ec0291cb040643acff47923ad913fe`，之后 `0def4c8c7da1a2fd8946c25da327a62ef1cc4d99` 只把 readiness 测试里一条断言改成显式失败，因为 bash 3.2 下裸 `[[ ]]` 失败不会终止脚本。完整 smoke 在后一个提交上重跑过，它包含除计划原文单测命令以外的各项测试。其余必测在前一个提交上运行，期间 `origin/main` 等于 `change_base`，没有用独立克隆。
+- 同一会话接续 T01，`ticket_base` 为 `cbf38dd825827d22c85354622630fb1ca4b5843b`。实现提交 `e119f83797ec0291cb040643acff47923ad913fe`，之后 `0def4c8c7da1a2fd8946c25da327a62ef1cc4d99` 只把 readiness 测试里一条断言改成显式失败，因为 bash 3.2 下裸 `[[ ]]` 失败不会终止脚本。代码-1 之后的修复在 `db9b92468b1611e16d7e23a3abe21fd122acff90`。下表是最后这个提交上的结果，只有计划原文的单测命令是在 `e119f837` 上运行的。代码-1 修复之前，`origin/main` 一直等于 `change_base`。修复后首轮重跑时，#482 合并，本机 `origin/main` 前进到 `13d9fc890319c67758f1c6ff3f6e630550852218`，smoke 与 3 条 installer 单测被落后闸门拒绝，与本票改动无关。按计划改在独立克隆里重跑，克隆的 HEAD 为修复提交，`origin/main` 固定为 `change_base`。这只证明相对 `change_base` 成立，不代替最终集成验证。
 - 到期日只在 `catalog_review_by` 一处计算，既有的过期判断也改用它。`project-check` 与 readiness 都调用 `review-status`。
-- 使用包 `1.32.0`，摘要 `sha256:60ee6bc56551230aacf715265f2bfed419f5f869ff571f85bdccd57956cf660b`，成员 98 变 104，新增的就是六个存档文件。已发布的 40 条记录逐条未变。
+- 使用包 `1.32.0`，摘要 `sha256:160f6600e1e661d01d260e44f92552ac39343e9378102f93a3e5c699a27de6c6`，成员 98 变 104，新增的就是六个存档文件。已发布的 40 条记录逐条未变。代码-1 修复后成员有变，`1.32.0` 尚未进入 `origin/main`，按计划只移除本票这条未发布记录，再用原参数重发，摘要是重发后的。
 - 先写测试再实现。实现前，`review-status` 的 4 个用例和 readiness 测试都失败。
 - 执行中 `test-project-check.sh` 曾报 `unbound variable` 而退出码仍为 0，原因是 macOS 的 bash 3.2 遇到变量后紧跟中文标点会认错名字，EXIT trap 又盖掉了退出码。已改用花括号。因此各脚本都按末行的成功标记判定，不只看退出码。
 
@@ -464,20 +464,20 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 | `bash codex/tests/test-platform-readiness.sh` | PASS | `platform readiness tests passed` |
 | `bash codex/tests/test-aisoft-entry.sh` | PASS | `test-aisoft-entry: PASS` |
 | `PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests` | **FAIL（主干原有）** | `Ran 1012 tests`，`errors=1`。唯一的错误是 `test_review_candidate.py` 用相对导入，这种写法加载不了。在 `bea0489f` 的副本里同样失败 |
-| 同上，加 `-t codex/runtime`，由 smoke 执行 | PASS | `Ran 1030 tests in 299.792s`，`OK`，包含上一行加载不了的模块 |
-| `bash codex/tests/smoke.sh`（`0def4c8c`） | PASS | rc=0，末行 `Codex platform static smoke checks passed.` |
+| 同上，加 `-t codex/runtime` | PASS | smoke 内 `Ran 1032 tests in 401.050s`，`OK`，包含上一行加载不了的模块。另分四片单独跑一遍，318、293、216、205 条，合计 1032 条，0 失败 |
+| `bash codex/tests/smoke.sh` | PASS | rc=0，末行 `Codex platform static smoke checks passed.` |
 | `shellcheck`，计划列出的七个文件 | PASS | rc=0，无输出 |
 | `bash -n`，七个文件逐个 | PASS | 退出 0 |
 
 单测和 smoke 都带 `env -u GIT_EDITOR`。
 
-另在 Linux 容器（bash 5.2）里跑了受影响的五项：架构单测 106 条、`test-project-check.sh`、`test-architecture-install.sh`、`test-platform-readiness.sh`、`test-aisoft-entry.sh`，都通过。后两项起初失败，在 `bea0489f` 上失败点相同，原因是容器里没有已安装的 broker manifest、自带的 jq 太旧，补上后通过。这不代替 required CI。
+代码-1 修复之前，另在 Linux 容器（bash 5.2）里跑了受影响的五项：架构单测 106 条、`test-project-check.sh`、`test-architecture-install.sh`、`test-platform-readiness.sh`、`test-aisoft-entry.sh`，都通过。后两项起初失败，在 `bea0489f` 上失败点相同，原因是容器里没有已安装的 broker manifest、自带的 jq 太旧，补上后通过。这不代替 required CI。
 
-**待裁定**：计划里的全量单测命令按原文达不到「退出 0」。`test_review_candidate.py` 不在 `git_scope`，批准的计划也不能自行改，所以没有处理。可选做法是把计划命令改成带 `-t codex/runtime`，或另立票修那条导入。T02 因此还不能写完成回执。
+**负责人裁决**：计划里的全量单测命令按原文达不到「退出 0」，如实记 FAIL。原因是主干原有的导入写法，`change_base` 上同样失败，文件不在 `git_scope`，plan 也没有改。负责人 2026-12-24 21:53（北京时间）在本票线程答复「同意」，对象是交出方提出的处理：不改计划，如实记录原文命令的 FAIL 及原因，AC-6 用带 `-t codex/runtime` 的结果验收。T02 保持 `in-progress`，不写完成回执。
 
 ### 真实项目检查
 
-时间 2026-12-24T13:25:20Z，工具为本分支 `e119f837` 的 `aisoft-project-check.sh`，不传 `--today`。两个检出原本就有未跟踪文件，检查前后 `git status` 与 `git diff HEAD` 相同，HEAD 不变，没有改动任何文件，也没有取回远端。
+时间 2026-12-24（UTC），工具为本分支的 `aisoft-project-check.sh`，在 `e119f837` 和代码-1 修复后的提交上各跑一次，结果相同，不传 `--today`。两个检出原本就有未跟踪文件，检查前后 `git status` 与 `git diff HEAD` 相同，HEAD 不变，没有改动任何文件，也没有取回远端。
 
 | 项目 | 检出 | `architecture-lock` 原文 | 整个检查 |
 |---|---|---|---|
@@ -488,10 +488,10 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 
 | 检查 | Result | Evidence |
 |---|---|---|
-| 终验当天真实 UTC 日期（2026-12-24T13:25:23Z，不传 `--today`） | PASS | 模板、四份合法夹具、自带 profile 夹具 6 份，加两份参考 lock，全部 `valid: true`。三份过渡夹具用固定日期通过 |
+| 终验当天真实 UTC 日期（修复后重跑于 2026-12-24T13:52:25Z，不传 `--today`） | PASS | 模板、四份合法夹具、自带 profile 夹具 6 份，加两份参考 lock，全部 `valid: true`。三份过渡夹具用固定日期通过 |
 | `review-status` 边界 | PASS | 剩 31、30、0 天和过期 1 天依次为 `ok`、`due-soon`、`due-soon`、`overdue`，并与同日 `validate` 的结果一致 |
 | 来源早于目录到期 | PASS | CLI 与 readiness 都以来源日期为准 |
-| 目录损坏、缺字段、日期非法 | PASS | 子命令退出 2，readiness 报 `CATALOG_REVIEW GAP unreadable`，`project-check` 只有现有 GAP |
+| 目录损坏、缺字段、日期非法 | PASS | 代码-1 指出初版只检查了部分字段，已修。现在凡是 `validate` 因结构或日期拒绝的目录，子命令都退出 2，readiness 报 `CATALOG_REVIEW GAP unreadable`、退出码 1，`project-check` 只有现有 GAP |
 | 当前目录实读 | PASS | `days_left` 90，`review_by` 2027-03-24；readiness 输出 `CATALOG_REVIEW PASS` |
 | 反向证明：副本里去掉对来源取最小值的逻辑 | PASS | `test_review_status_uses_the_earliest_source` 四个子例变红，readiness 测试停在 2027-02-01 那一例 |
 | 导出目录 | PASS | `--build` 后六个存档文件与仓库逐字节相同。合成项目固定 `2026.09.0`，自带工具报 `PASS: architecture-lock` 和落后 NOTE（`test-aisoft-entry.sh`） |
@@ -512,13 +512,42 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 | NewEMaint（`a3ecc09f4b8dd34d6e242362660c0469c78d7097`） | 固定 `2026.08.3`，仍为 `DOCKERFILE_DECLARATION_REQUIRED` |
 | 自带 profile 的项目、升到新 revision 的项目、装过架构工具的目标主机 | 没有对应的现场检查，见 spec |
 
+## 代码-1 处置
+
+审查原文由交出方保存，结论 FAIL，审查 head `0a2937b4e94b07e0d59e8f8e2c47ea70d0699452`。修复提交 `db9b92468b1611e16d7e23a3abe21fd122acff90`，都算在 T02 内，T01 的回执没有改动，`prepare-ticket 480 T02 --resume` 重新核对通过。
+
+| 发现 | 处置 |
+|---|---|
+| F01 `review-status` 放过部分损坏目录 | 已修。先用 `validate_catalog` 的存档模式做全部结构和日期检查，它只跳过「已过复审期」，再算日期。schema 取自目录旁的 `schemas/`，找不到退出 2。先写的反例全部变红后再改：缺 `published_at`、缺组件 `id`、`retrieved_at` 为 2026-02-30、期限顺序颠倒、缺 schema。每个反例同时断言 `validate` 也拒绝。readiness 对前三种和缺 schema 都得到 `GAP unreadable`、退出码 1 |
+| F02 存量条目缺安全更新结论 | 已修，见下表。Ubuntu 26.04、npm 10、Next.js 14 都有后续安全更新。TypeScript 5 在官方记录里没有查到，写明这是「没有记录」，不是官方声明 |
+| F03 计划原文的全量单测命令 | 负责人 2026-12-24 21:53（北京时间）答复「同意」：不改 plan，原文命令如实记 FAIL 及原因，AC-6 用带 `-t codex/runtime` 的结果验收 |
+| N01 EF Core 10 日期 | 交出方先按 ADR-0002 判断保留 2028-11-14，负责人 2026-12-24 21:53（北京时间）答复「同意」。两个日期都写进依据 |
+| N02 `--today` 格式 | 已修。`review-status` 与 readiness 只收 `YYYY-MM-DD`，空字符串按用法错误退出 2。旧命令没有改 |
+| N03 只换 revision 的测试 | 已修。组件版本改从 `2026.08.3` 存档映射，存档里没有的组件直接报错 |
+| N04 既有的裸 `[[ ]]` 断言 | 不在本票，记为残留 |
+| N05 文字误导 | 已修。Next.js 14 的依据写明 `maintenance` 只是历史值，起作用的是 EOL 和 `prohibited`。`linux-node-postgres-v1` 的 HTTPS 说法改成 http 或 https。`linux-node-systemd-postgres-v1` 有同一句，一并改了 |
+
+readiness 与 `project-check` 测试的固定日期改为取目录的 `published_at`，下次发布 revision 不用再改。
+
+存量条目在固定版本之后有没有安全更新（2026-12-24 查询）：
+
+| Retained entry | Security updates released after the pinned version | Advisories against the pinned package itself |
+|---|---|---|
+| Ubuntu 26.04 | Yes. [Ubuntu Security Notices](https://ubuntu.com/security/notices?release=resolute) list 846 notices for 26.04, the newest USN-9923-1 of 2026-12-23. | Not applicable: the pin names a release, and its state depends on the applied updates. |
+| Node.js 22.22.3 and its image | Yes: 22.23.0, 22.23.2, 22.23.4, 22.23.5 and 22.24.0 are marked `security` in the official release index. | Not queried. |
+| npm 10.0.0 | Yes, through bundled dependencies. The published tarballs were compared: 10.0.0 bundles tar 6.1.15 and cross-spawn 7.0.3, 10.9.11 bundles tar 7.5.22 and cross-spawn 7.0.6. [CVE-2026-24842](https://github.com/advisories/GHSA-34x7-hfp2-rc4v) in tar is fixed in 7.5.7. The [v10 changelog](https://github.com/npm/cli/blob/release/v10/CHANGELOG.md) lists these as dependency updates without a security label, and bundled packages in 10.9.11 still have open advisories. | None. GHSA-3966-f6p6-2qr9 (CVE-2026-0775) once named npm `<= 11.8.0`; it was withdrawn 2026-02-06 with the note that the npm CLI should not be listed as affected. |
+| Prisma 5.22.0 | No later v5 release exists. | None. |
+| Next.js 14.2.33 | Yes, both later releases: 14.2.34 fixes [GHSA-mwv6-3258-q52c](https://github.com/advisories/GHSA-mwv6-3258-q52c), 14.2.35 completes it as [GHSA-5j59-xgg2-r9c4](https://github.com/advisories/GHSA-5j59-xgg2-r9c4) ([announcement](https://nextjs.org/blog/security-update-2025-12-11)). Nothing followed for 14.x. | 28 for 14.2.33 and still 26 for 14.2.35. |
+| React 18.3.1 | No later v18 release exists. | None. |
+| TypeScript 5.8.3 | None on record. The later 5.x releases are 5.9.2 and 5.9.3. The [TypeScript repository](https://github.com/microsoft/TypeScript/security/advisories) publishes no advisory, the GitHub Advisory Database has none for the package (reviewed, unreviewed or withdrawn), and the seven closed issues in the 5.9.3 milestone are ordinary fixes. Microsoft makes no explicit statement either way. | None. |
+
 ## 执行结果
 
 | Command / check | Result | Evidence |
 |---|---|---|
 | T01 全部必测 | PASS | 见执行围栏 T01 的 `checks` |
 | T01 之后的使用包校验 | PASS | T02 发布 1.32.0 后通过 |
-| T02 必测 | 部分 | 见「T02 执行记录」。只有计划原文的全量单测命令因主干原有问题退出 1 |
+| T02 必测 | 部分 | 见「T02 执行记录」。计划原文的全量单测命令因主干原有问题退出 1，负责人已裁决处理口径 |
 | CI、LocalWMS 发布构建、安装、部署 | NOT RUN | 不在授权内 |
 
 ## Acceptance criteria 结果
@@ -528,9 +557,9 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 | AC-1 | PASS | T01 定稿当天与 T02 终验当天都是 2026-12-24（UTC），各用真实日期校验一次通过。过渡夹具用固定日期通过，参考 lock 零差异并经 `--catalog-releases` 通过 |
 | AC-2 | PASS | 见「真实项目检查」 |
 | AC-3 | PASS | T01：六个 blob 与 change_base 相等，哈希测试与反向证明通过，`2026.08.3` 零差异 |
-| AC-4 | PASS | T01：「组件复核记录」31 行，差异单列，受治理 npm 条目的版本、`integrity`、日期与官方源相符 |
-| AC-5 | PASS | 见「终验当天复验、边界与反向证明」 |
-| AC-6 | 部分 | 架构单测 106 条、带 `-t` 的全量单测 1030 条、smoke、语法检查与 ShellCheck 通过。计划原文的全量单测命令因主干原有的导入问题退出 1，待裁定 |
+| AC-4 | PASS | 「组件复核记录」31 行，差异单列。存量条目的安全更新结论按代码-1 F02 补齐。受治理 npm 条目的版本、`integrity`、日期与官方源相符 |
+| AC-5 | PASS | 见「终验当天复验、边界与反向证明」和代码-1 F01 的处置 |
+| AC-6 | PASS | 架构单测 108 条、带 `-t` 的全量单测、smoke、语法检查与 ShellCheck 通过。负责人裁决用带 `-t codex/runtime` 的结果验收。计划原文的命令为 FAIL |
 | AC-7 | PASS | 使用包校验、导出目录逐字节对照与合成项目用例通过 |
 | AC-8 | PASS | `architecture/README.md` 写存档清单、复审做法与 `review-status`，`usage/CONTRACT.md` 由 G0 写明提醒，`06` §1.0.3 写提醒含义。下游事项见上表 |
 
@@ -538,11 +567,13 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
-| 1 | Claude | Codex | 待填写 | NOT RUN | 待填写 |
+| 代码-1 | Claude | Codex（gpt-6.3-astra / high，Herdr `t1np`，只读） | `0a2937b4e94b07e0d59e8f8e2c47ea70d0699452` | FAIL | 阻断 F01、F02、F03，非阻断 N01 到 N05。F01、F02、N02、N03、N05 已修，F03、N01 由负责人裁决，N04 记为残留，见「代码-1 处置」 |
+| 代码-2 | Claude | Codex | 待填写 | NOT RUN | 待复审 |
 
 ## 遗留风险与未完成项
 
-- 计划原文的全量单测命令按上文待裁定，T02 保持 `in-progress`，没有完成回执。
-- Codex 代码审查由交出方发起，尚未进行。官方版本只有实施会话读过，审查时抽查。
-- `origin/main` 按本机引用判断，没有取回远端。若主干已前进或 `1.32.0` 被占，按 `06` §1.0 集成、重发、重验并复审。
+- 计划原文的全量单测命令仍为 FAIL，按负责人裁决不改计划。T02 保持 `in-progress`，没有完成回执。
+- 代码-1 为 FAIL，修复后的 head 尚未复审。审查方没有网络，官方版本和安全更新结论只有实施会话读过。
+- N04 残留：`test-platform-readiness.sh` 里既有的裸 `[[ ]]` 断言在 bash 3.2 下可能空过，required CI 用 bash 5。
+- `origin/main` 已前进到 `13d9fc890319c67758f1c6ff3f6e630550852218`，本票还没有集成，最终集成验证 NOT RUN。它的使用包仍是 1.31.0，`1.32.0` 未被占用。两边都改了 `docs/governance/review-evidence-index.md`。代码审查通过后按 `06` §1.0 集成、重验并复审新 head。
 - 下游事项见 spec「接口、数据与兼容性影响」，都不在本票实施。

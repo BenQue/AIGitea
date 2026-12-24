@@ -85,7 +85,7 @@ updated: 2026-12-24
 ## 执行证据
 
 <!-- execution-evidence:start -->
-T01 完成，记录见 verification 的执行围栏。T02 已形成候选，等代码审查，另有一条必测命令待裁定，见 verification「T02 执行记录」。
+T01 完成，记录见 verification 的执行围栏。T02 已按代码-1 修复，等复审。F03、N01 已由负责人裁决，见 verification「代码-1 处置」。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
