@@ -85,7 +85,7 @@ updated: 2026-12-24
 ## 执行证据
 
 <!-- execution-evidence:start -->
-T01 完成，记录见 verification 的执行围栏。T02 已按代码-1 修复，等复审。F03、N01 已由负责人裁决，见 verification「代码-1 处置」。
+T01 完成，记录见 verification 的执行围栏。T02 代码-2 PASS，已集成主干并重验，等整合复审。F03、N01 已由负责人裁决。见 verification「最终集成」。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

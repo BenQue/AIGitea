@@ -449,7 +449,7 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 
 ## T02 执行记录
 
-- 同一会话接续 T01，`ticket_base` 为 `cbf38dd825827d22c85354622630fb1ca4b5843b`。实现提交 `e119f83797ec0291cb040643acff47923ad913fe`，之后 `0def4c8c7da1a2fd8946c25da327a62ef1cc4d99` 只把 readiness 测试里一条断言改成显式失败，因为 bash 3.2 下裸 `[[ ]]` 失败不会终止脚本。代码-1 之后的修复在 `db9b92468b1611e16d7e23a3abe21fd122acff90`。下表是最后这个提交上的结果，只有计划原文的单测命令是在 `e119f837` 上运行的。代码-1 修复之前，`origin/main` 一直等于 `change_base`。修复后首轮重跑时，#482 合并，本机 `origin/main` 前进到 `13d9fc890319c67758f1c6ff3f6e630550852218`，smoke 与 3 条 installer 单测被落后闸门拒绝，与本票改动无关。按计划改在独立克隆里重跑，克隆的 HEAD 为修复提交，`origin/main` 固定为 `change_base`。这只证明相对 `change_base` 成立，不代替最终集成验证。
+- 同一会话接续 T01，`ticket_base` 为 `cbf38dd825827d22c85354622630fb1ca4b5843b`。实现提交 `e119f83797ec0291cb040643acff47923ad913fe`，之后 `0def4c8c7da1a2fd8946c25da327a62ef1cc4d99` 只把 readiness 测试里一条断言改成显式失败，因为 bash 3.2 下裸 `[[ ]]` 失败不会终止脚本。代码-1 之后的修复在 `db9b92468b1611e16d7e23a3abe21fd122acff90`。下表是最后这个提交上的结果，只有计划原文的单测命令是在 `e119f837` 上运行的。代码-1 修复之前，`origin/main` 一直等于 `change_base`。修复后首轮重跑时，#482 合并，本机 `origin/main` 前进到 `13d9fc890319c67758f1c6ff3f6e630550852218`，smoke 与 3 条 installer 单测被落后闸门拒绝，与本票改动无关。按计划改在独立克隆里重跑，克隆的 HEAD 为修复提交，`origin/main` 固定为 `change_base`。这只证明相对 `change_base` 成立，集成后的结果见「最终集成」。
 - 到期日只在 `catalog_review_by` 一处计算，既有的过期判断也改用它。`project-check` 与 readiness 都调用 `review-status`。
 - 使用包 `1.32.0`，摘要 `sha256:160f6600e1e661d01d260e44f92552ac39343e9378102f93a3e5c699a27de6c6`，成员 98 变 104，新增的就是六个存档文件。已发布的 40 条记录逐条未变。代码-1 修复后成员有变，`1.32.0` 尚未进入 `origin/main`，按计划只移除本票这条未发布记录，再用原参数重发，摘要是重发后的。
 - 先写测试再实现。实现前，`review-status` 的 4 个用例和 readiness 测试都失败。
@@ -471,7 +471,7 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 
 单测和 smoke 都带 `env -u GIT_EDITOR`。
 
-代码-1 修复之前，另在 Linux 容器（bash 5.2）里跑了受影响的五项：架构单测 106 条、`test-project-check.sh`、`test-architecture-install.sh`、`test-platform-readiness.sh`、`test-aisoft-entry.sh`，都通过。后两项起初失败，在 `bea0489f` 上失败点相同，原因是容器里没有已安装的 broker manifest、自带的 jq 太旧，补上后通过。这不代替 required CI。
+代码-1 修复之前，另在 Linux 容器（bash 5.2）里跑了受影响的五项，集成后又跑过一次，见「最终集成」：架构单测 106 条、`test-project-check.sh`、`test-architecture-install.sh`、`test-platform-readiness.sh`、`test-aisoft-entry.sh`，都通过。后两项起初失败，在 `bea0489f` 上失败点相同，原因是容器里没有已安装的 broker manifest、自带的 jq 太旧，补上后通过。这不代替 required CI。
 
 **负责人裁决**：计划里的全量单测命令按原文达不到「退出 0」，如实记 FAIL。原因是主干原有的导入写法，`change_base` 上同样失败，文件不在 `git_scope`，plan 也没有改。负责人 2026-12-24 21:53（北京时间）在本票线程答复「同意」，对象是交出方提出的处理：不改计划，如实记录原文命令的 FAIL 及原因，AC-6 用带 `-t codex/runtime` 的结果验收。T02 保持 `in-progress`，不写完成回执。
 
@@ -541,26 +541,61 @@ readiness 与 `project-check` 测试的固定日期改为取目录的 `published
 | React 18.3.1 | No later v18 release exists. | None. |
 | TypeScript 5.8.3 | None on record. The later 5.x releases are 5.9.2 and 5.9.3. The [TypeScript repository](https://github.com/microsoft/TypeScript/security/advisories) publishes no advisory, the GitHub Advisory Database has none for the package (reviewed, unreviewed or withdrawn), and the seven closed issues in the 5.9.3 milestone are ordinary fixes. Microsoft makes no explicit statement either way. | None. |
 
+## 最终集成
+
+代码-2 PASS 之后集成主干 `13d9fc890319c67758f1c6ff3f6e630550852218`（#482），用 merge commit，没有变基。`origin/main` 是本机引用，没有取回远端。
+
+| 提交 | 内容 |
+|---|---|
+| `8a1115cf89fe19b83d4b04bb685849fc1fd80066` | 修 N06，记代码-2 结论 |
+| `7eebaa0ae72da1e2a2d89c0c7389a9c7521eb711` | 把 `docs/governance/review-evidence-index.md` 退回 `change_base` 原文，避免合并冲突 |
+| `cf62ccc2d90e84234cc7d1f5f3ce93eb45d440de` | 无冲突 merge，提交的树与 `git merge-tree` 的自动结果相同 |
+| `891f1a912550f1ce13a6801a03a3b4b16862c748` | 补回 #480 一行。相对主干只多一行，主干原文是新文件的逐字节前缀 |
+
+- **N06**：readiness 测试的合成目录改为同时固定 `package_release` 的 `released_at`。把包的发布日期改成 2027-05-01 作对照，原写法报 `PRISMA_RELEASE_FROM_FUTURE`，新写法通过。
+- **推送闸门离线复现**：用源码 runtime 的 `GitRepository.scope` 与 `verify_history` 对真实 `origin/main` 运行，`scope` 61 个路径，`verify_history` 通过，20 个提交、1 个 merge，范围外文件 0 个。它不代替 broker 推送时的校验。
+- **使用包**：成员与代码-2 审过的版本相同，`1.32.0` 没有重发，摘要仍是 `sha256:160f6600e1e661d01d260e44f92552ac39343e9378102f93a3e5c699a27de6c6`。已有 40 条记录与主干逐条相同。
+- **#482 的新测试**：`test_policy_history.py` 7 条通过。历史路由卡基线只登记旧卡，本票的 summary 不需要登记，没有改别人的文件。
+
+以下结果都在 `891f1a912550f1ce13a6801a03a3b4b16862c748` 上取得，单测和 smoke 带 `env -u GIT_EDITOR`。之后只有本节所在的记录提交。
+
+| 检查（2026-12-24） | Result | Evidence |
+|---|---|---|
+| 全量单测，带 `-t codex/runtime` | PASS | 分四片 319、293、220、207 条，合计 1039 条，0 失败。smoke 内 `Ran 1039 tests in 806.163s` |
+| 计划原文的全量单测命令 | FAIL | 导入错误在集成后仍可复现（只加载 `test_review_candidate.py` 验证），按负责人裁决处理 |
+| `smoke.sh` | PASS | rc=0，末行 `Codex platform static smoke checks passed.` |
+| `test-project-check.sh` | PASS | `project check tests passed (79 cases)` |
+| `test-platform-readiness.sh`、`test-aisoft-entry.sh`、`test-architecture-install.sh` | PASS | rc=0，末行成功标记都在 |
+| ShellCheck 与 `bash -n`，七个文件 | PASS | 退出 0 |
+| `usage-bundle.sh --verify --baseline-ref origin/main` | PASS | `VERIFIED 1.32.0` |
+| `check-change-documents` | PASS | `changes=221 pass=2 gap=0` |
+| `aisoft classify --verify 480` | PASS | `result: projected`，`platform`，`complex` |
+| LocalWMS（`7386629d8a1c37934031465de0ac36ef7ed336c7`） | PASS | `PASS: architecture-lock` 并提示落后，原文同「真实项目检查」，检出前后不变 |
+| SFMDigitalBoard（`3bb6b78526d66ddf1ca5c098954086561eaf3018`） | 符合预期 | `GAP: architecture-lock — DOCKERFILE_DECLARATION_REQUIRED`，检出前后不变 |
+| 当天真实 UTC 日期校验 | PASS | 2026-12-24T14:32:05Z，六份声明、三份过渡夹具、两份参考 lock 都是 `valid: true`，存档六个文件与 `change_base` 相同，冻结文件零差异 |
+| Linux 容器，bash 5.2 | PASS | 架构单测 108 条、`test_policy_history.py` 7 条和四个 shell 测试。容器补了合成 manifest 与 jq 1.7.1 |
+| required CI | NOT RUN | 没有推送 |
+
 ## 执行结果
 
 | Command / check | Result | Evidence |
 |---|---|---|
 | T01 全部必测 | PASS | 见执行围栏 T01 的 `checks` |
 | T01 之后的使用包校验 | PASS | T02 发布 1.32.0 后通过 |
-| T02 必测 | 部分 | 见「T02 执行记录」。计划原文的全量单测命令因主干原有问题退出 1，负责人已裁决处理口径 |
+| T02 必测 | 部分 | 见「最终集成」和「T02 执行记录」。计划原文的全量单测命令因主干原有问题退出 1，负责人已裁决处理口径 |
 | CI、LocalWMS 发布构建、安装、部署 | NOT RUN | 不在授权内 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | PASS | T01 定稿当天与 T02 终验当天都是 2026-12-24（UTC），各用真实日期校验一次通过。过渡夹具用固定日期通过，参考 lock 零差异并经 `--catalog-releases` 通过 |
-| AC-2 | PASS | 见「真实项目检查」 |
-| AC-3 | PASS | T01：六个 blob 与 change_base 相等，哈希测试与反向证明通过，`2026.08.3` 零差异 |
+| AC-1 | PASS | T01 定稿当天与 T02 终验当天都是 2026-12-24（UTC），各用真实日期校验通过，集成后又校验一次。过渡夹具用固定日期通过，参考 lock 零差异并经 `--catalog-releases` 通过 |
+| AC-2 | PASS | 见「真实项目检查」，集成后重查结果相同 |
+| AC-3 | PASS | T01：六个 blob 与 change_base 相等，哈希测试与反向证明通过，`2026.08.3` 零差异。集成后重新核对相同 |
 | AC-4 | PASS | 「组件复核记录」31 行，差异单列。存量条目的安全更新结论按代码-1 F02 补齐。受治理 npm 条目的版本、`integrity`、日期与官方源相符 |
 | AC-5 | PASS | 见「终验当天复验、边界与反向证明」和代码-1 F01 的处置 |
-| AC-6 | PASS | 架构单测 108 条、带 `-t` 的全量单测、smoke、语法检查与 ShellCheck 通过。负责人裁决用带 `-t codex/runtime` 的结果验收。计划原文的命令为 FAIL |
-| AC-7 | PASS | 使用包校验、导出目录逐字节对照与合成项目用例通过 |
+| AC-6 | PASS | 集成后架构单测 108 条、带 `-t` 的全量单测 1039 条、smoke、语法检查与 ShellCheck 通过。负责人裁决用带 `-t codex/runtime` 的结果验收。计划原文的命令为 FAIL |
+| AC-7 | PASS | 对集成后的主干运行使用包校验、导出目录逐字节对照与合成项目用例通过 |
 | AC-8 | PASS | `architecture/README.md` 写存档清单、复审做法与 `review-status`，`usage/CONTRACT.md` 由 G0 写明提醒，`06` §1.0.3 写提醒含义。下游事项见上表 |
 
 ## 交叉审查
@@ -573,7 +608,7 @@ readiness 与 `project-check` 测试的固定日期改为取目录的 `published
 ## 遗留风险与未完成项
 
 - 计划原文的全量单测命令仍为 FAIL，按负责人裁决不改计划。T02 保持 `in-progress`，没有完成回执。
-- 代码-1 为 FAIL，修复后的 head 尚未复审。审查方没有网络，官方版本和安全更新结论只有实施会话读过。
+- 代码-2 审的是集成前的 head。集成后的 head 还要整合复审。审查方没有网络，官方版本和安全更新结论只有实施会话读过。
 - N04 残留：`test-platform-readiness.sh` 里既有的裸 `[[ ]]` 断言在 bash 3.2 下可能空过，required CI 用 bash 5。
-- `origin/main` 已前进到 `13d9fc890319c67758f1c6ff3f6e630550852218`，本票还没有集成，最终集成验证 NOT RUN。它的使用包仍是 1.31.0，`1.32.0` 未被占用。两边都改了 `docs/governance/review-evidence-index.md`。代码审查通过后按 `06` §1.0 集成、重验并复审新 head。
+- 主干已集成到 `13d9fc890319c67758f1c6ff3f6e630550852218`。推送前若再前进，或 `1.32.0` 被占，按 `06` §1.0 再集成、重验并复审。
 - 下游事项见 spec「接口、数据与兼容性影响」，都不在本票实施。
