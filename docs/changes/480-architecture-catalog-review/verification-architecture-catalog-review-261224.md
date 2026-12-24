@@ -251,6 +251,121 @@ LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，
           "evidence": "这是计划「验证」字段里的字段名，不是命令，按完成闸门的原文匹配登记。核对内容：复核、定稿与实现提交都在 2026-12-24（UTC），没有跨日，published_at 与固定测试日期无需更新重跑。"
         }
       ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 480,
+          "branch": "change/480-architecture-catalog-review",
+          "owner": "061cdc84-2451-48b1-996f-fc3e3b17543e",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-480-architecture-catalog-review",
+          "provider": "claude",
+          "plan_path": "docs/changes/480-architecture-catalog-review/plan-architecture-catalog-review-261224.md",
+          "semantic_hash": "0ddfb37d7780c7e3ee7c4092f954223ec115d680054e21cb717723d6ab22a0a9"
+        },
+        "ticket": "T02",
+        "ticket_base": "cbf38dd825827d22c85354622630fb1ca4b5843b",
+        "raw_plan_sha256": "b5c8fdadda47b3e6f7ed8f1c471c9a5d264735974f17123450dd32d3ccdba20a",
+        "scope": [
+          "docs/changes/480-architecture-catalog-review/summary-architecture-catalog-review-261224.md",
+          "docs/changes/480-architecture-catalog-review/spec-architecture-catalog-review-261224.md",
+          "docs/changes/480-architecture-catalog-review/plan-architecture-catalog-review-261224.md",
+          "docs/changes/480-architecture-catalog-review/verification-architecture-catalog-review-261224.md",
+          "docs/governance/review-evidence-index.md",
+          "docs/adr/0001-platform-boundary.md",
+          "architecture/README.md",
+          "architecture/catalog.json",
+          "architecture/catalog-releases/2026.09.0/catalog.json",
+          "architecture/catalog-releases/2026.09.0/profiles/linux-node-postgres-v1.json",
+          "architecture/catalog-releases/2026.09.0/profiles/linux-node-sqlite-v1.json",
+          "architecture/catalog-releases/2026.09.0/profiles/linux-node-systemd-postgres-v1.json",
+          "architecture/catalog-releases/2026.09.0/profiles/small-embedded-sqlite-v1.json",
+          "architecture/catalog-releases/2026.09.0/profiles/windows-dotnet-postgres-v1.json",
+          "architecture/profiles/linux-node-postgres-v1.json",
+          "architecture/profiles/linux-node-sqlite-v1.json",
+          "architecture/profiles/linux-node-systemd-postgres-v1.json",
+          "architecture/profiles/small-embedded-sqlite-v1.json",
+          "architecture/profiles/windows-dotnet-postgres-v1.json",
+          "architecture/decisions/0002-official-lifecycle-and-state.md",
+          "architecture/evidence/official-sources.md",
+          "architecture/fixtures/invalid/expired-exception.json",
+          "architecture/fixtures/invalid/mutable-oci.json",
+          "architecture/fixtures/invalid/semver-range.json",
+          "architecture/fixtures/invalid/unknown-component.json",
+          "architecture/fixtures/invalid/unknown-field.json",
+          "architecture/fixtures/profile-checksum/README.md",
+          "architecture/fixtures/profile-checksum/project.json",
+          "architecture/fixtures/project-profile/architecture.json",
+          "architecture/fixtures/project-profile/profiles/example-node-react-postgres-pm2-v1.json",
+          "architecture/fixtures/valid/dockerfiles/node24.Dockerfile",
+          "architecture/fixtures/valid/linux-project.json",
+          "architecture/fixtures/valid/linux-systemd-project.json",
+          "architecture/fixtures/valid/linux-transition-project.json",
+          "architecture/fixtures/valid/node-sqlite-container-project.json",
+          "architecture/fixtures/valid/node-sqlite-native-project.json",
+          "architecture/fixtures/valid/sqlite-project.json",
+          "architecture/fixtures/valid/windows-project.json",
+          "architecture/templates/Dockerfile.example",
+          "architecture/templates/project-architecture.example.json",
+          "codex/config/project-leak-baseline.json",
+          "codex/runtime/aisoft_architecture/cli.py",
+          "codex/runtime/aisoft_architecture/validator.py",
+          "codex/runtime/tests/test_architecture_as_built.py",
+          "codex/runtime/tests/test_architecture_cli.py",
+          "codex/runtime/tests/test_architecture_dockerfile.py",
+          "codex/runtime/tests/test_architecture_lock.py",
+          "codex/runtime/tests/test_architecture_pin.py",
+          "codex/runtime/tests/test_architecture_profile_checksum.py",
+          "codex/runtime/tests/test_architecture_schema.py",
+          "codex/runtime/tests/test_architecture_transitions.py",
+          "codex/tools/aisoft-project-check.sh",
+          "codex/tools/aisoft-platform-readiness.sh",
+          "codex/tests/smoke.sh",
+          "codex/tests/test-aisoft-entry.sh",
+          "codex/tests/test-architecture-install.sh",
+          "codex/tests/test-platform-readiness.sh",
+          "codex/tests/test-project-check.sh",
+          "06-运维手册与踩坑集.md",
+          "usage/CONTRACT.md",
+          "usage/bundle.json"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/480/issue-480-bb5eea6bcd2d3eb5-0ddfb37d7780c7e3.md",
+        "scratch": ".superpowers/sdd/issue-480-bb5eea6bcd2d3eb5-0ddfb37d7780c7e3",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
     }
   }
 }
@@ -272,11 +387,11 @@ LocalWMS 与 SFMDigitalBoard 用的是本机检出，只读，未取回远端，
 | `bash codex/tests/test-architecture-install.sh` | PASS | `architecture installer idempotence: PASS` |
 | `bash -n` 与 ShellCheck（`smoke.sh`） | PASS | 退出 0 |
 | `usage-bundle.sh --verify --baseline-ref origin/main` | FAIL（预期） | 只报 `usage/CONTRACT.md` 与 1.31.0 不一致，T02 发布后消除 |
-| 基线：`bea0489f` 的 `CI / verify (push)`，含全量 smoke | PASS | broker 读回 `success`。本机全量 smoke 在 scratch 克隆里另跑，结果由 T02 补记 |
+| 基线：`bea0489f` 的 `CI / verify (push)`，含全量 smoke | PASS | broker 读回 `success`。本机全量 smoke 由交出方在 scratch 克隆里对 `bea0489f76acbaf5eff1d4a8db1edc21f909dc2f` 运行 `env -u GIT_EDITOR bash codex/tests/smoke.sh`，rc=0，末行 `Codex platform static smoke checks passed`。结果由交出方提供，T02 补记 |
 
 ## T01 执行记录
 
-- 接手会话 `061cdc84-2451-48b1-996f-fc3e3b17543e`，`claim-worktree --takeover` 读回 `taken-over`。型号由会话环境读回为 `claude-opus-5-6`，`CLAUDE_EFFORT=high`，与预期相符。接手时 HEAD 为 `ea1f67a902ed208193c683733dc8feee00a5d7c5`，工作树干净。
+- 接手会话 `061cdc84-2451-48b1-996f-fc3e3b17543e`，`claim-worktree --takeover` 读回 `taken-over`。开工前从会话环境读回了实际型号与强度，与路由和计划的预期相符。接手时 HEAD 为 `ea1f67a902ed208193c683733dc8feee00a5d7c5`，工作树干净。
 - 首次 `prepare-ticket 480 T01` 被拒，原因是线上 Issue 标签还是 `needs-analysis`。实施会话没有写标签。交出方补做这一步并读回 `approved` 后，重跑取得开始回执。这期间只读了官方来源，没有改仓库文件。
 - 新 revision 为 `2026.12.0`，`published_at` 与全部 `retrieved_at` 为 2026-12-24（UTC），`review_by` 统一为 2027-03-24，即加 90 天。组件 ID、`state`、期限字段、profile 的槽位和 `version` 都没有变。Node 24 及其镜像的 `lifecycle.status` 改为 `maintenance`。
 - 固定旧 revision 的测试声明从对应存档取组件版本，`2026.08.3` 与 `2026.09.0` 都测。两个参考和历史 profile 夹具对照存档测试。
@@ -332,26 +447,90 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 | `oci.node.24-bookworm-slim` | 24.18.0 → 24.24.0 | <https://hub.docker.com/_/node> and Docker Registry V2 manifest | Index `sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202` (amd64, arm64/v8, ppc64le), pushed 2026-12-19, docker-node revision `b2c4882e`. Status and dates follow Node 24. |
 | `oci.node.22-bookworm-slim` | 22.22.3, unchanged | <https://hub.docker.com/_/node> and Docker Registry V2 manifest | Index and linux/amd64 child digests read back unchanged. Does not contain the later Node 22 security releases. |
 
+## T02 执行记录
+
+- 同一会话接续 T01，`ticket_base` 为 `cbf38dd825827d22c85354622630fb1ca4b5843b`。实现提交 `e119f83797ec0291cb040643acff47923ad913fe`。以下必测都在这个提交的干净工作树上运行，期间 `origin/main` 等于 `change_base`，没有用独立克隆。
+- 到期日只在 `catalog_review_by` 一处计算，既有的过期判断也改用它。`project-check` 与 readiness 都调用 `review-status`。
+- 使用包 `1.32.0`，摘要 `sha256:60ee6bc56551230aacf715265f2bfed419f5f869ff571f85bdccd57956cf660b`，成员 98 变 104，新增的就是六个存档文件。已发布的 40 条记录逐条未变。
+- 先写测试再实现。实现前，`review-status` 的 4 个用例和 readiness 测试都失败。
+- 执行中 `test-project-check.sh` 曾报 `unbound variable` 而退出码仍为 0，原因是 macOS 的 bash 3.2 遇到变量后紧跟中文标点会认错名字，EXIT trap 又盖掉了退出码。已改用花括号。因此各脚本都按末行的成功标记判定，不只看退出码。
+
+### 必测结果
+
+| 命令（2026-12-24） | Result | Evidence |
+|---|---|---|
+| `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | PASS | `VERIFIED 1.32.0`，rc=0 |
+| `bash codex/tests/test-project-check.sh` | PASS | `project check tests passed (79 cases)` |
+| `bash codex/tests/test-platform-readiness.sh` | PASS | `platform readiness tests passed` |
+| `bash codex/tests/test-aisoft-entry.sh` | PASS | `test-aisoft-entry: PASS` |
+| `PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests` | **FAIL（主干原有）** | `Ran 1012 tests`，`errors=1`。唯一的错误是 `test_review_candidate.py` 用相对导入，这种写法加载不了。在 `bea0489f` 的副本里同样失败 |
+| 同上，加 `-t codex/runtime`，由 smoke 执行 | PASS | `Ran 1030 tests in 421.907s`，`OK`，包含上一行加载不了的模块 |
+| `bash codex/tests/smoke.sh` | PASS | rc=0，末行 `Codex platform static smoke checks passed.` |
+| `shellcheck`，计划列出的七个文件 | PASS | rc=0，无输出 |
+| `bash -n`，七个文件逐个 | PASS | 退出 0 |
+
+单测和 smoke 都带 `env -u GIT_EDITOR`。
+
+**待裁定**：计划里的全量单测命令按原文达不到「退出 0」。`test_review_candidate.py` 不在 `git_scope`，批准的计划也不能自行改，所以没有处理。可选做法是把计划命令改成带 `-t codex/runtime`，或另立票修那条导入。T02 因此还不能写完成回执。
+
+### 真实项目检查
+
+时间 2026-12-24T13:25:20Z，工具为本分支 `e119f837` 的 `aisoft-project-check.sh`，不传 `--today`。两个检出原本就有未跟踪文件，检查前后 `git status` 与 `git diff HEAD` 相同，HEAD 不变，没有改动任何文件，也没有取回远端。
+
+| 项目 | 检出 | `architecture-lock` 原文 | 整个检查 |
+|---|---|---|---|
+| LocalWMS | `7386629d8a1c37934031465de0ac36ef7ed336c7` | `PASS: architecture-lock`；`NOTE: architecture-lock — catalog pin 2026.09.0，平台当前 2026.12.0，该 revision 已过 review_by；升级走项目 Issue` | rc=1，`pass=9 gap=1 skip=3`，唯一的 GAP 是它自己的 `ci-registry-preflight` |
+| SFMDigitalBoard | `3bb6b78526d66ddf1ca5c098954086561eaf3018` | `GAP: architecture-lock — DOCKERFILE_DECLARATION_REQUIRED：容器交付必须声明全部 Dockerfile。` | rc=1，`pass=5 gap=5 skip=3`，另外四项 GAP 为 `change-documents`、`ci-merge-preview`、`ci-registry-preflight`、`delivery-profile`，都与目录无关 |
+
+### 终验当天复验、边界与反向证明
+
+| 检查 | Result | Evidence |
+|---|---|---|
+| 终验当天真实 UTC 日期（2026-12-24T13:25:23Z，不传 `--today`） | PASS | 模板、四份合法夹具、自带 profile 夹具 6 份，加两份参考 lock，全部 `valid: true`。三份过渡夹具用固定日期通过 |
+| `review-status` 边界 | PASS | 剩 31、30、0 天和过期 1 天依次为 `ok`、`due-soon`、`due-soon`、`overdue`，并与同日 `validate` 的结果一致 |
+| 来源早于目录到期 | PASS | CLI 与 readiness 都以来源日期为准 |
+| 目录损坏、缺字段、日期非法 | PASS | 子命令退出 2，readiness 报 `CATALOG_REVIEW GAP unreadable`，`project-check` 只有现有 GAP |
+| 当前目录实读 | PASS | `days_left` 90，`review_by` 2027-03-24；readiness 输出 `CATALOG_REVIEW PASS` |
+| 反向证明：副本里去掉对来源取最小值的逻辑 | PASS | `test_review_status_uses_the_earliest_source` 四个子例变红，readiness 测试停在 2027-02-01 那一例 |
+| 导出目录 | PASS | `--build` 后六个存档文件与仓库逐字节相同。合成项目固定 `2026.09.0`，自带工具报 `PASS: architecture-lock` 和落后 NOTE（`test-aisoft-entry.sh`） |
+| 改动范围 | PASS | `change_base` 到 HEAD 的改动都在 `git_scope` 内 |
+
+### 下游事项核对
+
+只读运行，不替项目开票。
+
+| 对象 | 实测 |
+|---|---|
+| LocalWMS 用平台检出检查 | 通过并提示落后 |
+| LocalWMS 自带工具（包 1.27.1） | 仍为 `CATALOG_REVIEW_OVERDUE`，需升级使用包 |
+| LocalWMS 发布构建 | 按 `build.mjs` 的参数直接调用校验器，得到 `PROJECT_CATALOG_MISMATCH`，需它自己补 `--catalog-releases`。没有运行构建本身 |
+| LocalWMS 升级声明的限制 | `scripts/release/runner.mjs` 第 13、14 行精确比对目标机的 Ubuntu 小版本与 Node 版本，与 spec 相符。回滚的 lock 哈希要求没有重新核对，沿用 spec |
+| SFMDigitalBoard 自带工具（包 1.8.0） | 仍为 `CATALOG_REVIEW_OVERDUE` |
+| SFMDigitalBoard 2027-01-31 起 | 01-30 为 `DOCKERFILE_DECLARATION_REQUIRED`，01-31 起为 `COMPONENT_EOL`。8 条例外都在 2027-01-31 到期 |
+| NewEMaint（`a3ecc09f4b8dd34d6e242362660c0469c78d7097`） | 固定 `2026.08.3`，仍为 `DOCKERFILE_DECLARATION_REQUIRED` |
+| 自带 profile 的项目、升到新 revision 的项目、装过架构工具的目标主机 | 没有对应的现场检查，见 spec |
+
 ## 执行结果
 
 | Command / check | Result | Evidence |
 |---|---|---|
 | T01 全部必测 | PASS | 见执行围栏 T01 的 `checks` |
-| T01 之后的使用包校验 | FAIL（预期） | T02 发布后消除 |
-| T02 | NOT RUN | 未开始 |
+| T01 之后的使用包校验 | PASS | T02 发布 1.32.0 后通过 |
+| T02 必测 | 部分 | 见「T02 执行记录」。只有计划原文的全量单测命令因主干原有问题退出 1 |
+| CI、LocalWMS 发布构建、安装、部署 | NOT RUN | 不在授权内 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | 部分 | T01：定稿当天真实日期校验、过渡夹具与参考 lock 通过。最终验收当天的复验归 T02 |
-| AC-2 | NOT RUN | 未实施 |
+| AC-1 | PASS | T01 定稿当天与 T02 终验当天都是 2026-12-24（UTC），各用真实日期校验一次通过。过渡夹具用固定日期通过，参考 lock 零差异并经 `--catalog-releases` 通过 |
+| AC-2 | PASS | 见「真实项目检查」 |
 | AC-3 | PASS | T01：六个 blob 与 change_base 相等，哈希测试与反向证明通过，`2026.08.3` 零差异 |
 | AC-4 | PASS | T01：「组件复核记录」31 行，差异单列，受治理 npm 条目的版本、`integrity`、日期与官方源相符 |
-| AC-5 | NOT RUN | 未实施 |
-| AC-6 | NOT RUN | 未实施 |
-| AC-7 | NOT RUN | 未实施 |
-| AC-8 | NOT RUN | 未实施 |
+| AC-5 | PASS | 见「终验当天复验、边界与反向证明」 |
+| AC-6 | 部分 | 架构单测 106 条、带 `-t` 的全量单测 1030 条、smoke、语法检查与 ShellCheck 通过。计划原文的全量单测命令因主干原有的导入问题退出 1，待裁定 |
+| AC-7 | PASS | 使用包校验、导出目录逐字节对照与合成项目用例通过 |
+| AC-8 | PASS | `architecture/README.md` 写存档清单、复审做法与 `review-status`，`usage/CONTRACT.md` 由 G0 写明提醒，`06` §1.0.3 写提醒含义。下游事项见上表 |
 
 ## 交叉审查
 
@@ -361,5 +540,7 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 
 ## 遗留风险与未完成项
 
-- 全部验收标准未执行。
+- 计划原文的全量单测命令按上文待裁定，T02 保持 `in-progress`，没有完成回执。
+- Codex 代码审查由交出方发起，尚未进行。官方版本只有实施会话读过，审查时抽查。
+- `origin/main` 按本机引用判断，没有取回远端。若主干已前进或 `1.32.0` 被占，按 `06` §1.0 集成、重发、重验并复审。
 - 下游事项见 spec「接口、数据与兼容性影响」，都不在本票实施。

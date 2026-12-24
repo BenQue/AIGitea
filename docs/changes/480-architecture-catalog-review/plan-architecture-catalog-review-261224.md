@@ -37,7 +37,7 @@ updated: 2026-12-24
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
 | T01 | 逐项复核后的新 revision 可用，旧 revision 走存档 | - | done |
-| T02 | 到期前看得到提醒，新使用包可分发，整批验收通过 | T01 | pending |
+| T02 | 到期前看得到提醒，新使用包可分发，整批验收通过 | T01 | in-progress |
 
 ## T01：逐组件复核并发布新 revision
 
@@ -85,7 +85,7 @@ updated: 2026-12-24
 ## 执行证据
 
 <!-- execution-evidence:start -->
-T01 完成，记录见 verification 的执行围栏。T02 未开始。
+T01 完成，记录见 verification 的执行围栏。T02 已形成候选，等代码审查，另有一条必测命令待裁定，见 verification「T02 执行记录」。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
