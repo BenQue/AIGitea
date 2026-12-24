@@ -25,7 +25,13 @@ updated: 2026-12-24
 - 基线：2026-12-24 经 broker `git.fetch.main` 后，`origin/main` = `2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9`，作为 change_base。
 - 环境：本机 Mac，worktree `worktrees/issue-482-model-selection-governance`。
 - 合同起草会话：Claude Code，`get_session self` 读回 `claude-opus-5-6` / `high`（2026-12-24）。
-- 本记录证明 AC-1 至 AC-6。实现尚未开始。
+- 本记录证明 AC-1 至 AC-6。合同已批准。
+
+## 批准与型号记录
+
+- 确认点 1：负责人 2026-12-24 在 AIGitea 项目线程「审核模型选型实施设计 R1」回复「同意并批准」，对应的问题是批准 #482 合同并开始本地实现，同时允许 T01 在切不到 Sonnet 5.6 时改用 Opus 5.6 / high。消息标识 `cmsg_01XBx4ZKP7wpjum5fhJ75idASno8EqZMQeZUtcHz8mCuJL`。
+- T01 初选为 Sonnet 5.6 / high。开工前尝试切换本会话型号，被客户端钩子拒绝，提示须由用户在型号菜单中选择。按上述预授权，T01 目标改为 Opus 5.6 / high。
+- 批准时重新取回主线，仍为 change_base。
 
 ## 起草阶段盘点
 

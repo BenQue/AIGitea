@@ -34,7 +34,7 @@ route:
 confidence: high
 override_reason: 'effort 由 max 改为 high。负责人 2026-12-24 定模型档位直接采用最新的选型和推理强度分档结论，即选型表 V1.0，合同与架构设计用 Opus 5.6 / high。grill-me 的需求收敛由选型方案与实施设计的多轮确认承担，to-spec 与 to-tickets 只能由人触发，本票按平台模板书写，路由技能集合不变'
 depends_on: []
-status: spec-review
+status: approved
 branch: change/482-model-selection-governance
 pr_url:
 created: 2026-12-24
