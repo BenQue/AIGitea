@@ -295,18 +295,23 @@ READY_FOR_REVIEW，等待你人工审核并合并。部署不在本次授权内�
 候选文本不得包含自动合并 marker。授权绑定 exact Issue 与 branch，不绑定确认时 SHA；部署不在本次授权内。
 PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
 
-声明了独立业务验收的票，在 `READY_FOR_REVIEW` 期间多两步核对，都用命令的真实读回：
-
-- 交验前跑 `aisoft acceptance ready N`，退出 0 才交验。
-- 负责人试用并签了本人决定以后，合并前跑 `aisoft acceptance result N`，退出 0 才请负责人合并，并提醒用普通合并提交合入。
-
-其他退出码按输出的原因码说明缺什么、由谁补，停在原处。不为补验收记录修改候选。
-
 `判级` 一行是**合并前的最后一道自查**，必须填 `aisoft classify --verify N`
 的真实读回，不是印象；用 exact Issue 编号，不用 `--range`。**不是 `projected` 就不要进入待合并**——合并把 Issue 转成 closed，
 判级投影的窗口随之永久关闭，之后没有任何工具会补写 `type/*` 与 `complexity/*`（#167）。
 读到 `projection-missing` 或 `projection-mismatch` 就修复合同内的投影（回去跑 `--apply`）并重新读回；读到 `broker-operation-missing` 就是本机 broker
 操作表陈旧，两台重装后重跑，不要往权限方向查；其它不可读结果作为 blocker 报告。`projection-window-closed` 是遗漏的证据，不是补写或覆盖的许可。未接入平台的项目跳过这一行。
+
+## 独立业务验收（票有声明时）
+
+Summary 顶层声明了 `acceptance` 的票都走本节，不管有没有确认点 2，开发阶段也一样。每一步都用命令的真实读回：
+
+1. 最终 PR 的必需 CI 通过、停在 `READY_FOR_REVIEW` 之后，先读 `aisoft acceptance show N`。
+2. 开始独立验收运行之前跑 `aisoft acceptance ready N`，退出 0 才开始。
+3. 负责人决定之前跑 `aisoft acceptance result N` 看签收条件。这时还没有接受，报 `DECISION_MISSING` 是正常的，也不放行合并。
+4. 负责人签了接受以后、合并之前再跑一次 `aisoft acceptance result N`，退出 0 才请负责人合并，并提醒用普通合并提交合入。
+
+其他退出码按输出的原因码说明缺什么、由谁补，停在原处。不为补验收记录修改候选。
+约定见 [独立业务验收](../aisoft-platform/references/independent-acceptance.md)。
 
 ## 收尾（人确认已合并后执行）
 
@@ -327,6 +332,7 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
    本地 `main` 与 `<target>` 的分叉情况报告给人，等人处理后从第 1 步重新开始：重新取回、重新固定 `<target>`，
    再确认本票的 merge 在它里面，不沿用停下前的 `<target>`。
    **不 stash、不 reset、不切分支、不提交**；这一步是本地操作，不经 broker，也不碰任何 change worktree。
+   声明了独立业务验收的票，在第 3 步 dry-run 之前先读 `aisoft acceptance show N`。
 3. 终态标签先 **dry-run**：接入平台的项目跑 `aisoft complete --project <id> --range <range>`，验证逐 Issue 判定计划。未接入的项目确认 `Closes #N` 已把 Issue 关掉。同时对本 Issue 跑一次 `aisoft classify --verify N`（**用编号，不用 `--range`**）：报 `projection-window-closed` 说明合并前那一步漏了，如实记录并按 `03` §11 处置，**不补写、不加 override**。
 
    念计划前先读第一行 `{"selector":"range",…}`：`commits` 是这个 range 实际覆盖的 merge，

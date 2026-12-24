@@ -24,7 +24,7 @@
 | 阶段审查 | 开发阶段在规划阶段收口、负责人指定的里程碑与首次生产发布前，由另一方只读审查上次阶段审查以来 `main` 的累计 diff；切换到 `production` 之前必做 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#阶段审查开发阶段) |
 | 记录核对 | 逐票代码审查 PASS 之后只改 verification（平台仓另加审查证据索引本票一行）的提交，由同一审查会话核对只动记录、与原输出一致，不再算一轮 | [路由表](skills/aisoft-platform/references/route-policy.md#审查节奏) |
 | 独立业务验收 | 可选能力：由独立的一方按冻结的判据验收同一份制品，负责人试用后签名决定。项目登记启用、票也声明 `acceptance` 才生效，和代码审查互不替代 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
-| 记录库 | 独立业务验收放在候选外的 Git 仓库，存批准、判据、结果、计数和本人决定，每条都由保管账户加封 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
+| 记录库 | 独立业务验收放在候选外的 Git 仓库，存批准、冻结判据的记录、结果、计数和本人决定，正式记录都由保管账户加封 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
 | 保管账户 | 负责写入并加封验收记录的独立账户，开发会话用不了 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
 | 正式 / 诊断 | 验收记录的来源级别 `formal` / `diagnostic`，和业务结论分开输出。诊断结论不能用来交验、放行合并或写终态 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
 | Controller | 已退出：VM 上加载合同、选择任务并管理远端交付状态的编排程序；现由会话按两个确认点执行 | [编排](04-Agent编排与定时任务.md) |
