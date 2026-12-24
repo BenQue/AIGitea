@@ -331,7 +331,7 @@ M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一�
 | N6 | B7 配置白名单 | S13 | `test_only_a_plain_bare_repository_is_a_store` | `RecordsUnavailable not raised` |
 | N7 | B7 更新时不解引用 | S13 | `test_a_symbolic_reference_is_neither_read_nor_followed` | `'dfeebe9ca4d7b092f680f87f62078cb9eb0eafa8' != 'aa10c608c3f810bbfb71f9a3518864a995bfbf91'` |
 | N8 | 矛盾停对应动作 | S13 | `test_a_contradicting_pull_request_stops_the_work`、`test_a_contradiction_about_the_authorization_stops_its_actions` | `Lists differ: [] != ['PR_MISMATCH']`<br>`{'dev[17 chars]k': [], 'verify': [], 'preview': []} != {'dev[17 chars]k': ['CONTRACT_CHANGED'], 'verify': ['CONTRACT[39 chars]ED']}`<br>`{'develop': [], 'rework': [], 'verify': [], 'preview': []} != {'develop': [], 'rework': ['LIMIT_UNKNOWN'], 'verify': [], 'preview': []}` |
-| N9 | 按记录说到的提交核对合同 | S10 | `test_each_record_is_judged_by_the_commit_it_speaks_about` |  |
+| N9 | 按记录说到的提交核对合同 | S10 | `test_each_record_is_judged_by_the_commit_it_speaks_about` | `Refused: CONTRACT_CHANGED: 和批准时不同: spec_sha256`，本该放行的轮次被拒 |
 | N10 | 站点登记决定项目标识 | S15 | `test_a_file_in_the_worktree_cannot_rename_a_registered_project` | `'sample' != 'sample-project'` |
 
 ### 审查安排的变化
@@ -343,7 +343,7 @@ M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一�
 - T02、T03 不再单独审。做完以后审整张票：一个会话审 `change_base` 到最终 HEAD，合同、规范和安全一起看，最多两轮，第二轮只看修复。两轮后还有阻断，交负责人。
 - 整合主干以后的核对照旧。
 - 交 PR 前，由总控另外安排在 Claude 和 Codex 里各实际跑一遍。
-- Plan 不改，因为开始回执和它的摘要绑定。Plan 里逐票审查的写法和本节不同的地方，以本节为准。
+- Plan 不改，因为开始回执和它的摘要绑定。Plan 里逐票审查的写法和本节不同的地方，按负责人这个决定执行。
 
 ### T01 里定下的做法
 
