@@ -113,3 +113,19 @@ override_reason: effort 由 R5 的 medium 改为 high。负责人 2026-12-24 确
 | AC-3 | 通过 | 带与不带的 markdown 输出和退出码逐字节相同；json 只差 `observed_at` 这个时钟字段。留痕脚本没有运行，记录环境的 `git` 替身没有收到 `GIT_EDITOR` |
 | AC-4 | 通过 | 七个变量单独和加 `GIT_EDITOR` 都拒绝，两层错误文字不变 |
 | AC-5 | 通过 | 见上表 |
+
+### 整合主干
+
+2026-12-25 整合到 `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119`（#480 合并），普通合并提交 `5d8809f3538b07c110ef6e01ccb39f48535e7731`，无冲突。下表在这个合并提交上重跑，其后只增加本小节。
+
+| 命令 | 结果 |
+|---|---|
+| `python3 -B -m unittest tests.test_capability_sources`（带 `GIT_EDITOR=true`） | 40 项 OK |
+| 同上，`env -u GIT_EDITOR` | 40 项 OK |
+| `bash codex/tests/test-installed-drift.sh` | 48 项 OK |
+| `env -u GIT_EDITOR` 全量单测 | 1043 项 OK |
+| `env -u GIT_EDITOR bash codex/tests/smoke.sh` | 通过，rc 0 |
+| `git diff --check`（工作树与相对主干） | 通过 |
+| `bash codex/tools/aisoft check-change-documents` | 通过 |
+
+相对 `89565f17` 的净差异仍是本票 7 个文件。
