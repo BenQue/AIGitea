@@ -168,7 +168,10 @@ today=2026-13-40 readiness --repo "$root" --home "$test_root/home" --broker "$fa
   --credential-root "$creds" >"$test_root/bad-today.out" 2>/dev/null
 bad_today_status=$?
 set -e
-[[ "$bad_today_status" == 2 && ! -s "$test_root/bad-today.out" ]]
+[[ "$bad_today_status" == 2 && ! -s "$test_root/bad-today.out" ]] || {
+  echo "malformed --today: status $bad_today_status" >&2
+  exit 1
+}
 
 # On any host other than the Mac the live report refuses before reading a layer:
 # the spy broker is never called and no state line is printed.
