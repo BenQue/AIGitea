@@ -741,12 +741,13 @@ class ProductionSmallTests(SmallFixture):
     def test_486_s10_development_small_never_gets_a_ticket(self):
         # Approved and carrying a legal plan: only the phase refuses it.
         self.small(phase='development')
+        for provider in ('claude', 'codex'):
+            with self.subTest(provider=provider):
+                with self.assertRaises(ContractError) as caught:
+                    self.prepare(provider=provider)
+                self.assertEqual(f'ticket preparation refused: {caught.exception}\n', DEVELOPMENT_SMALL_TICKET[2])
         run = self.tool('prepare-ticket', '57', 'T01', '--provider', 'claude')
         self.assertEqual((run.returncode, run.stdout, run.stderr), DEVELOPMENT_SMALL_TICKET)
-        for provider in ('claude', 'codex'):
-            with self.subTest(provider=provider), self.assertRaises(ContractError) as caught:
-                self.prepare(provider=provider)
-            self.assertIn(str(caught.exception), DEVELOPMENT_SMALL_TICKET[2])
 
     def test_486_s11_phase_switch_rereads_the_confirmations(self):
         development = {**CARD, 'confirm': '1'}
