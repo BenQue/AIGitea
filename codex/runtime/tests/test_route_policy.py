@@ -454,7 +454,7 @@ class DocumentObligationTests(unittest.TestCase):
                           contract_effect="change", required_docs=COMPLEX_DOCS)
         unresolved = classified(contract_effect="unclear", effective_complexity=None)
         cases = [
-            (small, "production", "D5", "lite", "none", ["summary", "spec"]),
+            (small, "production", "D6", "lite", "required", ["summary", "spec", "plan"]),
             (small, "development", "D5", "lite", "none", ["summary", "spec"]),
             (complex_, "development", "D3", "lite", "required", ["summary", "spec", "plan"]),
             (risky, "development", "D2", "full", "required", ["summary", "spec", "plan"]),
@@ -471,11 +471,14 @@ class DocumentObligationTests(unittest.TestCase):
 
     def test_declared_verification_is_kept(self):
         small = classified(required_docs="\n  - summary\n  - spec\n  - verification")
-        self.assertEqual(self.obligations(small)["required_docs"], ["summary", "spec", "verification"])
+        self.assertEqual(self.obligations(small, "development")["required_docs"], ["summary", "spec", "verification"])
+        self.assertEqual(self.obligations(small)["required_docs"], ["summary", "spec", "plan", "verification"])
 
     def test_route_resolution_reports_the_obligation(self):
         from aisoft_loop.route_policy import resolve_route
         result = resolve_route(classified(), provider="claude")
+        self.assertEqual(result["documents"]["row"], "D6")
+        result = resolve_route(classified(), provider="claude", change_control="development")
         self.assertEqual(result["documents"]["row"], "D5")
 
     def test_edited_obligation_rows_fail_closed(self):
@@ -484,7 +487,9 @@ class DocumentObligationTests(unittest.TestCase):
         text = POLICY.read_text(encoding="utf-8")
         for old, new, message in (
             ("| D3 | R2 | `lite` | `required` |", "| D3 | R2 或 R3 | `lite` | `required` |", "document obligation rows"),
-            ("| D5 | R5 | `lite` | `none` |", "| D5 | R5 | `brief` | `none` |", "document obligation values"),
+            ("| D5 | R5 且 `change_control: development` | `lite` | `none` |",
+             "| D5 | R5 | `lite` | `none` |", "document obligation rows"),
+            ("| D6 | R5 | `lite` | `required` |", "| D6 | R5 | `brief` | `required` |", "document obligation values"),
             ("| D4 | R3 或 R4 | `full` | `required` |", "| D4 | R3 或 R4 | `full` | `optional` |", "document obligation values"),
         ):
             with self.subTest(new=new), tempfile.TemporaryDirectory() as temp:
@@ -510,9 +515,17 @@ class DocumentObligationTests(unittest.TestCase):
             + spec_front.format(**paths) + "---\n\n## Acceptance criteria\n\n- [ ] AC-1 works\n")
         return repo, directory, names
 
+    def development_phase(self):
+        """These fixtures are small contracts without a plan, which only D5 allows (#486)."""
+        from unittest.mock import patch
+        patcher = patch("aisoft_loop.route_policy.repository_context", return_value=("development", False))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_preflight_passes_a_complete_lite_contract(self):
         import tempfile
         from aisoft_loop.route_policy import document_preflight
+        self.development_phase()
         with tempfile.TemporaryDirectory() as temp:
             repo, _, _ = self.preflight_repo(temp)
             self.assertEqual(document_preflight(repo, 57), [])
@@ -521,6 +534,7 @@ class DocumentObligationTests(unittest.TestCase):
         """#436 AC-6: missing spec, missing git_scope and a git_scope that omits a mapped document."""
         import tempfile
         from aisoft_loop.route_policy import document_preflight
+        self.development_phase()
         with tempfile.TemporaryDirectory() as temp:
             repo, directory, names = self.preflight_repo(temp, spec_front="")
             self.assertEqual(len(document_preflight(repo, 57)), 1)

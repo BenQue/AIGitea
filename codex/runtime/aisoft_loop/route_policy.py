@@ -112,7 +112,8 @@ def _row_index(effective: str | None, change_control: str, risky: bool) -> int:
 
 # The 文档义务 table (#436). Its conditions are pinned like the route rows: a prose
 # edit to their meaning needs an interpreter update, never a silent pass.
-DOCUMENT_ROWS = [('D1', 'R1'), ('D2', 'R2 且含高风险 flag'), ('D3', 'R2'), ('D4', 'R3 或 R4'), ('D5', 'R5')]
+DOCUMENT_ROWS = [('D1', 'R1'), ('D2', 'R2 且含高风险 flag'), ('D3', 'R2'), ('D4', 'R3 或 R4'),
+                 ('D5', 'R5 且 `change_control: development`'), ('D6', 'R5')]
 
 
 def document_obligations(classification: Classification, *, change_control: str = 'production',
@@ -135,7 +136,8 @@ def document_obligations(classification: Classification, *, change_control: str 
     effective = classification.route(change_control=change_control).effective_complexity
     risky = _risky(text, classification, high_risk)
     index = _row_index(effective, change_control, risky)
-    row = (0, 1 if risky else 2, 3, 3, 4)[index]
+    # #486: only a development-phase small stops at D5; any other small owes a plan (D6).
+    row = (0, 1 if risky else 2, 3, 3, 4 if change_control == 'development' else 5)[index]
     spec, plan = values[row][0][0], values[row][1][0]
     from .contract import _required_roles
     declared = _required_roles(list(classification.required_docs))
