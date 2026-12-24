@@ -154,6 +154,7 @@ sequenceDiagram
 | [平台使用合同](usage/CONTRACT.md) | 项目使用层的唯一合同入口；随版本化使用发布包（`usage/bundle.json`，`codex/tools/usage-bundle.sh`）下发，项目 pin 版本 | 项目接入、升级或核对所用平台版本 |
 | [ADR 0001 平台边界](docs/adr/0001-platform-boundary.md) | 平台交付物、内核代码类别、项目数据位置、两层分离 | 判断一项需求或代码能否进入平台 |
 | [ADR 0002 确定性开发流程](docs/adr/0002-deterministic-development-flow.md) | 路由合同与执行引擎分离、路由卡字段、VM 执行引擎退出、重开无人值守的条件 | 判断一条 Issue 怎么开发，或讨论自动化 |
+| [ADR 0004 选型与路由分离](docs/adr/0004-model-selection-separation.md) | 型号与强度从路由卡分出的方向、生效条件、后续批次与回退 | 讨论模型选型，或修改路由表与档位映射 |
 | [路由表](skills/aisoft-platform/references/route-policy.md) | 判级结果到路由卡（process、档位、方法、验证、审查、必用技能）的唯一映射，以及各工具的默认技能入口 | 给一条 Issue 定流程与技能 |
 | [整改路线](docs/governance/remediation-roadmap.md) | R0–R16 批次、状态与第二轮退出条件 | 安排或推进平台清理 |
 | [平台级 E2E 验收表](docs/governance/platform-e2e-acceptance.md) | 各项目按发布包版本跑通的端到端部署链与证据 | 判断平台是否真正被用起来 |

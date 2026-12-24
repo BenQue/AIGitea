@@ -1,0 +1,565 @@
+{
+  "source_commit": "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9",
+  "cards": [
+    {
+      "issue": "395",
+      "summary": "docs/changes/395-route-card/summary-route-card-261020.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "402",
+      "summary": "docs/changes/402-usage-tool-entry/summary-usage-tool-entry-261021.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "403",
+      "summary": "docs/changes/403-docs-current-contract/summary-docs-current-contract-261021.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "406",
+      "summary": "docs/changes/406-drift-source-ancestor/summary-drift-source-ancestor-261021.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "408",
+      "summary": "docs/changes/408-peer-review-evidence/summary-peer-review-evidence-261021.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "409",
+      "summary": "docs/changes/409-catalog-pin-project-profile/summary-catalog-pin-project-profile-261021.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "412",
+      "summary": "docs/changes/412-governance-table-writeback/summary-governance-table-writeback-261021.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "413",
+      "summary": "docs/changes/413-dockerfile-arg-drift-host/summary-dockerfile-arg-drift-host-261021.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider+security",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "416",
+      "summary": "docs/changes/416-round2-partial-closeout/summary-round2-partial-closeout-261022.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "419",
+      "summary": "docs/changes/419-root-docs-route-policy/summary-root-docs-route-policy-261022.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "420",
+      "summary": "docs/changes/420-onboarding-guide/summary-onboarding-guide-261022.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "423",
+      "summary": "docs/changes/423-karpathy-principles/summary-karpathy-principles-261022.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "425",
+      "summary": "docs/changes/425-review-principles/summary-review-principles-261022.md",
+      "route_provider": null,
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "427",
+      "summary": "docs/changes/427-workflow-route-review/summary-workflow-route-review-261023.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "2d4d0c79573c7a938f3e95fdca06d34ba224703f4960f16e0a991238a8f6ae77"
+    },
+    {
+      "issue": "429",
+      "summary": "docs/changes/429-codex-plugin-layout/summary-codex-plugin-layout-261024.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "430",
+      "summary": "docs/changes/430-greenfield-planning/summary-greenfield-planning-261024.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "grill-me, to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "434",
+      "summary": "docs/changes/434-decouple-adoption-from-registry/summary-decouple-adoption-from-registry-261027.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider+security",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "436",
+      "summary": "docs/changes/436-spec-for-every-issue/summary-spec-for-every-issue-261031.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "438",
+      "summary": "docs/changes/438-skill-frontmatter-yaml/summary-skill-frontmatter-yaml-261103.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "440",
+      "summary": "docs/changes/440-preprod-batch-flow/summary-preprod-batch-flow-261109.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "442",
+      "summary": "docs/changes/442-confirm-route-visibility/summary-confirm-route-visibility-261109.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "444",
+      "summary": "docs/changes/444-dev-complex-plan-required/summary-dev-complex-plan-required-261110.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "445",
+      "summary": "docs/changes/445-project-template-scope/summary-project-template-scope-261110.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider+security",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "448",
+      "summary": "docs/changes/448-terminal-clears-triage-state/summary-terminal-clears-triage-state-261114.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "450",
+      "summary": "docs/changes/450-engineering-principles/summary-engineering-principles-261116.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "ec50fc208cd790c4aa372b60b1b1c877f804349d621981e341afef920175fe42"
+    },
+    {
+      "issue": "451",
+      "summary": "docs/changes/451-coordination-workspace/summary-coordination-workspace-261116.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "d17b56a010e3dbce2568250841d331033e7e444ee138fa1d066e88a367d4c955"
+    },
+    {
+      "issue": "454",
+      "summary": "docs/changes/454-plan-ac-range-strict/summary-plan-ac-range-strict-261118.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "cee76d50b8fe32b4c4fae2505091d83aa1bf39e1e2f9e8d11cd41495ddb923ee"
+    },
+    {
+      "issue": "457",
+      "summary": "docs/changes/457-runner-job-timeout/summary-runner-job-timeout-261204.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "high",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e24bfab7b88be7de01148a61b51ada89f685a0ef17bd4609b5483582a495be64"
+    },
+    {
+      "issue": "460",
+      "summary": "docs/changes/460-multi-model-roles/summary-multi-model-roles-261206.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "grill-me, to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "6bbdf37275df2c3e7ebf5a045e4c4c9f6175530b4390757746d61bd7e9239285"
+    },
+    {
+      "issue": "462",
+      "summary": "docs/changes/462-review-cadence/summary-review-cadence-261206.md",
+      "route_provider": "claude",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "7ca66fe4a42852b819eec1d28b4d125813565f6785bb61b5ece89dca57914df2"
+    },
+    {
+      "issue": "466",
+      "summary": "docs/changes/466-agents-guidance/summary-agents-guidance-261216.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "470",
+      "summary": "docs/changes/470-platform-doc-center/summary-platform-doc-center-261218.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "high",
+        "skills": "to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+verification",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "472",
+      "summary": "docs/changes/472-delivery-session-handoff/summary-delivery-session-handoff-261219.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "474",
+      "summary": "docs/changes/474-acceptance-evidence-check/summary-acceptance-evidence-check-261219.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "max",
+        "skills": "grill-me, to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "issue": "477",
+      "summary": "docs/changes/477-platform-capability-evidence/summary-platform-capability-evidence-261223.md",
+      "route_provider": "codex",
+      "route": {
+        "process": "complex-production",
+        "tier": "frontier",
+        "effort": "high",
+        "skills": "grill-me, to-spec, to-tickets, implement, issue-session-flow",
+        "method": "spec-plan",
+        "verify": "full+reverse-proof",
+        "review": "cross-provider+security",
+        "confirm": "2"
+      },
+      "override_reason_sha256": "1f1a81d2ecf3e702875ff11d9f9c234059055153c31341fa781ec1634a5ace48"
+    }
+  ]
+}
