@@ -290,41 +290,48 @@ def live_upstream(call: Call, number: Optional[int], final: Optional[str], manua
 
 # --- after the merge --------------------------------------------------------------
 
-# What was read upstream while the pull request was open is gone by now; the history is
-# judged from the records and Git alone.
-NOTHING_READ = {"schema": UPSTREAM_SCHEMA, "pull_request": None,
-                "required_checks": {"repository": None, "manual": None}, "checks": None, "progress": None,
-                "originals": {}}
+def _withdrawn(state: records.State, decision: records.Record) -> bool:
+    """Whether the approval the owner accepted under was taken back afterwards. A new
+    approval does not bring an acceptance back that was already void."""
+    then = [record for record in state.kind("approval") if record.seq < decision.seq]
+    return bool(then) and any(
+        record.seq > decision.seq and record.body["approval"] == then[-1].id
+        and set(record.body["actions"]) & {"all", "verify"} for record in state.kind("revocation"))
 
 
 def check_complete(chain: records.Chain, checkout: Any, merge_commit: str, now: str, *,
-                   level: str = "diagnostic", missing: Tuple[str, ...] = ()) -> Report:
+                   level: str = "diagnostic", missing: Tuple[str, ...] = (),
+                   originals: Tuple[Optional[List[Dict[str, Any]]], Dict[str, str]] = (None, {})) -> Report:
     """Did the accepted version, and nothing else, reach the main line.
 
     The accepted conclusion is judged again as it stood when the owner accepted: an
     approval or an exception that ran out later changes nothing. Whatever was written
-    afterwards is looked at for a withdrawal. The pull request, CI and the upstream
-    originals were conditions of the decision and are not read again.
+    afterwards is looked at for a withdrawal. The pull request, CI and the main line of
+    that moment are gone and were conditions of the decision. What upstream keeps about
+    pinning and pushing (`originals`) is read again, like the records and Git.
     """
     state = records.derive(chain)
     accepted = state.decision
+    upstream = {"schema": UPSTREAM_SCHEMA, "pull_request": None,
+                "required_checks": {"repository": None, "manual": None}, "checks": None,
+                "progress": originals[0], "originals": originals[1]}
     if state.findings:
-        check = _Check(state, checkout, NOTHING_READ, now, level)
+        check = _Check(state, checkout, upstream, now, level)
         check.findings.extend(Finding(item.code, item.detail, item.position, "记录库") for item in state.findings)
         return check.report("complete", missing)
     late = records._clock_findings(state, now)
     if accepted is None or accepted.body["outcome"] != "accept":
-        check = _Check(state, checkout, NOTHING_READ, now, level)
+        check = _Check(state, checkout, upstream, now, level)
         code = "DECISION_STALE" if any(item.body["outcome"] == "accept" for item in state.kind("decision")) \
             else "DECISION_MISSING"
         check.stop(code, "本人决定", "合并后没有合法的接受决定", accepted)
         return check.report("complete", missing)
     then = records.derive(records.Chain(chain.project, chain.issue, chain.tip, chain.records[:accepted.seq],
                                         (), "confirmed"))
-    check = _Check(then, checkout, NOTHING_READ, accepted.at, level)
+    check = _Check(then, checkout, upstream, accepted.at, level)
     check.findings.extend(Finding(item.code, item.detail, item.position, "授权") for item in late)
     check.history(merge_commit)
-    if state.revoked & {"all", "verify"}:
+    if state.revoked & {"all", "verify"} or _withdrawn(state, accepted):
         check.stop("REVOKED", "批准", "接受之后批准撤销了")
     if state.candidate is None or check.candidate is None or state.candidate.id != check.candidate.id:
         check.stop("DECISION_STALE", "候选", "接受之后又登记了别的候选")
@@ -422,6 +429,7 @@ class _Check:
         self.content: Optional[Dict[str, Any]] = None
         self.artifact: Optional[records.Record] = None
         self.run: Optional[records.Record] = None
+        self.registered_base: Optional[str] = None  # set after the merge, when main holds the candidate
 
     def stop(self, code: str, subject: str, detail: str, record: Optional[records.Record] = None) -> None:
         self.findings.append(Finding(code, detail, None if record is None else record.seq, subject))
@@ -496,8 +504,10 @@ class _Check:
         final = None
         if self.candidate is not None:
             body = self.candidate.body
-            final = body["final_commit"]
-            self.absent = self.absent_objects(body["backfill_commit"], body["base_commit"], final, merge_commit)
+            final, self.registered_base = body["final_commit"], body["base_commit"]
+            self.absent = self.absent_objects(
+                body["first_push_commit"], body["backfill_commit"], body["base_commit"], final, merge_commit,
+                *(item["commit"] for item in body["later_commits"]))
         contract = self.checkout.contract(final)
         for item in records.authorize(self.state, "verify", contract, self.now):
             if item.code != "WRITES_FROZEN":  # the decision freezes writing, not the history
@@ -509,15 +519,14 @@ class _Check:
             self.stop("OBJECT_MISSING", name, "本地没有这个 Git 对象")
         if self.candidate is None:
             self.stop("DECISION_STALE", "候选", "没有登记过候选")
-        elif not self.absent:
-            body = self.candidate.body
-            scopes = self.state.approval.body["paths"]
-            outside = [path for path in self.checkout.changed_paths(body["final_commit"], body["base_commit"])
-                       if not records.inside(path, scopes)]
-            if outside:
-                self.stop("PATH_OUTSIDE_GRANT", body["final_commit"], "超出批准范围: " + ", ".join(outside[:20]))
-            self.backfill()
-            self.integration()
+        else:
+            self.transfers()
+            self.first_push()
+            if not self.absent:
+                self.granted_paths()
+                self.backfill()
+                self.later_commits()
+                self.integration()
         self.judge_criteria()
         self.judge_artifact()
         self.judge_run()
@@ -773,7 +782,10 @@ class _Check:
     @property
     def integrated_main(self) -> str:
         """The main line whose own commits are not the candidate's: the registered one when
-        the live pull request confirms it, else the one that was fetched here."""
+        the live pull request confirms it, else the one that was fetched here. After the
+        merge only the registered one says what the candidate brought."""
+        if self.registered_base is not None:
+            return self.registered_base
         base, pull = self.candidate.body["base_commit"], self.upstream["pull_request"]
         return base if pull is not None and pull["base_commit"] == base else self.main
 
@@ -1290,6 +1302,8 @@ class _Check:
             problems.append("那次运行的结论只是诊断")
         problems.extend({"REVOKED": "批准已经撤销", "RUN_STALE": "那次运行不是当前版本"}[code]
                         for code in ("REVOKED", "RUN_STALE") if code in {item.code for item in self.findings})
+        if _withdrawn(self.state, decision) and "批准已经撤销" not in problems:
+            problems.append("批准已经撤销")
         if problems:
             self.stop("DECISION_STALE", name, "；".join(problems), decision)
 

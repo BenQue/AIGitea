@@ -790,7 +790,8 @@ def terminal_gate(repo: Path, issue: int, tools: Path, *, site_directory: Option
     else:
         try:
             report = checks.check_complete(chain, checkout, merged["commit"], now or records.system_clock(),
-                                           level=level, missing=missing)
+                                           level=level, missing=missing,
+                                           originals=_upstream_originals(state.candidate))
         except (records.RecordsUnavailable, OSError, ValueError) as exc:
             return answer("skip", "acceptance-records-unavailable", f"核对没有做完: {exc}")
         reason = checks.terminal_reason(report)

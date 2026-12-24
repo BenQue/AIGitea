@@ -1351,6 +1351,15 @@ class S32Decision(Flow):
         story.add("revocation", "revocation-1", {"approval": "approval-1", "actions": ["all"], "reason": "停止"})
         self.assert_codes(self.result(story), "DECISION_STALE", "REVOKED")
 
+    def test_a_new_approval_does_not_bring_a_revoked_acceptance_back(self):
+        for actions in (["all"], ["verify"]):
+            with self.subTest(actions):
+                story = self.completed()
+                story.add("revocation", "revocation-1",
+                          {"approval": "approval-1", "actions": actions, "reason": "停止"})
+                story.approve("approval-2")
+                self.assert_codes(self.result(story), "DECISION_STALE")
+
     def test_closing_the_preview_afterwards_changes_nothing(self):
         story = self.completed()
         story.add("revocation", "revocation-1", {"approval": "approval-1", "actions": ["preview"], "reason": "试用结束"})
@@ -1619,9 +1628,10 @@ class Merged(Flow):
         story.fetched_main = merged
         return merged
 
-    def complete(self, story, merge, level="formal", now="2026-12-24T20:00:00Z"):
+    def complete(self, story, merge, level="formal", now="2026-12-24T20:00:00Z", originals=None):
         chain = records.Chain(PROJECT, ISSUE, None, story.records_at(), (), "confirmed")
-        return checks.check_complete(chain, story.checkout(), merge, now, level=level)
+        originals = originals or (story.upstream["progress"], story.upstream["originals"])
+        return checks.check_complete(chain, story.checkout(), merge, now, level=level, originals=originals)
 
 
 class S39Merge(Merged):
@@ -1683,6 +1693,27 @@ class S39Merge(Merged):
         story = self.accepted()
         story.add("revocation", "revocation-1", {"approval": "approval-1", "actions": ["preview"], "reason": "试用结束"})
         self.assert_codes(self.complete(story, self.merge_commit(story)))
+
+    def test_revoked_and_then_approved_again(self):
+        story = self.accepted()
+        story.add("revocation", "revocation-1", {"approval": "approval-1", "actions": ["all"], "reason": "停止"})
+        story.approve("approval-2")
+        report = self.complete(story, self.merge_commit(story))
+        self.assert_codes(report, "REVOKED")
+        self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
+
+    def test_a_commit_after_the_backfill_that_nobody_accounts_for(self):
+        story = self.story()
+        story.final = story.repository.commit({"receiving/extra.py": "x = 1\n"}, [story.backfill], "没登记的一笔")
+        report = self.complete(story.complete(), self.merge_commit(story))
+        self.assert_codes(report, "UNATTRIBUTED_COMMIT")
+        self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
+
+    def test_without_the_originals_nothing_shows_what_was_pushed(self):
+        story = self.accepted()
+        report = self.complete(story, self.merge_commit(story), originals=(None, {}))
+        self.assert_codes(report, "H0_UNVERIFIED", "PUSH_UNPROVEN")
+        self.assertEqual(checks.terminal_reason(report), "acceptance-undecided")
 
     def test_without_an_acceptance(self):
         story = self.accepted()
@@ -2094,9 +2125,11 @@ class S35Gate(World, unittest.TestCase):
                                           base={"ref": "main", "sha": merged}))
         return merged
 
-    def gate(self, observe=None, **options):
-        return cli.terminal_gate(self.repo, ISSUE, self.tools, site_directory=self.site, registry=self.root,
-                                 observe=observe or self.formal, **options)
+    def gate(self, observe=None, originals=True, **options):
+        reader = self.originals if originals else cli._upstream_originals
+        with patch.object(cli, "_upstream_originals", reader):
+            return cli.terminal_gate(self.repo, ISSUE, self.tools, site_directory=self.site, registry=self.root,
+                                     observe=observe or self.formal, **options)
 
     def outcome(self, **options):
         value = self.gate(**options)
@@ -2106,6 +2139,10 @@ class S35Gate(World, unittest.TestCase):
         self.merge()
         value = self.gate()
         self.assertEqual((value["gate"], value["reason"], value["declared"]), ("complete", "acceptance-accepted", True))
+
+    def test_until_upstream_keeps_originals_the_owner_has_to_settle(self):
+        self.merge()
+        self.assertEqual(self.outcome(originals=False), ("skip", "acceptance-undecided"))
 
     def test_only_a_diagnostic_conclusion(self):
         self.merge()
