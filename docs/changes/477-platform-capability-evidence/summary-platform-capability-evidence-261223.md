@@ -38,8 +38,8 @@ route:
   confirm: 2
 confidence: high
 override_reason: effort 由 max 改为 high。Ben 在首票启动前指定 T01 采用 Codex Astra 6 high，保留其他路由和审核要求
-status: approved
-pr_url: ''
+status: pr-open
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/481
 depends_on: []
 branch: change/477-platform-capability-evidence
 created: 2026-12-23
