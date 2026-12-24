@@ -14,7 +14,7 @@ risk_flags:
   - shared-core
   - external-contract
 depends_on: []
-status: pending
+status: in-progress
 branch: change/478-independent-acceptance
 created: 2026-12-24
 updated: 2026-12-24
@@ -53,7 +53,129 @@ updated: 2026-12-24
 ```aisoft-execution
 {
   "change_base": "bea0489f76acbaf5eff1d4a8db1edc21f909dc2f",
-  "tickets": {}
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 478,
+          "branch": "change/478-independent-acceptance",
+          "owner": "9e936949-ba46-401f-ba3b-7cbb8a6ccc3a",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-478-independent-acceptance",
+          "provider": "claude",
+          "plan_path": "docs/changes/478-independent-acceptance/plan-independent-acceptance-261224.md",
+          "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709"
+        },
+        "ticket": "T01",
+        "ticket_base": "f959c875ff3463c313a82b62a5ec124267e25587",
+        "raw_plan_sha256": "043b160024bac02798a09ae53caf30700b02d78aebee4e5d2ad07f5040a38bc3",
+        "scope": [
+          "02-CI与自动部署流水线.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "GLOSSARY.md",
+          "skills/aisoft-platform/SKILL.md",
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "skills/aisoft-platform/references/independent-acceptance.md",
+          "skills/aisoft-platform/references/onboarding-runbook.md",
+          "skills/issue-session-flow/SKILL.md",
+          "usage/CONTRACT.md",
+          "usage/bundle.json",
+          "usage/samples/independent-acceptance/normal.json",
+          "usage/samples/independent-acceptance/wrong-version.json",
+          "usage/samples/independent-acceptance/missing.json",
+          "usage/samples/independent-acceptance/compound-failure.json",
+          "codex/runtime/aisoft_loop/contract.py",
+          "codex/runtime/aisoft_loop/cli.py",
+          "codex/runtime/aisoft_loop/acceptance_records.py",
+          "codex/runtime/aisoft_loop/independent_acceptance.py",
+          "codex/tools/aisoft",
+          "codex/tools/mark-completed-issues.sh",
+          "codex/tests/smoke.sh",
+          "codex/tests/test-aisoft-entry.sh",
+          "codex/tests/test-mark-completed-issues.sh",
+          "codex/tests/test-usage-bundle.sh",
+          "codex/runtime/tests/test_contract.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "codex/runtime/tests/test_acceptance_records.py",
+          "codex/runtime/tests/test_independent_acceptance.py",
+          "codex/runtime/tests/independent_acceptance_fixture.py",
+          "docs/governance/review-evidence-index.md",
+          "docs/changes/478-independent-acceptance/summary-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/spec-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/plan-independent-acceptance-261224.md",
+          "docs/changes/478-independent-acceptance/verification-independent-acceptance-261224.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/478/issue-478-34ae182de7319078-12ab27ab98538d1c.md",
+        "scratch": ".superpowers/sdd/issue-478-34ae182de7319078-12ab27ab98538d1c",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "grill-me, to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider+security",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "f959c875ff3463c313a82b62a5ec124267e25587",
+      "head": "7aa42401be72a84df05c7fc991f47ec01737d7e4",
+      "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
+      "validation_sha256": "424fc9e3142398885799c76879c40c8746665aca683c69a9bb7217646259e2d9",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-2": "PASS",
+        "AC-3": "PASS",
+        "AC-4": "PASS",
+        "AC-5": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "在 7aa42401 上退出 0。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_acceptance_records tests.test_contract tests.test_ticket_execution",
+          "result": "PASS",
+          "evidence": "在 7aa42401 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，180 项 OK，退出 0。"
+        },
+        {
+          "command": "样例 S01 到 S16 逐项核对",
+          "result": "PASS",
+          "evidence": "见「T01 样例对照」。"
+        },
+        {
+          "command": "反向证明 M1 到 M12，M9 分四次",
+          "result": "PASS",
+          "evidence": "见「T01 反向证明」。没改的副本 150 项通过，15 次都只有写明的样例失守。"
+        }
+      ]
+    }
+  }
 }
 ```
 
@@ -100,29 +222,104 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | `git diff --check`（G0 两笔提交各一次） | PASS | 退出 0 |
 | `env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_session_contract tests.test_architecture_governance tests.test_project_leak`（G0 两笔提交各一次） | PASS | 各 49 项 |
 | `bash codex/tests/smoke.sh`（G0 第一笔） | FAIL | 退出 1，停在使用包核对：5 个成员和 1.31.0 不一致，要等 T03 发布新版本。它后面的检查没有跑到。第二笔没有重跑 |
+| T01 的两条必测命令，在 `7aa42401` 上 | PASS | `git diff --check` 退出 0。单元测试 180 项 OK，用时 454 秒 |
+| 用系统自带的 `/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records` | PASS | 104 项 OK，测试向量在内。每项都跑了，分成 4 组并行 |
+| 相邻模块 `test_import_hygiene`、`test_project_leak`、`test_session_contract`、`test_main_integration`、`test_documents`、`test_change_audit` | PASS | 122 项 OK，在 `681df5ac` 上。之后只改过一条测试 |
+| `bash codex/tests/smoke.sh`（T01） | NOT RUN | 使用包要等 T03 发布，按 Plan 这张票不跑 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | 合同尚未批准 |
-| AC-2 | NOT RUN | 合同尚未批准 |
-| AC-3 | NOT RUN | 合同尚未批准 |
-| AC-4 | NOT RUN | 合同尚未批准 |
-| AC-5 | NOT RUN | 合同尚未批准 |
-| AC-6 | NOT RUN | 合同尚未批准 |
-| AC-7 | NOT RUN | 合同尚未批准 |
-| AC-8 | NOT RUN | 合同尚未批准 |
-| AC-9 | NOT RUN | 合同尚未批准 |
-| AC-10 | NOT RUN | 合同尚未批准 |
-| AC-11 | NOT RUN | 合同尚未批准 |
-| AC-12 | NOT RUN | 合同尚未批准 |
-| AC-13 | NOT RUN | 合同尚未批准 |
-| AC-14 | NOT RUN | 合同尚未批准 |
-| AC-15 | NOT RUN | 合同尚未批准 |
-| AC-16 | NOT RUN | 合同尚未批准 |
-| AC-17 | NOT RUN | 合同尚未批准 |
-| AC-18 | NOT RUN | 合同尚未批准 |
+| AC-1 | PASS | S01、S08、S15。PR 编号由第一条验收运行所用的候选定下，之后换编号报 `PR_MISMATCH`。候选本身的核实在 T02 |
+| AC-2 | PASS | S02、S03、S04、S09、S12 |
+| AC-3 | PASS | S05 到 S08、S14、S16。只证明内部判断，没有证明真实账户隔离 |
+| AC-4 | PASS | S09 到 S12、S15。写入前和读取时都重查。交验前的命令在 T02 和 T03 接上 |
+| AC-5 | PASS | S13，在两个空目录里各起一个新进程读回，内容相同 |
+| AC-6 | NOT RUN | 等 T02 |
+| AC-7 | NOT RUN | 等 T02 |
+| AC-8 | NOT RUN | 等 T02 |
+| AC-9 | NOT RUN | 等 T02 |
+| AC-10 | NOT RUN | 等 T02 |
+| AC-11 | NOT RUN | 等 T02 |
+| AC-12 | NOT RUN | 等 T02 |
+| AC-13 | NOT RUN | 等 T03 |
+| AC-14 | NOT RUN | 等 T03 |
+| AC-15 | NOT RUN | 等 T03 |
+| AC-16 | 部分 | T01 只核对 S15：格式错误过不了预检，声明、批准和登记互相核对。终态和兼容组合在 T03 |
+| AC-17 | NOT RUN | 等 T03 |
+| AC-18 | NOT RUN | 等 T03 |
+
+## T01 实施证据
+
+- 实现方会话 `9e936949-ba46-401f-ba3b-7cbb8a6ccc3a`，从会话原始记录读回的型号和强度与 Plan 的 T01 一致。
+- 按路由执行 `executing-plans`、`test-driven-development` 和 `verification-before-completion`。合同要求单票写者自己不派审，所以没有做技能里的收尾审查，由总控另派 Codex。
+- 类型表在 `codex/runtime/aisoft_loop/acceptance_records.py` 的 `TYPES`、`KINDS`、`RECORD`、`HEAD` 和 `SITE`。标 `any` 的键留给 T02 写内部结构，核对程序不用改。
+- 先写测试再写实现。声明部分先看到 17 处失败，记录模块先因为模块不存在而失败，每条规则另由下面的反向证明确认测试真的在拦。
+- 实现中间改过三次，都先有失败的测试：带口令的密钥会让签名工具等终端输入；写完记录却没能更新最新位置时，报错没有说明记录已经写入；自动安全检查指出读项目仓库时会受替换引用、调用方环境和仓库配置影响。
+
+### T01 样例对照
+
+测试都在 `codex/runtime/tests/test_acceptance_records.py`，类名以样例编号开头。
+
+| 样例 | 结论 | 看到什么 |
+|---|---|---|
+| S01 | PASS | 14 种记录各写一条，信封和内容的每个字段都读回，PR 编号由第一条验收运行所用的候选定下 |
+| S02 | PASS | 候选文件和文档里写五轮，上限仍是 3，第四轮 `LIMIT_REACHED`。候选里多写 `max_rounds` 拒绝入库 |
+| S03 | PASS | 内容相同返回原编号，重新签名也一样。内容不同拒绝。两张 Issue 各记各的 |
+| S04 | PASS | 六个线程在更新引用之前会合，只有一个成功，其余 `LIMIT_REACHED`。会合处插进撤销，六个都是 `REVOKED`。会合处许可到期，六个都是 `EXPIRED`，记录库没有新增 |
+| S05 | PASS | 四种改法都是 `SIGNATURE_INVALID`，并指出是哪一条。另加一种，用签名的命名空间冒充加封 |
+| S06 | PASS | 只断编号、只断摘要、合并提交都是 `RECORD_BROKEN`，指出位置。另加空提交和非规范字节 |
+| S07 | PASS | 五种都是 `TAIL_UNCONFIRMED`，四个动作都停。中断的由下一次追加补上，指向另一条链的不动。读取的一方不修 |
+| S08 | PASS | 没有批准是 `NO_APPROVAL`，其余五种 `SIGNATURE_INVALID`，正常签名通过 |
+| S09 | PASS | 整份撤销后 `REVOKED`，结果仍可读，旧批准再送一次仍是 `REVOKED`。只撤一个动作时别的照常。新批准恢复动作，已用的轮数不清零 |
+| S10 | PASS | 七种依次是约定的原因码。候选自己写的主干藏不住越界文件 |
+| S11 | PASS | 接受、暂缓、终止之后 `WRITES_FROZEN`。退回之后能打开一轮，接受之后能关闭已打开的一轮 |
+| S12 | PASS | 没引用轮次和夹带改动是 `ROUND_REQUIRED`，其余放行，重试不再占轮。合进来的不是主干也拦下 |
+| S13 | PASS | 两个空目录读回相同，结果未明提示先读回，矛盾的两条写出编号，缺记录库时写出路径，换密钥后旧记录仍能核对 |
+| S14 | PASS | 四条全满足是正式，逐条去掉是诊断并写明缺哪条。没有加封的记录搬进来是 `SIGNATURE_INVALID` |
+| S15 | PASS | 各种情形和格式错误的结果都符合 Plan |
+| S16 | PASS | 四条测试向量的字节数和摘要与约定相同，约定列出的写法和另加的几种都拒绝。更正夹带计数或结论、开发侧写别人的类型都拒绝入库 |
+
+读取别的账户的记录库，用 Git 自带的测试变量模拟「所有者不同」：不放行时 Git 拒绝，只对这个路径放行后读得到。真实账户由 #479 验证。
+
+### T01 反向证明
+
+在 `7aa42401be72a84df05c7fc991f47ec01737d7e4` 的 `git archive` 副本里每次只去掉一条规则，跑 `tests.test_acceptance_records` 和 `tests.test_contract` 共 150 项。没改的副本 150 项全过。下面每次变红的用例都只属于写明的样例，其余全部通过。
+
+| 编号 | 去掉的规则 | 样例 | 变红的用例 | 断言 |
+|---|---|---|---|---|
+| M1 | 编号连续 | S06 | `test_a_gap_in_the_numbers_alone` | `Lists differ: [] != [('RECORD_BROKEN', 3)]` |
+| M2 | 上一条摘要的核对 | S06 | `test_a_wrong_previous_digest_alone` | `Lists differ: [] != [('RECORD_BROKEN', 3)]` |
+| M3 | 加封核对 | S05 | `test_a_changed_last_record`、`test_a_changed_middle_record`、`test_a_changed_middle_record_with_every_digest_recomputed`、`test_a_record_sealed_with_another_key`、`test_a_signature_in_place_of_the_seal` | `Lists differ: [('RECORD_BROKEN', 3)] != [('SIGNATURE_INVALID', 2)]`<br>`Lists differ: [] != [('SIGNATURE_INVALID', 2)]`<br>`Lists differ: [] != [('SIGNATURE_INVALID', 3)]`<br>`Lists differ: [] != [('SIGNATURE_INVALID', 4)]` |
+| M4 | 最新位置核对 | S07 | `test_a_position_on_another_chain_is_never_overwritten`、`test_a_position_that_cannot_be_saved_is_reported_as_written`、`test_an_append_interrupted_at_the_first_record_is_completed`、`test_an_interrupted_append_is_completed_by_the_next_one`、`test_an_old_copy_replaces_the_store`、`test_the_last_revocation_is_cut_off`、`test_the_latest_position_cannot_be_read`、`test_the_whole_chain_is_gone` | `Lists differ: [] != ['TAIL_UNCONFIRMED']` |
+| M5 | 同一标识的去重 | S03 | `test_same_content_returns_the_original_number` | `Tuples differ: (3, True) != (1, False)` |
+| M6 | 写入前重查授权 | S04 | `test_a_permission_that_expires_in_between_stops_all_six` | `Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPI[15 chars]], 0` |
+| M7 | 比较引用的旧值 | S04 | `test_only_one_request_gets_the_last_round` | `Tuples differ: (['added', 'added', 'added', 'added', 'added', 'added'], 1) != (['LIMIT_REACHED', 'LIMIT_REACHED', 'LIMIT_R[50 chars]], 1)` |
+| M8 | 签名内容里的 Issue 号 | S08 | `test_a_signature_moved_from_another_issue` | `accepted, expected ['SIGNATURE_INVALID']` |
+| M9-1 | 来源取自站点配置 | S14 | `test_without_the_site_source` | `Tuples differ: ('formal', ()) != ('diagnostic', ('site-source',))` |
+| M9-2 | 账户分开 | S14 | `test_without_account_separation` | `Tuples differ: ('formal', ()) != ('diagnostic', ('account-separation',))` |
+| M9-3 | 加封和最新位置 | S14 | `test_without_a_sealed_chain` | `Tuples differ: ('formal', ()) != ('diagnostic', ('sealed-chain',))` |
+| M9-4 | 启用登记和版本 | S14 | `test_without_registration_and_version` | `Tuples differ: ('formal', ()) != ('diagnostic', ('enabled-version',))` |
+| M10 | 接受之后冻结写入 | S11 | `test_accept_defer_and_terminate_freeze_writing` | `Lists differ: [] != ['WRITES_FROZEN']` |
+| M11 | 新候选要引用轮次 | S12 | `test_a_new_candidate_without_a_round` | `accepted, expected ['ROUND_REQUIRED']` |
+| M12 | 声明、批准和启用登记的互相核对 | S15 | `test_a_removed_declaration_stops` | `Tuples differ: ('not-declared', []) != ('stopped', ['CONTRACT_CHANGED'])` |
+
+M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一个用例。另外试了六条 Plan 没列的规则：负责人签名、文件范围、时钟、合入的必须是主干、PR 编号、写入渠道。去掉后也只有对应的用例失守。
+
+### T01 里定下的做法
+
+合同和约定没有写明、实施时必须选一种的地方，请审查方一并核对：
+
+| 做法 | 理由 |
+|---|---|
+| 制品和校准算在 `verify` 许可里 | 授权表没有单列它们，它们都由保管账户在验收前产生 |
+| 返修后的候选同时要 `develop` 和 `rework` | 登记候选要 `develop`。只撤 `rework` 时，已打开的轮次里也不能再写 |
+| 「核实过的有效候选」取第一条验收运行所用的那份 | 候选由开发侧写，只算声明。保管账户按它跑过验收才算数 |
+| 第一条记录之前先存一个编号为 0 的最新位置 | 这样第一次写入中断能补，而记录还在、位置却没了时不会被当成中断自动补上 |
+| 几条记录互相矛盾时只指出来，不另外停授权 | 约定没有给原因码。正常追加不会产生这种记录 |
+| 时钟不可信时，负责人的记录也不入库 | 入库时间由本机时钟写，也决定用哪把公钥核对 |
+| 读不出当前合同时按 `CONTRACT_CHANGED` 停 | 比不了就不能算相同 |
 
 ## 交叉审查
 
@@ -186,4 +383,4 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 ## 遗留风险与未完成项
 
-全部实施、测试、代码审查、合并、安装和现场启用都没有开始。
+T01 已完成实现和自测，等 Codex 审查。T02、T03、整批审查、合并、安装和现场启用都没有开始。
