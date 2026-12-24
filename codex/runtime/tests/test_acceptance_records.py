@@ -1893,8 +1893,8 @@ class S15Declaration(World):
         # Separate stores are fine, and so is a host that has no installed site at all.
         (formal / "site/site.json").write_text(installed_configuration)
         self.assertEqual(append(formal / "site"), (0, ""))
-        self.assertEqual(append(self.root / "no-site"), (0, ""))
         self.assertEqual(len(self.chain().records), 1)
+        self.assertEqual(append(self.root / "no-site"), (0, ""))
         # The installed configuration itself is what the store is for.
         self.assertEqual(append(formal / "site", ()), (0, ""))
         self.assertNotEqual(contents(), before)
