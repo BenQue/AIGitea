@@ -5,9 +5,9 @@ description: Compatibility adapter that delegates one contract-ready Gitea ticke
 
 # Implement one bounded change pass
 
-1. Read `AGENTS.md`, the Issue contract and its mapped summary; for complex work and for a production small (#486; an undeclared phase counts as production) read the mapped spec and plan. Use fixed legacy basenames only for legacy summaries.
+1. Read `AGENTS.md`, the Issue contract and its mapped summary; for complex work and for a production small (#486; an undeclared phase counts as production) read the mapped spec and plan. An approved production small whose summary `required_docs` omits `plan` is a legacy contract (#486): implement it straight from its spec. Use fixed legacy basenames only for legacy summaries.
 2. Refuse to guess when the contract is missing, contradictory, or requires a new material decision.
-3. Invoke `$implement` for exactly the current frontier `Txx` from the plan; preserve its TDD, typecheck/test, full-suite and code-review workflow.
+3. Invoke `$implement` for exactly the current frontier `Txx` from the plan; preserve its TDD, typecheck/test, full-suite and code-review workflow. A production small keeps the TDD and test steps but skips the code-review step unless its contract names `code-review` (#486).
 4. Keep the diff inside Issue scope. A normal implementation worker must never edit any `AGENTS.md` that governs its current run, even when a complex spec names that file. A complex spec may authorize this worker only to produce a reviewable governance patch/proposal artifact; an independent controlled governance step that is not governed by the target file must apply it, and a fresh run must then validate and adopt it.
 5. Other protected files—including non-governing Agent behavior, broker contracts, CI/deployment scripts, or shared platform instructions—may be modified only when an `effective_complexity: complex` spec explicitly lists the exact files and authorizes their change, verification, and rollback.
 6. Add or update tests for changed behavior. Preserve the existing test runner and CI context.

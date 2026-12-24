@@ -23,7 +23,7 @@ NEXT: reclassify as complex and create spec/plan
 
 5. Work only in the session's own claimed `change/N-short-description` worktree whose basename is `issue-N-short-description`. Credentials, labels, PRs and deployment stay outside this loop: push, PR creation and the `pr_url` backfill happen only after the second confirmation, through the broker, as `aisoft-platform` describes.
    - Never edit an `AGENTS.md` that governs the current run. If a complex contract changes that governance file, produce only a patch/proposal for an independent controlled governance step; after it is applied, a fresh run must validate and adopt the new rules.
-6. Select the first unblocked `Txx` frontier task from the mapped plan; for a legacy, development-phase small, approved production small that never declared a plan, or pre-#444 approved development-complex contract without a ticket graph use the synthetic `T01`.
+6. Select the first unblocked `Txx` frontier task from the mapped plan; for a legacy, development-phase small, approved production small that never declared a plan, or pre-#444 approved development-complex contract without a ticket graph use the synthetic `T01`. The synthetic `T01` only selects the work; `prepare-ticket` issues no receipt for a legacy production small.
 7. Dispatch the complete Matt `$implement Issue #N ticket Txx` flow. It implements, tests, reviews and commits locally; every commit subject contains `#N` and `Txx` and the worktree must be clean.
 8. Run the deterministic checks the contract assigns. Treat real command output as authoritative.
 9. On ordinary compile, lint, type, test, build, browser, or CI failure:
