@@ -142,7 +142,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "f959c875ff3463c313a82b62a5ec124267e25587",
-      "head": "7f60e5a335a6b5d5d0f405e67725f3d61fcf1aec",
+      "head": "f37c9702cffdba55687aff6d7daa9357b80f6678",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "424fc9e3142398885799c76879c40c8746665aca683c69a9bb7217646259e2d9",
       "ac": {
@@ -156,22 +156,22 @@ updated: 2026-12-25
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 7f60e5a3 上退出 0。"
+          "evidence": "在 f37c9702 上退出 0，change_base 到 HEAD 的整段差异也查过。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_acceptance_records tests.test_contract tests.test_ticket_execution",
           "result": "PASS",
-          "evidence": "在 7f60e5a3 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，213 项 OK，退出 0。"
+          "evidence": "在 f37c9702 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，222 项 OK，退出 0。"
         },
         {
           "command": "样例 S01 到 S16 逐项核对",
           "result": "PASS",
-          "evidence": "见「T01 样例对照」。"
+          "evidence": "见「T01 样例对照」和「整票-1 的返修」。"
         },
         {
           "command": "反向证明 M1 到 M12，M9 分四次",
           "result": "PASS",
-          "evidence": "见「T01 反向证明」。M6、M7 在 bb821559 上，M5、M11 在 086cafe7 上，M10、M12 在 470502a9 上，其余九次在 7aa42401 上，之后所涉函数都没有变。没改的副本都全过，每次都只有写明的样例失守。"
+          "evidence": "见「T01 反向证明」。所在函数这次改过的 M5、M6、M12 在 f8a1c6c3 上重跑，其余沿用原来的结果，所在函数没有变。"
         }
       ]
     },
@@ -263,7 +263,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "ec7a646e965c20a64eae7c7b158d5f9e90cf6cdd",
-      "head": "677177e4fe200bdcc5ff830e4c305b9a3aaf2818",
+      "head": "f37c9702cffdba55687aff6d7daa9357b80f6678",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "bbd918f3e1b66f9b858d0dff523d0fbc3619e21d73d8fff2c3cd950f70c32490",
       "ac": {
@@ -279,22 +279,22 @@ updated: 2026-12-25
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 677177e4 上退出 0。"
+          "evidence": "在 f37c9702 上退出 0。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_independent_acceptance tests.test_acceptance_records tests.test_main_integration tests.test_review_candidate",
           "result": "PASS",
-          "evidence": "在 677177e4 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，362 项 OK，退出 0。"
+          "evidence": "在 f37c9702 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，451 项 OK，退出 0。"
         },
         {
           "command": "样例 S17 到 S32 逐项核对",
           "result": "PASS",
-          "evidence": "见「T02 样例对照」。"
+          "evidence": "见「T02 样例对照」和「整票-1 的返修」。"
         },
         {
           "command": "反向证明 M13 到 M22",
           "result": "PASS",
-          "evidence": "见「T02 反向证明」。都在 677177e4 的副本上，没改的副本 171 项全过，每次失守的用例与事先写下的相同，写下的断言都出现。"
+          "evidence": "见「T02 反向证明」。所在函数这次改过的 M17 到 M20 和 M22 在 f8a1c6c3 上重跑，其余沿用原来的结果，所在函数没有变。"
         }
       ]
     },
@@ -386,7 +386,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "3d679e4f76ab1f27ab01a29a774665b18c0cb22c",
-      "head": "b6cfd1e3473f121dd107047a7d383ff73a268709",
+      "head": "f37c9702cffdba55687aff6d7daa9357b80f6678",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "278265ab7f12c79f878ffd2c27e0b3ae7e811eb32d6cc70455a4b6ccfa72568b",
       "ac": {
@@ -395,13 +395,13 @@ updated: 2026-12-25
         "AC-15": "PASS",
         "AC-16": "PASS",
         "AC-17": "PASS",
-        "AC-18": "NOT RUN"
+        "AC-18": "PASS"
       },
       "checks": [
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 b6cfd1e3 上退出 0，change_base 到 HEAD 的整段差异也查过。"
+          "evidence": "在 f37c9702 上退出 0，change_base 到 HEAD 的整段差异也查过。"
         },
         {
           "command": "bash -n codex/tools/aisoft",
@@ -446,7 +446,7 @@ updated: 2026-12-25
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "同一基线下退出 0，用时 618 秒，单测 1392 项全过。运行时 GIT_EDITOR 已去掉。"
+          "evidence": "同一基线下退出 0，用时 631 秒，单测 1426 项全过。运行时 GIT_EDITOR 已去掉。"
         }
       ]
     }
@@ -517,6 +517,11 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | `bash codex/tests/smoke.sh`（T03），在 `b6cfd1e3` 上 | PASS | 退出 0，618 秒，单测 1392 项 |
 | `bash codex/tests/smoke.sh`（改动前，`bea0489f` 的克隆上） | PASS | 退出 0，567 秒 |
 | T01、T02 模块整体复跑（T03 改动过程中） | PASS | 两个模块加相邻模块共 431 项 |
+| 整票-1 返修后，T01 的两条必测命令，在 `f37c9702` 上 | PASS | `git diff --check` 退出 0。单元测试 222 项 OK，用时 279 秒 |
+| 整票-1 返修后，T02 的两条必测命令，在 `f37c9702` 上 | PASS | 单元测试 451 项 OK，用时 757 秒 |
+| 整票-1 返修后，T03 的九条静态、入口、终态、使用包和文档命令，在 `f37c9702` 上 | PASS | 逐条见执行记录 |
+| 整票-1 返修后，`bash codex/tests/smoke.sh`，在 `f37c9702` 上 | PASS | 退出 0，631 秒，单测 1426 项，逐个标识比对相同 |
+| 整票-1 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records` 和 `tests.test_independent_acceptance`，在 `f37c9702` 上 | PASS | 397 项 OK |
 
 ## Acceptance criteria 结果
 
@@ -539,7 +544,7 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | AC-15 | PASS | S19（事实分别记录）、S38（短行输出里四种情形各自的事实，没有重推、重建或补签的建议） |
 | AC-16 | PASS | S15、S36、S37。旧包读到声明和旧开始回执两行另在 change_base 的导出上实测，见「T03 兼容组合」 |
 | AC-17 | PASS | 40 个旧发布记录按原文切出逐字节相同，全量单测、smoke、版本核对通过，没启用的输出对照见下。漂移检查属于安装后，不在本票 |
-| AC-18 | NOT RUN | 约定和四类样例已进发布包并在隔离导出里可用。S40「没有上下文的新会话只读约定和四类样例」由总控安排，还没做 |
+| AC-18 | PASS | S40。两个没有上下文的新会话只读约定和四类样例，四类在两个时点能不能往下走、业务结论和主要原因都说对。约定和样例在那之后改过，改了哪些见「S40 之后改过什么」 |
 
 ## T01 实施证据
 
@@ -732,7 +737,7 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 | 样例 | 交验前 | 看结果 | 结论 |
 |---|---|---|---|
 | 正常 `normal` | 无 | 无 | `pass` |
-| 错版 `wrong-version` | 无 | `RUN_STALE`、`DECISION_STALE` | 旧运行自己的结论仍是 `pass` |
+| 错版 `wrong-version` | 无 | `RUN_STALE`、`DECISION_STALE` | `incomplete`，另外写明旧运行自己的结论是 `pass`。整票-1 之前这一栏显示 `pass` |
 | 缺件 `missing` | `PUSH_UNPROVEN`、`CI_MISSING`、`ARTIFACT_MISMATCH`、`CALIBRATION_MISSING` | 另加 `CASE_MISSING`、`PREVIEW_MISMATCH`、`DECISION_MISSING` | `incomplete` |
 | 复合故障 `compound-failure` | `PUSH_UNPROVEN` | 另加 `CASE_FAILED`、`CASE_INCONCLUSIVE`、`PREVIEW_MISMATCH`、`DECISION_MISSING` | `fail` |
 
@@ -807,7 +812,7 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 
 - 实现方会话 `73bab678-c179-490e-a2eb-d55f4c05a8d5`，由总控派出。从会话原始记录读回的型号和强度与 Plan 的 T03 一致。接管时 HEAD 是 `3d679e4f76ab1f27ab01a29a774665b18c0cb22c`，工作树干净。
 - 按路由执行 `executing-plans`、`test-driven-development` 和 `verification-before-completion`。技能里的收尾审查没有做，理由同 T01。
-- 运行代码的单元测试先写后实现，看到因为功能缺失而失败。三个 shell 测试里的用例是实现之后写的，第一次就通过，它们没有单独做反向证明。S38 两项核对的是已有行为，也是第一次就通过。
+- 运行代码的单元测试先写后实现，看到因为功能缺失而失败。三个 shell 测试里的用例是实现之后写的，第一次就通过，它们没有单独做反向证明。S38 两项核对的是已有行为，也是第一次就通过。整票-1 以后补做了三个 Shell 测试的反向证明，见「整票-1 的返修」。
 - 使用包发过两次 1.32.0：第一次（`69308ff9`）之后自动安全检查要改两个成员，按 Plan 用单独一笔提交（`9bed3b79`）撤回这条未发布的记录，修完重新发版（`50e6e638`）。主干上从未有过第一条。整合主干时版本号照旧要顺延。
 
 ### 做了什么
@@ -831,7 +836,7 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 | S37 | PASS | 没启用时业务命令和终态输出见下面的逐字节对照。其余几行见「T03 兼容组合」 |
 | S38 | PASS | 回执全部丢失、远端同版没有证明、已写入后检查失败、传输和记账都失败，都不通过，各自的事实分别打印，没有建议 |
 | S39 | PASS | 父提交次序颠倒、第一父提交不同、压缩或变基、快进、文件树不同都是 `MERGE_MISMATCH`。接受后批准到期照常。合并后撤销、撤销后重批、退回、没有决定、合同变了、缺提交、时钟落后各得约定结果 |
-| S40 | NOT RUN | 由总控安排，位置在本行 |
+| S40 | PASS | 总控安排了两家各一个没有上下文的新会话，只读了约定和四类样例。请求的 SHA-256 是 `7dbb605c9740a074fda37b7dbd20f1b54c84c3b9f09b53a63c4699403299e05e`，两份回答依次是 `79b8d59a7679c9bced26389a8b1a9401f75c65862cc4e1e8ffef3b453547e91b` 和 `93f9ffa2870ac34ef6222fc81ff7d78ef9c0f57f8c68c560f7b996613cd59a8f`。会话是谁见交叉审查表 |
 
 第 7 到第 10 节的原因码现在全部有样例命中，`MERGE_MISMATCH` 由 S39 命中。
 
@@ -891,8 +896,8 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 | 做法 | 理由 |
 |---|---|
 | 首推核验、推送回执和进度记录没有受控读取入口，公开命令和终态一律按读不到处理 | #464 和它的 Broker 配套还没实现，任务书要求不用本地文件顶替。原件位置的协议没有定，不自己造 |
-| 合并后重读原件，决定时的 PR、CI、主干不重查 | 原件按保留期保存，PR 状态和主干已经过去。合同的「三套条件」允许第三套不同 |
-| 接受后撤销当时批准，即使重批也仍然失效 | 合同：接受之后又撤销批准，接受就失效 |
+| 合并后重读原件，决定时的 PR 状态、CI、主干不重查。整票-1 以后，唯一 PR 和合并的是不是候选也核对 | 原件按保留期保存，PR 状态和主干已经过去。合同的「三套条件」允许第三套不同 |
+| 接受后撤销过批准，即使重批也仍然失效。整票-1 以后不管撤的是哪一份 | 合同：接受之后又撤销批准，接受就失效 |
 | `--records` 只换记录库，签名人和最新位置仍取站点配置 | 签名人和位置另存是防截尾和换旧副本的依据，从指定目录取就没有意义 |
 | `--site`、`--registry` 保留为测试配置参数，帮助里不写，用了一律诊断 | S34 要测「测试配置」的降级，不能靠环境变量 |
 | 仓库要求的检查读分支保护。项目自声明来源读不到，用主干上 `.aisoft/project.json` 的 `status_check_contexts` 和 `protection_evidence` 当人工读回证据。站点项目没有第二个来源 | 只有已并入主干的声明才算登记过 |
@@ -905,8 +910,172 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 1. **启用前声明票过不了终态。** 原件没有读取入口，现场 `ready` 和 `result` 现在必然报 `H0_UNVERIFIED`、`PUSH_UNPROVEN`、`PR_UNPROVEN`，合并后的终态也会跳过（`acceptance-undecided`），要负责人处置单。这和 Spec 第 13 节「没到位时报 H0_UNVERIFIED、PUSH_UNPROVEN」一致。S34「正常的没有原因码」是用替身提供原件、只证明现场读取这一层做到的，不是公开命令在现场能做到的。
 2. **决定之前的结果没有由程序强制。** `append` 不要求 `result` 可签收才收接受决定。合并后能补查的都补了，PR、CI、当时主干这三项靠合并前跑 `result`。要收紧需要改记录格式或授权表。
 3. 开着的 PR 的 `base.sha` 没有直接实测（当时没有开着的 PR），结论来自已合并的三个。
-4. 约定文件写样例在 `usage/samples/`，项目里实际落在 `.aisoft/lib/usage/samples/`。`--sample NAME` 两处都能用，文字没有改。S40 的读者若按路径找需要留意。
+4. 约定原来只写了平台仓的样例目录。`4eb9442e` 已补上项目里的位置。
 5. PR 是不是唯一只能由上游创建记录证明，现场读取做不到。
+
+## 整票-1 的返修
+
+- 返修方会话 `a7970996-3556-44fc-b51b-d958c3e9b83f`，由总控派出。接管时 HEAD 是 `4eb9442e0ba6c486c578900a9a43e6629deb63eb`，工作树干净，Spec 的摘要和批准的相同。型号和强度从会话的状态读回，和返修单一致。
+- 约定文字先由上一位写者单独改好并停写（`4eb9442e`），本轮按新文字改代码，没有动约定、技能、Spec 和 Plan。
+- 十二处阻断都在受审的代码上复现了，没有复现不出来的。B1 到 B11 先写会失败的测试，看到失败以后才改。
+- 三处先后不同，照实写明。B12 要改 `site.json` 的格式，先用脚本在受审的代码上复现，用例和改动一起写。B8 的检查结果和空清单、B10 的原因说明，是改完以后盘点时补的用例，补好后在受审的代码上确认过缺口。终态工具的 Shell 用例在改完以后写，再拿受审的工具跑，停在写标签走了旁边的脚本。
+- 代码截止在 `f37c9702cffdba55687aff6d7daa9357b80f6678`，之后只改本记录。返修中使用包撤回重发了三次，都是单独的提交，主干上没有过这些记录。最后一次从 `change_base` 的发布记录追加，摘要是 `a7506d22f40b96e2b19211c01305293a44e4720bb44a06a292a9c2c953c6d80d`，40 个旧版本的原文逐字节相同。
+
+### 十二处阻断
+
+| 编号 | 怎么复现的 | 怎么改的 | 证明它的用例 |
+|---|---|---|---|
+| B1 | 只传 `--site`，配置指向正式库的各种写法，追加都写进去了 | 站点配置不是装好的那份，或传了 `--registry`，追加前都核对 `records` 和 `heads` | S15 `test_a_named_registration_never_writes_into_the_installed_store` |
+| B2 | 其余条件全满足时，指定 `--upstream` 得到正式、退出 0、能签收 | 传了 `--upstream` 一律是诊断，缺的条件写 `site-source`。公开命令走现场读取，不受影响 | S34 `test_every_override_is_diagnostic` |
+| B3 | 接受、批准 B、撤销 B、批准 C 以后，两种核对都没有原因码。撤销、接受、重批以后，看结果通过而终态不通过 | 新函数 `lapsed` 看全部记录：接受当时要有有效批准，之后撤销过整份批准或 `verify` 就永久失效。看结果和合并后都用它 | S39 `S39OneJudgement` 的三项，十一种顺序逐个比较两种核对的结论 |
+| B4 | 上游多建一个 PR，看结果报 `PR_UNPROVEN`，合并后没有原因码。读回别的编号、别的最终提交，终态照写 | 合并后也核对唯一 PR。读回的编号不等于请求的，算没读到。合并的 PR 的编号、分支、最终提交和目标分支都要等于候选 | S39 `test_a_second_pull_request_was_created`、`test_what_was_merged_is_not_the_pull_request_of_the_candidate`，S35 两项 |
+| B5 | 提交里没有声明、工作树里有，又没有批准，终态是 `none`。最新位置的目录整个不在，也是 `none` | 两处声明不同就停，原因是 `acceptance-declaration-changed`。最新位置的目录不在、是文件或读不了，算记录库读不到 | S36 两项，S35 `test_the_worktree_says_something_else_than_the_commit`，S37 一项，S07 `test_the_directory_of_the_latest_positions_cannot_be_read` |
+| B6 | 业务结果是错的，断言自报通过，再给它签例外，看结果通过 | 指定断言按冻结的预期值和实际结果重算，通过才算正常对照。获豁免的也一样 | S27 `test_an_exempted_assertion_that_passes_only_in_its_own_words_is_no_control` |
+| B7 | 运行同时记了 `off` 和 `on`，校准是 `off`，没有原因码 | 入库时拒绝。读到旧记录时报 `CALIBRATION_STALE`，再按名称和值比较 | S29 `test_an_assumption_with_two_values`，S16 `test_an_assumption_has_one_value` |
+| B8 | 开关是 null、清单是 null，被当成没有要求。人工证据编号为 0、清单为空、写的是别的仓库，都被采用 | 开关必须是真或假，清单必须在，否则算读不到。人工证据的编号是正整数、清单不为空、仓库和远端地址相同才采用 | S34 五项，S20 `test_a_person_who_read_nothing_is_no_evidence` |
+| B9 | 实例晚于运行启动、结束早于开始、入库早于结束、预览期限早于启动、接受早于运行入库，都没有原因码 | 同一个函数 `timing_problems` 用在入库和读取。入库时看得出来的直接拒绝，读到的分别报 `INSTANCE_MISMATCH`、`PREVIEW_MISMATCH`、`DECISION_STALE` | S24、S31、S32 各一项，S16 `test_times_that_cannot_be_true` |
+| B10 | 带用户名、密码、查询参数或片段的八种位置都能入库，`show --json` 和原因说明里原样出现 | 入库时拒绝，报错只说是哪一项，不回显内容。PR 地址按同一规则。旧记录照样能读，输出里去掉这一段 | S16 两项，S38 `test_a_place_is_shown_without_what_it_carries` |
+| B11 | 工具目录旁放一个脚本，读取就走它，而且从项目目录启动 | 站点来源只用装好的入口，从 `/` 启动。终态工具用固定环境和隔离的 Python 核对，答案里写明从哪个入口读的，写标签就用那一个 | S34 `test_the_site_is_read_through_the_installed_entry_only`，S35 一项，`test-mark-completed-issues.sh` |
+| B12 | 换成另一台主机、另一个 owner 的同名仓库，终态仍按原仓库的记录判成可以写 | `site.json` 每个项目必填 `repository`。读取、核对、追加和终态都先比较地址，不同就停。写标签的目标和核对的不是同一个仓库，跳过并写明原因 | S15 四项，S37 三项，S35 `test_the_label_would_go_to_another_repository` |
+
+自动安全检查在第一笔返修提交以后另提一处，成立：地址只去掉结尾的 `/` 和 `.git` 再比，换个大小写或写上默认端口，同一个仓库就会被当成没登记的另一个，按没启用放行。改为先化成同一种写法，认不出的地址停下（`cb01d398`），反例先看到失败。
+
+### 非阻断和样例
+
+| 发现 | 处置 |
+|---|---|
+| 三个 Shell 测试里实现之后才写的用例没有反证 | 补做，见下面「Shell 测试的反向证明」。原来先写实现、后写用例的先后照实保留在「T03 实施证据」 |
+| smoke 的并行分组只比较总数 | 每个进程报出实际启动的测试标识，和发现的逐个比较。故意漏一组、重复一组，旧写法报 4 项全过，新写法指出漏的和重复的是哪一项 |
+| 样例时间自相矛盾 | 夹具按「批准、推送、候选、制品、校准、运行、预览、决定」排出时间，四类样例重新签名。和受审版本相比，只有时间、随时间变的摘要、签名和公钥不同 |
+| 错版样例的结论会误导 | 看结果的结论改为 `incomplete`，`run_verdict` 和短行输出写明那次运行自己的结论是 `pass` |
+
+### 随新约定改过的预期
+
+T02、T03 写定的预期里，下面几处按约定的新文字改了，其余没有动：
+
+| 用例 | 原来 | 现在 |
+|---|---|---|
+| 错版样例和 S31 换版以后 | 结论 `pass` | 结论 `incomplete`，另写运行自己的 `pass` |
+| S27 制品或判据是旧的 | 结论跟着运行走 | 结论 `incomplete` |
+| S39 合并后撤销 | `REVOKED` | `REVOKED` 和 `DECISION_STALE` |
+| S39 撤销后重批 | `REVOKED` | `DECISION_STALE` |
+| S39 没有上游原件 | `H0_UNVERIFIED`、`PUSH_UNPROVEN` | 另加 `PR_UNPROVEN` |
+
+### S40 之后改过什么
+
+两个读者读的是返修之前的约定和样例，改完以后没有再请人冷读。
+
+- **约定**（`4eb9442e`）：提交里和工作树里的声明不同就停，站点登记写完整仓库地址，指定上游文件也算诊断，证据位置不许带用户名、密码和查询参数，没有运行和没有预览时报什么码，时间先后和对应的原因码，指定断言按预期值和实际值重算，运行不是当前版本时的结论，接受什么时候失效、失效以后仍冻结写入，原因码由谁补，样例在项目里的位置和不带最新位置。
+- **样例**：四类都只改了时间，随时间变的摘要、签名和公钥跟着变。原因码没有变，错版看结果的结论由 `pass` 改为 `incomplete`。
+
+### 没启用时的输出对照
+
+两套对照照「没启用时的输出对照」的办法，在 `change_base` 的导出和 `a4f1f640` 的导出上各重跑一遍，共 94 次调用。之后只改过一条单元测试。重录的基准里，终态那一套和改代码之前录的逐字节相同，入口那一套只有两处建 PR 的提交号随时间不同。
+
+| 对照 | 调用次数 | 结果 |
+|---|---|---|
+| 终态工具 | 52 | 输出、错误、退出码和 broker 调用日志全部逐字节相同 |
+| 项目入口业务命令 | 42 | 34 次逐字节相同。3 次只差版本号和摘要，3 次只差提交号。剩下两次是 `--help` 多出的 `acceptance` 一段，和坏项目堆栈里 `cli.py` 的行号由 12 变 16 |
+
+### 反向证明
+
+在 `git archive` 副本里每次只去掉一处修复，跑 `tests.test_acceptance_records` 和 `tests.test_independent_acceptance` 共 397 项。应当失守的用例和断言先写进脚本再跑，失守的和写下的完全相同，写下的断言都出现，其余全过。没改的副本 443 项全过，另含 `tests.test_contract`。B12b 是自动安全检查补的那一处。
+
+命令是 `env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest`，后面逐个列出测试类，每类只跑一次。B2、B4 到 B8、B10 到 B12 在 `cb01d398` 上，B3、B9、B12b 在 `f8a1c6c3` 上，B1 在最终代码上。之后去掉的规则所在的代码没有变。
+
+| 编号 | 去掉的规则 | 变红的用例 | 断言，最多列三条 |
+|---|---|---|---|
+| B1 | 站点配置不是装好的那份就核对 | `test_a_named_registration_never_writes_into_the_installed_store` | `0 != 2 : ('--site', '<TMP>/site')` |
+| B2 | 传了 `--upstream` 就降为诊断 | `test_every_override_is_diagnostic` | `Tuples differ: (0, 'formal', [], True) != (1, 'diagnostic', ['site-source'], False)`<br>`Tuples differ: (1, 'formal', [], False) != (1, 'diagnostic', ['site-source'], False)` |
+| B3 | 接受当时的授权，和之后的撤销 | `test_a_new_approval_does_not_bring_a_revoked_acceptance_back`、`test_revoked_after_the_acceptance`、`test_revoked_after_the_merge`、`test_revoked_and_then_approved_again`、`test_accepted_without_a_valid_approval`、`test_an_acceptance_that_ended_stays_ended` | `Lists differ: [] != ['DECISION_STALE']`<br>`Lists differ: ['REVOKED'] != ['DECISION_STALE', 'REVOKED']`<br>`Tuples differ: ([], []) != (['DECISION_STALE'], ['DECISION_STALE'])` |
+| B4 | 合并后核对唯一 PR，读回的编号、分支和最终提交 | `test_the_merge_result_was_not_read_back`、`test_the_merged_pull_request_held_another_commit`、`test_a_second_pull_request_was_created`、`test_what_was_merged_is_not_the_pull_request_of_the_candidate`、`test_without_the_originals_nothing_shows_what_was_pushed` | `Tuples differ: ('complete', 'acceptance-accepted') != ('skip', 'acceptance-merge-unread')`<br>`Tuples differ: ('complete', 'acceptance-accepted') != ('skip', 'acceptance-undecided')`<br>`Lists differ: [] != ['PR_UNPROVEN']` |
+| B5 | 两处声明的比较，最新位置目录能不能读 | `test_the_directory_of_the_latest_positions_cannot_be_read`、`test_the_worktree_says_something_else_than_the_commit`、`test_a_declaration_that_was_never_committed`、`test_the_directory_of_the_latest_positions_is_gone`、`test_a_declaration_that_was_never_committed_stops` | `RecordsUnavailable not raised`<br>`Tuples differ: ('complete', 'acceptance-accepted') != ('skip', 'acceptance-declaration-changed')`<br>`Tuples differ: ('none', None, True) != ('skip', 'acceptance-declaration-changed', True)` |
+| B6 | 指定断言按实际结果重算 | `test_an_exempted_assertion_that_passes_only_in_its_own_words_is_no_control` | `Lists differ: ['DECISION_MISSING', 'VERDICT_MISMATCH'] != ['ASSERTION_UNPROVEN', 'DECISION_MISSING']` |
+| B7 | 同名假设有两个值就拒绝 | `test_an_assumption_has_one_value`、`test_an_assumption_with_two_values` | `InputError not raised`<br>`Lists differ: ['DECISION_MISSING', 'VERDICT_MISMATCH'] != ['CALIBRATION_STALE', 'DECISION_MISSING']`<br>`Lists differ: [] != ['CALIBRATION_STALE']` |
+| B8 | 现场要求、检查结果和人工证据的类型 | `test_a_person_who_read_nothing_is_no_evidence`、`test_each_reading_that_goes_wrong_gives_its_own_code`、`test_manual_evidence_has_to_be_what_the_project_registers`、`test_manual_evidence_of_a_self_declared_project_is_read_from_the_main_line`、`test_required_checks_that_were_read`、`test_results_that_were_read` | `InputError not raised`<br>`Tuples differ: (1, []) != (1, ['CI_MISSING'])`<br>`{'checks': [' '], 'original': {'location': '.aisoft/project.json@<commit> protection_evidence #3', 'sha256': '` |
+| B9 | 时间先后 | `test_times_that_cannot_be_true`、`test_the_times_of_the_run`、`test_the_times_of_the_preview`、`test_accepted_before_the_run_was_recorded` | `InputError not raised`<br>`Lists differ: ['DECISION_MISSING'] != ['DECISION_MISSING', 'INSTANCE_MISMATCH']`<br>`Lists differ: [] != ['PREVIEW_MISMATCH']` |
+| B10 | 证据位置的拒绝和脱敏 | `test_a_place_that_carries_access_is_turned_away`、`test_an_old_record_with_such_a_place_is_shown_without_it`、`test_a_place_is_shown_without_what_it_carries` | `InputError not raised`<br>`'hunter2' unexpectedly found in '{"project": "sample-project", "issue": 7, "findings": [], "approval": {"at": `<br>`'hunter2' unexpectedly found in 'acceptance result #7 · goods-receipt\nlevel: formal\nverdict: pass · 现在能签收: 否` |
+| B11 | 站点来源只用装好的入口，从 `/` 启动 | `test_the_site_is_read_through_the_installed_entry_only`、`test_a_formal_acceptance_and_the_same_tree` | `Items in the first set but not the second:` |
+| B12 | 仓库地址的比较，登记、写入目标和主干三处 | `test_another_repository_with_the_same_name_is_not_written_for`、`test_the_main_line_belongs_to_the_same_repository`、`test_the_site_configuration_is_read_strictly`、`test_the_label_would_go_to_another_repository`、`test_a_project_that_is_not_registered_would_write_into_one_that_is`、`test_another_spelling_does_not_leave_the_registration`、`test_another_repository_with_the_same_name_stops` | `0 != 2`<br>`Tuples differ: (Record(data={'at': '2026-12-24T21:00:13Z'[1738 chars]5'),) != ()`<br>`ContractError not raised` |
+| B12b | 同一个仓库的地址化成同一种写法 | `test_one_spelling_for_every_address_of_a_repository`、`test_the_site_configuration_is_read_strictly`、`test_the_label_would_go_to_another_repository`、`test_a_project_that_is_not_registered_would_write_into_one_that_is`、`test_another_spelling_does_not_leave_the_registration` | `'HTTP://Gitea.Test.:080/Owner/SAMPLE' != 'http://gitea.test/owner/sample'`<br>`'https://gitea.test:443/o/r' != 'https://gitea.test/o/r'`<br>`InputError not raised` |
+
+第一次跑时有两处和写下的不同，都是用例没有单独证明自己那条规则：
+
+- B12b 的一条用例，登记的项目名和仓库名只差大小写，先被「同名不同地址」拦住了。加上登记名和仓库名不同的情形。
+- B9 接受早于运行入库的用例，比前一条记录早了五分钟以上，先被时钟规则拦住，说明还写成「没有有效的批准」。改成只早一分钟，说明改写为「接受当时的授权不成立」。
+
+两处改好后重跑，结果如上。
+
+Plan 的 M 系列里，所在函数这次改过的也重跑了，跑所属 Ticket 的测试模块。T01 的 192 项，T02、T03 的 251 项。预期同样先写下，失守的和写下的相同：
+
+| 编号 | 去掉的规则 | 变红的用例 | 断言，最多列三条 |
+|---|---|---|---|
+| M5 | 同一标识的去重 | `test_same_content_returns_the_original_number` | `Tuples differ: (3, True) != (1, False)` |
+| M6 | 写入前重查授权 | `test_a_contract_that_changes`、`test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `accepted, expected ['CONTRACT_CHANGED']`<br>`accepted, expected ['EXPIRED']`<br>`False is not true : the lock was not held until all six were there` |
+| M12 | 声明、批准和启用登记的互相核对 | `test_a_removed_declaration_stops` | `Tuples differ: ('not-declared', []) != ('stopped', ['CONTRACT_CHANGED'])` |
+| M17 | 用例重复检查 | `test_each_code_is_produced_by_its_sample`、`test_a_double_does_not_hide_a_failure`、`test_a_double_takes_the_place_of_another_case`、`test_a_failure_before_its_double_is_kept_as_well`、`test_one_case_is_there_twice` | `Tuples differ: (1, [], [(<tests.test_independent_acceptance.S27Ru[1857 chars]n')]) != (1, [], [])`<br>`Lists differ: ['CASE_FAILED', 'DECISION_MISSING'] != ['CASE_DUPLICATE', 'CASE_FAILED', 'DECISION_MISSING']`<br>`Lists differ: ['CASE_MISSING', 'DECISION_MISSING'] != ['CASE_DUPLICATE', 'CASE_MISSING', 'DECISION_MISSING']` |
+| M18 | 错误要另外观察到 | `test_the_defect_was_seen_in_another_way_than_agreed`、`test_the_named_assertion_failed_but_the_defect_was_not_there` | `Lists differ: [] != ['CASE_INCONCLUSIVE']` |
+| M19 | 失败分类比较 | `test_the_failure_has_another_classification` | `Lists differ: [] != ['DEFECT_NOT_CAUGHT']` |
+| M20 | 指定断言在正常版本上执行并通过 | `test_each_code_is_produced_by_its_sample`、`test_an_exception_cannot_stand_in_for_the_assertion_that_catches_the_defect`、`test_an_exempted_assertion_that_passes_only_in_its_own_words_is_no_control`、`test_an_expectation_computed_during_the_normal_run`、`test_the_named_assertion_never_ran_on_the_normal_version`、`test_the_named_assertion_ran_only_inside_another_case` | `Tuples differ: (1, [], [(<tests.test_independent_acceptance.S29Ca[1593 chars]n')]) != (1, [], [])`<br>`Lists differ: ['DECISION_MISSING', 'VERDICT_MISMATCH'] != ['ASSERTION_UNPROVEN', 'DECISION_MISSING']` |
+| M22 | 预览数据的实际身份比较 | `test_another_name_for_the_same_database` | `Lists differ: [] != ['PREVIEW_MISMATCH']` |
+| M23 | 公开命令强制降为诊断 | `test_every_override_is_diagnostic`、`test_the_answer_in_short_lines`、`test_a_sample_can_be_shown`、`test_each_sample_leads_to_its_conclusion` | `Tuples differ: (0, 'formal') != (1, 'diagnostic')`<br>`Tuples differ: (0, 'formal', [], True) != (1, 'diagnostic', ['site-source'], False)`<br>`Tuples differ: (1, 'formal') != (1, 'diagnostic')` |
+| M24 | 终态只认正式结论 | `test_a_settlement_is_no_use_without_formal_records`、`test_only_a_diagnostic_conclusion`、`test_a_diagnostic_conclusion_is_never_accepted` | `Tuples differ: ('complete', 'acceptance-settlement') != ('skip', 'acceptance-diagnostic-only')`<br>`Tuples differ: ('complete', 'acceptance-accepted') != ('skip', 'acceptance-diagnostic-only')`<br>`'acceptance-undecided' != 'acceptance-diagnostic-only'` |
+| M25 | 已启用项目读不到记录库就跳过 | `test_the_records_cannot_be_read`、`test_records_that_cannot_be_read_are_reported`、`test_the_directory_of_the_latest_positions_is_gone` | `Tuples differ: ('none', None) != ('skip', 'acceptance-records-unavailable')` |
+| M26 | 启用登记的判断 | `test_a_project_that_is_not_registered`、`test_a_project_that_is_not_registered_would_write_into_one_that_is` | `{'gate': 'skip', 'declared': False, 'reason': 'acce[306 chars]er'}} != {'gate': 'none', 'declared': False}` |
+
+- M20 多一项、M25 多一项、M26 多一项，都是这次新加的用例，事先写下了。
+- M5 第一次多失守一条，那条用例把同一份提交送了两次再数条数，顺带依赖了去重。改掉以后重跑，只剩写下的那一条。
+- M5 在最终代码上，其余在 `f8a1c6c3` 上。M1 到 M4、M7 到 M11、M13 到 M16 和 M21 去掉的规则所在的代码没有变，没有重跑。
+
+### Shell 测试的反向证明
+
+每条在代码的 `git archive` 副本里只去掉一条规则，使用包成员变了就在副本里重新发版，再跑所属的整个测试。停在哪一句先写下再跑。没改的副本三个测试都通过。
+
+| 测试 | 去掉的规则 | 停在哪一句 |
+|---|---|---|
+| 终态工具 | 核对说跳过就跳过 | 该跳过的写了，`.action == "skip"` 不成立 |
+| 终态工具 | 核对说可以写就写，不等部署 | 成了 `requires-deployment`，`.reason == "acceptance-accepted"` 不成立 |
+| 终态工具 | 核对没跑成不当成没启用 | `.reason == "acceptance-records-unavailable"` 不成立，标签写了 |
+| 终态工具 | 已带 `deployed` 的另外指出 | 说明里没有 `deployed` |
+| 终态工具 | B11 写和读用同一个来源 | 旁边的脚本被调用了，`broker.log` 不为空 |
+| 终态工具 | B11 核对用固定环境和隔离的 Python | `.isolated == 1` 不成立 |
+| 终态工具 | B11 调用方给的运行时不能说可以写 | `.reason == "acceptance-diagnostic-only"` 不成立 |
+| 终态工具 | B12 把要写的仓库告诉核对程序 | `--writes-to` 后面不是那个地址 |
+| 入口 | 帮助里写明三个命令 | `acceptance --help` 退出 64，应当是 0 |
+| 入口 | 样例强制降为诊断 | `ready --sample normal` 退出 0，应当是 1 |
+| 入口 | 没有站点配置时说明没有启用 | `ready 7` 退出 0，应当是 2 |
+| 入口 | 技能指向同一份约定 | `.claude/skills does not point to the acceptance convention` |
+| 使用包 | 带着核对模块 | `the release does not carry independent_acceptance.py` |
+| 使用包 | 带着四类样例 | `the release does not carry the sample missing` |
+| 使用包 | 带着约定文件 | `.claude/skills does not carry the acceptance convention` |
+
+- 入口测试第一次用 `bash -x` 跑，跟踪信息混进了被比较的输出，没改的副本也失败，结果作废。改成不开跟踪重跑。
+- 「帮助里写明三个命令」原来写下的停点是缺那一行输出，实际在前一句的退出码就停了，是同一条规则。
+- 「固定环境」和「要写的仓库」两条原来停在同一句断言上，把那句拆成两句后在 `a4f1f640` 上重跑，各停在自己那一句。其余在 `f8a1c6c3` 上跑。
+
+### 用时
+
+同一台机器一前一后各跑一次 smoke，都单独跑。最终代码 631 秒，`change_base` 576 秒，增加 55 秒，没有超过 2 分钟。单元测试由受审版本的 1392 项增加到 1426 项。机器上另有别的会话，CI 上没有量过。
+
+### 返修里定下的做法
+
+| 做法 | 理由 |
+|---|---|
+| 站点入口的替身走 `--broker`，和 `--site`、`--registry` 一样不写进帮助，用了一律诊断 | 测试不能调真实入口，正式结论也不能从替身得出 |
+| 新的入库规则不放进读取时的类型表 | 表一收紧，旧记录会变成 `RECORD_BROKEN`，断点之后全部不能用 |
+| 证据位置和 PR 地址按规则查，别的文字字段不查 | 约定只点名证据位置。原因、说明这类文字里可能有正常的链接 |
+| 接受早于那次运行入库的，连同退回、暂缓一起在入库时拒绝 | 本机时间在容许的五分钟内倒退时，会写下一条永远失效的决定。隔一会儿再试就行 |
+| 地址相同而登记的是别的项目名，也停 | 一个仓库有两个名字时，说不清记录归谁 |
+| 没登记的项目，写标签的目标却是已启用的仓库，停 | 核对的是一个仓库，写的是另一个 |
+| 运行时只由调用方的 `PYTHONPATH` 给出时，终态工具接受「没启用」和「跳过」，不接受「可以写」 | 平铺安装没有自带的运行时，照旧能用，但不能据此写终态 |
+| `--target-ref` 所在的远端要指向同一个仓库 | 否则主干可以取自别的仓库 |
+
+### 拿不准的地方
+
+1. 站点配置里没有登记的项目，追加入口仍能写记录，没有地址可比。正式结论要求登记，所以不会直接放行。要不要改成没登记就不收，约定没有写。
+2. 测试配置配上正式的加封密钥，这次只拦写进正式库，没有拦密钥。密钥只有保管账户读得到，归平台 #479 的安装规定。
+3. 自己声明来源的项目，读取入口是项目检出里的 `aisoft-access`，这是 #434 的设计，本轮只固定了站点来源。
+4. 主机的别名认不出来，例如远端写成 IP 地址。登记的项目名和仓库名相同时会停下。不同时，自己声明来源的项目会被当成没有登记。
 
 ## 交叉审查
 
@@ -921,6 +1090,8 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 | 代码-1 | Claude | Codex（gpt-6.3-astra / high，只读） | `2086568f72cf27c684c1f1cb797e971c0214eff9` | FAIL | T01，三个轴都没过。八处阻断、四条非阻断，全部采纳，处置见「代码-1 的处置」 |
 | 代码-2 | Claude | Codex（gpt-6.3-astra / high，只读，同一会话） | `1a58d896462b2cb84cceaef1233823f5469d08ec` | FAIL | T01 返修。B2、B4、B6、B7 已解决，B1、B3、B5、B8 还有缺口，另有一条非阻断。两处偏离返修单的做法审查方同意。全部采纳，处置见「代码-2 的处置」。两轮用完，之后做了一次限定核对 |
 | 代码-3（限定核对） | Claude | Codex（gpt-6.3-astra / high，只读，Herdr t1nv） | `8f9226b619f3ef1f2673ad33a739fad91aa45548` | FAIL | 只核对代码-2 的返修。B1、B3、B5、B8 和非阻断那条都已解决。新增一处阻断：用测试登记的追加，换一个配置目录仍能写进正式记录库。采纳，处置见「代码-3 的处置」。这一处放到整张票审查里一起核对，不再单独审 |
+| S40 冷读 | Claude | Codex（gpt-6.3-astra / high，只读）和 Claude（claude-sonnet-5-6 / high，关掉自动记忆）各一个没有上下文的新会话 | 只有约定和四类样例，都是返修之前的版本 | PASS | 只给约定和四类样例，不算代码审查。两家都说对结论和主要原因，也都指出样例时间矛盾、错版的结论会误导、约定几处没写清，都已改 |
+| 整票-1 | Claude | Codex（gpt-6.3-astra / xhigh，只读，Herdr t1pb） | `ee9c84eae2439a1339c879cbf6081ab411c5f9ee` | FAIL | `change_base` 到 HEAD 整张票，合同、规范和安全三个方面都没过。十二处阻断、三条非阻断，全部采纳，处置见「整票-1 的返修」。五处拿不准的地方审查方和总控意见一致，不用动 |
 
 方案阶段四次的型号、强度和只读权限，都由共用审核工具从审查会话的原始记录读回，与要求一致。原文 SHA-256 依次是 `b90f3054b9ab5d23eb0598ea7e804584e699ca22a5e04eb33e3fdc8b1b42b29b`、`cd1e368848bcbcfe2626b59ba4adaca5accfb550dbfd11fe0665b97cf5496583`、`c47ef5d73aee54c5ad8aa9c92b0c498d74c86dc9f737553cad94fad392f9fde6` 和 `4ee50a5c2b60e1f215fd9784ecf9b08fe358ba668e30475fc08aa544d4b0d6fe`。
 
@@ -928,6 +1099,7 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 代码-1 的原文 SHA-256 是 `bfcb6f661b0ef612122a03890043b856264e404b73288c59d6651ed5c81ade8c`。型号、强度和只读权限按总控的返修单登记。
 代码-2 的原文 SHA-256 是 `17bee7111b93fe241264b6531331177a0d0d088d3d508175fb1576084e4e09e1`。
+整票-1 的原文 SHA-256 是 `d4cc071470dcfa7e5c6269e0dd4795724320a129615a7b1291d9e8fe7ec8d5ca`。型号、强度和只读权限按总控的返修单登记。
 
 ### 代码-1 的处置
 
@@ -1018,7 +1190,7 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 ## 遗留风险与未完成项
 
-T01 按代码-3 返修完成。最后这一处放到整张票审查里核对，不再单独审。T02 和 T03 已完成，没有单独审，三张一起放进整张票审查。整张票审查、S40、审查索引行、整合主干、推送、合并、安装和现场启用都没有开始。
+三张票都已完成。整张票第 1 轮审查的十二处阻断已经返修，等同一个审查会话只看修复，这是最后一轮。审查索引行、整合主干、推送、合并、安装和现场启用都没有开始。
 
 留给 T03 和启用时确认的：
 
