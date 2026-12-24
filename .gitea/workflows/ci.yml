@@ -13,6 +13,13 @@ on:
   push:
     branches: [main]
 
+# #489：同一个 PR 有新提交时取消旧 run（建 PR 与回填 pr_url 本来会各跑完一次）。组名由 Gitea
+# 在服务端按事件求值：PR 取编号，push 没有 PR 编号就取提交 SHA，所以 main 的每次合并各自成组、
+# 互不取消，#397 要的主干记录还在。这里只加取消行为，上面说的 context 三个组成部分都没动。
+concurrency:
+  group: platform-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
