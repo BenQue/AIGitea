@@ -142,7 +142,7 @@ updated: 2026-12-24
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "f959c875ff3463c313a82b62a5ec124267e25587",
-      "head": "bb821559c7fc95491ee792ad32251b273ee9f204",
+      "head": "7f60e5a335a6b5d5d0f405e67725f3d61fcf1aec",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "424fc9e3142398885799c76879c40c8746665aca683c69a9bb7217646259e2d9",
       "ac": {
@@ -156,12 +156,12 @@ updated: 2026-12-24
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 bb821559 上退出 0。"
+          "evidence": "在 7f60e5a3 上退出 0。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_acceptance_records tests.test_contract tests.test_ticket_execution",
           "result": "PASS",
-          "evidence": "在 bb821559 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，212 项 OK，退出 0。"
+          "evidence": "在 7f60e5a3 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，213 项 OK，退出 0。"
         },
         {
           "command": "样例 S01 到 S16 逐项核对",
@@ -231,6 +231,8 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | 代码-2 返修后，T01 的两条必测命令，在 `bb821559` 上 | PASS | `git diff --check` 退出 0。单元测试 212 项 OK，用时 323 秒 |
 | 代码-2 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records`，在 `bb821559` 上 | PASS | 136 项 OK |
 | 代码-2 返修后，同样六个相邻模块，在 `bb821559` 上 | PASS | 122 项 OK |
+| 代码-3 返修后，T01 的两条必测命令，在 `7f60e5a3` 上 | PASS | `git diff --check` 退出 0。单元测试 213 项 OK，用时 327 秒 |
+| 代码-3 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records`，在 `7f60e5a3` 上 | PASS | 137 项 OK。六个相邻模块没有重跑，它们用不到改动的代码 |
 | `bash codex/tests/smoke.sh`（T01） | NOT RUN | 使用包要等 T03 发布，按 Plan 这张票不跑 |
 
 ## Acceptance criteria 结果
@@ -283,7 +285,7 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | S11 | PASS | 接受、暂缓、终止之后 `WRITES_FROZEN`。退回之后能打开一轮，接受之后能关闭已打开的一轮 |
 | S12 | PASS | 没引用轮次和夹带改动是 `ROUND_REQUIRED`，其余放行，重试不再占轮。合进来的不是主干也拦下 |
 | S13 | PASS | 两个空目录读回相同，结果未明提示先读回，矛盾的两条写出编号，缺记录库时写出路径，换密钥后旧记录仍能核对。动作登记只由同一写入方、对得上类型的结果了结。牵涉授权依据的矛盾停对应动作并写明是哪几条。普通工作树、多出来的配置、借用别处对象和符号引用都不当记录库 |
-| S14 | PASS | 四条全满足是正式，逐条去掉是诊断并写明缺哪条。没有加封的记录搬进来是 `SIGNATURE_INVALID`。用了测试登记的读取降为诊断，也不能拿它写正式记录库 |
+| S14 | PASS | 四条全满足是正式，逐条去掉是诊断并写明缺哪条。没有加封的记录搬进来是 `SIGNATURE_INVALID`。用了测试登记的读取降为诊断。追加时比较两份配置实际指向的位置，和正式记录库相同、互相包含、换个名字指到同一处，或测试库里有链接，都拒绝。正式配置在却读不到也拒绝 |
 | S15 | PASS | 各种情形和格式错误的结果都符合 Plan。信封、批准和仓库合同的项目或分支不同，任何写入方的记录都是 `CONTRACT_CHANGED`。真实入口读不出合同时也是，负责人的撤销仍能写入。调用方的环境变量换不掉项目登记，逐个变量试过。批准只看当前提交，例外只看自己写的提交 |
 | S16 | PASS | 四条测试向量的字节数和摘要与约定相同，约定列出的写法和另加的几种都拒绝。更正夹带计数或结论、开发侧写别人的类型都拒绝入库。四种决定缺任何一项都拒绝，处置缺原候选提交也拒绝 |
 
@@ -327,7 +329,7 @@ M1 到 M4、M8 和 M9 没有重跑。它们去掉的规则在 `_verify_entry`、
 
 M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一个用例。另外试了六条 Plan 没列的规则：负责人签名、文件范围、时钟、合入的必须是主干、PR 编号、写入渠道。去掉后也只有对应的用例失守。
 
-另外给两轮审查的每处修复各去掉一次，确认新测试真的在拦。和 S04 有关的 N3、P2 在 `bb821559` 上，其余在 `086cafe7` 上：
+另外给两轮审查的每处修复各去掉一次，确认新测试真的在拦。和 S04 有关的 N3、P2 在 `bb821559` 上，Q1、Q2 在 `7f60e5a3` 上，没改的副本 183 项全过，其余在 `086cafe7` 上。P9 去掉的那段代码已由 Q1 的核对取代：
 
 | 编号 | 去掉的修复 | 样例 | 变红的用例 | 断言 |
 |---|---|---|---|---|
@@ -338,6 +340,8 @@ M3 和 M4 变红的用例多，因为同一个样例有几种改法，每种一�
 | P1 | 代码-2 B1 不继承环境 | S15 | `test_the_environment_cannot_choose_the_registration` | `'chosen-by-caller' != 'sample-project'`<br>`ContractError: the repository is not registered as exactly one project` |
 | P8 | 代码-2 B1 测试登记降为诊断 | S15 | `test_the_entries_mark_a_named_registration` | `'site-source' not found in ['account-separation', 'enabled-version']` |
 | P9 | 代码-2 B1 测试登记不能写正式记录库 | S15 | `test_the_entries_mark_a_named_registration` | `0 != 2` |
+| Q1 | 代码-3 追加前核对测试库和正式库分开 | S15 | `test_a_named_registration_never_writes_into_the_installed_store`、`test_the_entries_mark_a_named_registration` | `0 != 2`<br>`1 != 2` |
+| Q2 | 代码-3 测试库里不能有链接 | S15 | `test_a_named_registration_never_writes_into_the_installed_store` | `0 != 2` |
 | P2 | 代码-2 B3 拿到锁以后再取时间 | S04 | `test_a_permission_that_expires`、`test_a_permission_that_expires_in_between_stops_all_six` | `False is not true : the lock was not held until all six were there`<br>`Tuples differ: (['EXPIRED,LIMIT_REACHED', 'EXPIRED,LIMIT_REACHED',[83 chars]], 1) != (['EXPIRED', 'EXPIRED', 'EXPIRED', 'EXPIRED',`<br>`accepted, expected ['EXPIRED']` |
 | P3 | 代码-2 B5 轮次和候选同一个 PR | S01 | `test_a_candidate_cannot_borrow_the_round_of_another_pull_request` | `accepted, expected ['PR_MISMATCH']` |
 | P4 | 代码-2 B5 只看当时的候选 | S01 | `test_a_later_double_cannot_change_the_fixed_pull_request` | `None != 41` |
@@ -385,7 +389,7 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 | 撤销、本人决定、处置、更正和关闭轮次，只核对登记的项目和批准，不核对仓库现在的合同 | 授权表写明它们照常。仓库内容由开发侧提交，不能让改分支名或删合同挡住负责人撤销 |
 | 记录按自己说到的提交核对合同：批准看当前提交，候选和例外看自己写的最终提交，轮次看起点提交，制品看来源提交，判据看自己的提交，运行和预览看所引用的候选。校准没有写提交，看最新的候选 | 否则旧候选会借用新候选的合同。负责人改合同重新批准后，轮次也会一直打不开 |
 | 站点登记对得上时，用站点的项目标识，不看工作树里的声明 | 声明是仓库里的文件，换了标识会被当成没启用 |
-| 项目登记只从安装位置 `/usr/local/share/aisoft` 读，解析时不继承任何环境变量 | 调用方能用变量换掉登记、工具或 shell 启动文件。测试登记用 `--registry` 指定，读取时降为诊断，不能用来写正式记录库 |
+| 项目登记只从安装位置 `/usr/local/share/aisoft` 读，解析时不继承任何环境变量 | 调用方能用变量换掉登记、工具或 shell 启动文件。测试登记用 `--registry` 指定，读取时降为诊断。追加时，测试配置的 `records` 和 `heads` 必须和正式配置的分开，按真实路径、包含关系、设备和 inode 比较，测试库里也不能有链接。主机上没有正式配置时可以照常测试，有却读不到就拒绝 |
 | 动作只能由写得了它结果的一方登记 | 否则它永远了结不了 |
 | 项目名收大写字母和点 | 自己声明来源的项目，登记的标识就是仓库名 |
 
@@ -400,7 +404,8 @@ P1 只放回继承的环境，两个登记变量仍由后面写明的值盖住�
 | G0 规则文字 | Claude | Codex（gpt-6.3-astra / high，只读） | `fcb8efddf5ee0cd33b484da1d0be5b075232e258` | PASS-WITH-NITS | 没有阻断。十二处措辞意见采纳十一处，另写定时间格式，并把加封限定在正式记录。不采纳一处：兼容表不写「用真实旧回执验证」，那是本票的验证要求，已在 Spec 第 12 节和 S37 |
 | G0 规则文字的复核 | Claude | Codex（gpt-6.3-astra / high，只读，同一会话） | `73c08049d5b06e685a76d0b2bddaf6b8c8a9616f` | PASS | 只核对第二笔改动。都改到位，更早的规则没有删改 |
 | 代码-1 | Claude | Codex（gpt-6.3-astra / high，只读） | `2086568f72cf27c684c1f1cb797e971c0214eff9` | FAIL | T01，三个轴都没过。八处阻断、四条非阻断，全部采纳，处置见「代码-1 的处置」 |
-| 代码-2 | Claude | Codex（gpt-6.3-astra / high，只读，同一会话） | `1a58d896462b2cb84cceaef1233823f5469d08ec` | FAIL | T01 返修。B2、B4、B6、B7 已解决，B1、B3、B5、B8 还有缺口，另有一条非阻断。两处偏离返修单的做法审查方同意。全部采纳，处置见「代码-2 的处置」。两轮用完，要不要再核对由负责人定 |
+| 代码-2 | Claude | Codex（gpt-6.3-astra / high，只读，同一会话） | `1a58d896462b2cb84cceaef1233823f5469d08ec` | FAIL | T01 返修。B2、B4、B6、B7 已解决，B1、B3、B5、B8 还有缺口，另有一条非阻断。两处偏离返修单的做法审查方同意。全部采纳，处置见「代码-2 的处置」。两轮用完，之后做了一次限定核对 |
+| 代码-3（限定核对） | Claude | Codex（gpt-6.3-astra / high，只读，Herdr t1nv） | `8f9226b619f3ef1f2673ad33a739fad91aa45548` | FAIL | 只核对代码-2 的返修。B1、B3、B5、B8 和非阻断那条都已解决。新增一处阻断：用测试登记的追加，换一个配置目录仍能写进正式记录库。采纳，处置见「代码-3 的处置」。这一处放到整张票审查里一起核对，不再单独审 |
 
 方案阶段四次的型号、强度和只读权限，都由共用审核工具从审查会话的原始记录读回，与要求一致。原文 SHA-256 依次是 `b90f3054b9ab5d23eb0598ea7e804584e699ca22a5e04eb33e3fdc8b1b42b29b`、`cd1e368848bcbcfe2626b59ba4adaca5accfb550dbfd11fe0665b97cf5496583`、`c47ef5d73aee54c5ad8aa9c92b0c498d74c86dc9f737553cad94fad392f9fde6` 和 `4ee50a5c2b60e1f215fd9784ecf9b08fe358ba668e30475fc08aa544d4b0d6fe`。
 
@@ -439,11 +444,17 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 | 发现 | 处置 |
 |---|---|
-| B1 调用环境能换掉登记来源 | 采纳。解析项目用写死的最小环境，什么都不继承，登记只取安装位置。测试登记走 `--registry`，用了就降为诊断，也不能写正式记录库。`AISOFT_ACCESS_MANIFEST`、`AISOFT_GOVERNANCE_MANIFEST`、`BASH_ENV`、`PATH`、导出的 shell 函数和 `GIT_DIR` 各一个反例 |
+| B1 调用环境能换掉登记来源 | 采纳。解析项目用写死的最小环境，什么都不继承，登记只取安装位置。测试登记走 `--registry`，用了就降为诊断。当时只比较了配置目录，换一个配置目录仍能写进正式记录库，代码-3 补上。`AISOFT_ACCESS_MANIFEST`、`AISOFT_GOVERNANCE_MANIFEST`、`BASH_ENV`、`PATH`、导出的 shell 函数和 `GIT_DIR` 各一个反例 |
 | B3 最后判断和换引用之间还有空档 | 采纳。换引用改用 Git 的引用事务。`prepare` 拿到锁以后，重读合同、取时间、再判断，通过才 `commit`，不通过就放弃并放锁。六个请求抢占和许可到期的样例都停在拿到锁之后、提交之前 |
 | B5 能借用别的 PR 的轮次，后来的同标识候选能改编号 | 采纳。轮次和候选的 PR 不同就是 `PR_MISMATCH`。编号只看第一条验收运行之前登记的那一份，矛盾照旧报出来并停下四个动作 |
 | B8 批准和例外看错提交 | 采纳。批准只看当前提交，例外只看自己写的 `final_commit`，读不出就是 `CONTRACT_CHANGED` |
 | 非阻断：嵌套预算值不合法时回显键名 | 采纳。只有取值固定的键才写进错误信息 |
+
+### 代码-3 的处置
+
+用了 `--registry` 的追加，不再比较配置目录，改为比较测试配置和正式配置实际指向的 `records` 和 `heads`。两两解析成真实路径，相同、互相包含、或是同一个设备和 inode，就拒绝。
+测试记录库里面有链接也拒绝，否则里层的一个目录就能指进正式库。正式配置在却读不到时拒绝。主机上根本没有正式配置时，没有正式记录库可写，照常放行。
+先写了 13 种反例，都看到失败再改：同一处、只有一项相同、经链接、放在里面、包在外面、里层链接、大小写不同的写法，以及正式配置损坏或缺文件。
 
 ### 第 1 轮的处置
 
@@ -492,4 +503,4 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 ## 遗留风险与未完成项
 
-T01 按代码-2 返修完成。两轮审查已用完，要不要再核对这四处等负责人定。T02、T03、整批审查、合并、安装和现场启用都没有开始。
+T01 按代码-3 返修完成。最后这一处放到整张票审查里核对，不再单独审。T02、T03、整批审查、合并、安装和现场启用都没有开始。
