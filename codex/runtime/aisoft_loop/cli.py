@@ -377,8 +377,8 @@ def _acceptance_read(args: argparse.Namespace, records) -> dict[str, object]:
 
 def _acceptance_append(args: argparse.Namespace, records) -> dict[str, object]:
     site, store = _acceptance_site(records, args.site)
-    if args.registry is not None and site.directory.resolve() == records.SITE_DIRECTORY.resolve():
-        raise records.InputError("--registry 只能和测试用的 --site 一起用")
+    if args.registry is not None:
+        records.require_test_store(site)
     data = args.submission.read_bytes()
     value = records.read_submission(data, args.source)
     receipt = records.append(

@@ -1477,6 +1477,49 @@ def load_site(directory: Path = SITE_DIRECTORY) -> Optional[Site]:
                 Path(value["records"]), Path(value["heads"]), projects)
 
 
+def require_test_store(site: Site) -> None:
+    """Refuse a site whose records could end up in the installed store.
+
+    For appends that were judged with a test registration. The locations themselves are
+    compared, whatever the two configurations are called. An installed configuration
+    that exists but cannot be read refuses as well: it is not the same as none.
+    """
+    installed = load_site(SITE_DIRECTORY)
+    try:
+        if any(stat.S_ISLNK(os.lstat(path).st_mode) for root in (site.records, site.heads)
+               for path in _tree_paths(root.resolve())):
+            raise InputError("--registry 只能用在里面没有链接的测试记录库上")
+        shared = installed is not None and any(
+            _overlap(own.resolve(), other.resolve())
+            for own in (site.records, site.heads) for other in (installed.records, installed.heads))
+    except OSError as exc:
+        raise RecordsUnavailable("--registry 核对不了测试记录库和正式记录库是不是分开的") from exc
+    if shared:
+        raise InputError("--registry 不能写正式记录库，测试配置要指向另外的 records 和 heads")
+
+
+def _overlap(one: Path, other: Path) -> bool:
+    """Whether two resolved paths are the same directory or one lies inside the other.
+
+    Directories are also compared by device and inode, because one directory can have
+    several names, for example where the file system ignores case.
+    """
+    def identities(path: Path) -> List[Tuple[int, int]]:
+        found = []
+        for item in (path, *path.parents):
+            try:
+                info = os.stat(item)
+            except FileNotFoundError:
+                continue
+            found.append((info.st_dev, info.st_ino))
+        return found
+
+    if one == other or one in other.parents or other in one.parents:
+        return True
+    return any(inner.exists() and identities(inner)[0] in identities(outer)
+               for inner, outer in ((one, other), (other, one)))
+
+
 def registration(site: Optional[Site], project: str) -> str:
     """Whether the project is registered: "registered" or "absent".
 

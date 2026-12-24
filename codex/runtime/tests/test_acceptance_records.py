@@ -1767,6 +1767,80 @@ class S15Declaration(World):
             self.assertIn("--registry", errors.getvalue())
         self.assertEqual(self.chain().records, ())
 
+    def test_a_named_registration_never_writes_into_the_installed_store(self):
+        formal = self.root / "formal"
+        (formal / "site").mkdir(parents=True)
+        subprocess.run(("git", "init", "-q", "--bare", str(formal / "records.git")), check=True)
+        (formal / "heads" / PROJECT).mkdir(parents=True)
+        S13Recovery.write_site(self, records=str(formal / "records.git"), heads=str(formal / "heads"))
+        shutil.copy(self.site / "site.json", formal / "site")
+        shutil.copy(self.signers, formal / "site")
+        own = {"records": str(self.root / "records.git"), "heads": str(self.root / "heads")}
+        installed = {"records": str(formal / "records.git"), "heads": str(formal / "heads")}
+        for name, target in installed.items():
+            (self.root / ("link-" + name)).symlink_to(target)
+        subprocess.run(("git", "init", "-q", "--bare", str(formal / "records.git/inner.git")), check=True)
+        nested = self.root / "nested-heads"
+        nested.mkdir()
+        (nested / PROJECT).symlink_to(formal / "heads" / PROJECT)
+        linked = self.root / "linked.git"
+        subprocess.run(("git", "init", "-q", "--bare", str(linked)), check=True)
+        (linked / "refs/heads").rmdir()
+        (linked / "refs/heads").symlink_to(formal / "records.git/refs/heads")
+        cases = {
+            "both the same": installed,
+            "the same records": {**own, "records": installed["records"]},
+            "the same heads": {**own, "heads": installed["heads"]},
+            "records through a link": {**own, "records": str(self.root / "link-records")},
+            "heads through a link": {**own, "heads": str(self.root / "link-heads")},
+            "records inside the installed ones": {**own, "records": str(formal / "records.git/inner.git")},
+            "heads inside the installed records": {**own, "heads": str(formal / "records.git/objects")},
+            "heads around the installed ones": {**own, "heads": str(formal)},
+            "a link inside the heads": {**own, "heads": str(nested)},
+            "a link inside the records": {**own, "records": str(linked)},
+        }
+        capitals = formal / "RECORDS.GIT"
+        if capitals.exists():  # a file system that ignores case knows the store by two names
+            cases["another spelling of the same directory"] = {**own, "records": str(capitals)}
+        path = self.root / "submission.json"
+        path.write_bytes(records.canonical(self.submission("approval", self.approval_body(
+            expires_at="2999-01-01T00:00:00Z"))))
+
+        def append(site):
+            errors = io.StringIO()
+            with patch.object(records, "SITE_DIRECTORY", site), contextlib.redirect_stderr(errors), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                code = cli.main([
+                    "acceptance-append", "--repo", str(project.path), "--target-ref", MAIN_REF, "--source", "keeper",
+                    "--site", str(self.site), "--registry", str(registry), "--seal-key", str(keys["keeper"]),
+                    "--submission", str(path)])
+            return code, errors.getvalue()
+
+        def contents():
+            return sorted(str(item) for item in formal.rglob("*"))
+
+        before = contents()
+        for label, stores in cases.items():
+            with self.subTest(label):
+                S13Recovery.write_site(self, **stores)
+                code, error = append(formal / "site")
+                self.assertEqual(code, 2)
+                self.assertIn("--registry", error)
+                self.assertEqual(contents(), before)
+        S13Recovery.write_site(self)
+        installed_configuration = (formal / "site/site.json").read_text()
+        for label, spoil in (("broken", lambda: (formal / "site/site.json").write_text("{")),
+                             ("missing", (formal / "site/site.json").unlink)):
+            with self.subTest(installed_configuration=label):
+                spoil()
+                self.assertEqual(append(formal / "site")[0], 2)
+        self.assertEqual(self.chain().records, ())
+        # Separate stores are fine, and so is a host that has no installed site at all.
+        (formal / "site/site.json").write_text(installed_configuration)
+        self.assertEqual(append(formal / "site"), (0, ""))
+        self.assertEqual(append(self.root / "no-site"), (0, ""))
+        self.assertEqual(len(self.chain().records), 1)
+
     def test_a_file_in_the_worktree_cannot_rename_a_registered_project(self):
         declaration = project.path / ".aisoft/project.json"
         declaration.parent.mkdir()
