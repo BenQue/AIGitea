@@ -156,6 +156,19 @@ def main(argv: list[str] | None = None) -> int:
         entry.add_argument("--registry", type=Path,
                            help="test only: a directory with other project registrations; the result is diagnostic")
 
+    # The two checks the public commands build on. The caller has read the pull request,
+    # CI and the upstream originals; a sample brings all of that along.
+    for stage, help_text in (("ready", "may the independent run start"),
+                             ("result", "is there a passing run for this version, and was it accepted")):
+        check = subparsers.add_parser("acceptance-" + stage, help=help_text)
+        check.add_argument("issue", type=int, nargs="?")
+        check.add_argument("--sample", help="judge one bundled sample instead; always diagnostic")
+        check.add_argument("--repo", type=Path)
+        check.add_argument("--target-ref", help="the fetched main line, refs/remotes/<remote>/<branch>")
+        check.add_argument("--upstream", type=Path, help="JSON with the facts read from upstream just now")
+        check.add_argument("--site", type=Path, help="defaults to the installed site directory")
+        check.add_argument("--registry", type=Path, help="test only; the result is diagnostic")
+
     for command, help_text in (
         ("publish-spec", "publish to the Issue's mapped spec path"),
         ("publish-plan", "publish to the Issue's mapped plan path"),
@@ -227,6 +240,20 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
+    if args.command in ("acceptance-ready", "acceptance-result"):
+        given = [args.issue, args.repo, args.target_ref, args.upstream]
+        if (None in given) if args.sample is None else any(
+                item is not None for item in given + [args.site, args.registry]):
+            subparsers.choices[args.command].error(
+                "expected N --repo --target-ref --upstream, or --sample NAME alone")
+        from .acceptance_records import RecordsUnavailable, printable
+        try:
+            report = _acceptance_check(args, args.command.split("-")[1])
+        except (ValueError, RecordsUnavailable, OSError) as exc:  # GitError and ContractError are ValueErrors
+            print("acceptance: " + printable(exc), file=sys.stderr)
+            return 2
+        print(json.dumps(report.as_dict(), ensure_ascii=False, sort_keys=True))
+        return report.exit_code
     if args.command == "backfill-pr-url":
         return _backfill_pr_url(args.repo, args.issue, args.pr_url)
     if args.command == "check-change-documents":
@@ -268,6 +295,11 @@ class AcceptanceCheckout:
     """
 
     def __init__(self, repo: Path, issue: int, target_ref: str, registry: Optional[Path] = None) -> None:
+        self._open(repo, issue, target_ref)
+        self.registry_overridden = registry is not None
+        self.project = _registered_project(self.repository.repo, registry)
+
+    def _open(self, repo: Path, issue: int, target_ref: str) -> None:
         parts = target_ref.split("/", 3)
         if parts[:2] != ["refs", "remotes"] or len(parts) != 4:
             raise ContractError("--target-ref must be refs/remotes/<remote>/<branch>")
@@ -275,12 +307,14 @@ class AcceptanceCheckout:
         self.repository = GitRepository(repo)
         # Refuses replaced or grafted objects and configuration that runs commands.
         self.repository.assert_supported()
-        self.registry_overridden = registry is not None
-        self.project, self.issue = _registered_project(self.repository.repo, registry), issue
-        self.target_ref, self.target_branch = target_ref, parts[3]
+        self.issue, self.target_ref, self.target_branch = issue, target_ref, parts[3]
 
     def _commit(self, name: str) -> str:
         return self.repository.text("rev-parse", "--verify", "--end-of-options", name + "^{commit}")
+
+    def main(self) -> str:
+        """The main line as it was fetched last."""
+        return self._commit(self.target_ref)
 
     def contract(self, commit: Optional[str]) -> Optional[dict[str, object]]:
         """The bound facts at a commit, or None when they cannot be read there."""
@@ -312,6 +346,19 @@ class AcceptanceCheckout:
             if exc.code == "MERGE_CONFLICT":
                 return "altered"
             raise
+
+
+class SampleCheckout(AcceptanceCheckout):
+    """The repository a bundled sample brings along. It states its own project and routing table."""
+
+    def __init__(self, sample) -> None:
+        self._open(sample.repository, sample.issue, sample.target_ref)
+        self.registry_overridden = True
+        self.project, self.route_policy_sha256 = sample.project, sample.route_policy_sha256
+
+    def contract(self, commit: Optional[str]) -> Optional[dict[str, object]]:
+        found = super().contract(commit)
+        return found and {**found, "route_policy_sha256": self.route_policy_sha256}
 
 
 INSTALLED_REGISTRY = Path("/usr/local/share/aisoft")
@@ -386,6 +433,35 @@ def _acceptance_append(args: argparse.Namespace, records) -> dict[str, object]:
         seal=records.ssh_signer(args.seal_key, records.SEAL_NAMESPACE),
         checkout=AcceptanceCheckout(args.repo, value["issue"], args.target_ref, args.registry))
     return {"seq": receipt.seq, "sha256": receipt.sha256, "added": receipt.added}
+
+
+def _acceptance_check(args: argparse.Namespace, stage: str):
+    """Judge one Issue, or one sample, at one of the two points in time."""
+    from . import acceptance_records as records, independent_acceptance as checks
+    from .route_policy import ROOT
+    judge = checks.check_ready if stage == "ready" else checks.check_result
+    if args.sample is not None:
+        with checks.open_sample(args.sample, stage) as sample:
+            chain = records.read_chain(sample, sample.project, sample.issue, sample.signers)
+            # The rules are shown the way they work on formal records. The answer itself is
+            # never formal, because a sample proves nothing about where it came from.
+            return judge(records.derive(chain), SampleCheckout(sample), sample.upstream, sample.now,
+                         level="formal").downgraded("site-source")
+    site, store = _acceptance_site(records, args.site)
+    checkout = AcceptanceCheckout(args.repo, args.issue, args.target_ref, args.registry)
+    chain = records.read_chain(store, checkout.project, args.issue, site.signers)
+    contract = checkout.contract(None)
+    applies = records.applicability(records.registration(site, checkout.project), contract, chain)
+    declared = contract is not None and contract["declaration"] is not None
+    if applies.status == "not-declared" or (applies.status == "project-not-enabled" and not declared):
+        raise records.InputError(f"这张票没有启用独立验收: {applies.detail}")
+    if applies.status == "stopped":
+        raise records.InputError(f"证明不了这张票有没有启用独立验收，停下: {applies.detail}")
+    upstream = records.strict_json(args.upstream.read_bytes())
+    bundle = json.loads((ROOT / "usage" / "bundle.json").read_text(encoding="utf-8"))
+    level, missing = records.judge_level(records.observe_source(
+        site, checkout.project, chain, bundle["releases"][-1]["version"], overridden=checkout.registry_overridden))
+    return judge(records.derive(chain), checkout, upstream, records.system_clock(), level=level, missing=missing)
 
 
 def _backfill_pr_url(repo: Path, issue: int, pr_url: str) -> int:

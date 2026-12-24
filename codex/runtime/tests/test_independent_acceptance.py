@@ -33,6 +33,7 @@ from tests.independent_acceptance_fixture import (
 
 CONVENTION = ROOT / "skills/aisoft-platform/references/independent-acceptance.md"
 repository = None
+templates = {}
 _module_dir = None
 
 
@@ -40,6 +41,7 @@ def setUpModule():
     global repository, _module_dir
     _module_dir = tempfile.TemporaryDirectory()
     unittest.addModuleCleanup(_module_dir.cleanup)
+    templates.clear()
     repository = Repository(Path(_module_dir.name) / "repository")
 
 
@@ -49,7 +51,15 @@ class Flow(unittest.TestCase):
     maxDiff = None
 
     def story(self, facts=SAMPLE_FACTS, **options):
+        """Commits only, for a test that changes them before the records are written."""
         return Story(repository, facts, **options)
+
+    def completed(self, facts=SAMPLE_FACTS, step="complete"):
+        """The whole normal flow, up to the owner's acceptance."""
+        key = len(facts), step
+        if key not in templates:
+            templates[key] = getattr(Story(repository, facts), step)()
+        return templates[key].copy()
 
     def ready(self, story, level="formal"):
         """The check before the first run, with only the records that exist by then."""
@@ -86,9 +96,9 @@ class Flow(unittest.TestCase):
         for word in words:
             self.assertTrue(any(word in text for text in texts), (code, word, texts))
 
-    def run_story(self, facts=SAMPLE_FACTS, **options):
+    def run_story(self, facts=SAMPLE_FACTS):
         """Everything before the run, so that a test writes the run itself."""
-        return self.story(facts, **options).prepare()
+        return self.completed(facts, "prepare")
 
     def cases(self, report):
         return {item["case"]: item for item in report.as_dict()["cases"]}
@@ -96,7 +106,7 @@ class Flow(unittest.TestCase):
 
 class S17Normal(Flow):
     def test_neither_check_has_a_reason_code(self):
-        story = self.story(FACTS).complete()
+        story = self.completed(FACTS)
         ready, result = self.both(story)
         self.assertEqual((ready.exit_code, result.exit_code, result.verdict), (0, 0, "pass"))
         self.assertEqual(result.as_dict()["current"], [])
@@ -104,7 +114,7 @@ class S17Normal(Flow):
         self.assertEqual([item["outcome"] for item in result.as_dict()["pushes"]], ["published", "published"])
 
     def test_the_records_accept_the_whole_flow_and_nothing_is_added_twice(self):
-        story = self.story().complete()
+        story = self.completed()
         with tempfile.TemporaryDirectory() as directory:
             _, data, receipts = fixture.signed(story, directory)
             self.assertEqual([receipt.added for receipt in receipts], [True] * len(story.submissions))
@@ -122,7 +132,7 @@ class S17Normal(Flow):
                                                   level="formal"))
 
     def test_a_repeated_backfill_makes_no_commit(self):
-        story = self.story()
+        story = self.story(bound=False)
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory).resolve() / "work"
             repository.git("worktree", "add", "-q", "--detach", str(work), story.first)
@@ -136,39 +146,39 @@ class AuthorizationWhenEvidenceIsUsed(Flow):
     """AC-4: the authorization is judged again before the run and before the decision counts."""
 
     def test_after_the_decision_no_new_run_may_start(self):
-        story = self.story().complete()
+        story = self.completed()
         report = checks.check_ready(story.state(), story.checkout(), story.upstream, story.now, level="formal")
         self.assert_codes(report, "WRITES_FROZEN")
 
     def test_without_an_approval(self):
-        story = self.story().complete()
+        story = self.completed()
         story.drop("approval-1")
         self.both(story, "NO_APPROVAL")
 
     def test_an_approval_that_ran_out(self):
-        story = self.story().complete()
+        story = self.completed()
         story.body("approval-1")["expires_at"] = "2026-12-24T17:00:00Z"
         self.both(story, "EXPIRED")
 
     def test_a_narrower_approval_covers_no_file_outside_it(self):
-        story = self.story().complete()
+        story = self.completed()
         story.body("approval-1")["paths"].remove("migrations/")
         for report in self.both(story, "PATH_OUTSIDE_GRANT"):
             self.assert_names(report, "PATH_OUTSIDE_GRANT", "migrations/001_receipt.sql")
 
     def test_a_contract_that_changed_after_the_approval(self):
-        story = self.story().complete()
+        story = self.completed()
         story.body("approval-1")["spec_sha256"] = sha("another spec")
         self.both(story, "CONTRACT_CHANGED")
 
     def test_a_clock_that_runs_behind_judges_nothing(self):
-        story = self.story().complete()
+        story = self.completed()
         story.now = "2026-12-24T10:00:00Z"
         for report in self.both(story, "CLOCK_UNTRUSTED"):
             self.assertEqual(report.exit_code, 2)
 
     def test_a_diagnostic_level_is_never_a_pass(self):
-        story = self.story().complete()
+        story = self.completed()
         report = self.ready(story, level="diagnostic")
         self.assert_codes(report)
         self.assertEqual((report.level, report.exit_code), ("diagnostic", 1))
@@ -188,9 +198,8 @@ class AuthorizationWhenEvidenceIsUsed(Flow):
                  "preview-1": ("PREVIEW_MISMATCH", {"expires_at": "2026-12-30T00:00:00Z"})}
         for identifier, (code, change) in cases.items():
             with self.subTest(identifier):
-                story = self.story()
-                story.prepare()
-                story.verify()
+                story = self.run_story()
+                story.verify(verdict="incomplete" if identifier.startswith("calibration") else "pass")
                 story.show()
                 item = next(item for item in story.submissions if item["id"] == identifier)
                 double = copy.deepcopy(item)
@@ -202,17 +211,17 @@ class AuthorizationWhenEvidenceIsUsed(Flow):
 
 class S18FirstPushEvidence(Flow):
     def test_the_original_is_missing(self):
-        story = self.story().complete()
+        story = self.completed()
         del story.upstream["originals"][SUBMISSIONS + "candidate-1.json"]
         self.both(story, "H0_UNVERIFIED")
 
     def test_the_original_is_not_the_registered_one(self):
-        story = self.story().complete()
+        story = self.completed()
         story.upstream["originals"][SUBMISSIONS + "candidate-1.json"] += "\n"
         self.both(story, "H0_UNVERIFIED")
 
     def test_the_verification_was_withdrawn(self):
-        story = self.story().complete()
+        story = self.completed()
         story.log("withdraw_candidate", "done", round=1, reason="审查结论被推翻")
         for report in self.both(story, "H0_UNVERIFIED"):
             self.assert_names(report, "H0_UNVERIFIED", "撤回")
@@ -221,15 +230,16 @@ class S18FirstPushEvidence(Flow):
         """Upstream verified H0, but both the argument and the commit of the push are X."""
         story = self.story()
         story.evidence_commit = story.first
-        story.first = repository.commit({"receiving/summary.py": "def pending(packages):\n    return 0\n"},
-                                        [story.contract], "另一个合法提交")
+        story.first = repository.commit(
+            {**fixture.FIRST_FILES, "receiving/summary.py": "def pending(packages):\n    return 0\n"},
+            [story.contract], "另一个合法提交")
         story.backfill = story.final = story.backfill_of(story.first)
         story.complete()
         for report in self.both(story, "H0_UNVERIFIED"):
             self.assert_names(report, "H0_UNVERIFIED", story.evidence_commit, story.first)
 
     def test_a_later_round_had_replaced_it_before_the_push(self):
-        story = self.story().complete()
+        story = self.completed()
         progress = story.upstream["progress"]
         story.log("pin_candidate", "done", round=2)
         progress.insert(1, progress.pop())
@@ -239,7 +249,7 @@ class S18FirstPushEvidence(Flow):
         for name, value in (("issue", 8), ("branch", "change/7-other"), ("round", 2),
                             ("repository", "http://gitea.example.test/owner/else")):
             with self.subTest(name):
-                story = self.story().complete()
+                story = self.completed()
                 location = SUBMISSIONS + "candidate-1.json"
                 evidence = {**json.loads(story.upstream["originals"][location]), name: value}
                 story.body("candidate-1")["first_push_evidence"]["original"] = story.keep("candidate-1.json", evidence)
@@ -252,10 +262,10 @@ class S19Pushes(Flow):
         return story
 
     def test_an_ordinary_transfer(self):
-        self.both(self.story().complete())
+        self.both(self.completed())
 
     def test_no_transfer_with_the_earlier_original(self):
-        story = self.story().complete()
+        story = self.completed()
         for stage, step, commit in (("first", "first_push", story.first), ("backfill", "backfill_push", story.backfill)):
             story.body("candidate-1")["push_receipts"][stage].append(story.no_transfer(step, "again-" + stage, commit))
         _, result = self.both(story)
@@ -263,17 +273,17 @@ class S19Pushes(Flow):
                          ["published", "no-transfer"] * 2)
 
     def test_no_transfer_without_an_earlier_original(self):
-        story = self.story().complete()
+        story = self.completed()
         self.both(self.replace("first", [story.no_transfer("first_push", "push-3", story.first)], story),
                   "PUSH_UNPROVEN")
 
     def test_the_remote_has_the_commit_but_nothing_proves_the_transfer(self):
-        story = self.story().complete()
+        story = self.completed()
         self.both(self.replace("backfill", [story.failed_push(
             "backfill_push", "push-3", story.backfill, story.first)], story), "PUSH_UNPROVEN")
 
     def test_a_failed_push_is_not_repaired_by_a_later_push_without_transfer(self):
-        story = self.story().complete()
+        story = self.completed()
         self.both(self.replace("first", [
             story.failed_push("first_push", "push-3", story.first, None, write_status="PUBLISHED",
                               first_error={"stage": "readback", "code": "BASE_ADVANCED_AFTER_PUSH"}),
@@ -302,7 +312,7 @@ class S19Pushes(Flow):
         }
         for label, (make, (transport, remote, ledger, error)) in cases.items():
             with self.subTest(label):
-                story = self.story().complete()
+                story = self.completed()
                 self.replace("backfill", [make(story)], story)
                 for report in self.both(story, "PUSH_UNPROVEN"):
                     seen = report.as_dict()["pushes"][-1]
@@ -346,53 +356,58 @@ class S19Pushes(Flow):
         }
         for label, make in cases.items():
             with self.subTest(label):
-                story = self.story().complete()
+                story = self.completed()
                 self.replace("backfill", [make(story)], story)
                 self.assert_codes(self.ready(story), "PUSH_UNPROVEN")
 
+    def test_a_backfill_that_did_not_follow_the_first_push_on_the_remote(self):
+        story = self.completed()
+        older = story.push("backfill_push", "push-3", story.backfill, story.contract)
+        self.both(self.replace("backfill", [older], story), "PUSH_UNPROVEN")
+
     def test_without_the_upstream_log(self):
         """Section 13: this is what a host without the push receipts reports."""
-        story = self.story().complete()
+        story = self.completed()
         story.upstream["progress"], story.upstream["originals"] = None, {}
         self.both(story, "H0_UNVERIFIED", "PUSH_UNPROVEN", "PR_UNPROVEN")
 
 
 class S20RequiredChecks(Flow):
     def test_only_the_first_push_has_a_passing_check(self):
-        story = self.story().complete()
+        story = self.completed()
         story.upstream["checks"] = [item for item in story.upstream["checks"] if item["commit"] == story.first]
         for report in self.both(story, "CI_MISSING"):
             self.assert_names(report, "CI_MISSING", "ci / verify")
 
     def test_a_check_that_passed_and_then_failed(self):
-        story = self.story().complete()
+        story = self.completed()
         story.check(story.final, "failure")
         self.both(story, "CI_MISSING")
 
     def test_a_check_that_failed_and_then_passed(self):
-        story = self.story().complete()
+        story = self.completed()
         story.check(story.final, "failure")
         story.check(story.final, "success")
         self.both(story)
 
     def test_the_repository_now_requires_one_more(self):
-        story = self.story().complete()
+        story = self.completed()
         story.upstream["required_checks"]["repository"].append("ci / audit")
         for report in self.both(story, "CI_MISSING"):
             self.assert_names(report, "CI_MISSING", "ci / audit")
 
     def test_the_approval_requires_one_that_the_repository_does_not(self):
-        story = self.story().complete()
+        story = self.completed()
         story.body("approval-1")["required_checks"].append("ci / audit")
         self.both(story, "CI_MISSING")
 
     def test_the_requirement_cannot_be_read_and_nobody_wrote_it_down(self):
-        story = self.story().complete()
+        story = self.completed()
         story.upstream["required_checks"]["repository"] = None
         self.both(story, "CI_MISSING")
 
     def test_the_requirement_was_read_by_a_person(self):
-        story = self.story().complete()
+        story = self.completed()
         manual = {"checks": ["ci / verify"], "original": fixture.kept("required-checks.json")}
         story.upstream["required_checks"] = {"repository": None, "manual": manual}
         self.both(story)
@@ -402,7 +417,7 @@ class S20RequiredChecks(Flow):
             self.assert_names(report, "CI_MISSING", "冲突")
 
     def test_the_checks_cannot_be_read(self):
-        story = self.story().complete()
+        story = self.completed()
         story.upstream["checks"] = None
         self.both(story, "CI_MISSING")
 
@@ -475,12 +490,12 @@ class S22PullRequest(Flow):
                  "another branch": {"branch": "change/7-other"}, "another target": {"target_branch": "release"}}
         for label, change in cases.items():
             with self.subTest(label):
-                story = self.story().complete()
+                story = self.completed()
                 story.upstream["pull_request"].update(change)
                 self.both(story, "PR_MISMATCH")
 
     def test_the_pull_request_cannot_be_read(self):
-        story = self.story().complete()
+        story = self.completed()
         story.upstream["pull_request"] = None
         self.both(story, "PR_MISMATCH")
 
@@ -497,7 +512,7 @@ class S22PullRequest(Flow):
 
         for change in (forget, unfinished, twice):
             with self.subTest(change.__name__):
-                story = self.story().complete()
+                story = self.completed()
                 change(story.upstream["progress"])
                 self.both(story, "PR_UNPROVEN")
 
@@ -508,7 +523,7 @@ class S23MainAndMerge(Flow):
         for label, fetched, seen in (("everywhere", moved, moved), ("not fetched yet", None, moved),
                                      ("not in the pull request", moved, None)):
             with self.subTest(label):
-                story = self.story().complete()
+                story = self.completed()
                 story.fetched_main = fetched or story.main
                 story.upstream["pull_request"]["base_commit"] = seen or story.main
                 self.both(story, "BASE_MOVED")
@@ -527,7 +542,7 @@ class S23MainAndMerge(Flow):
         self.both(story.complete(), "INTEGRATION_NEEDED")
 
     def test_the_recorded_tree_is_wrong(self):
-        story = self.story().complete()
+        story = self.completed()
         story.body("candidate-1")["merge_tree"] = repository.tree(story.main)
         self.both(story, "MERGE_TREE_MISMATCH")
 
@@ -541,7 +556,7 @@ class S23MainAndMerge(Flow):
                 self.assert_names(report, "OBJECT_MISSING", blob)
 
     def test_a_commit_was_never_fetched(self):
-        story = self.story().complete()
+        story = self.completed()
         story.body("candidate-1")["base_commit"] = "1" * 40
         self.both(story, "BASE_MOVED", "OBJECT_MISSING")
 
@@ -564,14 +579,14 @@ class S24ArtifactAndInstance(Flow):
 
         for change in (source, tree, given("deploy/build.sh"), given("requirements.lock"),
                        given("migrations/001_receipt.sql")):
-            story = self.story().complete()
+            story = self.completed()
             name = change(story, story.body("artifact-1"))
             with self.subTest(name):
                 for report in self.both(story, "ARTIFACT_MISMATCH"):
                     self.assert_names(report, "ARTIFACT_MISMATCH", name)
 
     def test_an_input_that_was_not_registered(self):
-        story = self.story().complete()
+        story = self.completed()
         story.body("artifact-1")["inputs"].pop()
         for report in self.both(story, "ARTIFACT_MISMATCH"):
             self.assert_names(report, "ARTIFACT_MISMATCH", "migrations/001_receipt.sql")
@@ -586,7 +601,7 @@ class S24ArtifactAndInstance(Flow):
         self.assert_codes(self.ready(story), "ARTIFACT_MISMATCH")
 
     def instance(self, part, name, value, word):
-        story = self.story().complete()
+        story = self.completed()
         story.body("run-1")["instance"][part][name] = value
         self.assert_codes(self.ready(story))
         report = self.result(story)
@@ -676,6 +691,11 @@ class S26Criteria(Flow):
     def test_the_exception_needs_both_providers(self):
         self.both(self.approved_by("owner", ("claude", "claude"), "图省事"), "CRITERIA_NOT_INDEPENDENT")
 
+    def test_another_spelling_is_no_other_provider(self):
+        for provider in ("Claude", " claude ", "someone"):
+            with self.subTest(provider):
+                self.both(self.approved_by(provider, ("claude", "claude")), "CRITERIA_NOT_INDEPENDENT")
+
     def test_without_bound_roles_nobody_can_tell_who_planned(self):
         self.both(self.approved_by("codex", ("claude", "claude"), bound=False), "CRITERIA_NOT_INDEPENDENT")
 
@@ -683,10 +703,10 @@ class S26Criteria(Flow):
         story = self.changed({SUMMARY_PATH: fixture.summary_text("claude", "codex")})
         self.both(story, "CRITERIA_NOT_INDEPENDENT")
 
-    def with_older(self, removed, *, between=False):
+    def with_older(self, removed, *, between=False, older=None):
         """The criteria used to hold all seven scenarios; now there are three."""
         story = self.story()
-        older = repository.commit({CRITERIA_PATH: pretty(criteria_content(FACTS))}, [story.contract], "较早的判据")
+        older = repository.commit({CRITERIA_PATH: older or pretty(criteria_content(FACTS))}, [story.contract], "较早的判据")
         story.complete()
         story.body("criteria-1")["removed"] = removed
         story.freeze("criteria-0", commit=older)
@@ -713,6 +733,9 @@ class S26Criteria(Flow):
         removed = [{"scenario": name, "case": None, "reason": "移到另一张票"} for name in self.GONE[1:]]
         for report in self.both(self.with_older(removed), "SCENARIO_REMOVED"):
             self.assert_names(report, "SCENARIO_REMOVED", self.GONE[0])
+
+    def test_an_older_file_that_was_never_usable_blocks_nothing(self):
+        self.both(self.with_older([], older='{"schema": "aisoft-acceptance-criteria/v1"}\n'))
 
     def test_a_version_in_between_hides_no_removal(self):
         self.both(self.with_older([], between=True), "SCENARIO_REMOVED")
@@ -795,6 +818,12 @@ class S27Run(Flow):
         self.judged("CASE_DUPLICATE", "CASE_FAILED", verdict="fail", change=lambda story, run: run["results"].append(
             story.result(fact, actual=fact["wrong"])))
 
+    def test_a_failure_before_its_double_is_kept_as_well(self):
+        fact = SAMPLE_FACTS[0]
+        report = self.judged("CASE_DUPLICATE", "CASE_FAILED", verdict="fail", change=lambda story, run: run["results"].insert(
+            0, story.result(fact, actual=fact["wrong"])))
+        self.assertEqual(self.cases(report)[normal_case(fact)]["failed"], [assertion(fact)])
+
     def test_a_case_that_the_criteria_do_not_know(self):
         self.judged("CASE_INCONCLUSIVE", verdict="incomplete", change=lambda story, run: run["results"].append(
             {**run["results"][0], "case": "invented"}))
@@ -805,7 +834,10 @@ class S27Run(Flow):
         self.assertEqual(report.verdict, "incomplete")
 
     def test_another_artifact_or_other_criteria(self):
-        self.assert_names(self.judged("RUN_STALE", verdict="pass", criteria_sha256=sha("older")), "RUN_STALE", "判据")
+        story = self.run_story()
+        story.verify(criteria_sha256=sha("older"))
+        story.show(criteria_sha256=sha("older"))
+        self.assert_names(self.undecided(story, "RUN_STALE"), "RUN_STALE", "判据")
         story = self.run_story()
         story.verify(artifact=sha("older artifact"))
         story.show(artifact=sha("older artifact"))
@@ -913,7 +945,7 @@ class S28BusinessFacts(Flow):
     """Seven facts of the receiving desk, one right and one wrong version of each."""
 
     def test_the_right_versions_pass(self):
-        story = self.story(FACTS).complete()
+        story = self.completed(FACTS)
         report = self.result(story)
         self.assert_codes(report)
         self.assertEqual({case: item["outcome"] for case, item in self.cases(report).items()},
@@ -1013,6 +1045,20 @@ class S29Calibration(Flow):
     def test_the_failure_has_another_classification(self):
         self.calibrated("DEFECT_NOT_CAUGHT", assertions=[self.assertion(classification="timeout")])
 
+    def test_a_calibration_with_another_expectation_than_the_frozen_one(self):
+        """The right value fails against a made-up expectation, and nothing was caught."""
+        self.calibrated("DEFECT_NOT_CAUGHT", assertions=[self.assertion(expected={"pending": 0},
+                                                                        actual=self.FACT["right"])])
+
+    def test_an_expectation_computed_during_the_normal_run(self):
+        """An assertion that compares the system with itself passes on every version."""
+        story = self.run_story()
+        story.verify(verdict="incomplete")
+        story.body("run-1")["results"][0]["assertions"] = [
+            self.assertion(expected={"pending": 1}, actual={"pending": 1}, classification=None)]
+        story.show()
+        self.assert_names(self.undecided(story, "ASSERTION_UNPROVEN"), "ASSERTION_UNPROVEN", assertion(self.FACT))
+
     def test_the_named_assertion_never_ran_on_the_normal_version(self):
         story = self.run_story()
         story.verify(verdict="incomplete")
@@ -1095,7 +1141,7 @@ class S30Inconclusive(Flow):
 
 class S31Preview(Flow):
     def preview(self, *expected, words=(), change=None):
-        story = self.story().complete()
+        story = self.completed()
         if change:
             change(story.body("preview-1"))
         self.assert_codes(self.ready(story))
@@ -1174,29 +1220,29 @@ class S32Decision(Flow):
         self.assertFalse(report.as_dict()["signable"])
 
     def test_a_diagnostic_conclusion_was_accepted(self):
-        self.assert_codes(self.result(self.story().complete(), level="diagnostic"), "DECISION_STALE")
+        self.assert_codes(self.result(self.completed(), level="diagnostic"), "DECISION_STALE")
 
     def test_returned_after_the_acceptance(self):
         for outcome in ("return", "defer", "terminate"):
             with self.subTest(outcome):
-                story = self.story().complete()
+                story = self.completed()
                 story.decide("decision-2", outcome)
                 self.assert_codes(self.result(story), "DECISION_STALE")
 
     def test_revoked_after_the_acceptance(self):
-        story = self.story().complete()
+        story = self.completed()
         story.add("revocation", "revocation-1", {"approval": "approval-1", "actions": ["all"], "reason": "停止"})
         self.assert_codes(self.result(story), "DECISION_STALE", "REVOKED")
 
     def test_closing_the_preview_afterwards_changes_nothing(self):
-        story = self.story().complete()
+        story = self.completed()
         story.add("revocation", "revocation-1", {"approval": "approval-1", "actions": ["preview"], "reason": "试用结束"})
         self.assert_codes(self.result(story))
 
     def test_the_decision_names_something_else(self):
         for name, value in (("final_commit", "1" * 40), ("merge_tree", "1" * 40), ("artifact_sha256", sha("other"))):
             with self.subTest(name):
-                story = self.story().complete()
+                story = self.completed()
                 story.body("decision-1")[name] = value
                 self.assert_codes(self.result(story), "DECISION_STALE")
 
@@ -1339,7 +1385,7 @@ class Samples(Flow):
                 with patch.object(checks, "SAMPLE_DIRECTORY", Path(directory)):
                     if label == "a record":
                         with checks.open_sample("normal", "result") as sample:
-                            chain = records.read_chain(sample.store, sample.project, sample.issue, sample.signers)
+                            chain = records.read_chain(sample, sample.project, sample.issue, sample.signers)
                         self.assertEqual([item.code for item in chain.findings], ["SIGNATURE_INVALID"])
                     else:
                         with self.assertRaisesRegex(records.InputError, "样例"), checks.open_sample("normal", "result"):

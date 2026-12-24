@@ -27,6 +27,7 @@ from aisoft_main_integration import GitError
 from aisoft_loop import acceptance_records as records
 from aisoft_loop import cli
 from aisoft_loop.contract import ContractError, resolve_required_documents
+from tests.independent_acceptance_fixture import kept as original
 
 ROOT = Path(__file__).resolve().parents[3]
 CONVENTION = ROOT / "skills/aisoft-platform/references/independent-acceptance.md"
@@ -168,13 +169,22 @@ def owner_sign(value, key="owner", namespace=records.OWNER_NAMESPACE):
     return records.ssh_signer(keys[key], namespace)(records.signed_content(value))
 
 
+def push(call):
+    return {"call": call, "original": original("upstream/" + call)}
+
+
+def later_commit(reason):
+    return {"commit": project.first, "reason": reason, "basis": "verification", "receipt": push("push-3")}
+
+
 def candidate_body(final=None, *, round_id=None, base=None, pr_number=41):
     final = final or project.first
     body = {
-        "first_push_commit": final, "first_push_evidence": {"location": "upstream/1"},
+        "first_push_commit": final, "first_push_evidence": {"round": 1, "original": original("upstream/1")},
         "backfill_commit": final, "pr_number": pr_number,
         "pr_url": f"http://gitea.test/owner/sample/pulls/{pr_number}",
-        "push_receipts": ["upstream/2", "upstream/3"], "base_commit": base or project.main,
+        "push_receipts": {"first": [push("push-1")], "backfill": [push("push-2")]},
+        "base_commit": base or project.main,
         "final_commit": final, "merge_tree": project.tree(final), "later_commits": [],
     }
     if round_id:
@@ -186,8 +196,33 @@ def digests(*names):
     return {name + "_sha256": SHA[name] for name in names}
 
 
+def instance():
+    seen = {"instance": "i-1", "account": "runner", "started_at": START}
+    return {"launch": {**seen, "original": original("launch.json")},
+            "process": {**seen, "artifact_sha256": SHA["artifact"], "config_sha256": SHA["environment"]}}
+
+
+def result(actual):
+    return {"scenario": "s1", "case": "c1", "status": "executed", "actual": actual, "refusal": None, "returned": [],
+            "assertions": [], "original": original("run.json")}
+
+
+def calibration_body():
+    return {**digests("criteria", "driver", "executor", "sample", "environment"), "assumptions": [], "case": "c1",
+            "observed_defect": {"status": "present", "observation": "o1", "detail": "x"}, "assertions": [],
+            "evidence": original("calibration.json")}
+
+
+def preview_body(candidate):
+    return {"artifact_sha256": SHA["artifact"], "candidate": candidate, "criteria_sha256": SHA["criteria"],
+            "config": {"name": "preview", "sha256": SHA["environment"]}, "instance": instance(),
+            "data_target": {"name": "preview", "identity": "db-2"},
+            "reset_basis": {"method": "x", "original": original("baseline.sql")}, "expires_at": "2027-01-01T00:00:00Z"}
+
+
 def run_body(verdict="pass", candidate="candidate-1", **extra):
-    return {"candidate": candidate, "instance": {"pid": 1}, "results": [], "first_failure": None,
+    return {"candidate": candidate, "results": [], "first_failure": None,
+            "instance": {**instance(), "database": {"name": "acceptance", "identity": "db-1"}, "assumptions": []},
             "verdict": verdict, "started_at": START, "finished_at": START,
             **digests("artifact", "criteria", "driver", "executor", "sample", "environment"), **extra}
 
@@ -407,9 +442,7 @@ class S01ReadBack(World):
         add("artifact", {"artifact_sha256": SHA["artifact"], "source_commit": final,
                          "source_tree": project.tree(final), "inputs": [], "builder_account": "builder"},
             "artifact-1")
-        add("calibration", {**digests("criteria", "driver", "executor", "sample", "environment"),
-                            "assumptions": [], "case": "c1", "observed_defect": {}, "assertions": [],
-                            "evidence": {}}, "calibration-1")
+        add("calibration", calibration_body(), "calibration-1")
         add("intent", {"action": "verify", "description": "启动验收实例"}, "intent-1", writer="keeper")
         add("run", run_body("fail", intent="intent-1"), "run-1")
         add("correction", {"target_kind": "run", "target_id": "run-1", "note": "附件位置写错了"},
@@ -422,9 +455,7 @@ class S01ReadBack(World):
                           "case": "c1", "assertions": ["a1"], "reason": "已知限制",
                           "expires_at": "2027-01-01T00:00:00Z"}, "exception-1")
         add("run", run_body("pass", "candidate-2", first_failure="run-1"), "run-2")
-        add("preview", {"artifact_sha256": SHA["artifact"], "candidate": "candidate-2",
-                        "criteria_sha256": SHA["criteria"], "config": {}, "instance": {}, "data_target": {},
-                        "reset_basis": {}, "expires_at": "2027-01-01T00:00:00Z"}, "preview-1")
+        add("preview", preview_body("candidate-2"), "preview-1")
         add("decision", {**decision_body("accept"), "run": "run-2"}, "decision-1")
         add("revocation", {"approval": "approval-1", "actions": ["preview"], "reason": "试用结束"},
             "revocation-1")
@@ -489,13 +520,10 @@ class S01ReadBack(World):
         self.add("run", run_body("pass"))
         self.assertEqual(self.view()["conflicts"], [], "it was registered before the number was fixed")
         self.assertEqual(self.view()["candidate"]["id"], "candidate-1")
-        preview = {"artifact_sha256": SHA["artifact"], "candidate": "candidate-42", "criteria_sha256": SHA["criteria"],
-                   "config": {}, "instance": {}, "data_target": {}, "reset_basis": {},
-                   "expires_at": "2027-01-01T00:00:00Z"}
         settlement = {"merge_commit": project.first, "merge_tree": project.tree(project.first),
                       "original_commit": project.first, "candidate": "candidate-42", "reason": "x",
                       "allow_terminal": False}
-        for kind, body in (("run", run_body(candidate="candidate-42")), ("preview", preview),
+        for kind, body in (("run", run_body(candidate="candidate-42")), ("preview", preview_body("candidate-42")),
                            ("round", round_body(candidate="candidate-42", pr_number=42)),
                            ("settlement", settlement)):
             with self.subTest(kind=kind), self.refused("PR_MISMATCH"):
@@ -544,16 +572,17 @@ class S03SameIdentifier(World):
 
     def test_values_python_calls_equal_are_still_different(self):
         self.approve()
-        self.add("candidate", {**candidate_body(), "first_push_evidence": {"checked": True}})
-        with self.assertRaisesRegex(records.InputError, "candidate-1"):
-            self.add("candidate", {**candidate_body(), "first_push_evidence": {"checked": 1}})
+        self.add("candidate", candidate_body())
+        self.add("run", run_body(results=[result(True)]))
+        with self.assertRaisesRegex(records.InputError, "run-1"):
+            self.add("run", run_body(results=[result(1)]))
         values = self.raw()
-        double = json.loads(json.dumps(values[1]))
-        double["seq"], double["body"]["first_push_evidence"] = 3, {"checked": 1}
-        values = self.relink(values + [double], 2)
-        self.reseal(values[2])
+        double = json.loads(json.dumps(values[2]))
+        double["seq"], double["body"]["results"] = 4, [result(1)]
+        values = self.relink(values + [double], 3)
+        self.reseal(values[3])
         self.rewrite(values)
-        self.assertEqual([item["records"] for item in self.view()["conflicts"]], [[2, 3]])
+        self.assertEqual([item["records"] for item in self.view()["conflicts"]], [[3, 4]])
 
     def test_two_issues_keep_their_own_record(self):
         self.approve()
@@ -1379,7 +1408,7 @@ class S13Recovery(World):
         cases = (
             ("approval", "approval-1", {"risks": []}, everything),
             ("round", "round-1", {"reason": "另一个事由"}, {"rework": "LIMIT_UNKNOWN"}),
-            ("candidate", "candidate-1", {"later_commits": [1]},
+            ("candidate", "candidate-1", {"later_commits": [later_commit("改了")]},
              {"rework": "CONTRACT_CHANGED", "verify": "CONTRACT_CHANGED", "preview": "CONTRACT_CHANGED"}),
             ("run", "run-1", {"verdict": "pass"}, {}),
         )
@@ -1396,7 +1425,7 @@ class S13Recovery(World):
     def test_an_older_contradicting_candidate_cannot_be_tested(self):
         self.approve()
         self.add("candidate", candidate_body())
-        self.contradict("candidate", "candidate-1", later_commits=[1])
+        self.contradict("candidate", "candidate-1", later_commits=[later_commit("改了")])
         self.add("candidate", candidate_body(), "candidate-2")
         self.assertEqual(self.blocked("verify"), [])
         with self.refused("CONTRACT_CHANGED") as refusal:
@@ -1556,9 +1585,7 @@ class S13Recovery(World):
         path.write_bytes(records.canonical(self.submission("revocation", {
             "approval": "approval-1", "actions": ["all"], "reason": "停止"})))
         self.assertEqual(self.command(*arguments, cwd=self.root).returncode, 0)
-        path.write_bytes(records.canonical(self.submission("calibration", {
-            **digests("criteria", "driver", "executor", "sample", "environment"), "assumptions": [],
-            "case": "c1", "observed_defect": {}, "assertions": [], "evidence": {}})))
+        path.write_bytes(records.canonical(self.submission("calibration", calibration_body())))
         result = self.command(*arguments, cwd=self.root)
         self.assertEqual((result.returncode, result.stdout), (1, ""))
         self.assertIn("REVOKED", result.stderr)

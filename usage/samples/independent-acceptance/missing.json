@@ -10,7 +10,7 @@
   "ready_records": 5,
   "repository": {
     "main": "9572fdb4eba71ad88185fc6e5874b423c402b583",
-    "head": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+    "head": "bbc6da0e8e6b00692431e81493bf5b523e302337",
     "commits": [
       {
         "id": "9572fdb4eba71ad88185fc6e5874b423c402b583",
@@ -34,7 +34,7 @@
         }
       },
       {
-        "id": "b3bd237c7f31ed449c2e8e660559b45055b72ab6",
+        "id": "a4eeaafb956ade7dc5248f7f041b7a79f0f935eb",
         "parents": [
           "9572fdb4eba71ad88185fc6e5874b423c402b583"
         ],
@@ -218,6 +218,15 @@
             "  plan_reviewer: codex",
             "  implementer: claude",
             "  code_reviewer: codex",
+            "route:",
+            "  process: complex-production",
+            "  tier: frontier",
+            "  effort: high",
+            "  skills: to-spec, to-tickets, executing-plans, verification-before-completion",
+            "  method: spec-plan",
+            "  verify: full",
+            "  review: human-merge",
+            "  confirm: 2",
             "acceptance:",
             "  mode: independent",
             "  criteria: acceptance/criteria.json",
@@ -231,9 +240,9 @@
         }
       },
       {
-        "id": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "id": "9f6bdfe301a1015cbd8f11aa217eb49c6dee290b",
         "parents": [
-          "b3bd237c7f31ed449c2e8e660559b45055b72ab6"
+          "a4eeaafb956ade7dc5248f7f041b7a79f0f935eb"
         ],
         "message": "首推版本",
         "files": {
@@ -247,9 +256,9 @@
         }
       },
       {
-        "id": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "id": "bbc6da0e8e6b00692431e81493bf5b523e302337",
         "parents": [
-          "fdce66bb0bc0e5431aa2747b13d9af213022ac58"
+          "9f6bdfe301a1015cbd8f11aa217eb49c6dee290b"
         ],
         "message": "回填 PR 地址",
         "files": {
@@ -272,6 +281,15 @@
             "  plan_reviewer: codex",
             "  implementer: claude",
             "  code_reviewer: codex",
+            "route:",
+            "  process: complex-production",
+            "  tier: frontier",
+            "  effort: high",
+            "  skills: to-spec, to-tickets, executing-plans, verification-before-completion",
+            "  method: spec-plan",
+            "  verify: full",
+            "  review: human-merge",
+            "  confirm: 2",
             "acceptance:",
             "  mode: independent",
             "  criteria: acceptance/criteria.json",
@@ -294,7 +312,7 @@
       "state": "open",
       "merged": false,
       "branch": "change/7-partial-receipt",
-      "head_commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+      "head_commit": "bbc6da0e8e6b00692431e81493bf5b523e302337",
       "target_branch": "main",
       "base_commit": "9572fdb4eba71ad88185fc6e5874b423c402b583"
     },
@@ -307,7 +325,7 @@
     "checks": [
       {
         "id": 1,
-        "commit": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "commit": "9f6bdfe301a1015cbd8f11aa217eb49c6dee290b",
         "name": "ci / verify",
         "state": "success",
         "at": "2026-12-24T11:00:00Z"
@@ -332,7 +350,7 @@
         "entry": "git.push.change.expected",
         "project": "goods-receipt",
         "branch": "change/7-partial-receipt",
-        "expected_head": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "expected_head": "9f6bdfe301a1015cbd8f11aa217eb49c6dee290b",
         "previous_head": null,
         "round": 1
       },
@@ -343,7 +361,7 @@
         "step": "first_push",
         "outcome": "done",
         "call": "push-1",
-        "receipt_sha256": "3e8a575e563f7f66d0d3778b702f998ada7cf0264a901da65a0cade4dae98693"
+        "receipt_sha256": "b93eeaf9982334d5d7e9d821433e387788a9982cedb96a93d3daf4583fdd3039"
       },
       {
         "seq": 4,
@@ -372,8 +390,8 @@
         "entry": "git.push.change.expected",
         "project": "goods-receipt",
         "branch": "change/7-partial-receipt",
-        "expected_head": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
-        "previous_head": "fdce66bb0bc0e5431aa2747b13d9af213022ac58"
+        "expected_head": "bbc6da0e8e6b00692431e81493bf5b523e302337",
+        "previous_head": "9f6bdfe301a1015cbd8f11aa217eb49c6dee290b"
       },
       {
         "seq": 7,
@@ -382,17 +400,17 @@
         "step": "backfill_push",
         "outcome": "done",
         "call": "push-2",
-        "receipt_sha256": "0947f8b0999680fb927385095bfa71a42e36849c8b32129b92008c6a84d34b65"
+        "receipt_sha256": "57b04c282bb68956ced3efe6a4f32e431c58e046abfd1cdd07e8f8345c0d3763"
       }
     ],
     "originals": {
-      "7-partial-receipt/candidate-1.json": "{\"at\": \"2026-12-24T10:00:00Z\", \"branch\": \"change/7-partial-receipt\", \"commit\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"issue\": 7, \"main\": \"9572fdb4eba71ad88185fc6e5874b423c402b583\", \"pending\": [], \"repository\": \"http://gitea.example.test/owner/goods-receipt\", \"reviewed_commit\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"round\": 1, \"session\": \"session-dev-1\", \"tool_version\": \"1.32.0\"}\n",
-      "7-partial-receipt/receipt-push-2.json": "{\"branch\": \"change/7-partial-receipt\", \"code\": \"PUBLISHED\", \"expected_head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"guard_executed\": true, \"head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"main\": \"9572fdb4eba71ad88185fc6e5874b423c402b583\", \"observed_remote_head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"operation\": \"git.push.change.expected\", \"possible_write\": true, \"previous_head\": \"fdce66bb0bc0e5431aa2747b13d9af213022ac58\", \"project\": \"goods-receipt\", \"pushed_head\": \"90c341adbba3a9997a9c9263f14c70e16bbedc17\", \"session\": \"session-dev-1\", \"status\": \"PASS\", \"write_status\": \"PUBLISHED\"}\n"
+      "7-partial-receipt/candidate-1.json": "{\"at\": \"2026-12-24T10:00:00Z\", \"branch\": \"change/7-partial-receipt\", \"commit\": \"9f6bdfe301a1015cbd8f11aa217eb49c6dee290b\", \"issue\": 7, \"main\": \"9572fdb4eba71ad88185fc6e5874b423c402b583\", \"pending\": [], \"repository\": \"http://gitea.example.test/owner/goods-receipt\", \"reviewed_commit\": \"9f6bdfe301a1015cbd8f11aa217eb49c6dee290b\", \"round\": 1, \"session\": \"session-dev-1\", \"tool_version\": \"1.32.0\"}\n",
+      "7-partial-receipt/receipt-push-2.json": "{\"branch\": \"change/7-partial-receipt\", \"code\": \"PUBLISHED\", \"expected_head\": \"bbc6da0e8e6b00692431e81493bf5b523e302337\", \"guard_executed\": true, \"head\": \"bbc6da0e8e6b00692431e81493bf5b523e302337\", \"main\": \"9572fdb4eba71ad88185fc6e5874b423c402b583\", \"observed_remote_head\": \"bbc6da0e8e6b00692431e81493bf5b523e302337\", \"operation\": \"git.push.change.expected\", \"possible_write\": true, \"previous_head\": \"9f6bdfe301a1015cbd8f11aa217eb49c6dee290b\", \"project\": \"goods-receipt\", \"pushed_head\": \"bbc6da0e8e6b00692431e81493bf5b523e302337\", \"session\": \"session-dev-1\", \"status\": \"PASS\", \"write_status\": \"PUBLISHED\"}\n"
     }
   },
   "signers": [
-    "owner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIo4QPOXlthN0a2GfD66brJicLFSj9YTBgDu3fyMYTWD",
-    "keeper ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE3x+8c5OOojwU3NwDEWJN7bWf09xv/VRE3nx4t8xbMl"
+    "owner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK2QipAzAPEHx3VAWZCxfxdy2HQ8BmCBY9aYn7e7lXoZ",
+    "keeper ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICviR7zy3EQB7fMwhpsu/ojL3p+R+1rv365F4PFY0wAH"
   ],
   "records": [
     {
@@ -448,9 +466,9 @@
       "prev": null,
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgTfH7xzk46iPBTc3AMRYk3ttZ/T\n3G/9VETefHi3zFsyUAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEC44hEWeAPlem/+OmGd64JzTzZ+NvqnuCLCQ+5U0k\n3xV3qH7WtsWYt6tiChv89PZHarhBWCif8U855FdjVaGRkC\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgK+JHvPLcRAHt8zCGmy7+iMven5\nH7Wu/frkXg8VjTAAcAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEArHmd1u/DvRwTY7Q9klBePFVNi8kNTVFKohM0/2V\ns8rjiyDU05HpPAZGkDuNThdQwNo0Q3nS/qDI/hQA7E5zUP\n-----END SSH SIGNATURE-----\n",
       "seq": 1,
-      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgijhA85eW2E3RrYZ8PrpusmJwsV\nKP1hMGAO7d/IxhNYMAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAcblTFDBhpC6Z1FvIBdvXABgxMiqvL02iu2pgmW\nJOfk93SUfDejL3siJ4BrpzWod/rcVMIIDcQDONArcXQ5bBDw==\n-----END SSH SIGNATURE-----\n",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgrZCKkDMA8QfHdUBZkLF/F3LYdD\nwGYIFj1pift7uVehkAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABA9q0y8gPxgQzZhZ4WWgmVUdQz7xNQcuepPb5n4X\nnByXDi3bEOS814NfOSOen23892Z86IKvwBT6t4apRSqJQIAw==\n-----END SSH SIGNATURE-----\n",
       "writer": "owner"
     },
     {
@@ -458,7 +476,7 @@
       "body": {
         "approver": "session-review-1",
         "approver_provider": "codex",
-        "commit": "b3bd237c7f31ed449c2e8e660559b45055b72ab6",
+        "commit": "a4eeaafb956ade7dc5248f7f041b7a79f0f935eb",
         "criteria_path": "acceptance/criteria.json",
         "criteria_sha256": "ef067fac6bc11f5209fcd1ffd187f736c0c93f80af2a23513cadae37d17e5e31",
         "driver_path": "acceptance/driver.py",
@@ -470,32 +488,32 @@
       "id": "criteria-1",
       "issue": 7,
       "kind": "criteria",
-      "prev": "3066773e25a2da3bd0a181ca9fa515b1b43470b5c4c66c30e54801d9dc80d963",
+      "prev": "c9fbf63ddb361499662ab1a2b2d91a2f88cfb45d3798c9c9db124cf3f5b8856c",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgTfH7xzk46iPBTc3AMRYk3ttZ/T\n3G/9VETefHi3zFsyUAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAGcCNlUcSRpOjeDlGHsteYpQHpvDOw5gRFssnpBw\nGUCvM0FSpFO2xQvUyYGlTvm9vlkdSAoNGMhQhDdlMAhAsG\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgK+JHvPLcRAHt8zCGmy7+iMven5\nH7Wu/frkXg8VjTAAcAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEBYBh3xOhTqwlbKtB7o/q9cNNVTIys5K/6TUmVqAk\nC93ZH70Qi9kHMwVmnXQpZ6AkWIfLOY96bvLSLGTt94NwMP\n-----END SSH SIGNATURE-----\n",
       "seq": 2,
-      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgijhA85eW2E3RrYZ8PrpusmJwsV\nKP1hMGAO7d/IxhNYMAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABA+kyBe3QoEzyJV9MfoDIpkVMR443vd5+mg87BcB\n38XiaJ2IAyVd+Qm7NrkK2efm3pvKdJl7Exr6LYv7kR9vTRCQ==\n-----END SSH SIGNATURE-----\n",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgrZCKkDMA8QfHdUBZkLF/F3LYdD\nwGYIFj1pift7uVehkAAAAXYWlzb2Z0LWFjY2VwdGFuY2Utb3duZXIAAAAAAAAABnNoYTUx\nMgAAAFMAAAALc3NoLWVkMjU1MTkAAABAGwk+zaw6Vvs59qbsyHTpFFN5ZARGoXJCvhcn+m\n+6y2BTApoyg2HLWohP+eaoh1BavqfbnQIrsgl13F9rIP5jDg==\n-----END SSH SIGNATURE-----\n",
       "writer": "owner"
     },
     {
       "at": "2026-12-24T10:15:00Z",
       "body": {
-        "backfill_commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
+        "backfill_commit": "bbc6da0e8e6b00692431e81493bf5b523e302337",
         "base_commit": "9572fdb4eba71ad88185fc6e5874b423c402b583",
-        "final_commit": "90c341adbba3a9997a9c9263f14c70e16bbedc17",
-        "first_push_commit": "fdce66bb0bc0e5431aa2747b13d9af213022ac58",
+        "final_commit": "bbc6da0e8e6b00692431e81493bf5b523e302337",
+        "first_push_commit": "9f6bdfe301a1015cbd8f11aa217eb49c6dee290b",
         "first_push_evidence": {
           "original": {
             "location": "7-partial-receipt/candidate-1.json",
             "readers": "负责人和平台维护者",
             "recovery": "从每日备份取回同名文件",
-            "sha256": "f7183b61005b2cf1551f545d1210a0b27b39ca7e8f7fc1ccdb0a92567db7bbca"
+            "sha256": "42af23e8cd5f8372c127ad8bb6876f0fae86e0cc547af9eca2cf3bbf29956309"
           },
           "round": 1
         },
         "later_commits": [],
-        "merge_tree": "90804327f617143e1493a3bc15f1fe237e3bdbe0",
+        "merge_tree": "4cf87c04c0577dcb2857994471fea686c23d3031",
         "pr_number": 41,
         "pr_url": "http://gitea.example.test/owner/goods-receipt/pulls/41",
         "push_receipts": {
@@ -506,7 +524,7 @@
                 "location": "7-partial-receipt/receipt-push-2.json",
                 "readers": "负责人和平台维护者",
                 "recovery": "从每日备份取回同名文件",
-                "sha256": "0947f8b0999680fb927385095bfa71a42e36849c8b32129b92008c6a84d34b65"
+                "sha256": "57b04c282bb68956ced3efe6a4f32e431c58e046abfd1cdd07e8f8345c0d3763"
               }
             }
           ],
@@ -517,7 +535,7 @@
                 "location": "7-partial-receipt/receipt-push-1.json",
                 "readers": "负责人和平台维护者",
                 "recovery": "从每日备份取回同名文件",
-                "sha256": "3e8a575e563f7f66d0d3778b702f998ada7cf0264a901da65a0cade4dae98693"
+                "sha256": "b93eeaf9982334d5d7e9d821433e387788a9982cedb96a93d3daf4583fdd3039"
               }
             }
           ]
@@ -527,10 +545,10 @@
       "id": "candidate-1",
       "issue": 7,
       "kind": "candidate",
-      "prev": "b78b6012a2d0b50846ae0da89dad501d95eaca2f45d2a81bbb6f2abe2a3718e7",
+      "prev": "2dda4cf9de19f0e9f3dd614e34beeff1904dafef2ad78fc5526dbf6a42adbff3",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgTfH7xzk46iPBTc3AMRYk3ttZ/T\n3G/9VETefHi3zFsyUAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEA7Wkcn9MIWIQFPjo1fXwSoF07xJr7rk/1s2AVq1e\nqpW+JkrjPHriOyExXc/I9W1JFVCx04bo+XtIoXvqT3xCgC\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgK+JHvPLcRAHt8zCGmy7+iMven5\nH7Wu/frkXg8VjTAAcAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAED5+mNarvXZ78o2h6WQpDJmhva/uFHQQjO5zqp66R\nuYxL4Z9TnX37XSpUD53T8VKuQA0u2dZKPO3ntV2At/M+oN\n-----END SSH SIGNATURE-----\n",
       "seq": 3,
       "signature": null,
       "writer": "developer"
@@ -580,10 +598,10 @@
       "id": "calibration-missing-packages",
       "issue": 7,
       "kind": "calibration",
-      "prev": "ca65dff0ea8eca02767b1522e7a4a37dbc621b0cdff0affee3d47388b51eaae3",
+      "prev": "75220439ebe9852b7fe2718ffedf78e5a5455ec6f7a3d363a7d6bf90158c8808",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgTfH7xzk46iPBTc3AMRYk3ttZ/T\n3G/9VETefHi3zFsyUAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECVTrKnu8QC6/19z+0YDDefWKTNo0NfPXGZV7Rxoe\nImQDii9idMxSvDudZhpmymGftYBAM4fB5294wfXRabTQsF\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgK+JHvPLcRAHt8zCGmy7+iMven5\nH7Wu/frkXg8VjTAAcAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDl0WooCvgOZ7e92Y9ihSY+0dv1eRhLzhlVpYiZP6\nUmYfNXBranLG+3APDMiUomMbIvj2UoYB3TCsRGzDqyEH4B\n-----END SSH SIGNATURE-----\n",
       "seq": 4,
       "signature": null,
       "writer": "keeper"
@@ -631,10 +649,10 @@
       "id": "calibration-no-permission",
       "issue": 7,
       "kind": "calibration",
-      "prev": "ee45f05f7949a850160b201e5cc19c2de0e863bb802e56a3749d6d70e25581f5",
+      "prev": "459cb2113889326970c9e22705d18301a9c154a827127b570a85b939bcf7100c",
       "project": "goods-receipt",
       "schema": "aisoft-acceptance-record/v1",
-      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgTfH7xzk46iPBTc3AMRYk3ttZ/T\n3G/9VETefHi3zFsyUAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEBdeAgtFPoFkgcEirfX5baGLfidGLratqZ/ssg1Fx\nlKiggHnxvT04AqLngZiDJOu8KwqPQoeiVQDui7nYhLpPgC\n-----END SSH SIGNATURE-----\n",
+      "seal": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgK+JHvPLcRAHt8zCGmy7+iMven5\nH7Wu/frkXg8VjTAAcAAAAWYWlzb2Z0LWFjY2VwdGFuY2Utc2VhbAAAAAAAAAAGc2hhNTEy\nAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDQu/yDunnZOBg2tU6doMAHpyNengRgAB4kb4/BbD\n1si1tLYuy9+L0PdVlUwHeimrsJeG4U+X8poKn+U63ypYsA\n-----END SSH SIGNATURE-----\n",
       "seq": 5,
       "signature": null,
       "writer": "keeper"

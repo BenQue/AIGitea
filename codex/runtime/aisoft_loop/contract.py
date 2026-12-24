@@ -384,11 +384,8 @@ def _require_json(data: bytes, name: str) -> None:
         raise ContractError("acceptance.criteria is not JSON: " + name) from exc
 
 
-def committed_contract(repo: Path | str, issue_number: int, commit: str) -> dict[str, object]:
-    """What an approval binds, read from one commit and never from the worktree (#478)."""
-    from .route_policy import policy_path
-    from .ticket_execution import parse_plan
-
+def committed_summary(repo: Path | str, issue_number: int, commit: str) -> tuple[str, str]:
+    """Path and text of the Issue's one mapped summary in a commit (#478)."""
     directories = []
     for _, kind, path in _tree_entries(repo, commit, "docs/changes/"):
         try:
@@ -405,23 +402,35 @@ def committed_contract(repo: Path | str, issue_number: int, commit: str) -> dict
                  or (NEW_DOCUMENT_RE.fullmatch(name) and name.startswith("summary-"))]
     if len(summaries) != 1:
         raise ContractError(f"{directory}: exactly one summary document is required")
-    summary = parse_front_matter(_committed_text(repo, commit, f"{directory}/{summaries[0]}"))
+    path = f"{directory}/{summaries[0]}"
+    return path, _committed_text(repo, commit, path)
+
+
+def committed_contract(repo: Path | str, issue_number: int, commit: str) -> dict[str, object]:
+    """What an approval binds, read from one commit and never from the worktree (#478)."""
+    from .route_policy import policy_path
+    from .ticket_execution import parse_plan
+
+    path, text = committed_summary(repo, issue_number, commit)
+    directory = path.rsplit("/", 1)[0]
+    summary = parse_front_matter(text)
     if _as_int(summary.get("issue")) != issue_number:
         raise ContractError(f"{directory}: summary issue does not match")
     documents = summary.get("documents")
     if not isinstance(documents, dict):
+        names = {name.rsplit("/", 1)[-1] for _, _, name in _tree_entries(repo, commit, directory + "/")}
         documents = {role: name for role, name in LEGACY_DOCUMENTS.items() if name in names}
     if "spec" not in documents:
         raise ContractError(f"{directory}: a mapped spec is required")
     declaration = validate_acceptance(summary)
     if declaration is not None:
-        _require_json(_committed_bytes(repo, commit, declaration["criteria"]), declaration["criteria"])
+        _require_json(committed_bytes(repo, commit, declaration["criteria"]), declaration["criteria"])
     plan = documents.get("plan")
     return {
         "branch": summary.get("branch"),
         "declaration": declaration,
         "spec_sha256": hashlib.sha256(
-            _committed_bytes(repo, commit, f"{directory}/{documents['spec']}")).hexdigest(),
+            committed_bytes(repo, commit, f"{directory}/{documents['spec']}")).hexdigest(),
         "plan_semantic_sha256": None if plan is None else parse_plan(
             _committed_text(repo, commit, f"{directory}/{plan}"))["semantic_hash"],
         "route_policy_sha256": hashlib.sha256(policy_path().read_bytes()).hexdigest(),
@@ -457,7 +466,8 @@ def _tree_entries(repo: Path | str, commit: str, path: str) -> list[tuple[str, s
     return entries
 
 
-def _committed_bytes(repo: Path | str, commit: str, path: str) -> bytes:
+def committed_bytes(repo: Path | str, commit: str, path: str) -> bytes:
+    """One regular file of a commit or tree, byte for byte."""
     entries = _tree_entries(repo, commit, path)
     if len(entries) != 1 or entries[0][0] not in ("100644", "100755") or entries[0][2] != path:
         raise ContractError(f"commit {commit} has no regular file {path}")
@@ -466,7 +476,7 @@ def _committed_bytes(repo: Path | str, commit: str, path: str) -> bytes:
 
 def _committed_text(repo: Path | str, commit: str, path: str) -> str:
     try:
-        return _committed_bytes(repo, commit, path).decode("utf-8")
+        return committed_bytes(repo, commit, path).decode("utf-8")
     except UnicodeError as exc:
         raise ContractError(f"{path}: cannot read document") from exc
 

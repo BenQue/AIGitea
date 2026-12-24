@@ -67,7 +67,23 @@ PREVIEW_CONFIG = {"name": "preview", "sha256": sha("preview config")}
 
 
 def summary_text(planner="claude", implementer="claude", roles=True):
-    bound = f"roles:\n  planner: {planner}\n  plan_reviewer: codex\n  implementer: {implementer}\n  code_reviewer: codex\n"
+    """Roles come with a route card; without them the document checks ask for neither."""
+    bound = f"""route_provider: {implementer}
+roles:
+  planner: {planner}
+  plan_reviewer: codex
+  implementer: {implementer}
+  code_reviewer: codex
+route:
+  process: complex-production
+  tier: frontier
+  effort: high
+  skills: to-spec, to-tickets, executing-plans, verification-before-completion
+  method: spec-plan
+  verify: full
+  review: human-merge
+  confirm: 2
+"""
     return f"""---
 issue: {ISSUE}
 gitea_url: {REPOSITORY_URL}/issues/{ISSUE}
@@ -80,7 +96,6 @@ documents:
   summary: summary-partial-receipt-261224.md
   spec: spec-partial-receipt-261224.md
   plan: plan-partial-receipt-261224.md
-route_provider: {implementer}
 {bound if roles else ""}acceptance:
   mode: independent
   criteria: {CRITERIA_PATH}
@@ -227,7 +242,7 @@ class Repository:
         self.path = Path(path).resolve()
         self.path.mkdir(parents=True)
         self.git("init", "-q", "-b", "scratch")
-        self.references = 0
+        self.references, self.contracts = 0, {}
         self.main = self.commit(MAIN_FILES, [], "主干")
 
     def git(self, *arguments, data=None, env=None, allowed=(0,)):
@@ -294,14 +309,19 @@ class Repository:
 class Checkout(cli.AcceptanceCheckout):
     """The real reader of Git facts, with the project and routing table of the fixture."""
 
-    def __init__(self, path, target_ref, policy=ROUTE_POLICY):
+    def __init__(self, path, target_ref, policy=ROUTE_POLICY, contracts=None):
         self.repository, self.policy = GitRepository(path), policy
+        self.contracts = {} if contracts is None else contracts
         self.project, self.issue = PROJECT, ISSUE
         self.target_ref, self.target_branch = target_ref, "main"
         self.registry_overridden = True
 
     def contract(self, commit):
-        found = super().contract(commit)
+        # A commit always says the same, so the many stories of one repository share the answer.
+        commit = commit or self._commit("HEAD")
+        if commit not in self.contracts:
+            self.contracts[commit] = super().contract(commit)
+        found = self.contracts[commit]
         return found and {**found, "route_policy_sha256": self.policy}
 
 
@@ -349,6 +369,13 @@ class Story:
         self.target_ref = repository.reference()
         self.approver = {"approver": "session-review-1", "approver_provider": "codex", "exception": None}
         self.now, self.policy = NOW, ROUTE_POLICY
+
+    def copy(self):
+        """Another story on the same commits, free to change."""
+        other = copy.copy(self)
+        for name in ("submissions", "upstream", "later", "approver"):
+            setattr(other, name, copy.deepcopy(getattr(self, name)))
+        return other
 
     def backfill_of(self, first, files=None, **changes):
         text = backfilled(self.repository.text(first, SUMMARY_PATH), **changes)
@@ -550,7 +577,8 @@ class Story:
 
     def checkout(self):
         self.repository.git("update-ref", self.target_ref, self.fetched_main)
-        return Checkout(self.repository.path, self.target_ref, self.policy)
+        self.repository.git("update-ref", "HEAD", self.final)
+        return Checkout(self.repository.path, self.target_ref, self.policy, self.repository.contracts)
 
     def records_at(self, count=None):
         """Records with numbers and times, but unsigned: verifying a chain is not this ticket."""
@@ -678,7 +706,6 @@ def signed(story, root):
     subprocess.run(("git", "init", "-q", "--bare", str(root / "records.git")), check=True)
     (root / "heads").mkdir()
     store = records.GitStore(root / "records.git", root / "heads")
-    story.repository.git("update-ref", "HEAD", story.final)
     receipts = []
     for number, item in enumerate(story.submissions, 1):
         value = {**item, "signature": None}

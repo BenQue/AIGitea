@@ -3,7 +3,8 @@
 The contract is skills/aisoft-platform/references/independent-acceptance.md,
 sections 2 to 6. This module reads, verifies and appends records, and decides from
 the records alone whether an action is allowed. It never executes anything a record
-says and never looks at candidates, criteria or verdicts beyond their top-level keys.
+says. Of candidates, runs and previews it checks the shape only; what they prove is
+judged in independent_acceptance.py.
 
 It is installed on its own for the keeper account, so it uses only the standard
 library, Git and ssh-keygen, imports nothing from this package, and has to run on
@@ -43,7 +44,7 @@ MAX_RECORD_BYTES = 256 * 1024
 CLOCK_TOLERANCE = timedelta(minutes=5)
 ATTEMPTS = 50
 
-# Reason code -> who has to act. Later tickets add their own codes here.
+# Reason code -> who has to act.
 REASONS = {
     "RECORD_BROKEN": KEEPER,
     "SIGNATURE_INVALID": KEEPER,
@@ -59,7 +60,42 @@ REASONS = {
     "ROUND_REQUIRED": DEVELOPER,
     "WRITES_FROZEN": OWNER,
     "CLOCK_UNTRUSTED": KEEPER,
+    # Upstream facts and the candidate.
+    "H0_UNVERIFIED": DEVELOPER,
+    "BACKFILL_INVALID": DEVELOPER,
+    "PUSH_UNPROVEN": DEVELOPER,
     "PR_MISMATCH": DEVELOPER,
+    "PR_UNPROVEN": DEVELOPER,
+    "UNATTRIBUTED_COMMIT": DEVELOPER,
+    "CI_MISSING": DEVELOPER,
+    "BASE_MOVED": DEVELOPER,
+    "MERGE_TREE_MISMATCH": DEVELOPER,
+    "INTEGRATION_NEEDED": DEVELOPER,
+    "OBJECT_MISSING": DEVELOPER,
+    # Artifact, instance and preview.
+    "ARTIFACT_MISMATCH": KEEPER,
+    "INSTANCE_MISMATCH": KEEPER,
+    "PREVIEW_MISMATCH": KEEPER,
+    # Criteria, calibration and run. Only the owner can change or relax the criteria.
+    "CRITERIA_CHANGED": OWNER,
+    "CRITERIA_NOT_INDEPENDENT": OWNER,
+    "SCENARIO_REMOVED": OWNER,
+    "CALIBRATION_MISSING": KEEPER,
+    "CALIBRATION_STALE": KEEPER,
+    "DEFECT_NOT_CAUGHT": KEEPER,
+    "ASSERTION_UNPROVEN": KEEPER,
+    "SELF_REPORTED": KEEPER,
+    "RUN_STALE": KEEPER,
+    "CASE_MISSING": KEEPER,
+    "CASE_DUPLICATE": KEEPER,
+    "CASE_FAILED": OWNER,
+    "CASE_INCONCLUSIVE": KEEPER,
+    "FIRST_FAILURE_LOST": KEEPER,
+    "VERDICT_MISMATCH": KEEPER,
+    "EXCEPTION_INVALID": OWNER,
+    # The owner's decision.
+    "DECISION_MISSING": OWNER,
+    "DECISION_STALE": OWNER,
 }
 
 
@@ -148,7 +184,7 @@ def _unique(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
     return result
 
 
-def _strict_json(data: bytes) -> Any:
+def strict_json(data: bytes) -> Any:
     def reject(text: str) -> None:
         raise InputError("不许使用浮点数、NaN 和无穷大")
 
@@ -165,7 +201,7 @@ def parse(data: bytes) -> Any:
     """Read canonical bytes; every other spelling of the same value is refused."""
     if len(data) > MAX_RECORD_BYTES:
         raise InputError("内容太大")
-    value = _strict_json(data)
+    value = strict_json(data)
     if canonical(value) != data:
         raise InputError("不是规范字节")
     return value
@@ -175,22 +211,20 @@ def parse(data: bytes) -> Any:
 #
 # How to read an entry:
 #   "name"                 a named type from TYPES
-#   "any"                  any value except null; its inner structure is still open
+#   "any"                  any value except null, for a body whose kind is not known yet
 #   {"key": T, "key?": T}  exactly these keys; a trailing ? marks an optional one
 #   [T]                    a list of T
 #   ("some", T)            a list with at least one T
 #   ("null", T)            T or null
 #   ("map", K, V)          an object with keys of type K and values of type V
 #   ("by", "key", {...})   the value of "key" selects one of several objects
-#
-# An open entry is completed by replacing "any" with a structure. The checker
-# below does not change for that.
 
 ACTIONS = ("develop", "rework", "verify", "preview")
 DECISIONS = ("accept", "return", "defer", "terminate")
 VERDICTS = ("pass", "fail", "incomplete")
-INCONCLUSIVE = ("not-run", "data-missing", "version-mismatch", "permission-denied", "script-crashed",
-                "other-assertion-failed", "defect-absent")
+# Why a case has no result: it did not get that far, or it got somewhere else.
+UNFINISHED = ("not-run", "data-missing", "version-mismatch", "permission-denied", "script-crashed")
+INCONCLUSIVE = UNFINISHED + ("other-assertion-failed", "defect-absent")
 
 
 def _is_time(value: Any) -> bool:
@@ -217,6 +251,21 @@ def _is_scope(value: Any) -> bool:
     return type(value) is str and _is_path(value[:-1] if value.endswith("/") else value)
 
 
+def _is_scalar(value: Any) -> bool:
+    return (value is None or type(value) is bool or _is_text(value)
+            or (type(value) is int and abs(value) <= MAX_INTEGER))
+
+
+def _is_value(value: Any) -> bool:
+    """A short business value: one scalar, or one flat list or object of scalars."""
+    if type(value) is dict:
+        return len(value) <= 100 and all(type(key) is str and _KEY.fullmatch(key) and _is_scalar(item)
+                                         for key, item in value.items())
+    if type(value) is list:
+        return len(value) <= 100 and all(map(_is_scalar, value))
+    return _is_scalar(value)
+
+
 # Named types: a pattern, a closed set of strings, or a predicate.
 TYPES: Dict[str, Any] = {
     "record-schema": (RECORD_SCHEMA,),
@@ -228,7 +277,8 @@ TYPES: Dict[str, Any] = {
     "revocable": ("all",) + ACTIONS,
     "decision": DECISIONS,
     "verdict": VERDICTS,
-    "inconclusive": INCONCLUSIVE,
+    "case-status": ("executed",) + INCONCLUSIVE[:-1],
+    "observed": ("present", "absent") + UNFINISHED,
     "id": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}"),
     # A project that declares itself is known by its repository name, capitals included.
     "project": re.compile(r"(?!.*\.lock$)[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*"),
@@ -245,10 +295,28 @@ TYPES: Dict[str, Any] = {
     "text": _is_text,
     "path": _is_path,
     "scope": _is_scope,
+    "value": _is_value,
+    # Only for files that are read next to the records, never inside one.
+    "line": lambda value: type(value) is str and len(value) <= 2000 and "\n" not in value,
+    "document": lambda value: type(value) is str and len(value) <= 1024 * 1024,
     "bool": lambda value: type(value) is bool,
     "count": lambda value: type(value) is int and value >= 0,
     "number": lambda value: type(value) is int and value >= 1,
 }
+
+# Something kept outside the records: where it is, who may read it, how to get it back.
+ORIGINAL = {"location": "text", "sha256": "sha256", "readers": "text", "recovery": "text"}
+# One push: the number upstream gave the call, and the receipt it returned.
+RECEIPT = {"call": "id", "original": ORIGINAL}
+CONFIG = {"name": "text", "sha256": "sha256"}
+DATABASE = {"name": "text", "identity": "text"}
+ASSUMPTION = {"name": "name", "value": "value"}
+# In the order in which they ran. It failed when the two values differ.
+ASSERTION = {"id": "id", "expected": "value", "actual": "value", "classification": ("null", "id")}
+# What was saved when the instance was started, and what was read from the running process.
+_SEEN = {"instance": "id", "account": "account", "started_at": "time"}
+INSTANCE = {"launch": {**_SEEN, "original": ORIGINAL},
+            "process": {**_SEEN, "artifact_sha256": "sha256", "config_sha256": "sha256"}}
 
 # Every record kind: who may write it and what its body holds.
 KINDS: Dict[str, Dict[str, Any]] = {
@@ -308,15 +376,16 @@ KINDS: Dict[str, Dict[str, Any]] = {
     }},
     "candidate": {"writers": (DEVELOPER,), "body": {
         "first_push_commit": "object",
-        "first_push_evidence": "any",
+        "first_push_evidence": {"round": "number", "original": ORIGINAL},
         "backfill_commit": "object",
         "pr_number": "number",
         "pr_url": "text",
-        "push_receipts": "any",
+        # Every attempt, oldest first. The last one counts.
+        "push_receipts": {"first": ("some", RECEIPT), "backfill": ("some", RECEIPT)},
         "base_commit": "object",
         "final_commit": "object",
         "merge_tree": "object",
-        "later_commits": "any",
+        "later_commits": [{"commit": "object", "reason": "text", "basis": "text", "receipt": RECEIPT}],
         "round?": "id",
         "intent?": "id",
     }},
@@ -324,7 +393,7 @@ KINDS: Dict[str, Dict[str, Any]] = {
         "artifact_sha256": "sha256",
         "source_commit": "object",
         "source_tree": "object",
-        "inputs": "any",
+        "inputs": [{"path": "path", "sha256": "sha256"}],
         "builder_account": "account",
         "intent?": "id",
     }},
@@ -334,11 +403,11 @@ KINDS: Dict[str, Dict[str, Any]] = {
         "executor_sha256": "sha256",
         "sample_sha256": "sha256",
         "environment_sha256": "sha256",
-        "assumptions": "any",
+        "assumptions": [ASSUMPTION],
         "case": "id",
-        "observed_defect": "any",
-        "assertions": "any",
-        "evidence": "any",
+        "observed_defect": {"status": "observed", "observation": "id", "detail": "text"},
+        "assertions": [ASSERTION],
+        "evidence": ORIGINAL,
         "intent?": "id",
     }},
     "run": {"writers": (KEEPER,), "body": {
@@ -349,8 +418,10 @@ KINDS: Dict[str, Dict[str, Any]] = {
         "executor_sha256": "sha256",
         "sample_sha256": "sha256",
         "environment_sha256": "sha256",
-        "instance": "any",
-        "results": "any",
+        "instance": {**INSTANCE, "database": DATABASE, "assumptions": [ASSUMPTION]},
+        "results": [{"scenario": "id", "case": "id", "status": "case-status", "actual": "value",
+                     "refusal": ("null", "id"), "returned": ["text"], "assertions": [ASSERTION],
+                     "exception?": "id", "original": ORIGINAL}],
         "first_failure": ("null", "id"),
         "verdict": "verdict",
         "started_at": "time",
@@ -361,10 +432,10 @@ KINDS: Dict[str, Dict[str, Any]] = {
         "artifact_sha256": "sha256",
         "candidate": "id",
         "criteria_sha256": "sha256",
-        "config": "any",
-        "instance": "any",
-        "data_target": "any",
-        "reset_basis": "any",
+        "config": CONFIG,
+        "instance": INSTANCE,
+        "data_target": DATABASE,
+        "reset_basis": {"method": "text", "original": ORIGINAL},
         "expires_at": "time",
         "intent?": "id",
     }},
@@ -1466,7 +1537,7 @@ def load_site(directory: Path = SITE_DIRECTORY) -> Optional[Site]:
         raise RecordsUnavailable(f"读不到站点配置: {directory}") from exc
     path = Path(directory) / "site.json"
     try:
-        value = _strict_json(path.read_bytes())
+        value = strict_json(path.read_bytes())
         check(SITE, value, "site.json")
     except (OSError, InputError) as exc:
         raise RecordsUnavailable(f"站点配置不能用: {path}: {exc}") from exc
