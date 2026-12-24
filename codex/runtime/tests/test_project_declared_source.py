@@ -580,6 +580,34 @@ class OperationsTest(ProjectSourceCase):
                 self.assertEqual(value["push"]["first_error"],
                                  {"stage": "arguments", "code": "ARGUMENT_MISMATCH"})
 
+    def test_project_cli_beside_an_older_cli_refuses_any_mention_of_the_new_push(self) -> None:
+        """Limited re-review, B5: without the strict path nothing may fall back to argparse."""
+        old, new, sha = "git.push.change", self.EXPECTED_PUSH, "b" * 40
+        push = ["--branch", BRANCH]
+        with patch.object(project_cli_module, "shared", SimpleNamespace()):
+            for argv in (
+                ["--operation", new, "--operation", old, *push],
+                ["--operation=" + new, "--operation=" + old, *push],
+                ["--op", new, "--operation", old, *push],
+                ["--op=" + new, "--operation", old, *push],
+                ["--operation", old, "--operation", new, *push, "--sha", sha],
+                ["--operation", new, *push, "--sha", sha],
+                ["--operation", old, *push, new],
+                ["--operation", old, *push, "--", "--operation", new],
+                ["--operation", "gitea.issue.comment", "--number", "7", "--comment", new],
+                ["--operation", "gitea.issue.comment", "--number", "7", "--comment=" + new],
+            ):
+                with self.subTest(argv=argv):
+                    code, stdout, stderr, execute = self._project_cli(*argv)
+                    execute.assert_not_called()
+                    self.assertEqual((code, stdout), (20, ""))
+                    value = json.loads(stderr)
+                    self.assertEqual((value["status"], value["code"]),
+                                     ("BLOCKED_EXTERNAL", "ARGUMENT_MISMATCH"))
+            code, _stdout, stderr, execute = self._project_cli("--operation", old, *push)
+            self.assertEqual((code, stderr), (0, ""))
+            self.assertEqual(execute.call_args.args, (None, old))
+
     def test_project_cli_prints_the_push_facts(self) -> None:
         """S13, project entry: the values test_site_cli_prints_the_push_facts expects."""
         head = git(["rev-parse", "HEAD"], cwd=self.linked)

@@ -21427,7 +21427,7 @@
     {
       "version": "1.32.0",
       "released": "2026-12-24",
-      "bundle_digest": "sha256:6b58212464c5265dee168516936d5fa9730a8a6d251dd6aeea052080a0c19747",
+      "bundle_digest": "sha256:e86f701999d6a9e48496f0aa85a6c7265933b45bfb6c79b254a856b28accfe56",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -21824,7 +21824,7 @@
           "mode": "exact",
           "target": ".aisoft/lib/codex/runtime/aisoft_host_access/project_cli.py",
           "check": "tool-provenance",
-          "sha256": "47a858335bbe0b61d1f2c84551683f7d1e8a18a41a5eb28521f41837c36500fe"
+          "sha256": "e7981424cf02bca3db0e1a7495152bb5cc042395cbb67d03dcf7497488a8b8ef"
         },
         {
           "source": "codex/runtime/aisoft_host_access/project_git_helper.py",

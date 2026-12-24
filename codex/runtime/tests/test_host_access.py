@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 import aisoft_host_access.broker as broker_module
 import aisoft_host_access.cli as cli_module
+import aisoft_host_access.project_cli as project_cli_module
 import aisoft_main_integration as integration_module
 import aisoft_worktree_owner as owner_module
 from aisoft_host_access.broker import (
@@ -5149,8 +5150,8 @@ class HostAccessBrokerTests(unittest.TestCase):
 
     def test_the_operation_name_is_the_same_in_every_module(self) -> None:
         """B5: each file spells it out, so no file needs another one's version."""
-        self.assertEqual((broker_module.EXPECTED_PUSH_OPERATION, cli_module.EXPECTED_PUSH_OPERATION),
-                         (self.EXPECTED_PUSH, self.EXPECTED_PUSH))
+        for module in (broker_module, cli_module, project_cli_module):
+            self.assertEqual(module.EXPECTED_PUSH_OPERATION, self.EXPECTED_PUSH, module.__name__)
         self.assertEqual(self.contract.operation(self.EXPECTED_PUSH).arguments, ("branch", "sha"))
 
     def test_the_old_push_keeps_its_failure_shape(self) -> None:

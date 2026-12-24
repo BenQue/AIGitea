@@ -333,6 +333,8 @@ cat >"$TMP/mixed-push.py" <<'PY'
 
 Usage: mixed-push.py ROOT SOURCE site|project REQUEST... ; prints one code per request.
 "repeated" is the new operation with --sha given twice, the right value last.
+"new-then-old" and "old-then-new" name both operations, with the arguments the
+one named last accepts.
 """
 import contextlib, dataclasses, io, json, os, sys, tempfile
 from pathlib import Path
@@ -401,10 +403,11 @@ def run(request):
             "remote_url": "http://gitea-ci.orb.local:3000/admin/aisoft-platform.git"}
         remote, canonical, linked = build_project(temporary, **options)
         head = git(["rev-parse", "HEAD"], cwd=linked)
-        argv = ["--operation", "git.push.change", "--branch", BRANCH]
-        if request != "old":
-            argv[1] += ".expected"
-            argv += ["--sha", "c" * 40] * (request == "repeated") + ["--sha", head]
+        old, new = ["--operation", "git.push.change"], ["--operation", "git.push.change.expected"]
+        argv = {"old": old, "new": new, "repeated": [*new, "--sha", "c" * 40],
+                "new-then-old": [*new, *old], "old-then-new": [*old, *new]}[request] + ["--branch", BRANCH]
+        if request not in {"old", "new-then-old"}:
+            argv += ["--sha", head]
         stdout, stderr = io.StringIO(), io.StringIO()
         previous = os.getcwd()
         os.chdir(linked)
@@ -464,7 +467,10 @@ done
 # installer's order can leave. The site entry runs every combination of the
 # files it loads; the project entry runs one file old and one file new for each.
 # The new operation writes only when every file is new, a repeated --sha never
-# writes, and the old operation works or is refused as a whole.
+# writes, and the old operation works or is refused as a whole. Naming both
+# operations never writes either, with one known exception: while the command
+# line file itself is still the old one, it keeps the last name as it always
+# did, so "new then old" is an ordinary old push (#483, open risk).
 cat >"$TMP/matrix.py" <<'PY'
 import itertools, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -491,14 +497,20 @@ def run(case):
         if new:
             shutil.copy(current / name, root / name)
     result = subprocess.run([sys.executable, str(driver), str(root), str(source), entry,
-                             "old", "new", "repeated"], capture_output=True, text=True, check=False)
+                             "old", "new", "repeated", "new-then-old", "old-then-new"],
+                            capture_output=True, text=True, check=False)
     shutil.rmtree(root)
     if result.returncode != 0:
         return [entry, mask, "unhandled: " + result.stderr.strip().splitlines()[-1]]
-    old, new, repeated = result.stdout.split()
+    old, new, *refused = codes = result.stdout.split()
+    command_line = package + ("cli.py" if entry == "site" else "project_cli.py")
+    if not mask[files[entry].index(command_line)]:
+        # The known exception: exactly what the old operation alone does here.
+        if refused.pop(1) != old:
+            return [entry, mask, *codes]
     good = (old in {"PUBLISHED", "CONTRACT_INVALID"} and (new == "PUBLISHED") == all(mask)
-            and new != "NOOP" and repeated not in {"PUBLISHED", "NOOP"})
-    return None if good else [entry, mask, old, new, repeated]
+            and new != "NOOP" and not {"PUBLISHED", "NOOP"} & set(refused))
+    return None if good else [entry, mask, *codes]
 
 
 with ThreadPoolExecutor(2) as pool:
