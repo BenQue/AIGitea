@@ -513,7 +513,7 @@ class S04SixRequestsForTheLastRound(World):
 
         def request(number):
             value = self.submission("round", round_body(reason=f"请求 {number}", approval=approval),
-                                    f"round-{number}")
+                                    f"{approval}-round-{number}")
             try:
                 self.send(value, store=store, seal=sealing)
                 outcomes[number] = "added"
@@ -529,14 +529,15 @@ class S04SixRequestsForTheLastRound(World):
             thread.join(120)
         return sorted(outcomes), records.derive(self.chain()).rounds_used
 
-    def revoke(self):
-        self.add("revocation", {"approval": "approval-1", "actions": ["all"], "reason": "暂停"})
+    def revoke(self, approval="approval-1"):
+        self.add("revocation", {"approval": approval, "actions": ["all"], "reason": "暂停"})
 
-    def test_whoever_is_overtaken_reads_and_judges_again(self):
-        # A revocation overtakes all six at the last moment, then six share one round.
-        self.assertEqual(self.race(action=self.revoke, at_swap=True), (["REVOKED"] * 6, 0))
-        self.approve("approval-2", rounds=1)
-        self.assertEqual(self.race(at_swap=True, approval="approval-2"), (["LIMIT_REACHED"] * 5 + ["added"], 1))
+    def test_only_one_request_gets_the_last_round(self):
+        self.assertEqual(self.race(at_swap=True), (["LIMIT_REACHED"] * 5 + ["added"], 1))
+        # A revocation may overtake just as late: everyone reads and judges again.
+        self.approve("approval-2", rounds=2)
+        self.assertEqual(self.race(action=lambda: self.revoke("approval-2"), at_swap=True,
+                                   approval="approval-2"), (["REVOKED"] * 6, 1))
         self.assertEqual(self.chain().findings, ())
 
     def test_a_revocation_inserted_in_between_stops_all_six(self):
