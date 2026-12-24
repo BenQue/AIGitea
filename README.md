@@ -105,7 +105,7 @@ sequenceDiagram
         A->>G: 写 summary，进入 awaiting-triage，不投影复杂度，交人澄清
     end
     alt small
-        A->>A: summary 和简版 Spec
+        A->>A: summary 和简版 Spec，生产（含未声明阶段）另写 Plan
     else complex
         A->>A: summary、spec-drafting、按路由写 Spec 和 Plan，完成适用的方案审查
     end

@@ -5,7 +5,7 @@ description: Compatibility adapter that delegates one contract-ready Gitea ticke
 
 # Implement one bounded change pass
 
-1. Read `AGENTS.md`, the Issue contract and its mapped summary; for complex work read the mapped spec and plan. Use fixed legacy basenames only for legacy summaries.
+1. Read `AGENTS.md`, the Issue contract and its mapped summary; for complex work and for a production small (#486; an undeclared phase counts as production) read the mapped spec and plan. Use fixed legacy basenames only for legacy summaries.
 2. Refuse to guess when the contract is missing, contradictory, or requires a new material decision.
 3. Invoke `$implement` for exactly the current frontier `Txx` from the plan; preserve its TDD, typecheck/test, full-suite and code-review workflow.
 4. Keep the diff inside Issue scope. A normal implementation worker must never edit any `AGENTS.md` that governs its current run, even when a complex spec names that file. A complex spec may authorize this worker only to produce a reviewable governance patch/proposal artifact; an independent controlled governance step that is not governed by the target file must apply it, and a fresh run must then validate and adopt it.

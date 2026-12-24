@@ -13,7 +13,7 @@
 
 ## 每 Issue 开发路径
 
-`$triage #N` 后写 summary 并按证据判级。每个 Issue 交付 spec。small 限局部、可简单回退、可测且无强制风险的合同恢复或保持，写简版、不写 plan，批准后直接实现。complex 用 `$to-spec #N` 写 spec、`$to-tickets #N` 出 plan，批准后按路由执行 Txx（Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`）。
+`$triage #N` 后写 summary 并按证据判级。每个 Issue 交付 spec。small 限局部、可简单回退、可测且无强制风险的合同恢复或保持，写简版，`development` 不写 plan、批准后直接实现，`production`（含未声明）另出 plan、批准后执行 Txx。complex 用 `$to-spec #N` 写 spec、`$to-tickets #N` 出 plan，批准后按路由执行 Txx（Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`）。
 
 按 `.aisoft/project.json` 或站点治理清单的 `change_control` 执行。
 

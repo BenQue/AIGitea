@@ -20,7 +20,7 @@
 
 ## 开发编排
 
-- 依 ADR 0002 查[路由表](skills/aisoft-platform/references/route-policy.md)。大需求先 `grill-me`。`$triage #N` 后用 `$to-spec #N`。small 写简版 spec，批准后直接实现。complex 写完整版 spec，用 `$to-tickets #N` 出 plan，批准后 Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`。
+- 依 ADR 0002 查[路由表](skills/aisoft-platform/references/route-policy.md)。大需求先 `grill-me`。`$triage #N` 后用 `$to-spec #N`。small 写简版 spec，开发阶段批准后直接实现，生产（含未声明阶段）再用 `$to-tickets #N` 出 plan，批准后按 Txx 执行。complex 写完整版 spec，用 `$to-tickets #N` 出 plan，批准后 Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`。
 - Matt 适配用 `$aisoft-matt-workflow`。初始化见 `04` 和 `$setup-matt-pocock-skills`，tracker 选 `Other`，沿用 `templates/docs/agents/issue-tracker.md`、`templates/docs/agents/triage-labels.md`、`templates/docs/agents/domain.md`。
 - `gitea-analyze-change`、`gitea-spec-plan`、`gitea-development-loop`、`gitea-implement-change` 仅作兼容。诊断、非生产部署和回滚规划用 `gitea-platform-ops`。
 
