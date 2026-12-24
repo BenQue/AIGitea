@@ -449,7 +449,7 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 
 ## T02 执行记录
 
-- 同一会话接续 T01，`ticket_base` 为 `cbf38dd825827d22c85354622630fb1ca4b5843b`。实现提交 `e119f83797ec0291cb040643acff47923ad913fe`。以下必测都在这个提交的干净工作树上运行，期间 `origin/main` 等于 `change_base`，没有用独立克隆。
+- 同一会话接续 T01，`ticket_base` 为 `cbf38dd825827d22c85354622630fb1ca4b5843b`。实现提交 `e119f83797ec0291cb040643acff47923ad913fe`，之后 `0def4c8c7da1a2fd8946c25da327a62ef1cc4d99` 只把 readiness 测试里一条断言改成显式失败，因为 bash 3.2 下裸 `[[ ]]` 失败不会终止脚本。完整 smoke 在后一个提交上重跑过，它包含除计划原文单测命令以外的各项测试。其余必测在前一个提交上运行，期间 `origin/main` 等于 `change_base`，没有用独立克隆。
 - 到期日只在 `catalog_review_by` 一处计算，既有的过期判断也改用它。`project-check` 与 readiness 都调用 `review-status`。
 - 使用包 `1.32.0`，摘要 `sha256:60ee6bc56551230aacf715265f2bfed419f5f869ff571f85bdccd57956cf660b`，成员 98 变 104，新增的就是六个存档文件。已发布的 40 条记录逐条未变。
 - 先写测试再实现。实现前，`review-status` 的 4 个用例和 readiness 测试都失败。
@@ -464,12 +464,14 @@ D4 没有写到、复核时另外记下的事实，都不改变结论：
 | `bash codex/tests/test-platform-readiness.sh` | PASS | `platform readiness tests passed` |
 | `bash codex/tests/test-aisoft-entry.sh` | PASS | `test-aisoft-entry: PASS` |
 | `PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests` | **FAIL（主干原有）** | `Ran 1012 tests`，`errors=1`。唯一的错误是 `test_review_candidate.py` 用相对导入，这种写法加载不了。在 `bea0489f` 的副本里同样失败 |
-| 同上，加 `-t codex/runtime`，由 smoke 执行 | PASS | `Ran 1030 tests in 421.907s`，`OK`，包含上一行加载不了的模块 |
-| `bash codex/tests/smoke.sh` | PASS | rc=0，末行 `Codex platform static smoke checks passed.` |
+| 同上，加 `-t codex/runtime`，由 smoke 执行 | PASS | `Ran 1030 tests in 299.792s`，`OK`，包含上一行加载不了的模块 |
+| `bash codex/tests/smoke.sh`（`0def4c8c`） | PASS | rc=0，末行 `Codex platform static smoke checks passed.` |
 | `shellcheck`，计划列出的七个文件 | PASS | rc=0，无输出 |
 | `bash -n`，七个文件逐个 | PASS | 退出 0 |
 
 单测和 smoke 都带 `env -u GIT_EDITOR`。
+
+另在 Linux 容器（bash 5.2）里跑了受影响的五项：架构单测 106 条、`test-project-check.sh`、`test-architecture-install.sh`、`test-platform-readiness.sh`、`test-aisoft-entry.sh`，都通过。后两项起初失败，在 `bea0489f` 上失败点相同，原因是容器里没有已安装的 broker manifest、自带的 jq 太旧，补上后通过。这不代替 required CI。
 
 **待裁定**：计划里的全量单测命令按原文达不到「退出 0」。`test_review_candidate.py` 不在 `git_scope`，批准的计划也不能自行改，所以没有处理。可选做法是把计划命令改成带 `-t codex/runtime`，或另立票修那条导入。T02 因此还不能写完成回执。
 
