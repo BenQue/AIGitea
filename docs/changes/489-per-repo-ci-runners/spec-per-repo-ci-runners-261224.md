@@ -54,90 +54,111 @@ updated: 2026-12-24
 不采用「把共用 runner 的 `capacity` 调大」：act_runner 不能按仓库限额，任务最多的仓库会占满全部执行位，
 同一仓库的多个任务也会同时跑，而有的仓库在 workflow 里写了固定的共用目录。
 
-**D2 共用 runner 停用，不与新 runner 并存。** Gitea 官方文档写明：仓库有了自己的 runner 后，仍可能使用实例级 runner。
-两者并存就保证不了「一仓一任务」。切换顺序是先为全部仓库备好并注册（不启动），再在空闲窗口停掉共用 runner、
-启动各仓 runner。共用 runner 的目录、注册文件与 unit 原样保留，供回退。
+**D2 共用 runner 停用，不与新 runner 同时接单。** Gitea 官方文档写明：仓库有了自己的 runner 后，仍可能使用实例级 runner。
+两者同时接单就保证不了「一仓一任务」。「没有任务在跑」的本地快照证明不了可以安全停服务（`01` §4.1），
+所以切换以 Gitea 侧禁用为界，禁用期间的新任务留在队列里，不会丢：
 
-**D3 覆盖范围。** 平台 Gitea 上所有在默认分支有 `.gitea/workflows/` 且使用 `ubuntu-latest` 的仓库，
-由 T03 盘点，负责人用管理页核对。盘点外的仓库在停用共用 runner 之后没有 runner 可用，任务会一直排队，
-所以清单没有核对完就不切换。以后的新仓库在首个 CI 之前由负责人运行一次准备与注册命令。
+1. 全部仓库先完成准备、注册与预检，新实例不启动，共用 runner 照常工作。
+2. 负责人在 Gitea 管理页禁用共用 runner，按 `01` §4.1「排空」等它已领取的任务收尾并核对。
+3. 启动全部新实例，逐个核对在线、配置与资源上限。此时共用 runner 的服务仍在运行，但已不接单。
+4. 全部核对通过后，才停止并停用共用 runner 的服务，使虚拟机重启后也不会恢复接单。
+
+第 3 步有实例启动失败时停在原地并报告，**不自动恢复共用 runner**：已启动的仓库照常工作，失败的仓库只是排队，
+由负责人决定修好它还是整体回退。回退与切换对称：先在 Gitea 侧禁用全部新实例并逐个排空，再停新实例，
+最后恢复共用 runner 接单。排不空就保留现场，不强停。共用 runner 的目录、注册文件与 unit 原样保留。
+
+**D3 覆盖范围。** 平台 Gitea 上任一活动分支含 `.gitea/workflows/` 或 `.github/workflows/`、且有任务会匹配 `ubuntu-latest`
+的仓库。T03 逐仓写明纳入或排除的原因，对照仓库总表、runner 领取日志与当时排队中的任务，并列出其他能匹配同一标签的
+实例级或用户级 runner，由负责人核对。清单没有核对完就不切换。以后的新仓库在首个 CI 之前由负责人运行一次准备与注册。
 
 **D4 目录与用户。** 沿用 `gitea-runner` 用户和 `HOME=/opt/act-runner`，工具链与依赖缓存（`.npm`、`.pub-cache`、
 `.cache/aisoft-ci`）位置不变。每个实例在 `/opt/act-runner/instances/<id>/` 下有自己的配置、注册文件、任务工作目录
-（`host.workdir_parent`）和 actions 缓存目录（`cache.dir`）。后两项缺省落在共用的 `$HOME/.cache` 下，
-多个进程不能共用同一个 actions 缓存目录，必须显式分开。
+（`host.workdir_parent`）和 actions 缓存目录（`cache.dir`）。后两项留空时会落在共用的 `$HOME/.cache` 下，必须显式分开。
+`$HOME` 下仍然共用的写目录由 T03 逐仓检查能否并发使用。
 
-**D5 资源上限。** 用 systemd 设置，数值依据当日实测（业务仓测试运行中：CPU 平均约 5.6 核、峰值 6.7 核，匿名内存约 2.4 GB；
-共用 runner 七天内存峰值 8.0 GiB，含可回收的页缓存；VM 上限 10 核、16 GB，由三台 VM 共享）：
+**D5 资源上限。** 用 systemd 设置，数值依据当日实测（业务仓测试运行中：CPU 平均约 5.6 核、峰值 6.7 核，匿名内存最高约 2.7 GB；
+共用 runner 七天内存峰值 8.0 GiB，含页缓存；VM 上限 10 核、16 GB，由三台 VM 共享）：
 
 | 对象 | 设置 | 作用 |
 |---|---|---|
-| 每个实例 | `capacity: 1`、`timeout: 45m`、`CPUQuota=800%`、`MemoryMax=6G` | 单个仓库占不满整台 VM |
-| 全部实例合计（`act-runners.slice`） | `CPUQuota=900%`、`MemoryMax=11G`、`CPUWeight=50` | 给 Gitea、数据库和 broker 留出余量 |
+| 每个实例 `act_runner@<id>.service` | `Slice=actrunners.slice`、`CPUQuota=800%`、`MemoryMax=6G`；runner 配置 `capacity: 1`、`timeout: 45m` | 单个仓库占不满整台 VM |
+| 全部实例合计 `actrunners.slice` | `CPUQuota=900%`、`MemoryMax=11G`、`CPUWeight=50` | 合计有上限；CPU 紧张时先让 Gitea 与数据库 |
 
+两个实例各用满 6G 时先触到合计的 11G。上限只约束 `gitea-ci` 里的 runner，不给另外两台 VM 预留资源。
 实测表明数值不合适时，可以在 T04 内调整并记录依据，不算改合同；取消上限则要停下升级。
 
-**D6 平台 `ci.yml` 自动取消。** 加 workflow 级 `concurrency`，组名取 PR 编号，没有 PR 编号时取提交 SHA，
-`cancel-in-progress: true`。同一 PR 的新 run 取消旧 run；`main` 的每次合并各自成组，不会互相取消，
-保留 #397 要的主干记录。workflow 名、job 名与触发事件不变，必需检查 `CI / verify (pull_request)` 不受影响。
-Gitea 自 1.26.0 支持 `concurrency`（本机 1.26.4）；本机另一仓库同样的写法当日已两次取消旧 run。
-本票仍以平台仓自己的一次真实推送为准，不照 GitHub 的行为假定。
+**D6 平台 `ci.yml` 自动取消。** 加 workflow 级配置，表达式固定为：
 
-**D7 工具。** 新增 `codex/tools/repo-runner.sh`，在 VM 内运行，子命令：
+```yaml
+concurrency:
+  group: platform-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+```
+
+Gitea 1.26.4 在服务端按 run 的事件内容求值，并按仓库隔离分组。同一 PR 的 run 同组，新的取消旧的；
+不同 PR、不同的 `main` 提交各自成组，push 与 PR 不会同组，保留 #397 要的主干记录。workflow 名、job 名与触发事件不变，
+必需检查 `CI / verify (pull_request)` 不受影响。本票仍以平台仓自己的一次真实推送为准。
+
+**D7 工具。** 新增 `codex/tools/repo-runner.sh`，在 VM 内运行。写操作缺省只打印计划，加 `--apply` 才执行，
+用文件锁互斥，可以重复执行；不调用 Gitea 的禁用或启用，那是人在界面上的动作。
 
 | 子命令 | 权限 | 行为 |
 |---|---|---|
-| `status` | 只读，不需要 root | 逐个列出共用 runner 与各实例：服务状态、直接子进程数与最长时长、cgroup 内残留进程数、内存当前值与峰值、最近领取的任务 |
-| `prepare --repo O/N` | root | 建实例目录、配置、unit 模板与 slice；幂等；不注册、不启动 |
-| `register --repo O/N` | root | 在本机取仓库级令牌并注册；令牌不打印、不落盘、不进命令行参数；已注册则不动 |
-| `cutover --repos-file F` | root | 核对清单内全部实例已注册、共用 runner 空闲，再停用共用 runner 并启动全部实例；任一步失败自动恢复共用 runner |
-| `rollback` | root | 核对各实例空闲，停用全部实例，恢复共用 runner |
+| `status` | 只读，不需要 root | 逐个列出共用 runner 与各实例，区分五种情况：服务未运行、证据不可读、没有直接子进程、有残留进程、有任务在跑。不输出「空闲」或「已排空」的结论。附内存、OOM 计数与最近领取的任务 |
+| `prepare --repo O/N` | root | 建实例目录、配置、unit 模板与 slice；不注册、不启动 |
+| `register --repo O/N` | root | 在本机取该仓的注册令牌，经标准输入交给 `act_runner register`。已注册时核对仓库、名称与标签一致才算完成，不一致就报错 |
+| `preflight --repos-file F` | root | 核对清单内实例均已注册、unit 有效；用同一 slice 与同样上限的临时服务读回上限生效 |
+| `cutover --repos-file F --drained` | root | D2 第 3、4 步。`--drained` 表示负责人已完成第 2 步；仍有步骤进程或残留时拒绝 |
+| `rollback --repos-file F --drained` | root | 对称的回退；仍有步骤进程或残留时拒绝 |
 
-所有写操作缺省只打印计划，加 `--apply` 才执行。读到任务在跑时拒绝停服务：关停 runner 会让进行中的任务被记成 success（#459）。
+**注册令牌与运行凭据分开处理。** 注册令牌只存在于脚本内存与管道，不进命令行参数、日志或任何文件
+（v1.0.7 的交互注册从标准输入逐项读取，已由源码核实）。注册后 `.runner` 里的运行凭据必须落盘，
+属主为 `gitea-runner`、权限 600，内容不打印。
 
 ## 范围与非范围
 
-**范围**：front matter `git_scope` 所列文件，以及负责人在 `gitea-ci` 上按合同执行的准备、注册与切换。
+**范围**：front matter `git_scope` 所列文件，以及负责人在 `gitea-ci` 与 Gitea 管理页上按合同执行的准备、注册、切换与回退演练。
 
 **非范围**：
 
 - 不改使用发布包成员，不发新版本。因此 broker 的 `orbstack.runner.status` 仍只认原来的 `act_runner.service`，
-  切换后它会报告该服务未运行。判断 runner 忙闲改用 `repo-runner.sh status`，`06` 写明；broker 侧的扩展登记到
-  README「未实施清单」，等下一张改 broker 的票带上。接入手册的「首个 CI」步骤同样是发布包成员，处理方式相同。
-- 不修 #459（到点不杀进程树、关停假绿），不做 #455、#456（临时目录回收）。实例目录改变后，#456 的回收路径要按实例计算，写进 Issue 评论。
+  切换后它读取成功时仍返回 `PASS`，但说的是已停用的服务。判断 runner 忙闲改用 `repo-runner.sh status`，`06` 写明；
+  broker 侧的扩展登记到 README「未实施清单」，等下一张改 broker 的票带上。接入手册的「首个 CI」步骤也是发布包成员，处理方式相同。
+- 不修 #459（到点或取消后不杀进程树、关停假绿），不做 #455、#456（临时目录回收）。
 - 不改任何业务仓库的 workflow 或测试；不升级 act_runner；不改 Gitea `app.ini`；不给任何仓库配第二个 runner。
 - 不改每仓独立系统用户。所有任务仍以同一个 `gitea-runner` 用户运行，隔离程度与现在相同。
 
 ## Acceptance criteria
 
-- [ ] AC-1 `ci.yml` 有 D6 的 `concurrency`，三个 context 组成部分不变；smoke 通过。
-- [ ] AC-2 live：平台仓同一 PR 连续两次推送，第一次 run 的结论为 cancelled，第二次 run 通过，PR head 的必需检查为绿。
-- [ ] AC-3 live：合并后 `main` 的 push run 正常跑完。组名对不同提交互不相同，由静态检查证明。
-- [ ] AC-4 `repo-runner.sh` 的测试覆盖：缺省只出计划、幂等、非法仓库名拒绝、有任务在跑时拒绝切换与回退、清单中有未注册实例时拒绝切换、
-  切换中途失败自动恢复共用 runner、输出与落盘文件不含令牌；测试接入 smoke 的执行区。
-- [ ] AC-5 盘点清单列出全部应配 runner 的仓库及其固定端口与固定共用目录，负责人已核对；跨仓库没有未处置的冲突。
-- [ ] AC-6 live：切换后共用 runner 停用，清单内每个仓库的实例为 active；至少两个仓库的任务执行时间有重叠，且分别由各自的 runner 领取。
-- [ ] AC-7 live：每个实例与 slice 的 CPU、内存上限在 cgroup 中读回生效。
-- [ ] AC-8 live：记录改前与改后的排队与执行时间。改后平台仓在自己没有前序任务时，触发到领取不超过 1 分钟（至少 3 次）；
-  与平台任务重叠的业务仓 run，执行时间中位数不超过改前安静时段中位数（571 秒）的 1.3 倍（至少 3 次）。
-- [ ] AC-9 live：执行一次真实回退再切回，两次都读回正确状态；期间没有任务丢失或被误记为 success。
-- [ ] AC-10 `01` 写明每仓 runner 的 as-built、新增仓库的步骤与回退命令；`06` 的忙闲判定改用 `status`，并记录「仓库没有 runner 时任务一直排队」；README 未实施清单登记两处缺口。
+- [ ] AC-1 `ci.yml` 的 `concurrency` 与 D6 逐字一致，三个 context 组成部分不变。用同 PR、不同 PR、两个不同 `main` 提交四种输入证明分组正确。smoke 通过。
+- [ ] AC-2 live：平台仓同一 PR 在旧 run 未完成时再次推送，旧 run 结论为 cancelled，新 run 通过；`gitea.commit.status.read` 按最新完整 SHA 读到 `CI / verify (pull_request)` 为 success。旧 run 已自然完成时记为未覆盖，另推一次。
+- [ ] AC-3 live：本票合并后 `main` 的 push run 正常跑完。证据在合并后写进 Issue 评论，确认点 2 之前保持 NOT RUN。
+- [ ] AC-4 `repo-runner.sh` 的测试覆盖：缺省只出计划、重复执行、非法仓库名、并发执行互斥、未注册或标签不符时拒绝、有步骤或残留进程时拒绝、部分实例启动失败后停在原地且共用服务仍在、回退自身失败、中断后重跑、五种 `status` 情况；用假令牌检查子进程参数、标准输出、错误输出与失败后的文件都不含令牌。测试接入 smoke 的执行区。
+- [ ] AC-5 盘点表逐仓写明纳入或排除原因、固定端口、固定共用目录、`$HOME` 下的共用写目录与写死的 runner 路径；没有未处置的跨仓冲突；负责人已核对。
+- [ ] AC-6 live：切换后共用 runner 在 Gitea 侧禁用、服务停用。清单内每个仓库只有一个可接单的 runner，作用域与标签正确、在线；当期有任务的仓库读回实际领取者。至少两个仓库的任务执行时间有重叠且由各自的 runner 领取；同一仓库先后触发的两个任务没有重叠。
+- [ ] AC-7 live：实例服务的 cgroup 位于 `actrunners.slice` 之下，`cpu.max`、`memory.max`、`cpu.weight` 与 D5 一致；两仓任务重叠期间 `memory.events` 的 oom 与 oom_kill 不增加，服务没有重启。
+- [ ] AC-8 live：记录改前与改后的排队与执行时间，统计口径见 verification。改后平台仓在自己没有前序任务时，触发到领取不超过 1 分钟（至少 3 次）；与平台任务重叠的业务仓 run，执行时间中位数不超过 742 秒，即改前安静时段中位数 571 秒的 1.3 倍（至少 3 次）。
+- [ ] AC-9 live：执行一次真实回退再切回，两次都按 D2 的顺序并读回正确状态。逐个核对跨越窗口的任务，没有丢失，也没有被打断却记为 success。虚拟机重启后只有新实例会自动启动，由 unit 的启用状态证明。
+- [ ] AC-10 `01` 写明每仓 runner 的 as-built、新增仓库步骤、排空与回退，并更新重建冒烟清单；`06` 的运维入口、忙闲判定、残留归属与清理复核改用新实例与 `status`，新增踩坑「仓库没有 runner 时任务一直排队」；README 未实施清单登记两处缺口；#456 收到路径变化的评论。
 - [ ] AC-11 `aisoft check-change-documents` 通过；`aisoft classify --verify 489` 读回 `projected`；未参与实现的另一方提供者对整张票只读审查 PASS。
 
 ## 风险与回滚约束
 
-- **切换影响全部仓库的 CI**：只在空闲窗口执行，失败自动恢复共用 runner；手动回退是一条命令，不涉及数据。
-- **漏掉仓库**：它的任务会一直排队且没有报错。用 AC-5 的核对拦在切换之前；发现遗漏时补一次准备与注册即可。
+- **切换影响全部仓库的 CI**：禁用共用 runner 到新实例就绪之间，所有仓库的新任务都在排队。选任务少的时段执行。回退步骤见 D2，不涉及数据。
+- **漏掉仓库**：它的任务会一直排队且没有报错。由 AC-5 拦在切换之前；发现遗漏时补一次准备与注册即可。
 - **多个重任务同时跑会互相拖慢**：总负载可能高于现在，本机其他会话的测试也共用同一颗 CPU。由 D5 的上限和 AC-8 的实测约束；
   AC-8 不达标时先调权重，仍不达标就回退并报告。
-- **OrbStack 环境不支持某项 cgroup 控制**：AC-7 读不回就停下，不带着无效的上限切换。
-- **被取消的任务可能多占执行位几分钟**（#459 的已知缺陷）：只影响本仓库自己的下一个任务。
+- **出现 OOM、服务自行重启或任务异常取消**：立即停止验收，按 D2 回退。
+- **OrbStack 环境不支持某项 cgroup 控制**：`preflight` 读不回就停下，不带着无效的上限切换。
+- **取消或到点后的残留进程**（#459 的已知缺陷）：后代进程不退出时，所在仓库的执行位会一直被占，最长没有上限，残留还会占用共享的 CPU、内存、端口和缓存。
+  自动取消会让这种情况更常见。影响范围从全平台缩小到单个仓库，处置照 `06` §1.0.2。
+- **共用缓存并发写入**：以前只有一个任务在写，以后不同仓库会同时写 `$HOME` 下的缓存。T03 先查，T04 在重叠运行后核对缓存完整性。
 - **令牌**：仓库级注册令牌可以重复注册 runner，直到被重置。由负责人本人执行，注册完成后在仓库设置页重置。
 
 ## 接口、数据与兼容性影响
 
 - 无 schema 或数据变化。对各仓库的 workflow 没有接口变化：标签、`HOME`、工具链路径与缓存路径不变。
-- `$RUNNER_TEMP` 与工作目录的绝对路径改变。平台盘点会检查有没有仓库写死 `/opt/act-runner/.cache/act`。
+- `$RUNNER_TEMP` 与工作目录的绝对路径改变。旧目录 `/opt/act-runner/.cache/act` 保留不动，本票不清理；#456 的回收范围须改为按实例计算。
 - `orbstack.runner.status` 的输出格式不变，含义变为「原共用 runner 的状态」。
 
 ## 未决问题

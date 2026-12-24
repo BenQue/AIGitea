@@ -21,7 +21,7 @@ updated: 2026-12-24
 
 ## 基线与范围
 
-- 基线：`origin/main` = `13d9fc890319c67758f1c6ff3f6e630550852218`
+- 基线：`origin/main` = `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119`
 - 环境：开发机 Mac（14 核、48 GB）；OrbStack 上限 10 核、16 GB，三台 VM 共享；`gitea-ci` 为 Gitea 1.26.4、act_runner v1.0.7。
 - 本记录负责证明的 acceptance criteria：AC-1 到 AC-11。
 
@@ -50,12 +50,26 @@ updated: 2026-12-24
 | #228 verification | `act_runner generate-config` 显示 `runner.capacity: 1` 为内置默认；当时没有配置文件 |
 | #309、#457 的 spec | 把 `capacity` 列为不改项，没有给出必须共用的理由 |
 
-## 文档依据
+## 统计口径
 
-- 仓库级 runner 的作用域，以及「仓库有自己的 runner 后仍可能使用实例级 runner」：<https://docs.gitea.com/usage/actions/runner/>
-- `generate-runner-token --scope {owner}/{repo}`：<https://docs.gitea.com/administration/command-line/>，与本机 1.26.4 的 `--help` 一致。
-- `concurrency` 自 1.26.0 起支持：<https://blog.gitea.com/release-of-1.26.0/>
-- v1.0.7 的配置键 `runner.file`、`cache.dir`、`host.workdir_parent`：本机 `act_runner generate-config` 输出，三项都在；后两项留空时分别落在 `$HOME/.cache/actcache` 与 `$HOME/.cache/act/`。
+- 平台仓取 run 3230 到 3253；业务仓取 run 3209 到 3251。执行时间是 job 从领取到结束；排队是触发到领取。
+- 触发时间取合并提交时间、PR 创建时间或回填提交时间。推送时间无法确定的 run 不计入排队样本。
+- 「高负载」指 run 3244、3248、3249，期间本机多个会话在跑测试；其余成功的 run 与 run 3233（测试失败但跑完）算安静时段。
+- 占用率按领取时间相减：21:52:08 到 23:28:54 共 5806 秒，业务仓五段合计 4946 秒（含取消后的残留），平台仓两段合计 584 秒，空闲 276 秒。
+- 改后沿用同一口径。取消、被打断或重跑的 run 不计入执行时间，另列。
+
+## 依据核对
+
+| 事实 | 来源 |
+|---|---|
+| 仓库级 runner 只领本仓任务；仓库有自己的 runner 后仍可能使用实例级 runner | <https://docs.gitea.com/usage/actions/runner/>；Gitea v1.26.4 `models/actions/task.go` 按 `repo_id` 过滤 |
+| 禁用后不再派新任务 | Gitea v1.26.4 `routers/api/actions/runner/runner.go` 派单前重新读取禁用状态；`01` §4.1 |
+| `generate-runner-token --scope {owner}/{repo}` | <https://docs.gitea.com/administration/command-line/>，与本机 `--help` 一致 |
+| 注册令牌可以只经标准输入传递 | act_runner v1.0.7 `internal/app/cmd/register.go`：未给 `--token` 时用 `bufio.NewReader(os.Stdin)` 读取 |
+| `concurrency` 自 1.26.0 支持，服务端按事件内容求值，按仓库隔离 | <https://blog.gitea.com/release-of-1.26.0/>；v1.26.4 `services/actions/concurrency.go`、`context.go`、`models/actions/run.go` |
+| `runner.file`、`cache.dir`、`host.workdir_parent` 存在；后两项留空时落在 `$HOME/.cache/actcache` 与 `$HOME/.cache/act/` | 本机 v1.0.7 `generate-config`；`internal/pkg/config/config.go` |
+
+以上只读核对于 2026-12-24 完成，不代替 live 验收。
 
 ## 执行结果
 
@@ -67,7 +81,17 @@ updated: 2026-12-24
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 到 AC-11 | NOT RUN | 尚未实施 |
+| AC-1 | NOT RUN | 尚未实施 |
+| AC-2 | NOT RUN | 尚未实施 |
+| AC-3 | NOT RUN | 尚未实施 |
+| AC-4 | NOT RUN | 尚未实施 |
+| AC-5 | NOT RUN | 尚未实施 |
+| AC-6 | NOT RUN | 尚未实施 |
+| AC-7 | NOT RUN | 尚未实施 |
+| AC-8 | NOT RUN | 尚未实施 |
+| AC-9 | NOT RUN | 尚未实施 |
+| AC-10 | NOT RUN | 尚未实施 |
+| AC-11 | NOT RUN | 尚未实施 |
 
 ## 交叉审查
 
