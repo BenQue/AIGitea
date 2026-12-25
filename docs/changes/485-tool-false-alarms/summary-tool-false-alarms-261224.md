@@ -27,9 +27,9 @@ route:
 confidence: high
 override_reason: effort 由 R5 的 medium 改为 high。负责人 2026-12-24 确认平台改进按选型表 V1.0，Claude 常规开发用 Sonnet 5.6 / high。
 depends_on: []
-status: approved
+status: pr-open
 branch: change/485-tool-false-alarms
-pr_url:
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/491
 created: 2026-12-24
 updated: 2026-12-25
 ---
