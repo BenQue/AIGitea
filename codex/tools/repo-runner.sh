@@ -5,16 +5,16 @@
 # its plan by default and only acts with --apply:
 #
 #   bash codex/tools/repo-runner.sh status                       # read-only, no root
-#   sudo bash codex/tools/repo-runner.sh prepare --repo OWNER/NAME --apply
-#   sudo bash codex/tools/repo-runner.sh register --repo OWNER/NAME --apply
-#   sudo bash codex/tools/repo-runner.sh preflight --repos-file F --apply
-#   sudo bash codex/tools/repo-runner.sh cutover --repos-file F --drained --apply
-#   sudo bash codex/tools/repo-runner.sh retire-shared --repos-file F --accepting --apply
-#   sudo bash codex/tools/repo-runner.sh rollback --repos-file F --drained --apply
+#   sudo bash codex/tools/repo-runner.sh prepare   --repo OWNER/NAME --apply
+#   sudo bash codex/tools/repo-runner.sh register  --repo OWNER/NAME --apply
+#   sudo bash codex/tools/repo-runner.sh preflight --repo OWNER/NAME --apply
+#   sudo bash codex/tools/repo-runner.sh start     --repo OWNER/NAME --apply
 #
-# Disabling and enabling a runner on the Gitea side is a human action in the web
-# UI. --drained and --accepting are how the operator states it was done; this
-# script cannot see it and never claims a runner is safe to stop on its own.
+# Repositories without a runner of their own use the global runner, which this
+# script reports on and otherwise leaves alone.
+#
+# It never stops a runner that serves jobs. Whether one is safe to stop depends
+# on Gitea, which this script cannot see; the steps are in 01 section 4.1.
 #
 # The registration token lives in one shell variable and one pipe. It is never
 # an argument, never written to a file and never printed. The runtime credential
@@ -22,7 +22,7 @@
 set -euo pipefail
 set +x
 
-SHARED_UNIT=act_runner.service
+GLOBAL_UNIT=act_runner.service
 SLICE=actrunners.slice
 PREFLIGHT_UNIT=aisoft-repo-runner-preflight.service
 RUNNER_USER="${RUNNER_USER:-gitea-runner}"
@@ -39,33 +39,24 @@ INSTANCE_MEMORY_GIB=6
 SLICE_CPU=900
 SLICE_MEMORY_GIB=11
 SLICE_WEIGHT=50
-RECHECK_SECONDS=30
 START_WAIT_SECONDS=30
 # Tests only: a prefix in front of every path this script touches. The paths
 # written into units and configs never carry it.
 SYSROOT="${REPO_RUNNER_SYSROOT:-}"
 
-APPLY=0 DRAINED=0 ACCEPTING=0 REPO='' REPOS_FILE=''
-REPOS=() IDS=()
+APPLY=0 REPO=''
 
 usage() {
   cat <<'USAGE'
 usage: repo-runner.sh COMMAND [options]
 
-  status                                       read-only snapshot, no root needed
-  prepare       --repo OWNER/NAME              directories, config, unit, slice
-  register      --repo OWNER/NAME              repository-scoped registration
-  preflight     --repos-file F                 registrations, unit, effective limits
-  cutover       --repos-file F --drained       start the instances
-  retire-shared --repos-file F --accepting     stop and disable the shared runner
-  rollback      --repos-file F --drained       stop the instances, start the shared runner
+  status                        read-only snapshot of every runner, no root needed
+  prepare   --repo OWNER/NAME   directories, config, unit, slice
+  register  --repo OWNER/NAME   repository-scoped registration
+  preflight --repo OWNER/NAME   registration, unit, effective limits
+  start     --repo OWNER/NAME   start this one runner, check it, enable it at boot
 
-  --apply      do it (as root); without it only the plan is printed
-  --drained    you disabled the outgoing runner(s) in Gitea, waited for their
-               tasks to finish and at least 60 seconds more
-  --accepting  you checked in Gitea that every instance is enabled and online
-
-F lists one OWNER/NAME per line; blank lines and # comments are ignored.
+  --apply   do it (as root); without it only the plan is printed
 USAGE
 }
 
@@ -101,22 +92,6 @@ instance_id() {
 unit_of() { printf 'act_runner@%s.service' "$1"; }
 runner_name() { printf '%s-%s' "${1#*/}" "$2"; }
 dropin_of() { printf '%s/act_runner@%s.service.d/10-repository.conf' "$UNIT_DIR" "$1"; }
-
-load_repos_file() {
-  local line repo id seen=' '
-  [[ -f "$REPOS_FILE" && -r "$REPOS_FILE" ]] || bad_usage "repos file is not readable: $REPOS_FILE"
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line%%#*}"
-    repo="$(printf '%s' "$line" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
-    [[ -n "$repo" ]] || continue
-    valid_repo "$repo" || bad_usage "invalid repository in $REPOS_FILE: $repo"
-    id="$(instance_id "$repo")"
-    case "$seen" in *" $id "*) bad_usage "duplicate repository or instance id: $repo" ;; esac
-    seen="$seen$id "
-    REPOS+=("$repo") IDS+=("$id")
-  done <"$REPOS_FILE"
-  ((${#REPOS[@]} > 0)) || bad_usage "no repository in $REPOS_FILE"
-}
 
 # --- content of managed files --------------------------------------------------
 render_config() {
@@ -356,29 +331,6 @@ require_registered() { # repo id
   [[ "$labels" == "$LABEL" ]] || die label-mismatch "$1 has labels $labels, expected $LABEL"
 }
 
-require_all_registered() {
-  local i
-  for ((i = 0; i < ${#REPOS[@]}; i++)); do
-    require_prepared "${REPOS[i]}" "${IDS[i]}"
-    require_registered "${REPOS[i]}" "${IDS[i]}"
-  done
-}
-
-# An instance that runs, or would after a reboot, but is not in the list would
-# keep claiming tasks behind the operator's back.
-require_no_unlisted_instance() {
-  local dropin id known i
-  for dropin in "$SYSROOT$UNIT_DIR"/act_runner@*.service.d/10-repository.conf; do
-    [[ -f "$dropin" ]] || continue
-    id="${dropin##*/act_runner@}" id="${id%%.service.d/*}" known=0
-    for ((i = 0; i < ${#IDS[@]}; i++)); do [[ "${IDS[i]}" != "$id" ]] || known=1; done
-    ((known == 0)) || continue
-    unit_load "$(unit_of "$id")"
-    [[ "$U_ACTIVE" =~ ^(inactive|failed)$ && "$U_ENABLED" != enabled ]] \
-      || die unlisted-instance "$(bound_repository "$id") ($id) is active or enabled but not in $REPOS_FILE"
-  done
-}
-
 expect_limit() { # what actual expected
   [[ "$2" == "$3" ]] || { printf '[repo-runner] ERROR limit-not-effective: %s is "%s", expected "%s"\n' "$1" "$2" "$3" >&2; return 1; }
 }
@@ -395,14 +347,14 @@ check_limits() { # cgroup of a member service
 
 # Running, and accepted by Gitea under the expected name and label. The daemon
 # logs this line once per start, after the server acknowledged it.
-wait_declared() { # unit name-or-empty
+wait_declared() { # unit name
   local waited=0 pattern lines
   pattern="labels: [$LABEL_NAME], declare successfully"
   while :; do
     unit_load "$1"
     if [[ "$U_ACTIVE" == active ]] && lines="$(daemon_log "$U_INV" "$U_PID")"; then
       lines="$(printf '%s\n' "$lines" | grep -F -- "$pattern" || true)"
-      if [[ -n "$lines" ]] && { [[ -z "$2" ]] || grep -Fq -- "runner: $2," <<<"$lines"; }; then return 0; fi
+      if grep -Fq -- "runner: $2," <<<"$lines"; then return 0; fi
     fi
     ((waited < START_WAIT_SECONDS)) || break
     sleep 1 9>&-
@@ -412,59 +364,10 @@ wait_declared() { # unit name-or-empty
     "$1" "${U_ACTIVE:-unreadable}" "$LABEL_NAME" "$START_WAIT_SECONDS" >&2
   return 1
 }
-check_instance() { # repo id
-  wait_declared "$(unit_of "$2")" "$(runner_name "$1" "$2")" && check_limits "$U_CGROUP"
-}
-
-# Two readings, RECHECK_SECONDS apart, of units that must have stopped claiming.
-# Gitea may still hand a task to a request that was in flight when the runner was
-# disabled, so one quiet reading proves nothing; see spec D2.
-S_UNIT=() S_TASK=() S_INV=() S_PID=()
-require_quiet() { # unit reading
-  evidence "$1"
-  [[ "$E_STATE" != no-direct-child || "$E_TASK" == unreadable ]] || return 0
-  [[ "$E_STATE" != no-direct-child ]] || E_STATE=evidence-unreadable
-  die "$E_STATE" "$1, reading $2: $(describe_state "$E_STATE"); nothing was changed"
-}
-require_converged() { # unit...
-  local unit i
-  S_UNIT=() S_TASK=() S_INV=() S_PID=()
-  for unit in "$@"; do
-    require_quiet "$unit" 1
-    S_UNIT+=("$unit") S_TASK+=("$E_TASK") S_INV+=("$U_INV") S_PID+=("$U_PID")
-  done
-  say "first reading is quiet; reading again in ${RECHECK_SECONDS}s"
-  sleep "$RECHECK_SECONDS" 9>&-
-  for ((i = 0; i < ${#S_UNIT[@]}; i++)); do
-    require_quiet "${S_UNIT[i]}" 2
-    [[ "$U_INV" == "${S_INV[i]}" && "$U_PID" == "${S_PID[i]}" ]] \
-      || die service-restarted "${S_UNIT[i]} restarted between the two readings; nothing was changed"
-    [[ "$E_TASK" == "${S_TASK[i]}" ]] \
-      || die late-claim "${S_UNIT[i]} claimed task $E_TASK between the two readings; nothing was changed"
-  done
-}
-
-# Stop and disable a unit that require_converged has just read.
-stop_converged() { # index into S_*
-  local unit="${S_UNIT[$1]}"
-  stop_and_disable "$unit"
-  last_claim "${S_INV[$1]}" "${S_PID[$1]}"
-  [[ "$E_TASK" == "${S_TASK[$1]}" ]] \
-    || die late-claim "$unit is stopped, but its last task went from ${S_TASK[$1]} to $E_TASK; check that run in Gitea before going on"
-}
-stop_and_disable() { # unit
-  systemctl stop "$1" || die stop-failed "$1 did not stop; nothing after it was attempted"
-  unit_load "$1"
-  [[ "$U_ACTIVE" == inactive || "$U_ACTIVE" == failed ]] \
-    || die stop-failed "$1 is ${U_ACTIVE:-unreadable} after stop; nothing after it was attempted"
-  systemctl disable "$1" || die disable-failed "$1 is stopped but still enabled; run the same command again"
-  say "stopped and disabled $1"
-}
-
 # --- commands ----------------------------------------------------------------------
 cmd_status() {
   local dropin id
-  print_status "$SHARED_UNIT" '(shared)'
+  print_status "$GLOBAL_UNIT" '(global)'
   for dropin in "$SYSROOT$UNIT_DIR"/act_runner@*.service.d/10-repository.conf; do
     [[ -f "$dropin" ]] || continue
     id="${dropin##*/act_runner@}" id="${id%%.service.d/*}"
@@ -545,17 +448,17 @@ cmd_register() {
 }
 
 cmd_preflight() {
-  local i ok=1
-  plan "check that ${#REPOS[@]} instances are prepared and registered: ${REPOS[*]}"
+  local id unit ok=1
+  id="$(instance_id "$REPO")" unit="$(unit_of "$id")"
+  plan "instance=$id"
+  plan "check that $REPO is prepared and registered"
   plan 'verify the unit with systemd-analyze'
   plan "start $PREFLIGHT_UNIT in $SLICE with the instance limits, read the limits back, stop it"
   ((APPLY)) || return 0
   begin_apply
-  require_all_registered
-  require_no_unlisted_instance
-  for ((i = 0; i < ${#IDS[@]}; i++)); do
-    systemd-analyze verify "$(unit_of "${IDS[i]}")" || die unit-invalid "$(unit_of "${IDS[i]}")"
-  done
+  require_prepared "$REPO" "$id"
+  require_registered "$REPO" "$id"
+  systemd-analyze verify "$unit" || die unit-invalid "$unit"
   trap 'systemctl stop "$PREFLIGHT_UNIT" >/dev/null 2>&1 || true' EXIT
   systemctl stop "$PREFLIGHT_UNIT" >/dev/null 2>&1 || true
   systemd-run --quiet --collect --unit="$PREFLIGHT_UNIT" --slice="$SLICE" \
@@ -566,123 +469,32 @@ cmd_preflight() {
   systemctl stop "$PREFLIGHT_UNIT" >/dev/null 2>&1 || true
   trap - EXIT
   ((ok)) || exit 1
-  say "preflight: ok, ${#REPOS[@]} instances registered and limits effective"
+  say "preflight: ok, $REPO is registered and the limits are effective"
 }
 
-cmd_cutover() {
-  local i unit started=''
-  plan "require --drained: the shared runner is disabled in Gitea and its tasks have ended"
-  plan "check registrations, then read $SHARED_UNIT twice, ${RECHECK_SECONDS}s apart"
-  plan "start and enable, one after another: ${REPOS[*]}"
-  plan "on the first failure stop there; $SHARED_UNIT is not touched either way"
+cmd_start() {
+  local id unit
+  id="$(instance_id "$REPO")" unit="$(unit_of "$id")"
+  plan "instance=$id"
+  plan "check that $REPO is prepared and registered"
+  plan "start $unit, wait until Gitea accepted it, read its limits back, then enable it at boot"
+  plan 'no other runner is started, stopped or changed'
   ((APPLY)) || return 0
-  ((DRAINED)) || bad_usage 'cutover --apply needs --drained'
   begin_apply
-  require_all_registered
-  require_no_unlisted_instance
-  unit_load "$SHARED_UNIT"
-  if [[ "$U_ACTIVE" =~ ^(inactive|failed)$ && "$U_ENABLED" == disabled ]]; then
-    say "$SHARED_UNIT is already retired, nothing to drain"
-  elif [[ "$U_ACTIVE" == active ]]; then
-    require_converged "$SHARED_UNIT"
-  else
-    die shared-unexpected "$SHARED_UNIT is ${U_ACTIVE:-unreadable} and ${U_ENABLED:-unreadable}, neither running nor retired"
-  fi
-  for ((i = 0; i < ${#REPOS[@]}; i++)); do
-    unit="$(unit_of "${IDS[i]}")"
-    if ! start_instance "$unit" "${REPOS[i]}" "${IDS[i]}"; then
-      printf '[repo-runner] stopped at %s\n' "${REPOS[i]}" >&2
-      printf '[repo-runner]   running: %s\n' "${started:-none}" >&2
-      printf '[repo-runner]   not attempted: %s\n' "$(join_from $((i + 1)))" >&2
-      printf '[repo-runner]   the shared runner was not touched; tasks of repositories without an instance wait in the queue\n' >&2
-      exit 1
-    fi
-    started="${started:+$started }${REPOS[i]}"
-  done
-  say "all ${#REPOS[@]} instances run. Check in Gitea that each is online and enabled, then run retire-shared"
-}
-join_from() {
-  local i out=''
-  for ((i = $1; i < ${#REPOS[@]}; i++)); do out="${out:+$out }${REPOS[i]}"; done
-  printf '%s' "${out:-none}"
-}
-start_instance() { # unit repo id
-  unit_load "$1"
+  require_prepared "$REPO" "$id"
+  require_registered "$REPO" "$id"
+  unit_load "$unit"
   if [[ "$U_ACTIVE" != active ]]; then
-    systemctl reset-failed "$1" >/dev/null 2>&1 || true
-    systemctl start "$1" || { printf '[repo-runner] ERROR start-failed: %s\n' "$1" >&2; return 1; }
+    systemctl reset-failed "$unit" >/dev/null 2>&1 || true
+    systemctl start "$unit" || die start-failed "$unit"
   fi
-  check_instance "$2" "$3" || return 1
+  # A started runner may already hold a job, so a failed check leaves it running.
+  if ! wait_declared "$unit" "$(runner_name "$REPO" "$id")" || ! check_limits "$U_CGROUP"; then
+    die not-ready "$unit was left as it is and not enabled at boot; disable it in Gitea and drain it before stopping it"
+  fi
   # Enabled last, so a reboot never brings up an instance that failed its checks.
-  [[ "$U_ENABLED" == enabled ]] || systemctl enable "$1" \
-    || { printf '[repo-runner] ERROR enable-failed: %s\n' "$1" >&2; return 1; }
-  say "running: $2 ($1)"
-}
-
-cmd_retire_shared() {
-  local i
-  plan 'require --accepting: every instance is enabled and online in Gitea, and repositories with work had it claimed'
-  plan "check every instance, then read $SHARED_UNIT twice, ${RECHECK_SECONDS}s apart"
-  plan "stop and disable $SHARED_UNIT; its files stay"
-  ((APPLY)) || return 0
-  ((ACCEPTING)) || bad_usage 'retire-shared --apply needs --accepting'
-  begin_apply
-  require_all_registered
-  require_no_unlisted_instance
-  for ((i = 0; i < ${#REPOS[@]}; i++)); do
-    unit_load "$(unit_of "${IDS[i]}")"
-    [[ "$U_ACTIVE" == active && "$U_ENABLED" == enabled ]] \
-      || die instance-not-running "${REPOS[i]} is ${U_ACTIVE:-unreadable} and ${U_ENABLED:-not enabled}; $SHARED_UNIT stays"
-    check_instance "${REPOS[i]}" "${IDS[i]}" || die instance-not-ready "${REPOS[i]}; $SHARED_UNIT stays"
-    last_claim "$U_INV" "$U_PID"
-    say "${REPOS[i]}: last_task=$E_TASK since its start"
-  done
-  unit_load "$SHARED_UNIT"
-  case "$U_ACTIVE" in
-    active) require_converged "$SHARED_UNIT"; stop_converged 0 ;;
-    inactive|failed)
-      if [[ "$U_ENABLED" == disabled ]]; then say "$SHARED_UNIT is already retired"; return 0; fi
-      stop_and_disable "$SHARED_UNIT" ;;
-    *) die shared-unexpected "$SHARED_UNIT is ${U_ACTIVE:-unreadable}" ;;
-  esac
-  say "$SHARED_UNIT is retired; only the instances start after a reboot"
-}
-
-cmd_rollback() {
-  local i unit running=()
-  plan 'require --drained: every instance is disabled in Gitea and its tasks have ended'
-  plan "read every running instance twice, ${RECHECK_SECONDS}s apart"
-  plan "stop and disable, one after another: ${REPOS[*]}"
-  plan "enable and start $SHARED_UNIT; enabling it in Gitea again is yours"
-  ((APPLY)) || return 0
-  ((DRAINED)) || bad_usage 'rollback --apply needs --drained'
-  begin_apply
-  require_no_unlisted_instance
-  for ((i = 0; i < ${#IDS[@]}; i++)); do
-    unit="$(unit_of "${IDS[i]}")"
-    unit_load "$unit"
-    [[ -n "$U_ACTIVE" ]] || die evidence-unreadable "$unit"
-    [[ "$U_ACTIVE" != active ]] || running+=("$unit")
-  done
-  if ((${#running[@]} > 0)); then
-    require_converged "${running[@]}"
-    for ((i = 0; i < ${#running[@]}; i++)); do stop_converged "$i"; done
-  fi
-  # What was not running may still be enabled or waiting for a restart.
-  for ((i = 0; i < ${#IDS[@]}; i++)); do
-    unit="$(unit_of "${IDS[i]}")"
-    unit_load "$unit"
-    if [[ "$U_ACTIVE" != inactive || "$U_ENABLED" == enabled ]]; then stop_and_disable "$unit"; fi
-  done
-  systemctl enable "$SHARED_UNIT" || die enable-failed "$SHARED_UNIT; all instances are stopped, run rollback again"
-  unit_load "$SHARED_UNIT"
-  if [[ "$U_ACTIVE" != active ]]; then
-    systemctl reset-failed "$SHARED_UNIT" >/dev/null 2>&1 || true
-    systemctl start "$SHARED_UNIT" \
-      || die start-failed "$SHARED_UNIT; all instances are stopped and tasks wait in the queue, run rollback again"
-  fi
-  wait_declared "$SHARED_UNIT" '' || die shared-not-ready "$SHARED_UNIT; all instances are stopped and tasks wait in the queue"
-  say "$SHARED_UNIT is running. It claims nothing until you enable it in Gitea; then check that it claims a task"
+  [[ "$U_ENABLED" == enabled ]] || systemctl enable "$unit" || die enable-failed "$unit runs but is not enabled; run start again"
+  say "running: $REPO ($unit). Check in Gitea that it is online and enabled"
 }
 
 # --- arguments ------------------------------------------------------------------------
@@ -692,12 +504,7 @@ shift
 while (($# > 0)); do
   case "$1" in
     --apply) APPLY=1 ;;
-    --drained) DRAINED=1 ;;
-    --accepting) ACCEPTING=1 ;;
-    --repo|--repos-file)
-      (($# > 1)) || bad_usage "$1 needs a value"
-      if [[ "$1" == --repo ]]; then REPO="$2"; else REPOS_FILE="$2"; fi
-      shift ;;
+    --repo) (($# > 1)) || bad_usage "$1 needs a value"; REPO="$2"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) bad_usage "unknown argument: $1" ;;
   esac
@@ -705,19 +512,10 @@ while (($# > 0)); do
 done
 
 case "$COMMAND" in
-  prepare|register)
-    [[ -n "$REPO" && -z "$REPOS_FILE" && "$DRAINED$ACCEPTING" == 00 ]] || bad_usage "$COMMAND takes --repo and --apply"
+  prepare|register|preflight|start)
+    [[ -n "$REPO" ]] || bad_usage "$COMMAND needs --repo"
     valid_repo "$REPO" || bad_usage "invalid repository: $REPO" ;;
-  preflight|cutover|retire-shared|rollback)
-    [[ -n "$REPOS_FILE" && -z "$REPO" ]] || bad_usage "$COMMAND needs --repos-file"
-    case "$COMMAND" in
-      preflight) ((DRAINED + ACCEPTING == 0)) || bad_usage 'preflight takes neither --drained nor --accepting' ;;
-      retire-shared) ((DRAINED == 0)) || bad_usage 'retire-shared takes --accepting, not --drained' ;;
-      *) ((ACCEPTING == 0)) || bad_usage "$COMMAND takes --drained, not --accepting" ;;
-    esac
-    load_repos_file ;;
-  status)
-    [[ -z "$REPO$REPOS_FILE" && "$APPLY$DRAINED$ACCEPTING" == 000 ]] || bad_usage 'status takes no options' ;;
+  status) [[ -z "$REPO" && "$APPLY" == 0 ]] || bad_usage 'status takes no options' ;;
   -h|--help|help) usage; exit 0 ;;
   *) bad_usage "unknown command: $COMMAND" ;;
 esac
@@ -727,7 +525,5 @@ case "$COMMAND" in
   prepare) cmd_prepare ;;
   register) cmd_register ;;
   preflight) cmd_preflight ;;
-  cutover) cmd_cutover ;;
-  retire-shared) cmd_retire_shared ;;
-  rollback) cmd_rollback ;;
+  start) cmd_start ;;
 esac

@@ -23,7 +23,7 @@ export RUNNER_USER
 SYS="$REPO_RUNNER_SYSROOT"
 UNITS="$SYS/etc/systemd/system"
 INSTANCES="$SYS/opt/act-runner/instances"
-SHARED=act_runner.service
+GLOBAL=act_runner.service
 REG_TOKEN=FAKEregistrationTOKEN0123456789abcdefABC
 RUN_CREDENTIAL=fake-runtime-credential-value
 export REG_TOKEN RUN_CREDENTIAL
@@ -147,7 +147,7 @@ bring_up() { # unit slice name
   fi
   if [[ ! -e "$FAKE/no-declare" ]]; then
     printf '2026-01-01T00:00:00+08:00 host act_runner[%s]: msg="runner: %s, with version: v1.0.7, with labels: [%s], declare successfully"\n' \
-      "$pid" "$name" "${FAKE_DECLARED_LABEL:-ubuntu-latest}" >"$FAKE/journal/$inv"
+      "$pid" "${FAKE_DECLARED_NAME:-$name}" "${FAKE_DECLARED_LABEL:-ubuntu-latest}" >"$FAKE/journal/$inv"
   fi
 }
 bring_down() {
@@ -182,15 +182,11 @@ case "$verb" in
       act_runner@*) id="${unit#act_runner@}"; id="${id%.service}"
         name="$(jq -r .name "$REPO_RUNNER_SYSROOT/opt/act-runner/instances/$id/.runner")"
         bring_up "$unit" actrunners.slice "$name" ;;
-      *) bring_up "$unit" system.slice shared-runner ;;
+      *) bring_up "$unit" system.slice global-runner ;;
     esac
     if [[ -e "$FAKE/kill-after.$unit" ]]; then rm "$FAKE/kill-after.$unit"; kill -TERM "$PPID"; fi ;;
-  stop)
-    [[ ! -e "$FAKE/stop-fail.$unit" ]] || exit 1
-    if [[ -f "$FAKE/claim-on-stop.$unit" ]]; then cat "$FAKE/claim-on-stop.$unit" >>"$FAKE/journal/$(field "$unit" inv)"; fi
-    bring_down "$unit" ;;
+  stop) bring_down "$unit" ;;
   enable) put "$unit" enabled enabled ;;
-  disable) put "$unit" enabled disabled ;;
   *) exit 64 ;;
 esac
 SH
@@ -246,18 +242,17 @@ add_process() {
   printf '%s %s %s\n' "$2" "$3" "$4" >>"$FAKE/ps"
 }
 
-# A host as it is before the switch: only the shared runner, enabled and running.
+# A host with nothing but the global runner, enabled and running.
 new_host() {
   rm -rf -- "$SYS" "$FAKE"
   mkdir -p "$UNITS" "$SYS/opt/act-runner" "$SYS/run" "$FAKE/units" "$FAKE/journal"
   cp "$TMP/fake-lib.sh" "$FAKE/lib.sh"
   echo 0 >"$FAKE/seq"; : >"$FAKE/ps"; : >"$FAKE/calls"
   # shellcheck disable=SC1091
-  (source "$FAKE/lib.sh"; bring_up "$SHARED" system.slice shared-runner; put "$SHARED" enabled enabled)
-  claim "$SHARED" 41
+  (source "$FAKE/lib.sh"; bring_up "$GLOBAL" system.slice global-runner; put "$GLOBAL" enabled enabled)
+  claim "$GLOBAL" 41
   : >"$FAKE/calls"
 }
-printf '# demo\ndemo/alpha\n\ndemo/beta  # second\n' >"$TMP/repos"
 new_host
 run 0 prepare --repo demo/alpha; A="$(instance_id)"
 run 0 prepare --repo demo/beta; B="$(instance_id)"
@@ -281,11 +276,12 @@ ready_host() {
   : >"$FAKE/calls"
   snapshot ready
 }
-switched_host() {
-  ! restore switched || return 0
-  ready_host; run 0 cutover --repos-file "$TMP/repos" --drained --apply; : >"$FAKE/calls"
-  snapshot switched
+running_host() {
+  ! restore running || return 0
+  ready_host; start 0 demo/alpha; start 0 demo/beta; : >"$FAKE/calls"
+  snapshot running
 }
+start() { run "$1" start --repo "$2" --apply; }
 
 # --- arguments --------------------------------------------------------------
 for bad in alpha demo/ /alpha demo/../x demo/a/b 'demo/a b' -demo/alpha demo/.. 'demo/a;id' demo__x/y $'demo/a\nb'; do
@@ -295,20 +291,19 @@ run 2 bogus
 run 2
 run 2 prepare
 run 2 status --apply
-run 2 cutover --drained
-printf 'demo/alpha\ndemo/alpha\n' >"$TMP/dup"; run 2 cutover --repos-file "$TMP/dup" --drained; has duplicate
-printf '# none\n' >"$TMP/empty"; run 2 cutover --repos-file "$TMP/empty" --drained
-run 2 cutover --repos-file "$TMP/missing" --drained
+run 2 start
+run 2 start --repo
+run 2 start --repo demo/alpha --drained
+# one-off commands of the switch, gone since the shared runner became the global one
+for gone in cutover retire-shared rollback; do run 2 "$gone" --repo demo/alpha --apply; has 'unknown command'; done
 
 # --- plan only by default ---------------------------------------------------
 new_host
 before="$(find "$SYS" "$FAKE/units" -exec ls -ld {} + | sort)"
 FAKE_UID=1000 run 0 prepare --repo demo/alpha; has '[plan]'
 run 0 register --repo demo/alpha; has '[plan]'
-run 0 preflight --repos-file "$TMP/repos"; has '[plan]'
-run 0 cutover --repos-file "$TMP/repos" --drained; has '[plan]'
-run 0 retire-shared --repos-file "$TMP/repos" --accepting; has '[plan]'
-run 0 rollback --repos-file "$TMP/repos" --drained; has '[plan]'
+run 0 preflight --repo demo/alpha; has '[plan]'
+run 0 start --repo demo/alpha; has '[plan]'
 [[ "$before" == "$(find "$SYS" "$FAKE/units" -exec ls -ld {} + | sort)" ]] || fail 'plan mode changed the host'
 [[ ! -s "$FAKE/calls" ]] || fail 'plan mode called a host command'
 FAKE_UID=1000 run 1 prepare --repo demo/alpha --apply; has root
@@ -394,162 +389,95 @@ lacks "$RUN_CREDENTIAL"
 
 # --- preflight --------------------------------------------------------------
 ready_host
-run 0 preflight --repos-file "$TMP/repos" --apply; has 'preflight: ok'
-called 'systemd-analyze verify'; called 'systemd-run'; called '--slice=actrunners.slice'
+run 0 preflight --repo demo/alpha --apply; has 'preflight: ok'
+called "systemd-analyze verify $UNIT_A"; called 'systemd-run'; called '--slice=actrunners.slice'
 called 'systemctl stop aisoft-repo-runner-preflight.service'
-not_called 'systemctl start act_runner'
-FAKE_CPU_MAX='max 100000' run 1 preflight --repos-file "$TMP/repos" --apply; has limit-not-effective
-FAKE_SLICE_WEIGHT=100 run 1 preflight --repos-file "$TMP/repos" --apply; has limit-not-effective
-touch "$FAKE/analyze-fail"; run 1 preflight --repos-file "$TMP/repos" --apply; has unit-invalid; rm "$FAKE/analyze-fail"
+not_called 'systemctl start act_runner'; not_called 'systemctl stop act_runner'
+FAKE_CPU_MAX='max 100000' run 1 preflight --repo demo/alpha --apply; has limit-not-effective
+FAKE_SLICE_WEIGHT=100 run 1 preflight --repo demo/alpha --apply; has limit-not-effective
+touch "$FAKE/analyze-fail"; run 1 preflight --repo demo/alpha --apply; has unit-invalid; rm "$FAKE/analyze-fail"
 rm "$INSTANCES/$B/.runner"
-run 1 preflight --repos-file "$TMP/repos" --apply; has not-registered
+run 1 preflight --repo demo/beta --apply; has not-registered
+run 0 preflight --repo demo/alpha --apply
 
 # --- status: five states, no verdict ----------------------------------------
 status_of() { awk -v u="unit=$1" '$1==u{on=1} on&&/state=/{print; exit}' "$TMP/out"; }
-switched_host
+running_host
 FAKE_UID=1000 run 0 status
-[[ "$(status_of "$SHARED")" == *state=no-direct-child* ]] || fail 'status: no direct child'
-has 'repository=demo/alpha'; has 'last_task=41'
+[[ "$(status_of "$GLOBAL")" == *state=no-direct-child* ]] || fail 'status: no direct child'
+has 'repository=demo/alpha'; has 'repository=(global)'; has 'last_task=41'
 has 'child_count=0 other_processes=0 oldest_child_elapsed_seconds=-'
 has 'memory_max=max cpu_max=absent'; has 'memory_max=6442450944 cpu_max=800000/100000'
 take_down "$UNIT_B"
 add_process "$UNIT_A" 5001 "$(state "$UNIT_A" pid)" 77
 add_process "$UNIT_A" 5002 5001 70
-add_process "$SHARED" 5003 1 900
+add_process "$GLOBAL" 5003 1 900
 run 0 status
 [[ "$(status_of "$UNIT_A")" == *state=step-running* ]] || fail 'status: step running'
 [[ "$(status_of "$UNIT_B")" == *state=service-not-running* ]] || fail 'status: service not running'
-[[ "$(status_of "$SHARED")" == *state=residual-process* ]] || fail 'status: residual process'
+[[ "$(status_of "$GLOBAL")" == *state=residual-process* ]] || fail 'status: residual process'
 has 'child_count=1 other_processes=1 oldest_child_elapsed_seconds=77'
 has 'oom=0 oom_kill=0'
 rm "$SYS/sys/fs/cgroup$(state "$UNIT_A" cg)/cgroup.procs"
 run 0 status
 [[ "$(status_of "$UNIT_A")" == *state=evidence-unreadable* ]] || fail 'status: unreadable cgroup'
 touch "$FAKE/ps-denied"; run 0 status
-[[ "$(status_of "$SHARED")" == *state=evidence-unreadable* ]] || fail 'status: unreadable process table'
+[[ "$(status_of "$GLOBAL")" == *state=evidence-unreadable* ]] || fail 'status: unreadable process table'
 rm "$FAKE/ps-denied"; touch "$FAKE/journal-denied"; run 0 status; has 'last_task=unreadable'; rm "$FAKE/journal-denied"
 for word in 空闲 已排空 idle Idle drained; do lacks "$word"; done
 
-# --- cutover: refusals leave everything alone -------------------------------
-untouched() {
-  not_called 'systemctl start act_runner'; not_called 'systemctl stop act_runner'
-  not_called 'systemctl disable'; not_called 'systemctl enable'
-  expect_state "$SHARED" active active; expect_state "$SHARED" enabled enabled
+# --- start ------------------------------------------------------------------
+expect_running() { expect_state "$1" active active; expect_state "$1" enabled enabled; }
+# Neither a refusal nor a failure may touch a runner the command was not given.
+others_untouched() {
+  expect_running "$GLOBAL"; expect_state "$UNIT_B" active ''; expect_state "$UNIT_B" enabled ''
+  not_called "$GLOBAL"; not_called "$UNIT_B"; not_called 'systemctl stop'; not_called 'systemctl disable'
 }
-cutover() { run "$1" cutover --repos-file "$TMP/repos" --drained --apply; }
-ready_host
-run 2 cutover --repos-file "$TMP/repos" --apply; has --drained; untouched
-edit_runner "$B" '.labels=["other:host"]'; cutover 1; has label-mismatch; untouched
-rm "$INSTANCES/$B/.runner"; cutover 1; has not-registered; untouched
-ready_host; add_process "$SHARED" 6001 "$(state "$SHARED" pid)" 3; cutover 1; has step-running; untouched
-ready_host; add_process "$SHARED" 6002 1 3; cutover 1; has residual-process; untouched
-ready_host; touch "$FAKE/journal-denied"; cutover 1; has evidence-unreadable; untouched
-# second reading: something that only shows up during the 30 seconds
-ready_host; claim_line 42 2 >"$TMP/late"
-printf 'cat "%s" >>"%s"\n' "$TMP/late" "$FAKE/journal/$(state "$SHARED" inv)" >"$FAKE/on-sleep"
-cutover 1; has late-claim; called 'sleep 30'; untouched
-ready_host; printf 'echo "6003 1 2" >>"%s"; echo 6003 >>"%s"\n' "$FAKE/ps" \
-  "$SYS/sys/fs/cgroup$(state "$SHARED" cg)/cgroup.procs" >"$FAKE/on-sleep"
-cutover 1; has residual-process; untouched
-ready_host
-printf 'source "%s"; bring_down %s; bring_up %s system.slice shared-runner\n' "$FAKE/lib.sh" "$SHARED" "$SHARED" >"$FAKE/on-sleep"
-cutover 1; has service-restarted; not_called 'systemctl start act_runner@'
-# a running instance missing from the list would keep claiming unnoticed
-switched_host; printf 'demo/alpha\n' >"$TMP/short"
-run 1 cutover --repos-file "$TMP/short" --drained --apply; has unlisted-instance
+not_started() { expect_state "$UNIT_A" active ''; not_called 'systemctl start'; not_called 'systemctl enable'; others_untouched; }
 
-# --- cutover: success, repeat, partial failure, interruption ----------------
-switched() {
-  local u
-  for u in "$UNIT_A" "$UNIT_B"; do expect_state "$u" active active; expect_state "$u" enabled enabled; done
-}
-ready_host; cutover 0; switched
-[[ "$(grep -c '^sleep 30$' "$FAKE/calls")" == 1 ]] || fail 'expected exactly one 30 second wait'
-not_called "systemctl stop $SHARED"; not_called "systemctl disable $SHARED"
-expect_state "$SHARED" active active
-: >"$FAKE/calls"; cutover 0; not_called 'systemctl start'; switched
+new_host; start 1 demo/alpha; has not-prepared; not_started
+run 0 prepare --repo demo/alpha --apply; : >"$FAKE/calls"; start 1 demo/alpha; has not-registered; not_started
+ready_host; edit_runner "$A" '.labels=["other:host"]'; start 1 demo/alpha; has label-mismatch; not_started
+ready_host; echo '# edited by hand' >>"$INSTANCES/$A/config.yaml"; start 1 demo/alpha; has not-prepared; not_started
 
-ready_host; touch "$FAKE/start-fail.$UNIT_A"; cutover 1; has start-failed
-has 'not attempted: demo/beta'; has 'shared runner was not touched'
-expect_state "$UNIT_B" active ''; expect_state "$SHARED" active active; expect_state "$SHARED" enabled enabled
-not_called "systemctl start $UNIT_B"; not_called "systemctl start $SHARED"
-not_called "systemctl stop"
-ready_host; touch "$FAKE/start-fail.$UNIT_B"; cutover 1; has 'running: demo/alpha'
-expect_state "$UNIT_A" active active; not_called 'systemctl stop'
-rm "$FAKE/start-fail.$UNIT_B"; cutover 0; switched
-# started, but never declared itself to Gitea, with a wrong label or no limits
-ready_host; touch "$FAKE/no-declare"; cutover 1; has not-declared; not_called "systemctl start $UNIT_B"
-ready_host; FAKE_DECLARED_LABEL=other cutover 1; has not-declared
-ready_host; FAKE_CPU_MAX='max 100000' cutover 1; has limit-not-effective; expect_state "$SHARED" active active
+ready_host; start 0 demo/alpha; has "running: demo/alpha"; expect_running "$UNIT_A"; others_untouched
+[[ "$(grep -nF "systemctl enable $UNIT_A" "$FAKE/calls" | cut -d: -f1)" -gt \
+  "$(grep -nF "systemctl start $UNIT_A" "$FAKE/calls" | cut -d: -f1)" ]] || fail 'enabled before it was started'
+: >"$FAKE/calls"; start 0 demo/alpha; not_called 'systemctl start'; not_called 'systemctl enable'; expect_running "$UNIT_A"
+# the second repository joins while the first one is working
+add_process "$UNIT_A" 6001 "$(state "$UNIT_A" pid)" 3; before="$(state "$UNIT_A" inv)"
+start 0 demo/beta; expect_running "$UNIT_B"; not_called "$UNIT_A"; not_called "$GLOBAL"
+[[ "$(state "$UNIT_A" inv)" == "$before" ]] || fail 'starting one runner restarted another'
 
-ready_host; touch "$FAKE/kill-after.$UNIT_A"; cutover 143
-expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''; expect_state "$UNIT_B" active ''
-expect_state "$SHARED" active active
-cutover 0; switched
+ready_host; touch "$FAKE/start-fail.$UNIT_A"; start 1 demo/alpha; has start-failed
+not_called 'systemctl enable'; others_untouched
+rm "$FAKE/start-fail.$UNIT_A"; start 0 demo/alpha; expect_running "$UNIT_A"
+# Started, but not accepted under its own name and label, or without limits. It
+# may already hold a job: left running, never enabled, never stopped.
+left_running() { has not-ready; expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''; not_called 'systemctl enable'; others_untouched; }
+ready_host; touch "$FAKE/no-declare"; start 1 demo/alpha; has not-declared; left_running
+ready_host; FAKE_DECLARED_LABEL=other start 1 demo/alpha; has not-declared; left_running
+ready_host; FAKE_DECLARED_NAME=someone-else start 1 demo/alpha; has not-declared; left_running
+ready_host; touch "$FAKE/journal-denied"; start 1 demo/alpha; has not-declared; left_running
+ready_host; FAKE_CPU_MAX='max 100000' start 1 demo/alpha; has limit-not-effective; left_running
+# interrupted between start and enable, then run again
+ready_host; touch "$FAKE/kill-after.$UNIT_A"; start 143 demo/alpha
+expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''
+start 0 demo/alpha; expect_running "$UNIT_A"; others_untouched
 
 # --- one writer at a time ---------------------------------------------------
-ready_host; mkfifo "$TMP/hold"
-printf 'touch "%s"; read -r _ <"%s"\n' "$TMP/waiting" "$TMP/hold" >"$FAKE/on-sleep"
-bash "$TOOL" cutover --repos-file "$TMP/repos" --drained --apply >"$TMP/first" 2>&1 & first=$!
+# The first run waits for its runner to be accepted; the hook lets it go on.
+ready_host; mkfifo "$TMP/hold"; touch "$FAKE/no-declare"
+cat >"$FAKE/on-sleep" <<SH
+touch "$TMP/waiting"; read -r _ <"$TMP/hold"
+source "$FAKE/lib.sh"
+echo 'x msg="runner: alpha-$A, with labels: [ubuntu-latest], declare successfully"' >>"$FAKE/journal/\$(field $UNIT_A inv)"
+SH
+bash "$TOOL" start --repo demo/alpha --apply >"$TMP/first" 2>&1 & first=$!
 for _ in $(seq 1 100); do [[ -e "$TMP/waiting" ]] && break; /bin/sleep 0.1; done
 [[ -e "$TMP/waiting" ]] || fail 'first run never reached its wait'
-for command in 'prepare --repo demo/alpha' 'register --repo demo/alpha' "rollback --repos-file $TMP/repos --drained"; do
-  # shellcheck disable=SC2086
-  run 1 $command --apply; has locked
-done
-echo go >"$TMP/hold"; wait "$first" || fail 'first run failed'; switched
-
-# --- retire-shared ----------------------------------------------------------
-retire() { run "$1" retire-shared --repos-file "$TMP/repos" --accepting --apply; }
-retired_host() { restore retired && return 0; switched_host; retire 0; : >"$FAKE/calls"; snapshot retired; }
-switched_host
-run 2 retire-shared --repos-file "$TMP/repos" --apply; has --accepting
-expect_state "$SHARED" active active; not_called 'systemctl stop'
-claim "$UNIT_A" 50; retire 0; has 'last_task=50'; called 'sleep 30'
-expect_state "$SHARED" active inactive; expect_state "$SHARED" enabled disabled; switched
-: >"$FAKE/calls"; retire 0; not_called 'systemctl stop'
-ready_host; retire 1; has instance-not-running; expect_state "$SHARED" active active
-switched_host; add_process "$SHARED" 7001 1 3; retire 1; has residual-process; expect_state "$SHARED" active active
-switched_host; touch "$FAKE/stop-fail.$SHARED"; retire 1; has stop-failed; expect_state "$SHARED" enabled enabled
-switched_host; claim_line 60 3 >"$FAKE/claim-on-stop.$SHARED"; retire 1; has late-claim
-# a repository added later: the shared runner is already gone, nothing to drain
-switched_host; retire 0
-printf 'demo/alpha\ndemo/beta\ndemo/gamma\n' >"$TMP/three"
-run 0 prepare --repo demo/gamma --apply; run 0 register --repo demo/gamma --apply
-run 0 cutover --repos-file "$TMP/three" --drained --apply; has 'already retired'
-expect_state "$SHARED" active inactive; expect_state "$SHARED" enabled disabled
-# a daemon that exits non-zero on SIGTERM leaves "failed"; disabled, it is just as retired
-retired_host
-# shellcheck disable=SC1091
-(source "$FAKE/lib.sh"; put "$SHARED" active failed)
-cutover 0; has 'already retired'
-# stopped by hand but still enabled is neither "running" nor "retired"
-ready_host; take_down "$SHARED"; cutover 1; has shared-unexpected
-not_called 'systemctl start'
-
-# --- rollback ---------------------------------------------------------------
-rollback() { run "$1" rollback --repos-file "$TMP/repos" --drained --apply; }
-rolled_back() {
-  local u
-  for u in "$UNIT_A" "$UNIT_B"; do expect_state "$u" active inactive; expect_state "$u" enabled disabled; done
-  expect_state "$SHARED" active active; expect_state "$SHARED" enabled enabled
-}
-retired_host; run 2 rollback --repos-file "$TMP/repos" --apply; has --drained; switched
-rollback 0; rolled_back; called 'sleep 30'; has 'Gitea'
-cutover 0; switched          # and forward again
-retired_host; add_process "$UNIT_B" 8001 "$(state "$UNIT_B" pid)" 3; rollback 1; has step-running; switched
-retired_host; add_process "$UNIT_B" 8002 1 3; rollback 1; has residual-process; switched
-retired_host; claim "$UNIT_A" 70; claim_line 71 2 >"$TMP/late"
-printf 'cat "%s" >>"%s"\n' "$TMP/late" "$FAKE/journal/$(state "$UNIT_A" inv)" >"$FAKE/on-sleep"
-rollback 1; has late-claim; switched; expect_state "$SHARED" active inactive
-retired_host; run 1 rollback --repos-file "$TMP/short" --drained --apply; has unlisted-instance; switched
-# rollback itself failing: stay put, say so, finish on the next run
-retired_host; touch "$FAKE/stop-fail.$UNIT_B"; rollback 1; has stop-failed
-expect_state "$UNIT_B" active active; expect_state "$SHARED" active inactive
-rm "$FAKE/stop-fail.$UNIT_B"; rollback 0; rolled_back
-retired_host; touch "$FAKE/start-fail.$SHARED"; rollback 1; has start-failed; expect_state "$SHARED" active inactive
-rm "$FAKE/start-fail.$SHARED"; rollback 0; rolled_back
-retired_host; touch "$FAKE/kill-after.$SHARED"; rollback 143; rollback 0; rolled_back
+for command in prepare register preflight start; do run 1 "$command" --repo demo/beta --apply; has locked; done
+echo go >"$TMP/hold"; wait "$first" || fail 'first run failed'; expect_running "$UNIT_A"
 
 # no secret reached any command line, output or file in the last full round
 token_nowhere 'whole run'
