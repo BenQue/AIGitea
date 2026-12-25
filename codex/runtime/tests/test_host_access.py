@@ -3493,6 +3493,8 @@ class HostAccessBrokerTests(unittest.TestCase):
                 if argv[:4] == ["git", "ls-remote", "--heads", "gitea"]:
                     ref = "refs/heads/main" if argv[4:] == ["refs/heads/main"] else "refs/heads/change/73"
                     return subprocess.CompletedProcess(argv, 0, head + "\t" + ref + "\n", "")
+                if argv[:2] in (["git", "fetch"], ["git", "ls-remote"], ["git", "push"]):
+                    return subprocess.CompletedProcess(argv, 128, "", "undeclared remote name")
                 return subprocess.run(
                     list(argv), cwd=cwd, env=env, check=False, text=True,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -5554,6 +5556,22 @@ class HostAccessBrokerTests(unittest.TestCase):
             receipt.update(branch=self.FF_BRANCH, expected_head=head)
         return receipt
 
+    def _assert_guard(self, guard, linked, push, head, previous):
+        """Everything but the guard's temporary directory and its nonce is fixed."""
+        program_hash = integration_module.MODULE_SHA256
+        self.assertEqual(guard["argv"], push)
+        self.assertEqual(guard["guard_program_sha256"], program_hash)
+        self.assertRegex(guard["guard_hook_sha256"], r"\A[0-9a-f]{64}\Z")
+        argv = list(guard["guard_argv"])
+        self.assertEqual(len(argv), 13)
+        program, receipt, nonce = argv[4], argv[10], argv[11]
+        self.assertEqual((os.path.basename(program), os.path.basename(receipt)), ("guard.py", "receipt.json"))
+        self.assertEqual(os.path.dirname(program), os.path.dirname(receipt))
+        self.assertRegex(nonce, r"\A[0-9a-f]{64}\Z")
+        self.assertEqual(argv, [
+            "/usr/bin/python3", "-I", "-S", "-B", program, "_pre_push", os.path.realpath(linked),
+            self.FF_BRANCH, head, previous or integration_module.ZERO, receipt, nonce, program_hash])
+
     def _fetch_main(self, broker):
         return broker.execute("aisoft-platform", "git.fetch.main")
 
@@ -5645,7 +5663,7 @@ class HostAccessBrokerTests(unittest.TestCase):
                     self._git(["fetch", "-q", str(remote), "refs/heads/main:refs/remotes/origin/main"],
                               cwd=canonical)
                 return result
-            remote, canonical, linked, broker, _commands = self._main_head_fixture(
+            remote, canonical, linked, broker, commands = self._main_head_fixture(
                 temporary, hook=advance_and_fetch)
             place.update(remote=remote, canonical=canonical)
             before = self._tracking_head(linked)
@@ -5653,6 +5671,8 @@ class HostAccessBrokerTests(unittest.TestCase):
             head = self._remote_sha(remote, "main")
             self.assertNotEqual(head, before)
             self.assertEqual(value, self._fetched(linked, head))
+            self.assertEqual(self._tracking_head(linked), head)
+            self.assertEqual(commands, [self.MAIN_FETCH, self.MAIN_READ])
 
     def test_fetch_main_without_a_readback_reports_no_success(self) -> None:
         """#487 S4c."""
@@ -5706,6 +5726,8 @@ class HostAccessBrokerTests(unittest.TestCase):
                     value = self._publish(broker, operation, head)
                     guard = {key: value.pop(key) for key in self.GUARD_FIELDS if key in value}
                     self.assertEqual(sorted(guard), [] if code == "NOOP" else sorted(self.GUARD_FIELDS))
+                    if guard:
+                        self._assert_guard(guard, linked, push_of(head), head, previous)
                     self.assertEqual(value, self._publication(
                         operation, linked, head, previous, main, code=code))
                     self.assertEqual(commands, expected_commands)

@@ -42,6 +42,17 @@ def static_fill(token=SENTINEL, username=AGENT):
     return fill
 
 
+def only_declared_remote(runner):
+    """#487: refuse any other remote before the command starts, so it cannot reach a network."""
+    def guarded(argv, *, cwd=None, env=None):
+        argv = list(argv)
+        if argv[:2] in (["git", "fetch"], ["git", "push"], ["git", "ls-remote"]):
+            if next((token for token in argv[2:] if not token.startswith("-")), None) != "origin":
+                return subprocess.CompletedProcess(argv, 128, "", "undeclared remote name")
+        return runner(argv, cwd=cwd, env=env)
+    return guarded
+
+
 class ProjectSourceCase(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
@@ -59,7 +70,7 @@ class ProjectSourceCase(unittest.TestCase):
         declared = load_project_declaration(str(cwd or self.linked))
         return ProjectSourceBroker(
             declared, credentials=ProjectCredentials(declared, fill=fill or static_fill()),
-            transport=gitea or self.gitea, runner=remote_runner(self.remote, self.commands),
+            transport=gitea or self.gitea, runner=only_declared_remote(remote_runner(self.remote, self.commands)),
             label_manifest_path=str(LABELS), invocation_cwd=str(cwd or self.linked),
         )
 
