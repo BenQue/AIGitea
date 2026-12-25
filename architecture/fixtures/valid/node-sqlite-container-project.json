@@ -4,7 +4,7 @@
   "project_id": "fixture-node-sqlite-container",
   "profile_id": "linux-node-sqlite-v1",
   "profile_version": "1.0.0",
-  "catalog_revision": "2026.09.0",
+  "catalog_revision": "2026.12.0",
   "delivery_contract": "docker-release/v1",
   "dockerfiles": ["fixtures/valid/dockerfiles/node22.Dockerfile"],
   "components": [
@@ -36,7 +36,7 @@
     },
     {
       "component_id": "os.ubuntu.24-04-4",
-      "version": "24.04.4"
+      "version": "24.04.5"
     },
     {
       "component_id": "package.npm.10",
@@ -67,8 +67,8 @@
       "controls": [
         "One bounded exception covers the transition and the as-built build."
       ],
-      "created_at": "2026-08-04",
-      "expires_at": "2026-12-01",
+      "created_at": "2026-12-01",
+      "expires_at": "2027-01-31",
       "migration_issue": "http://gitea.example:3000/fixtures/app/issues/284"
     },
     {
@@ -80,8 +80,8 @@
       "controls": [
         "The package manager follows the runtime transition and expires with it."
       ],
-      "created_at": "2026-08-04",
-      "expires_at": "2026-12-01",
+      "created_at": "2026-12-01",
+      "expires_at": "2027-01-31",
       "migration_issue": "http://gitea.example:3000/fixtures/app/issues/284"
     },
     {
@@ -93,8 +93,8 @@
       "controls": [
         "The native dependency is pinned by lock file and upgraded with it."
       ],
-      "created_at": "2026-08-04",
-      "expires_at": "2026-12-01",
+      "created_at": "2026-12-01",
+      "expires_at": "2027-01-31",
       "migration_issue": "http://gitea.example:3000/fixtures/app/issues/284"
     },
     {
@@ -106,8 +106,8 @@
       "controls": [
         "The framework upgrade is tracked by the migration Issue and expires with the exception."
       ],
-      "created_at": "2026-08-04",
-      "expires_at": "2026-12-01",
+      "created_at": "2026-12-01",
+      "expires_at": "2027-01-31",
       "migration_issue": "http://gitea.example:3000/fixtures/app/issues/284"
     },
     {
@@ -119,8 +119,8 @@
       "controls": [
         "The frontend upgrade follows the framework upgrade."
       ],
-      "created_at": "2026-08-04",
-      "expires_at": "2026-12-01",
+      "created_at": "2026-12-01",
+      "expires_at": "2027-01-31",
       "migration_issue": "http://gitea.example:3000/fixtures/app/issues/284"
     },
     {
@@ -132,8 +132,8 @@
       "controls": [
         "The ORM upgrade requires a schema regression run and is tracked separately."
       ],
-      "created_at": "2026-08-04",
-      "expires_at": "2026-12-01",
+      "created_at": "2026-12-01",
+      "expires_at": "2027-01-31",
       "migration_issue": "http://gitea.example:3000/fixtures/app/issues/284"
     },
     {
@@ -145,8 +145,8 @@
       "controls": [
         "One bounded exception covers the transition and the as-built build."
       ],
-      "created_at": "2026-08-04",
-      "expires_at": "2026-12-01",
+      "created_at": "2026-12-01",
+      "expires_at": "2027-01-31",
       "migration_issue": "http://gitea.example:3000/fixtures/app/issues/284"
     },
     {
@@ -158,8 +158,8 @@
       "controls": [
         "The image is pinned by catalog digest, never by a mutable tag."
       ],
-      "created_at": "2026-08-04",
-      "expires_at": "2026-12-01",
+      "created_at": "2026-12-01",
+      "expires_at": "2027-01-31",
       "migration_issue": "http://gitea.example:3000/fixtures/app/issues/284"
     }
   ]

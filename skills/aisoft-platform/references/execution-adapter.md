@@ -167,6 +167,9 @@ source/local、CI、installed、真实 provider session、live 分开。未执�
 不重复抄录。合同指定的必测仍按要求实跑，机械检查不能代替语义核对。最终 PR 的 CI 未发生就写待核，
 部分验证不能记作完整 PASS，也不能据此写完成回执。
 
+Summary 声明了 `acceptance` 的票，开发侧自测照旧写进 Verification。独立验收的批准、结果和本人决定只留在候选外的记录库，
+恢复和交接时用 `aisoft acceptance show N` 读取，不抄进候选，也不拿自测顶替。约定见 [独立业务验收](independent-acceptance.md)。
+
 治理文件必须由获批 complex 合同的独立受控步骤应用，commit 后停止。
 fresh run 重读批准合同、治理 diff、当前规则、exact worktree/owner/HEAD 后继续。
 原批准在合同内持续有效，fresh run、ticket、测试、普通修复、本地 commit 都不是新的人工确认点。

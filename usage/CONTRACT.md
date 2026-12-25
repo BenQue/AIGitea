@@ -107,6 +107,7 @@ pin 的版本，项目不得手改。Gitea 与 Git 访问经 §6 选定的来源
 | `scan-worktrees` | 只读扫描 change worktree 是否被改写 |
 | `classify N`、`classify --apply N`、`classify --verify N` | 判级投影：计划（含路由行）、写入、读回 |
 | `complete --project ID --range R` / `--apply N…` | 合并后终态：先 dry-run，再按 pinned 编号写入；终态写入同时移除 triage state，挂 `triage/wontfix` 的 Issue 拒写 |
+| `acceptance show N`、`acceptance ready N`、`acceptance result N` | 独立业务验收（可选），只读，依次用于：恢复现场；开始独立验收运行之前核对；负责人决定之前，和接受之后、合并之前，各核对一次。站点登记启用本项目，且 Summary 顶层声明 `acceptance`（`mode: independent` 和 `criteria: <判据文件>`）才生效，完整约定见 `aisoft-platform` 技能的 `references/independent-acceptance.md` |
 | `project-check` | 对齐检查（见 §6） |
 | `bundle status` | 本仓与 pin 版本的核对结果 |
 | `version` | 自报 `bundle_version`、`bundle_digest` 与源 SHA |
@@ -127,6 +128,9 @@ pin 的版本，项目不得手改。Gitea 与 Git 访问经 §6 选定的来源
 - **architecture catalog 的 pin**：`.aisoft/architecture.json` 的 `catalog_revision` 可以停在一个已发布的历史
   revision，检查器按随发布包分发的该 revision 快照校验并出 `NOTE`；升级到新 revision 是项目自己的 Issue。
   快照的 `review_by` 过期只在 NOTE 里提示，组件 EOL、prohibited、例外到期仍是 GAP。
+- **architecture catalog 的复审期**：声明用的就是工具所带的当前 revision 时，目录或任一来源的 `review_by`
+  到期前 30 天起出 `NOTE`，写到期日和剩余天数；到期后 `architecture-lock` 是 GAP。复审由平台做，项目升级使用
+  发布包后，可以继续固定原 revision，也可以自己开 Issue 升级。提醒不覆盖组件 EOL、迁移期限和项目例外。
 - `architecture-lock` 失败时 GAP 写出诊断码，按诊断码修复后重新生成 lock。
 
 ## 7. 编程思想指导

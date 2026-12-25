@@ -13,6 +13,11 @@ from aisoft_change_name import ChangeName, ChangeNameError
 from .contract import AccessContractError, load_access_contract
 
 
+# Same value as in broker.py. Like the two names run_expected_push needs, it is not
+# imported at load time: a half-replaced runtime must still answer (#483).
+EXPECTED_PUSH_OPERATION = "git.push.change.expected"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aisoft-host-access")
     parser.add_argument("--access-manifest", required=True)
@@ -65,6 +70,39 @@ def build_parser() -> argparse.ArgumentParser:
     credential = commands.add_parser("credential-helper")
     credential.add_argument("action", nargs="?", default="get")
     return parser
+
+
+def _named_operations(argv: list[str]) -> list[str | None]:
+    """Every value given to an argument that selects the operation.
+
+    argparse never takes a token that spells an option as another option's
+    value, so looking for --operation and its prefixes is enough to find every
+    selection, and a body or title equal to an operation name is not one.
+    """
+    operations: list[str | None] = []
+    for index, token in enumerate(argv):
+        if token == "--":
+            break
+        name, joined, value = token.partition("=")
+        if len(name) > 2 and "--operation".startswith(name):
+            operations.append(value if joined else next(iter(argv[index + 1:index + 2]), None))
+    return operations
+
+
+def _once(argv: list[str], name: str) -> str | None:
+    """The value of an argument given exactly once and spelled in full."""
+    found = [value if joined else next(iter(argv[index + 1:index + 2]), None)
+             for index, token in enumerate(argv)
+             for spelled, joined, value in (token.partition("="),) if spelled == name]
+    return found[0] if len(found) == 1 else None
+
+
+def _broker_arguments(argv: list[str]) -> list[str]:
+    """The tokens after the `broker` command, or none for the other commands."""
+    index = 0
+    while index < len(argv) and argv[index].startswith("-"):
+        index += 1 if argv[index] == "--" or "=" in argv[index] else 2
+    return argv[index + 1:] if argv[index:index + 1] == ["broker"] else []
 
 
 PULL_RECEIPT_FIELDS = frozenset({
@@ -150,7 +188,51 @@ def _json(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False, sort_keys=True))
 
 
+def run_expected_push(argv: list[str], push, *, project_argument: bool = False) -> int | None:
+    """The expected-head push for both entries; None when argv asks for anything else.
+
+    argparse keeps the last of a repeated argument, so a request naming two
+    operations would silently become the other one. A request that names this
+    one never reaches argparse unchecked; all others keep the existing parser.
+    push receives the checked request. Whatever stops it, the output is one JSON
+    object with the same `push` facts.
+    """
+    if EXPECTED_PUSH_OPERATION not in _named_operations(argv):
+        return None
+    try:
+        from .broker import ExactPushRequest, PushFacts
+    except ImportError:
+        print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": "CONTRACT_INVALID",
+                          "message": "the installed broker files are from different versions; "
+                                     "run the installer again"}, sort_keys=True), file=sys.stderr)
+        return 20
+    facts = PushFacts(_once(argv, "--branch"), _once(argv, "--sha"))
+    try:
+        request = ExactPushRequest(argv, project_argument=project_argument)
+        facts.require_values()
+        facts.enter("local")
+        value = push(request)
+    except Exception as exc:
+        error = exc if getattr(exc, "push", None) else facts.failure(exc)
+        print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": error.code, "message": str(error),
+                          "push": error.push}, ensure_ascii=False, sort_keys=True), file=sys.stderr)
+        return 20
+    _json(value)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+
+    def push(request) -> object:
+        args = build_parser().parse_args(argv)
+        contract = load_access_contract(args.access_manifest, args.governance_manifest)
+        return HostAccessBroker(contract, label_manifest_path=args.label_manifest).execute(
+            request.project, EXPECTED_PUSH_OPERATION, branch=request.branch, sha=request.sha, exact=request)
+
+    code = run_expected_push(_broker_arguments(argv), push, project_argument=True)
+    if code is not None:
+        return code
     args = build_parser().parse_args(argv)
     try:
         contract = load_access_contract(args.access_manifest, args.governance_manifest)

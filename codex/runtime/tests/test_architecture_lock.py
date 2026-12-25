@@ -12,7 +12,9 @@ from aisoft_architecture.lockfile import build_lock, validate_lock
 
 ROOT = Path(__file__).resolve().parents[3]
 ARCH = ROOT / "architecture"
-TODAY = date(2026, 9, 5)
+# The committed references keep the revision they were locked with (ADR 0007).
+REFERENCE_RELEASE = ARCH / "catalog-releases/2026.09.0"
+TODAY = date(2026, 12, 24)
 
 
 class ArchitectureLockTests(unittest.TestCase):
@@ -67,9 +69,9 @@ class ArchitectureLockTests(unittest.TestCase):
 
     def test_eol_boundary_is_invalid_on_exact_utc_date(self) -> None:
         component = next(item for item in self.catalog["components"] if item["id"] == "database.sqlite.3")
-        component["lifecycle"]["support_end"] = "2026-08-02"
-        component["lifecycle"]["eol"] = "2026-08-02"
-        component["lifecycle"]["migrate_by"] = "2026-08-01"
+        component["lifecycle"]["support_end"] = "2026-12-24"
+        component["lifecycle"]["eol"] = "2026-12-24"
+        component["lifecycle"]["migrate_by"] = "2026-12-23"
         with self.assertRaises(ArchitectureError) as caught:
             self.build()
         self.assertEqual(caught.exception.diagnostic.code, "COMPONENT_EOL")
@@ -112,7 +114,7 @@ class ArchitectureLockTests(unittest.TestCase):
 
         self.setUp()
         component = next(item for item in self.catalog["components"] if item["id"] == "database.sqlite.3")
-        component["provenance"]["review_by"] = "2026-08-01"
+        component["provenance"]["review_by"] = "2026-12-23"
         with self.assertRaises(ArchitectureError) as caught:
             self.build()
         self.assertEqual(caught.exception.diagnostic.code, "SOURCE_REVIEW_OVERDUE")
@@ -160,12 +162,13 @@ class ArchitectureLockTests(unittest.TestCase):
         self.assertEqual(caught.exception.diagnostic.code, "SCHEMA_REQUIRED")
 
     def test_committed_reference_locks_cross_check(self) -> None:
+        catalog = load_json(REFERENCE_RELEASE / "catalog.json")
         for reference in ("windows", "sqlite"):
             with self.subTest(reference=reference):
                 project = load_json(ARCH / "reference" / reference / "architecture.json")
-                profile = load_json(ARCH / "profiles" / f"{project['profile_id']}.json")
+                profile = load_json(REFERENCE_RELEASE / "profiles" / f"{project['profile_id']}.json")
                 expected = build_lock(
-                    self.catalog,
+                    catalog,
                     self.catalog_schema,
                     profile,
                     self.profile_schema,
@@ -174,6 +177,7 @@ class ArchitectureLockTests(unittest.TestCase):
                     TODAY,
                     repo_root=ARCH,
                     schema_version="1.0",
+                    pinned_catalog=True,
                 )
                 validate_lock(
                     load_json(ARCH / "reference" / reference / "architecture.lock.json"),

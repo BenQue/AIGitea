@@ -287,6 +287,15 @@
       ]
     },
     {
+      "name": "git.push.change.expected",
+      "identity_route": "project-agent",
+      "mutating": true,
+      "arguments": [
+        "branch",
+        "sha"
+      ]
+    },
+    {
       "name": "mac.git.bind",
       "identity_route": "project-agent",
       "mutating": true,
