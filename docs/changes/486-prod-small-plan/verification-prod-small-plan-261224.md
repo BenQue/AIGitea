@@ -476,7 +476,7 @@ T01 的候选代码是 `b889bbaae69235c5dbc5990cbf1798f460a5a12d`。开工后主
 
 留给流程治理那批的改进：
 
-1. **预检不看 Plan 的格式，应当优先做。** 它只看 Plan 有没有声明、文件在不在。Codex 写的票图多了一列，预检说 OK，批准以后 `prepare-ticket` 才会拒绝。这和「B3 不改」里留给那批的自动检查是同一类，这次有了实例。不同的是，B3 那几项 `prepare-ticket` 也不查，这一项它会查，只是太晚。
+1. **预检不看 Plan 的正文，应当优先做。** 它会看 Plan 的声明、文件、文件头的基本语法和创建日期，和 Spec 的 `git_scope` 有没有盖住它。它不解析 Ticket graph，也不核对 Plan 文件头里的 Issue、分支，和复杂度跟判级是否一致。Codex 写的票图多了一列，预检说 OK，批准以后 `prepare-ticket` 才会拒绝。这和「B3 不改」里留给那批的自动检查是同一类，这次有了实例。不同的是，B3 那几项 `prepare-ticket` 也不查，这一项它会查，只是太晚。
 2. **Plan 模板的 front matter 写死 `effective_complexity: complex`。** small 照抄，读合同的 `load_contract` 会拒绝，报 `must declare effective_complexity: small`。这个函数现在只有测试在用，没有命令调用它。实测同一份 Plan，文档预检和 `prepare-ticket` 都通过，所以现在不挡开工，只是写错了没有人提醒。模板不在本票的 `git_scope` 里。
 3. 只拿掉声明、文件还留着时，预检报的是 `new change documents are not declared`，没有提 D6。
 4. 项目里的 `docs/agents/issue-tracker.md` 让人按 `origin` 认仓库，还引用平台仓才有的路径，和 `.aisoft/platform-usage.md` 的写法不一致。
@@ -491,6 +491,7 @@ T01 的候选代码是 `b889bbaae69235c5dbc5990cbf1798f460a5a12d`。开工后主
 | 整票-1 | Claude（`claude-opus-5-6` / high） | Codex `gpt-6.3-astra` / high（只读，Herdr `t1p7`） | `4ccaabce597f909617e4895cd3ba63e20cb8f277` | FAIL | 4 处阻断，B1、B2、B4 已改，B3 不改。2 条非阻断都已处理，见下。原文 SHA-256 `17a3faf38911c08d4361c977bda8981be02ce1f97edfd40ab593c9b37769cae6` |
 | 整票-2 | Claude（`claude-opus-5-6` / high） | Codex `gpt-6.3-astra` / high（同一只读会话） | `0a86a28931dd14db9c6ca034c094e1df68829a4c` | PASS | 没有剩余阻断。B1、B2、B4 已解决，B3 由审查方撤回，两条非阻断都已处理。缺失字段的自动检查是已知局限，留给流程治理那批。全量单测、smoke 和反向证明，审查方没有独立重跑。原文 SHA-256 `5c38eba42c398d2c7352f354ff2292a0362a298900f063f88f5f3a0a8266e191` |
 | 整合-1 | Claude（`claude-opus-5-6` / high） | Codex `gpt-6.3-astra` / high（新的只读会话，Herdr `t1qd`，会话 `01a2acf4-37aa-71b2-a4b4-6c3f11d1cefc`） | `4cb1ac2203e76f49dd6262b6b303ab118cff652a` | FAIL | 代码、文件树、范围和使用包都通过。一处阻断 B1 是记录写错，自动合并的文件是九个，写成了十个，已改。非阻断 N1 漏记 #479 的一个 Broker 登记摘要，已补。N2 是 `independent-acceptance.md` 的兼容说明容易误解，留给流程治理那批。完整 smoke、全部单测和反向证明，审查方没有独立重跑。原文 SHA-256 `1a1aafaf71844c1f8ae13d0603f08d4fc4c0e5138d408ec2840624c6505f7fc8` |
+| 整合-2 | Claude（`claude-opus-5-6` / high） | Codex `gpt-6.3-astra` / high（同一只读会话） | `2e3e320bda80d8b5e16c1039226dc8c9b9814847` | FAIL | B1 已解决。一处阻断 B2 是预检的说法写少了，已改，见「交 PR 前的实跑」改进第 1 条。改的时候逐项实测过，另补了创建日期，和不核对的 Issue、分支。其余核对通过。两个实跑会话的操作过程，审查方没有独立核实。原文 SHA-256 `cf5abbaca18a6bc681941fdf8333b259b0a65bbbb81a82a49b986352dc50bfad` |
 
 ### 整票-1 的处置
 
@@ -521,7 +522,7 @@ T01 的候选代码是 `b889bbaae69235c5dbc5990cbf1798f460a5a12d`。开工后主
 
 ## 遗留风险与未完成项
 
-- 当前状态：整张票审查已通过，已整合主干 `3485e29b` 并重跑验证。整合核对做过一次，代码通过，阻断是记录写错，已改，等审查方核对记录。推送、建 PR、合并和安装都没有做。
+- 当前状态：整张票审查已通过，已整合主干 `3485e29b` 并重跑验证。整合核对做过两次，代码、文件树、范围和使用包都通过。两次各有一处阻断，都是记录写错，已改。最后这处改动还没有经审查方核对。推送、建 PR、合并和安装都没有做。
 - 合同要求等拿着旧回执的票合并以后本票才能合。现在 #479 和 #489 还拿着旧回执。替代办法等负责人在确认点 2 决定，见「在途的票」。
 - `independent-acceptance.md` 第 12 节写「平台升级前已有开始回执的在途票，继续有效」，说的是 #478 那次升级。本票换了路由表，旧回执在取下一张小票时会被拒绝，单看那一句会误解。这个文件不在本票的 `git_scope` 里，没有改，留给流程治理那批。
 - 交 PR 前的实跑已做，见「交 PR 前的实跑」。它停在批准之前，没有覆盖真实会话批准以后用 `prepare-ticket` 开工。S06 覆盖了这一步，但只是用两个 provider 参数在测试检出里跑的。
