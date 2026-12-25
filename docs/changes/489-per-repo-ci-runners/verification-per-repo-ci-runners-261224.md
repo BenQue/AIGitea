@@ -100,7 +100,18 @@ updated: 2026-12-25
 | T02 的 `--apply` 在真实主机上运行 | NOT RUN | 属 T04，由负责人执行 |
 | T04 切换、停用与 Global 启用（负责人执行 `--apply`，会话只读读回） | PASS | 见「T04 现场记录」「T04 跨窗口任务核对」「T04 上限与缓存读回」 |
 | T04 现场回退演练 | NOT RUN | 负责人取消，见「取消回退演练」 |
-| T05–T06 | NOT RUN | 尚未实施 |
+| T05 `shellcheck codex/tools/repo-runner.sh codex/tests/test-repo-runner.sh`、`bash -n` | PASS | rc=0，无输出 |
+| T05 `bash codex/tests/test-repo-runner.sh` | PASS | Mac 自带 bash 3.2.57 与虚拟机里的 bash 5.3.9 加真实 `flock` 都是 rc=0，末行 `PASS: repo-runner`。只用假命令，没有碰虚拟机上的服务 |
+| T05 反向证明 | PASS | 12 处变异逐个使测试 rc=1，未改动的副本 rc=0，见「T05 反向证明」 |
+| T05 写入主机的文件内容不变 | PASS | 配置、unit、slice、drop-in 的生成代码与上限常量和 `63604ca3` 逐字节相同，已装好的 6 个实例不用重跑 `prepare` |
+| T05 在虚拟机上只读运行 `status`、不带 `--apply` 的 `start` | PASS | 列出 Global 与 6 个实例；`start` 只打印计划；`cutover` 报未知命令，rc=2 |
+| T05 `start --apply` 在真实主机上运行 | NOT RUN | 没有新仓库需要专用 runner，首次使用时由负责人执行 |
+| T05 残留表述复核（plan 指定的 `rg` 命令） | PASS | 命中逐条看过，见「T05 执行记录」 |
+| T05 #456 评论 | PASS | 已写明新的任务目录、旧目录未清理、忙闲判断要按实例做 |
+| T05 `env -u GIT_EDITOR bash codex/tests/smoke.sh`，第 1 次 | NOT RUN | 在本工作树里第 5 秒停下：主干已前进 98 个提交，installer 的落后检查拒绝。按安排要等 T06 才整合主干 |
+| T05 同一命令，在单独克隆里，把 `origin/main` 固定为本分支的起点 `89565f17`，提交 `37c791ef` | FAIL（已修） | 693 秒后 rc=1：README 缺口行里的「§1.0.1」被当成手写版本号。此前各段通过，含 `PASS: repo-runner` 与 `Ran 1039 tests in 324.160s` |
+| T05 修正后只跑剩下的文档守卫（smoke 第 951 行到结尾） | PASS | 末行 `Codex platform static smoke checks passed.`。不是一次完整的 smoke，完整运行由 T06 在整合主干后做 |
+| T06 | NOT RUN | 尚未实施 |
 
 ## T03 仓库盘点（2026-12-25 只读）
 
@@ -331,13 +342,13 @@ updated: 2026-12-25
 | AC-1 | PASS | T01 三行结果；真实取消属 AC-2，未运行 |
 | AC-2 | NOT RUN | 尚未实施 |
 | AC-3 | NOT RUN | 尚未实施 |
-| AC-4 | PASS | `test-repo-runner.sh` 覆盖 AC-4 列出的各项，已接入 smoke 执行区，反向证明见下。全部基于假命令，不代替 T04 的现场验收 |
+| AC-4 | PASS | `test-repo-runner.sh` 覆盖 AC-4 列出的各项，已接入 smoke 执行区。T02 的反向证明对应切换前的版本，T05 精简后重做，见「T05 反向证明」。全部基于假命令 |
 | AC-5 | PASS | 盘点表逐仓写明各项；负责人执行的只读查询与清单一致；没有未处置的跨仓冲突，D 的偶发端口冲突按接受处理。见「负责人核对」与「核对之后的复查」 |
 | AC-6 | PASS | 共用 runner 先禁用并停用，再改为只带 `global` 后启用；7 个 runner 都在线可接单。3272 与 3273 在不同 runner 上重叠，3273 与 3274 同仓先后执行。B 到 E 切换后没有任务，没有领取记录 |
 | AC-7 | PASS | 见「T04 上限与缓存读回」 |
 | AC-8 | PASS | 平台仓没有前序任务时排队 4、4、3 秒。重叠时的业务仓耗时 360、390 秒，中位数 375 秒，上限 437 秒。样本数见「AC-8 样本数调整」，第 3 次待补记 |
 | AC-9 | PASS | 见「T04 跨窗口任务核对」。没有做现场回退，`rollback` 只有测试覆盖；开机启动由 unit 状态证明，没有重启虚拟机 |
-| AC-10 | NOT RUN | 尚未实施 |
+| AC-10 | PASS | `01` §4、§4.1、§4.5 与重建清单，`06` §1.0.1、§1.0.2 与踩坑 25、35、36、37，README 两行缺口，#456 评论。退回共用 runner 的路径只写了步骤，没有现场演练 |
 | AC-11 | NOT RUN | 尚未实施 |
 
 ## 交叉审查
@@ -347,6 +358,27 @@ updated: 2026-12-25
 | 合同-1 | Claude（合同作者） | Codex，gpt-6.3-astra / high，只读 | `3a73ddc0dcec0dbebaa51d71c2c5982ed7c546c1` | FAIL | P1 两项、P2 六项、P3 两项，全部接受，在 `edde6d33fe256cf3f14dcefb4fccd6f6cc2fc098` 修订 |
 | 合同-2 | Claude（合同作者） | 同一会话 | `edde6d33fe256cf3f14dcefb4fccd6f6cc2fc098` | FAIL | 首轮的 P2、P3 与自动恢复风险判为已解决，其中 P2-3 的异常处置仍需统一。新发现 P1 两项（再次切换漏掉恢复接单、禁用前在途的领取请求）、P2 一项（异常处置前后不一致），已按建议修订，修订后的文本未再审，交负责人在确认点 1 裁决 |
 | 1 | 待填写 | 待填写 | 待填写 | NOT RUN | 待填写 |
+
+## T05 执行记录
+
+- 文档提交 `4df994b0`，脚本与测试提交 `37c791ef`，两者分开。会话元数据读回型号 claude-opus-5-6、推理强度 xhigh，比路由卡的 high 高一档。
+- 脚本从 733 行减到 529 行。去掉 `cutover`、`retire-shared`、`rollback`、`--drained`、`--accepting` 与清单文件，新增 `start --repo`，
+  `preflight` 改为核对单个仓库。`preflight` 的这一处改动合同没有逐字写明，依据是批量操作已不存在，spec D7 已同步。
+- 实现时自定：`start` 的核对没有通过时，实例留着运行、不设开机启动、不停它。它可能已经领到任务，强停会把任务记成假绿（#459）。
+- `rg` 命中的处理：现行合同句都已改写；保留的是 `act_runner.service`（Global 的服务名）、各 runner 的 `capacity: 1`、
+  `orbstack.runner.status` 只看得到 Global 的说明，以及踩坑 25、29、35 与来历表里的历史叙述。
+- `skills/gitea-platform-ops`、`12`、`13` 提到 act_runner 的地方不涉及共用或专用，没有改。
+
+### T05 反向证明
+
+| 改坏的地方 | 变红的用例 |
+|---|---|
+| `start` 不核对准备、不核对注册（各一次） | 应拒绝 `not-prepared`、`not-registered` |
+| `start` 不看资源上限、不等 Gitea 接受、不核对名称（各一次） | 应返回非零并报 `not-ready` |
+| 核对没通过时停掉实例；核对之前就设开机启动 | 实例应仍在运行；不应出现 `systemctl enable` |
+| 不带 `--apply` 也执行；去掉文件锁 | 只应出计划；并发执行应报 `locked` |
+| 已在运行时重新启动；从不设开机启动 | 重复执行不应再启动；成功后应为 enabled |
+| `preflight` 不核对注册 | 应拒绝 `not-registered` |
 
 ## T04 执行记录
 
