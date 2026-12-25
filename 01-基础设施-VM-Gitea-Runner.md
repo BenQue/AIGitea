@@ -497,43 +497,72 @@ pub.dev 不可达时 job 会红，持久 `PUB_CACHE` 只减少重复下载，不
 ### 4.5 给仓库配专用 runner
 
 新仓库不用等这一步：workflow 写 `runs-on: global` 就能跑。任务多、或不想和别的新仓库排队时再配。
-下面的命令由负责人在 VM 内以管理员权限执行；不加 `--apply` 只打印计划。
+下面的命令由负责人在 VM 内以管理员权限执行；`repo-runner.sh` 不加 `--apply` 只打印计划。每个命令块都包在一个失败即停的子 shell 里：
+要整块执行，中途报错就停在那一步，先查清楚再从头重跑。
+
+**先准备**，随时可以做，不影响正在跑的任务：
 
 ```bash
-R=<owner/name>
-sudo bash codex/tools/repo-runner.sh prepare   --repo "$R" --apply   # 目录、配置、unit
-sudo bash codex/tools/repo-runner.sh register  --repo "$R" --apply   # 注册到这个仓库；令牌不显示、不落盘
-sudo bash codex/tools/repo-runner.sh preflight --repo "$R" --apply   # 核对注册，用临时服务读回资源上限
-sudo bash codex/tools/repo-runner.sh start     --repo "$R" --apply   # 启动、核对标签与上限，再设为开机启动
+( set -euo pipefail
+  R=<owner/name>
+  sudo bash codex/tools/repo-runner.sh prepare   --repo "$R" --apply   # 目录、配置、unit
+  sudo bash codex/tools/repo-runner.sh register  --repo "$R" --apply   # 注册到这个仓库；令牌不显示、不落盘
+  sudo bash codex/tools/repo-runner.sh preflight --repo "$R" --apply   # 核对注册，用临时服务读回资源上限
+)
 ```
 
-1. 每条命令都可以重复执行。`start` 只启动这一个仓库的 runner，不碰别的 runner。
-2. 在 Gitea 核对：该仓库的 Settings → Actions → Runners 里，新 runner 在线、未禁用、标签是 `ubuntu-latest`。
-3. 在同一个 Runners 页重置注册令牌。它可以重复注册 runner，直到被重置。
-4. 把标签换过去，做法见下面的「换标签」。
+做完后在该仓库的 Settings → Actions → Runners 页重置注册令牌。它可以重复注册 runner，直到被重置。
 
-**换标签**（`global` 与 `ubuntu-latest` 互换都按这个顺序）。换的过程中两个 runner 都能领到这个仓库的任务：
-旧分支上的 workflow 写旧标签，新分支写新标签。它们可能同时跑，仓库里固定的端口、共用目录与 CI 数据库就会冲突。
+**再切换**。同一个仓库同一时刻只能跑一个任务，否则它固定的端口、共用目录与 CI 数据库会冲突。Global 与专用 runner 都能领到这个仓库的任务，
+所以要先让仓库静下来，再启动专用 runner。还没有跑过 CI 的仓库从第 3 步开始。
 
-1. 确认要换到的 runner 在线、未禁用。顺序反了，新标签的任务会一直排队。
-2. 通知这个仓库的使用者暂停推送，等它已有的 run 全部结束，包括排队中的。
-3. 走一个 PR，改掉全部 workflow 里的 `runs-on`。workflow 名与 job 名不变，必需检查不受影响。看这个 PR 与合并后 `main` 的 run
-   由新的 runner 领取：`gitea.actions.run.read` 的 `jobs[].runner_name`。
-4. 其余活动分支先整合 `main` 再恢复推送。逐个分支核对 workflow 里没有旧标签（`git grep 'runs-on' <分支> -- .gitea/workflows .github/workflows`），
-   旧标签的分支一推送，任务就会落到旧的 runner 上；旧的 runner 已撤掉时会一直排队。
+1. 通知这个仓库的使用者暂停推送、手动触发和重跑；有定时触发的也先停掉。等它的 run 全部结束，`global` 与 `ubuntu-latest` 两种标签都算，
+   包括排队中的；没有 runner 能领的那些，直接取消。
+2. 跑 `status`，确认原来的 runner 上没有这个仓库的残留：Gitea 显示已取消的任务，进程可能还在。Global runner 是 `no-direct-child` 就可以继续；
+   是别的状态时按 `06` §1.0.1、§1.0.2 核对那些进程属于哪个仓库，属于这个仓库就等它结束或处置完。
+3. 启动专用 runner，再到该仓库的 Runners 页核对它在线、未禁用、标签是 `ubuntu-latest`：
+
+   ```bash
+   sudo bash codex/tools/repo-runner.sh start --repo <owner/name> --apply   # 启动、核对标签与上限，再设为开机启动
+   ```
+
+4. 走一个 PR，把全部 workflow 里的 `runs-on` 改成 `ubuntu-latest`。workflow 名与 job 名不变，必需检查不受影响。
+   核对这个 PR 与合并后 `main` 的 run 由专用 runner 领取：`gitea.actions.run.read` 的 `jobs[].runner_name`。
+5. 其余活动分支先整合 `main`，逐个确认没有旧标签（`git grep 'runs-on' <分支> -- .gitea/workflows .github/workflows`），再恢复推送。
+   切换之前的 run 不要重跑，它用的是旧标签；需要时重新推送。
+
+`repo-runner.sh` 的命令都可以重复执行，`start` 只启动这一个仓库的 runner。实例早已在运行时，`start` 只能看到服务启动时 Gitea 的接受记录，
+现在是否还接受要到页面核对。
 
 专用 runner 的任务工作区路径不要加长：测试库会把 Unix 套接字放在 `$RUNNER_TEMP` 下，套接字路径最多 107 字节，
 所以实例目录用 6 位编号，没有用仓库名。`$HOME` 下的缓存（`.npm`、`.pub-cache` 等）仍由所有仓库共用。
 
-**撤掉一个专用 runner**：先按上面的「换标签」改回 `global`，确认没有活动分支还写 `ubuntu-latest`，再按 §4.1 排空，然后执行：
+**撤掉一个专用 runner**，顺序与切换时相同，先让仓库静下来，停掉原来的，再换标签：
 
-```bash
-sudo systemctl disable --now act_runner@<编号>
-sudo rm /opt/act-runner/instances/<编号>/.runner     # 注册凭据，在 Gitea 删除之后就作废了
-```
+1. 确认 Global runner 在线、未禁用，然后做上面「再切换」的第 1 步。
+2. 按 §4.1 排空这个专用 runner。它禁用之后不用恢复。
+3. 停用并清理。读回确实已停止、已停用，才删注册凭据：
 
-最后在 Gitea 删除这个 runner。目录里的其他文件留着不影响别的仓库。`.runner` 一定要删：`register` 只看本地文件，留着作废的凭据会报
-「已注册」，要到 `start` 核对 Gitea 是否接受时才失败。以后重新接入，从 `prepare` 重走一遍即可。
+   ```bash
+   ( set -euo pipefail
+     N=<编号>
+     sudo systemctl disable --now "act_runner@$N.service"
+     test "$(systemctl show "act_runner@$N.service" -p ActiveState --value)" = inactive
+     test "$(systemctl show "act_runner@$N.service" -p UnitFileState --value)" = disabled
+     sudo rm -f "/opt/act-runner/instances/$N/.runner"
+     sudo rm -rf "/etc/systemd/system/act_runner@$N.service.d"      # 只有 10-repository.conf
+     sudo systemctl daemon-reload
+     echo '已撤掉'
+   )
+   ```
+
+   没有看到「已撤掉」就是停在了中途。`.runner` 一定要删：`register` 只看本地文件，留着作废的凭据会当成已注册。
+   `10-repository.conf` 也要删：`status` 靠它列出实例，留着会一直显示一个没有运行的 runner。
+4. 在 Gitea 删除这个 runner。
+5. 走一个 PR 把 `runs-on` 改回 `global`，核对由 Global runner 领取；其余活动分支照「再切换」第 5 步处理，然后恢复推送。
+   还写着 `ubuntu-latest` 的分支一推送就会一直排队。
+
+实例目录里的其他文件留着不影响别的仓库。以后重新接入，从 `prepare` 开始。
 
 `register` 或 `start` 报 `registration-incomplete`、`registration-unreadable`，多半是注册中途断了：先在 Gitea 删除同名的离线 runner，
 再删掉这个 `.runner`，重新 `register`。
@@ -566,19 +595,22 @@ sudo rm /opt/act-runner/instances/<编号>/.runner     # 注册凭据，在 Gite
    ```
 
 3. 注册。令牌只经过管道，**不要单独运行生成令牌的命令**，它会把令牌打到终端上。
-   已有 `.runner` 时先停下：确认它已作废，在 Gitea 删除旧的 runner，再删这个文件。注册这一步返回非零就停下，不要接着启动。
+   已有 `.runner` 时命令会停下：先确认它已作废，在 Gitea 删除旧的 runner，再删这个文件。注册失败，或凭据的属主、权限不对，都不会启动服务。
 
    ```bash
-   sudo test ! -e /opt/act-runner/.runner && sudo bash -c '
-     set -euo pipefail; umask 077; cd /
-     runuser -u git -- gitea --config /etc/gitea/app.ini actions generate-runner-token |
-       runuser -u gitea-runner -- env -C /opt/act-runner HOME=/opt/act-runner \
-         act_runner register -c /opt/act-runner/config.yaml --instance http://localhost:3000 --name "$(hostname)-runner"'
-   sudo chmod 600 /opt/act-runner/.runner
-   sudo stat -c '%U %a' /opt/act-runner/.runner            # gitea-runner 600，不要打印内容
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now act_runner.service
-   bash codex/tools/repo-runner.sh status                  # Global 一段的 cpu_max、memory_max 与 §4.1 一致
+   ( set -euo pipefail
+     sudo test ! -e /opt/act-runner/.runner
+     sudo bash -c '
+       set -euo pipefail; umask 077; cd /
+       runuser -u git -- gitea --config /etc/gitea/app.ini actions generate-runner-token |
+         runuser -u gitea-runner -- env -C /opt/act-runner HOME=/opt/act-runner \
+           act_runner register -c /opt/act-runner/config.yaml --instance http://localhost:3000 --name "$(hostname)-runner"
+       runuser -u gitea-runner -- chmod 600 /opt/act-runner/.runner'
+     test "$(sudo stat -c '%U %a' /opt/act-runner/.runner)" = 'gitea-runner 600'     # 不要打印文件内容
+     sudo systemctl daemon-reload
+     sudo systemctl enable --now act_runner.service
+     bash codex/tools/repo-runner.sh status                  # Global 一段的 cpu_max、memory_max 与 §4.1 一致
+   )
    ```
 
 4. 在 Gitea 核对它是全平台范围、标签只有 `global`、在线、未禁用，再重置全平台的注册令牌。
