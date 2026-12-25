@@ -169,7 +169,7 @@ if [[ "$verb" == show ]]; then
   active="$(field "$unit" active)"
   printf 'LoadState=loaded\nActiveState=%s\nSubState=%s\nMainPID=%s\nInvocationID=%s\nControlGroup=%s\nNRestarts=0\nUnitFileState=%s\n' \
     "${active:-inactive}" "$(field "$unit" sub)" "$(field "$unit" pid)" "$(field "$unit" inv)" \
-    "$(field "$unit" cg)" "$(field "$unit" enabled)"
+    "$(field "$unit" cg)" "$(cat "$FAKE/units/$unit/enabled" 2>/dev/null || echo disabled)"
   exit 0
 fi
 printf 'systemctl %s %s\n' "$verb" "$*" >>"$FAKE/calls"
@@ -186,7 +186,7 @@ case "$verb" in
     esac
     if [[ -e "$FAKE/kill-after.$unit" ]]; then rm "$FAKE/kill-after.$unit"; kill -TERM "$PPID"; fi ;;
   stop) bring_down "$unit" ;;
-  enable) put "$unit" enabled enabled ;;
+  enable) [[ ! -e "$FAKE/enable-fail" ]] || exit 1; put "$unit" enabled enabled ;;
   *) exit 64 ;;
 esac
 SH
@@ -386,6 +386,21 @@ run 1 register --repo demo/alpha --apply; has address-mismatch
 printf '{"token":"%s"' "$RUN_CREDENTIAL" >"$INSTANCES/$A/.runner"
 run 1 register --repo demo/alpha --apply; has registration-unreadable
 lacks "$RUN_CREDENTIAL"
+# Right name, address and label, but nothing the daemon could log in with.
+for missing in 'del(.id)' '.id=0' 'del(.uuid)' '.uuid=""' 'del(.token)' '.token=""' '.token=null'; do
+  ready_host; edit_runner "$A" "$missing"
+  for command in register preflight start; do
+    run 1 "$command" --repo demo/alpha --apply; has registration-incomplete; lacks "$RUN_CREDENTIAL"
+  done
+  not_called 'systemctl start act_runner'; not_called generate-runner-token
+done
+# Readable by others: preflight and start refuse, register repairs it.
+ready_host; chmod 644 "$INSTANCES/$A/.runner"
+for command in preflight start; do run 1 "$command" --repo demo/alpha --apply; has registration-exposed; done
+run 0 register --repo demo/alpha --apply; run 0 preflight --repo demo/alpha --apply
+# A link planted by a job is not a registration.
+mv "$INSTANCES/$A/.runner" "$INSTANCES/$A/elsewhere"; ln -s elsewhere "$INSTANCES/$A/.runner"
+for command in register preflight start; do run 1 "$command" --repo demo/alpha --apply; has registration-exposed; done
 
 # --- preflight --------------------------------------------------------------
 ready_host
@@ -424,6 +439,18 @@ run 0 status
 touch "$FAKE/ps-denied"; run 0 status
 [[ "$(status_of "$GLOBAL")" == *state=evidence-unreadable* ]] || fail 'status: unreadable process table'
 rm "$FAKE/ps-denied"; touch "$FAKE/journal-denied"; run 0 status; has 'last_task=unreadable'; rm "$FAKE/journal-denied"
+# The quiet state is only reported when nothing is missing from the evidence;
+# a process that was seen stays reported without the journal.
+running_host; run 0 status
+has "invocation=$(state "$UNIT_A" inv)"
+touch "$FAKE/journal-denied"; add_process "$UNIT_B" 5101 1 900; run 0 status
+[[ "$(status_of "$UNIT_A")" == *state=evidence-unreadable* ]] || fail 'status: quiet without a journal'
+[[ "$(status_of "$UNIT_B")" == *state=residual-process* ]] || fail 'status: residual hidden by a missing journal'
+rm "$FAKE/journal-denied"
+printf '5102\n' >>"$SYS/sys/fs/cgroup$(state "$UNIT_A" cg)/cgroup.procs"   # not in the process table
+run 0 status
+[[ "$(status_of "$UNIT_A")" == *state=evidence-unreadable* ]] || fail 'status: unlisted cgroup member ignored'
+has 'child_count=0 other_processes=unreadable'
 for word in 空闲 已排空 idle Idle drained; do lacks "$word"; done
 
 # --- start ------------------------------------------------------------------
@@ -454,12 +481,19 @@ not_called 'systemctl enable'; others_untouched
 rm "$FAKE/start-fail.$UNIT_A"; start 0 demo/alpha; expect_running "$UNIT_A"
 # Started, but not accepted under its own name and label, or without limits. It
 # may already hold a job: left running, never enabled, never stopped.
-left_running() { has not-ready; expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''; not_called 'systemctl enable'; others_untouched; }
+left_running() { has not-ready; has 'enabled at boot: disabled'; expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''; not_called 'systemctl enable'; others_untouched; }
 ready_host; touch "$FAKE/no-declare"; start 1 demo/alpha; has not-declared; left_running
 ready_host; FAKE_DECLARED_LABEL=other start 1 demo/alpha; has not-declared; left_running
 ready_host; FAKE_DECLARED_NAME=someone-else start 1 demo/alpha; has not-declared; left_running
 ready_host; touch "$FAKE/journal-denied"; start 1 demo/alpha; has not-declared; left_running
 ready_host; FAKE_CPU_MAX='max 100000' start 1 demo/alpha; has limit-not-effective; left_running
+# The same failure on a runner that was enabled before must not claim otherwise.
+running_host; touch "$FAKE/journal-denied"; start 1 demo/alpha; has not-ready
+has 'enabled at boot: enabled'; expect_running "$UNIT_A"; not_called 'systemctl stop'; not_called 'systemctl disable'
+ready_host; touch "$FAKE/show-denied"; start 1 demo/alpha; has 'enabled at boot: unreadable'; not_called 'systemctl enable'
+ready_host; touch "$FAKE/enable-fail"; start 1 demo/alpha; has enable-failed
+expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''
+rm "$FAKE/enable-fail"; start 0 demo/alpha; expect_running "$UNIT_A"
 # interrupted between start and enable, then run again
 ready_host; touch "$FAKE/kill-after.$UNIT_A"; start 143 demo/alpha
 expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''

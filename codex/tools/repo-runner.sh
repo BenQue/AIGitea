@@ -245,9 +245,10 @@ last_claim() { # invocation pid
 }
 
 # E_STATE is one of five. "no-direct-child" is the quietest one and still not a
-# verdict: a job between two steps looks exactly the same.
+# verdict: a job between two steps looks exactly the same. It is only reported
+# when the evidence is complete; a process that was seen is always reported.
 evidence() { # unit
-  local procs table counts main_seen
+  local procs table counts main_seen unlisted
   E_STATE=evidence-unreadable E_CHILDREN='' E_OTHERS='' E_OLDEST=''
   E_TASK=unreadable E_TASK_REPO='' E_TASK_AT=''
   unit_load "$1"
@@ -264,15 +265,20 @@ evidence() { # unit
     $0 == "--" { in_table = 1; next }
     !in_table { if ($1 != "") member[$1] = 1; next }
     NF < 3 { next }
+    { listed[$1] = 1 }
     $1 == main { if ($1 in member) seen = 1; next }
     $2 == main { children++; if ($3 + 0 > oldest) oldest = $3 + 0; next }
     $1 in member { others++ }
-    END { print children + 0, others + 0, oldest + 0, seen + 0 }')"
-  read -r E_CHILDREN E_OTHERS E_OLDEST main_seen <<<"$counts"
+    END { for (pid in member) if (!(pid in listed)) unlisted++
+      print children + 0, others + 0, oldest + 0, seen + 0, unlisted + 0 }')"
+  read -r E_CHILDREN E_OTHERS E_OLDEST main_seen unlisted <<<"$counts"
   if [[ "$main_seen" != 1 ]]; then E_CHILDREN='' E_OTHERS='' E_OLDEST=''; return 0; fi
   ((E_CHILDREN > 0)) || E_OLDEST=-
   if ((E_CHILDREN > 0)); then E_STATE=step-running
   elif ((E_OTHERS > 0)); then E_STATE=residual-process
+  # In the cgroup but not in the process table: exited in between, or hidden.
+  elif ((unlisted > 0)); then E_OTHERS=''
+  elif [[ "$E_TASK" == unreadable ]]; then return 0
   else E_STATE=no-direct-child
   fi
 }
@@ -318,7 +324,8 @@ require_prepared() { # repo id
 
 # .runner says which name, server and labels were registered. Its repository
 # scope is not in the file; that is fixed by the token this script asked for,
-# and by the instance being bound to one repository.
+# and by the instance being bound to one repository. Whether Gitea still knows
+# the runner is not in the file either: start finds out.
 require_registered() { # repo id
   local file="$SYSROOT$INSTANCES/$2/.runner" name address labels
   as_runner test -f "$file" || die not-registered "$1 has no .runner; run register first"
@@ -329,6 +336,12 @@ require_registered() { # repo id
   [[ "$name" == "$(runner_name "$1" "$2")" ]] || die name-mismatch "$1 is registered as $name"
   [[ "$address" == "$GITEA_ADDRESS" ]] || die address-mismatch "$1 is registered at $address"
   [[ "$labels" == "$LABEL" ]] || die label-mismatch "$1 has labels $labels, expected $LABEL"
+  # Presence only; the credential itself is never printed.
+  as_runner jq -e '(.id | type == "number" and . > 0) and ([.uuid, .token] | all(type == "string" and length > 0))' \
+    "$file" >/dev/null 2>&1 || die registration-incomplete "$1: .runner lacks its id, uuid or credential; see 01 section 4.5"
+  # -prune looks at a symlink itself, and the mode of a link is never 600.
+  [[ -n "$(as_runner find "$file" -prune -user "$RUNNER_USER" -perm 600 2>/dev/null)" ]] \
+    || die registration-exposed "$1: .runner must be a regular file of $RUNNER_USER with mode 600; run register again"
 }
 
 expect_limit() { # what actual expected
@@ -379,8 +392,8 @@ print_status() { # unit repository
   evidence "$1"
   printf 'unit=%s repository=%s\n' "$1" "$2"
   printf '  state=%s %s\n' "$E_STATE" "$(describe_state "$E_STATE")"
-  printf '  service=%s/%s enabled=%s main_pid=%s restarts=%s\n' "${U_ACTIVE:-unreadable}" "${U_SUB:--}" \
-    "${U_ENABLED:--}" "${U_PID:--}" "${U_RESTARTS:--}"
+  printf '  service=%s/%s enabled=%s main_pid=%s restarts=%s invocation=%s\n' "${U_ACTIVE:-unreadable}" "${U_SUB:--}" \
+    "${U_ENABLED:--}" "${U_PID:--}" "${U_RESTARTS:--}" "${U_INV:--}"
   [[ "$U_ACTIVE" == active ]] || return 0
   printf '  child_count=%s other_processes=%s oldest_child_elapsed_seconds=%s\n' \
     "${E_CHILDREN:-unreadable}" "${E_OTHERS:-unreadable}" "${E_OLDEST:-unreadable}"
@@ -426,9 +439,9 @@ cmd_register() {
   require_prepared "$REPO" "$id"
   # act_runner would read the token as the answer to "overwrite? [y/N]".
   if as_runner test -e "$SYSROOT$INSTANCES/$id/.runner"; then
+    as_runner chmod 600 "$SYSROOT$INSTANCES/$id/.runner" || true
     require_registered "$REPO" "$id"
-    as_runner chmod 600 "$SYSROOT$INSTANCES/$id/.runner"
-    say "$REPO is already registered as $name"
+    say "$REPO is already registered as $name, according to .runner; start checks that Gitea still accepts it"
     return 0
   fi
   token="$(runuser -u git -- gitea --config "$GITEA_CONFIG" actions generate-runner-token --scope "$REPO" 2>/dev/null)" \
@@ -442,8 +455,8 @@ cmd_register() {
   printf '%s\n' "${output//"$token"/<redacted>}"
   unset token output
   ((rc == 0)) || die registration-failed "act_runner register exited $rc; if Gitea now lists an offline $name, remove it before retrying"
+  as_runner chmod 600 "$SYSROOT$INSTANCES/$id/.runner" || true
   require_registered "$REPO" "$id"
-  as_runner chmod 600 "$SYSROOT$INSTANCES/$id/.runner"
   say "registered $REPO as $name"
 }
 
@@ -490,7 +503,7 @@ cmd_start() {
   fi
   # A started runner may already hold a job, so a failed check leaves it running.
   if ! wait_declared "$unit" "$(runner_name "$REPO" "$id")" || ! check_limits "$U_CGROUP"; then
-    die not-ready "$unit was left as it is and not enabled at boot; disable it in Gitea and drain it before stopping it"
+    die not-ready "$unit was left as it is, enabled at boot: ${U_ENABLED:-unreadable}; disable it in Gitea and drain it before stopping it"
   fi
   # Enabled last, so a reboot never brings up an instance that failed its checks.
   [[ "$U_ENABLED" == enabled ]] || systemctl enable "$unit" || die enable-failed "$unit runs but is not enabled; run start again"
