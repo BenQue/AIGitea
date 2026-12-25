@@ -36,6 +36,7 @@ MAPPING_KEYS = {"version", "path", "source_path", "source_commit"}
 # the manifest; archiving adds one line here in the same change.
 PUBLISHED_POLICIES = {
     "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae": "9135c2ccb6cb0e12550f98a560b7c430d5bf8b17b50c1bb0aa0676d27c9b9bfe",
+    "69fdfa9bcb05d69f68d0958ba5e06321bb23988ec9bc6398f4af1d516a85c48c": "965e3aafe16ecb7256d511e87e64bc2b1eb5843b1e2b0c10fea9c11d7e1ae266",
 }
 PUBLISHED_MAPPINGS = {
     "a80b8ac172ddd933e7dc07a322bb8cc300801578027ebadefe6e2d6cf7a964e1": "dd885aa3ad94edaa15dae826227896f7ba77ece79b484a9b6912141ee2037fdd",

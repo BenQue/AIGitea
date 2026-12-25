@@ -69,7 +69,7 @@ branch: change/{number}
 PLAN = """---
 issue: {number}
 change_type: feature
-effective_complexity: complex
+effective_complexity: {complexity}
 branch: change/{number}
 ---
 
@@ -197,9 +197,11 @@ class ContractTests(unittest.TestCase):
     ) -> Path:
         directory = self.repo / "docs" / "changes" / str(number)
         directory.mkdir(parents=True)
-        # #436: every route owes the spec; #444: every complex, development included, owes the plan.
+        # #436: every route owes the spec; #444: every complex, development included, owes the plan;
+        # #486: so does a production small, which is what these small fixtures are.
         required = ["  - 00-summary.md", "  - 01-spec.md"]
-        if complexity == "complex":
+        plan = plan or complexity == "small"
+        if complexity == "complex" or plan:
             required.append("  - 02-plan.md")
         summary = SUMMARY.format(
                 number=number,
@@ -218,7 +220,7 @@ class ContractTests(unittest.TestCase):
         if spec:
             directory.joinpath("01-spec.md").write_text(SPEC.format(number=number, complexity=complexity))
         if plan:
-            directory.joinpath("02-plan.md").write_text(PLAN.format(number=number))
+            directory.joinpath("02-plan.md").write_text(PLAN.format(number=number, complexity=complexity))
         subprocess.run(("git", "add", directory.relative_to(self.repo)), cwd=self.repo, check=True)
         subprocess.run(
             ("git", "commit", "-q", "-m", f"test: legacy Issue {number} evidence"),
@@ -261,7 +263,8 @@ class ContractTests(unittest.TestCase):
         summary_name = f"summary-{slug}-260808.md"
         required = ["  - summary", "  - spec"]
         documents = [f"  summary: {summary_name}", f"  spec: spec-{slug}-260808.md"]
-        if complexity == "complex":
+        plan = plan or complexity == "small"
+        if complexity == "complex" or plan:
             required.append("  - plan")
             documents.append(f"  plan: plan-{slug}-260808.md")
         directory.joinpath(summary_name).write_text(
@@ -284,7 +287,7 @@ class ContractTests(unittest.TestCase):
             )
         if plan:
             directory.joinpath(f"plan-{slug}-260808.md").write_text(
-                PLAN.format(number=number)
+                PLAN.format(number=number, complexity=complexity)
                 .replace(f"branch: change/{number}", f"branch: change/{number}-{slug}")
                 .replace(
                     "---\n\n# Implementation plan",
@@ -298,18 +301,63 @@ class ContractTests(unittest.TestCase):
         contract = load_contract(self.repo, self.issue())
         self.assertEqual(contract.issue_number, 12)
         self.assertEqual(contract.effective_complexity, "small")
-        self.assertEqual(contract.required_docs, ("00-summary.md", "01-spec.md"))
+        self.assertEqual(contract.required_docs, ("00-summary.md", "01-spec.md", "02-plan.md"))
         self.assertEqual(contract.dependencies, ())
+
+    def drop_plan(self, *, status: str) -> None:
+        directory = self.repo / "docs/changes/57-bounded-fix"
+        summary = directory / "summary-bounded-fix-260808.md"
+        summary.write_text(summary.read_text().replace("  - plan\n", "")
+                           .replace("  plan: plan-bounded-fix-260808.md\n", "")
+                           .replace("status: analyzed", f"status: {status}"))
+        directory.joinpath("plan-bounded-fix-260808.md").unlink()
+
+    def test_486_s08_approved_small_without_a_plan_still_loads(self) -> None:
+        self.write_new_contract()
+        self.drop_plan(status="approved")
+        summary = self.repo / "docs/changes/57-bounded-fix/summary-bounded-fix-260808.md"
+        approved = summary.read_text()
+        for status in ("approved", "pr-open", "completed"):
+            with self.subTest(status=status):
+                summary.write_text(approved.replace("status: approved", f"status: {status}"))
+                contract = load_contract(self.repo, self.issue(number=57))
+                self.assertEqual(contract.required_docs,
+                                 ("summary-bounded-fix-260808.md", "spec-bounded-fix-260808.md"))
+
+    def test_unapproved_production_small_without_a_plan_is_rejected(self) -> None:
+        self.write_new_contract()
+        self.drop_plan(status="analyzed")
+        with self.assertRaisesRegex(ContractError, "route minimum roles: plan"):
+            load_contract(self.repo, self.issue(number=57))
+        # The development phase owes none, whatever the status.
+        contract = load_contract(self.repo, self.issue(number=57), change_control="development")
+        self.assertEqual(contract.required_docs,
+                         ("summary-bounded-fix-260808.md", "spec-bounded-fix-260808.md"))
+
+    def test_486_development_complex_without_a_plan_is_still_refused(self) -> None:
+        """#486 exempts D6 here and nothing else: D3 reads as it did before."""
+        self.write_new_contract(complexity="complex", change_type="feature", effect="add", plan=True)
+        self.drop_plan(status="approved")
+        summary = self.repo / "docs/changes/57-bounded-fix/summary-bounded-fix-260808.md"
+        approved = summary.read_text()
+        issue = self.issue(number=57, labels=["type/feature", "complexity/complex", "approved"])
+        for status in ("approved", "pr-open", "completed"):
+            with self.subTest(status=status):
+                summary.write_text(approved.replace("status: approved", f"status: {status}"))
+                with self.assertRaisesRegex(ContractError, "^summary required_docs omits route minimum roles: plan$"):
+                    load_contract(self.repo, issue, change_control="development")
 
     def test_new_named_small_contract_is_resolved_from_explicit_mapping(self) -> None:
         self.write_new_contract()
         self.assertEqual(
             resolve_documents(self.repo, 57),
-            {"summary": "summary-bounded-fix-260808.md", "spec": "spec-bounded-fix-260808.md"},
+            {"summary": "summary-bounded-fix-260808.md", "spec": "spec-bounded-fix-260808.md",
+             "plan": "plan-bounded-fix-260808.md"},
         )
         contract = load_contract(self.repo, self.issue(number=57))
         self.assertEqual(contract.required_docs,
-                         ("summary-bounded-fix-260808.md", "spec-bounded-fix-260808.md"))
+                         ("summary-bounded-fix-260808.md", "spec-bounded-fix-260808.md",
+                          "plan-bounded-fix-260808.md"))
 
     def test_new_named_complex_contract_is_resolved_from_explicit_mapping(self) -> None:
         self.write_new_contract(
@@ -343,7 +391,8 @@ class ContractTests(unittest.TestCase):
         self.write_new_contract(route=self.SMALL_ROUTE)
         self.assertEqual(
             resolve_documents(self.repo, 57),
-            {"summary": "summary-bounded-fix-260808.md", "spec": "spec-bounded-fix-260808.md"},
+            {"summary": "summary-bounded-fix-260808.md", "spec": "spec-bounded-fix-260808.md",
+             "plan": "plan-bounded-fix-260808.md"},
         )
         contract = load_contract(self.repo, self.issue(number=57))
         self.assertEqual(contract.effective_complexity, "small")
@@ -485,6 +534,8 @@ class ContractTests(unittest.TestCase):
         import hashlib
         from aisoft_loop.contract import committed_contract
         self.declare(57, self.DECLARATION)
+        # #486: a small may lack a plan only as a contract approved without declaring one.
+        self.drop_plan(status="approved")
         directory = self.repo / "docs/changes/57-bounded-fix"
         spec = directory / "spec-bounded-fix-260808.md"
         subprocess.run(("git", "add", "."), cwd=self.repo, check=True)

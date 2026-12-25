@@ -160,8 +160,13 @@ created: 2026-08-08
         text = text.replace("risk_flags:\n  - shared-core", "risk_flags: []")
         self.summary.write_text(text)
         classification = contract._classification_from_front_matter(contract.parse_front_matter(text))
-        self.assertEqual(classification.route().required_docs, ("summary", "spec", "verification"))
+        self.assertEqual(classification.route(change_control="development").required_docs,
+                         ("summary", "spec", "verification"))
+        self.assertEqual(classification.route().required_docs, ("summary", "spec", "plan", "verification"))
         self.declare("spec")
+        # #486: the production small owes a plan of its own complexity.
+        plan = self.declare("plan")
+        plan.write_text(plan.read_text().replace(": complex", ": small"))
         spec = self.directory / "spec-docs-source-260808.md"
         spec.write_text(spec.read_text().replace(": complex", ": small"))
         issue = self.issue()

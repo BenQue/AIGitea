@@ -48,7 +48,8 @@ Matt/superpowers 项目级落点（缺省 `claude,codex`；用 Cursor 的项目�
 `.cursor/rules/aisoft-platform.mdc` 只在缺失时写；CI 种子不写，只打印 NOTE（改 CI 不是 small）。结束时
 打印写入清单与改动路径数，并跑一次 `--project-status`。legacy 模板（`00-summary.md` 等）不删、只打印 NOTE：
 broker 的范围闸门不允许在别的 Issue 名下删除 `docs/changes/` 里的非 canonical 文件。broker 推送要求映射 spec 的
-`git_scope` 逐项列出改动路径（small 也一样，最多 256 项），采用 Issue 因此带一份只写 `git_scope` 的 spec。`--build` 只导出不写目标仓：
+`git_scope` 逐项列出改动路径（small 也一样，最多 256 项），采用 Issue 因此带一份只写 `git_scope` 的 spec，
+按路由表「文档义务」要 plan 的（含生产阶段的 small，#486）另带一份 plan。`--build` 只导出不写目标仓：
 `<空目录>/project/` 下的文件按项目落点排好，含生成的 `.aisoft/platform-usage.lock.json`；
 `AGENTS.md` 是完整模板，存量仓库只同步其常驻指针两节，「项目事实」保持项目自己的内容；
 `docs/agents/` 与 CI 示例是种子，已有的项目版本不覆盖。技能从同一份源导出到三种项目级落点：

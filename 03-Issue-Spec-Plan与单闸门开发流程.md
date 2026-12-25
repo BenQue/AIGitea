@@ -15,7 +15,7 @@ Issue #N
 - 所有变更必须有 Issue、映射的 `summary` 与映射的 `spec`（#436）。summary 是短索引与机器元信息；需求、范围、
   acceptance criteria 与风险只写在 spec。
 - spec 分简版与完整版，plan 是否必须，都按路由表「[文档义务](skills/aisoft-platform/references/route-policy.md)」查：
-  small 用简版 spec、不写 plan；无高风险 flag 的 development complex 用简版 spec 加 plan；development complex
+  small 用简版 spec，开发阶段不写 plan，生产（含未声明阶段）加 plan（#486）；无高风险 flag 的 development complex 用简版 spec 加 plan；development complex
   含高风险 flag 与 production complex 用完整版 spec 加 plan（#444 起开发阶段 complex 一律要 plan）。本册不复述那张表。
 - **交付阶段**：`change_control` 为 `development` 的仓库（项目来源取自 `.aisoft/project.json`，站点来源取自 manifest），
   complex 同样按 plan 的 Txx 执行；#444 之前已批准、未声明 plan 的旧合同仍用合成 `T01`，验收取自 spec。未声明该字段的仓库一律按 `production` 处理。`verification` 的取舍
@@ -222,7 +222,8 @@ docs/changes/N-short-description/
 接口/全局约束和停止条件。Txx 是唯一任务身份，SP 的 Task N 仅为派生视图。
 会话不得自行修改已经确认的 acceptance criteria 或扩大范围。
 执行视图、语义摘要/正常状态恢复、BASE/HEAD、证据与治理 STOP/fresh-run 统一遵循
-[execution-adapter](skills/aisoft-platform/references/execution-adapter.md)；small 不增票图，
+[execution-adapter](skills/aisoft-platform/references/execution-adapter.md)；开发阶段的 small 不增票图，
+生产（含未声明阶段）的 small 按 plan 执行，一张 Ticket 就够，
 #444 之前已批准、未声明 plan 的 development complex 旧合同使用 spec AC + synthetic T01。
 
 ### 声明与实际文件共用一个校验结果
@@ -366,7 +367,8 @@ Matt triage 另有两个正交维度：category 使用 `triage/bug` 或 `triage/
 ## 5. 小变更路径
 
 Issue 按 §1 选入口标签后进入判级。先查 type、contract_effect、强制风险及显式标签。符合 small 条件才投影 `complexity/small`。
-按 D5 写 summary 和简版 Spec（含 `git_scope`），免 Plan。文档预检 OK 后，由人确认合同与启动，复核 `approved` 后实现和验证。
+写 summary 和简版 Spec（含 `git_scope`）。开发阶段按 D5 免 Plan。生产（含未声明阶段）按 D6 另写 Plan，一张 Ticket 就够，
+批准后用 `prepare-ticket` 开工，已批准且 `required_docs` 未声明 Plan 的旧合同仍按 Spec 直接做。文档预检 OK 后，由人确认合同与启动，复核 `approved` 后实现和验证。
 提交、检查与人工合并按 §7，部署另行授权。
 
 ## 6. 复杂变更路径
@@ -717,3 +719,4 @@ broker 因操作表陈旧而拒绝时，工具报 `broker-operation-missing`，d
 | #468 | — | 收尾先把本机主 checkout 的 `main` 快进到远端，前置条件不满足就停下报告 |
 | #478 | — | 可选的独立业务验收：证据放在候选外，正式与诊断分开，声明过的 Issue 合并后核对本人决定才到终态 |
 | #483 | — | 推送闸门多一个带提交号的操作 `git.push.change.expected`，指定的提交对不上就不发送 |
+| #486 | — | 生产（含未声明阶段）的 small 也要 Plan：路由表 D5 限定开发阶段，新增 D6；已批准且未声明 Plan 的旧合同不追溯 |

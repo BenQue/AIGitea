@@ -36,7 +36,8 @@
   用 superpowers `executing-plans`，Codex 用 `$implement #N Txx`）；
   `development` 的 complex 同样先写 spec 再写 plan（#444），含高风险 flag 时用完整版 spec。所有 Issue
   都交付 spec：small 与无高风险的 development complex 用简版（目标、范围与非范围、验收、必要风险、`git_scope`），
-  small 不写 plan（平台路由表「文档义务」，#436）。summary 只作短索引。所有路由都要交付 summary `required_docs`
+  `development` 的 small 不写 plan（平台路由表「文档义务」，#436），`production`（含未声明）的 small 要写 plan，
+  一张 Ticket 就够（#486）；已批准且 `required_docs` 未声明 plan 的生产 small 旧合同仍按 spec 直接实现。summary 只作短索引。所有路由都要交付 summary `required_docs`
   声明的文档（例如欠验证记录时的 `verification`）。确认点 1 前 `aisoft classify N` 的「文档预检」须为 OK。
   三者都要 `approved` 复核后才进入实现；`triage/ready-for-agent` 不等于 `approved`。
 - **两个确认点。** 人确认 Issue 合同并启动开发；本地实现与验证完成后，人确认提交唯一最终 PR，

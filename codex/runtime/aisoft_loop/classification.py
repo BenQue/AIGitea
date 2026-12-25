@@ -185,7 +185,7 @@ class Classification:
         role_based = self.required_docs[0] == "summary"
         unresolved_docs = ("summary",) if role_based else ("00-summary.md",)
         # 每条已判级路由都至少要 summary 与 spec（#436）：推送守卫只从已提交的 spec
-        # 读取 git_scope。complex 在两个阶段都要 plan（#444）；spec 简版还是完整版由
+        # 读取 git_scope。complex 在两个阶段都要 plan（#444），small 只在生产要（#486）；spec 简版还是完整版由
         # 路由表「文档义务」决定（route_policy.document_obligations），因为高风险的
         # 定义只在那份表里。verification 不在此处决定——它沿用 analyzer
         # 是否要求；#163 起「要不要部署」由 governance manifest 的 deployment_lifecycle
@@ -245,7 +245,7 @@ class Classification:
             "small",
             "approved",
             "complexity/small",
-            lite_docs,
+            lite_docs if change_control == "development" else complex_docs,
             self.override_reason,
         )
 
