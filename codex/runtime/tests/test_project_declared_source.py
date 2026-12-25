@@ -1,19 +1,25 @@
 """Project-declared source of the typed access engine (#434, ADR 0003)."""
 from __future__ import annotations
 
+import errno
 import io
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from aisoft_host_access.broker import BrokerError, HostAccessBroker
+from aisoft_host_access.broker import BrokerError, ExactPushRequest, HostAccessBroker
 from aisoft_host_access.contract import EXPECTED_OPERATIONS
 from aisoft_host_access import project_source
+import aisoft_host_access.project_cli as project_cli_module
+import aisoft_worktree_owner as owner_module
+from aisoft_host_access.project_cli import main as project_cli_main
 from aisoft_host_access.project_source import (
     PROJECT_OPERATIONS, ProjectCredentials, ProjectSourceBroker, load_project_declaration,
 )
@@ -143,6 +149,16 @@ class ClosedSetTest(ProjectSourceCase):
             with self.subTest(name):
                 self.assertEqual(EXPECTED_OPERATIONS[name][0], "project-agent")
         self.assertEqual(len(set(PROJECT_OPERATIONS)), len(PROJECT_OPERATIONS))
+
+    def test_the_expected_push_is_the_only_new_project_operation(self) -> None:
+        """S21: the whole set, written out."""
+        self.assertEqual(set(PROJECT_OPERATIONS), {
+            "git.fetch.main", "git.fetch.change", "git.push.change", "git.push.change.expected",
+            "gitea.repo.read", "gitea.issue.read", "gitea.issue.list", "gitea.issue.create",
+            "gitea.issue.update", "gitea.issue.comment", "gitea.issue.comments.read",
+            "gitea.issue.labels.read", "gitea.issue.labels.set", "gitea.issue.labels.classify",
+            "gitea.labels.read", "gitea.labels.provision", "gitea.pull.create", "gitea.pull.read",
+            "gitea.commit.status.read", "gitea.actions.run.read", "gitea.actions.job.logs.read"})
 
     def test_maintenance_operations_are_refused_before_any_credential(self) -> None:
         fill = static_fill()
@@ -480,6 +496,316 @@ class OperationsTest(ProjectSourceCase):
         with patch.dict(os.environ, {SESSION_ENV: "another-session"}):
             self.assertRefused("WORKTREE_OWNER_MISMATCH", lambda: self.broker().execute(
                 None, "git.push.change", branch=BRANCH))
+
+    # ---- #483 push of one expected head through the project entry ---------
+
+    EXPECTED_PUSH = "git.push.change.expected"
+
+    def exact(self, branch, sha):
+        return ExactPushRequest(["--operation", self.EXPECTED_PUSH, "--branch", branch, "--sha", sha])
+
+    def test_expected_push_publishes_only_the_named_head(self) -> None:
+        h0 = git(["rev-parse", "HEAD"], cwd=self.linked)
+        (self.linked / "change.txt").write_text("change 7, again\n")
+        git(["commit", "-q", "-am", "#7 T01: another legitimate commit"], cwd=self.linked)
+        x = git(["rev-parse", "HEAD"], cwd=self.linked)
+        fill = static_fill()
+        error = self.assertRefused("EXPECTED_HEAD_MISMATCH", lambda: self.broker(fill=fill).execute(
+            None, self.EXPECTED_PUSH, branch=BRANCH, sha=h0, exact=self.exact(BRANCH, h0)))
+        self.assertIn(h0, str(error))
+        self.assertIn(x, str(error))
+        self.assertEqual((fill.calls, self.gitea.requests), ([], []))
+        self.assertEqual([argv for argv, _env in self.commands
+                          if argv[1] in {"fetch", "ls-remote", "push"}], [])
+        self.assertEqual(self._remote_branch(), "")
+        value = self.broker().execute(None, self.EXPECTED_PUSH, branch=BRANCH, sha=x,
+                                      exact=self.exact(BRANCH, x))
+        self.assertEqual((value["code"], value["operation"], value["branch"]),
+                         ("PUBLISHED", self.EXPECTED_PUSH, BRANCH))
+        self.assertEqual([value[key] for key in (
+            "expected_head", "head", "pushed_head", "observed_remote_head")], [x] * 4)
+        self.assertEqual(self._remote_branch(), x)
+
+    def test_expected_push_keeps_local_heads_from_another_session(self) -> None:
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        fill = static_fill()
+        with patch.dict(os.environ, {SESSION_ENV: "another-session"}):
+            error = self.assertRefused("WORKTREE_OWNER_MISMATCH", lambda: self.broker(fill=fill).execute(
+                None, self.EXPECTED_PUSH, branch=BRANCH, sha="a" * 40, exact=self.exact(BRANCH, "a" * 40)))
+        self.assertNotIn(head, str(error))
+        self.assertEqual(fill.calls, [])
+
+    def _project_cli(self, *argv):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        previous = os.getcwd()
+        os.chdir(self.linked)
+        try:
+            with patch.object(ProjectSourceBroker, "execute", return_value={"status": "PASS"}) as execute, \
+                    redirect_stdout(stdout), redirect_stderr(stderr):
+                code = project_cli_main(list(argv))
+        finally:
+            os.chdir(previous)
+        return code, stdout.getvalue(), stderr.getvalue(), execute
+
+    def test_project_cli_checks_the_expected_push_arguments_strictly(self) -> None:
+        """S10 and S11 through the project entry, with an exact-argument control."""
+        old, new, sha = "git.push.change", self.EXPECTED_PUSH, "b" * 40
+        code, _stdout, stderr, execute = self._project_cli(
+            "--operation", new, "--branch=" + BRANCH, "--sha", sha)
+        self.assertEqual((code, stderr), (0, ""))
+        self.assertEqual(execute.call_args.args, (None, new))
+        supplied = {key: value for key, value in execute.call_args.kwargs.items() if value is not None}
+        self.assertIsInstance(supplied.pop("exact"), ExactPushRequest)
+        self.assertEqual(supplied, {"branch": BRANCH, "sha": sha})
+        base = ["--operation", new, "--branch", BRANCH, "--sha", sha]
+        for label, argv in {
+            "sha twice": ["--operation", new, "--branch", BRANCH, "--sha", "c" * 40, "--sha", sha],
+            "sha twice joined": ["--operation=" + new, "--branch=" + BRANCH, "--sha=" + "c" * 40, "--sha=" + sha],
+            "branch twice": ["--operation", new, "--branch", "change/8-other-change", *base[2:]],
+            "abbreviated operation": ["--op", new, *base[2:]],
+            "abbreviated sha": [*base[:4], "--sh=" + sha],
+            "extra": [*base, "--issue", "7"],
+            "project": [*base, "--project", NAME],
+            "missing sha": base[:4],
+            "new then old": ["--operation", new, "--operation", old, "--branch", BRANCH],
+            "old then new": ["--operation", old, *base],
+        }.items():
+            with self.subTest(label):
+                code, stdout, stderr, execute = self._project_cli(*argv)
+                execute.assert_not_called()
+                self.assertEqual((code, stdout), (20, ""))
+                value = json.loads(stderr)
+                self.assertEqual(value["code"], "ARGUMENT_MISMATCH")
+                self.assertNotIn(sha, value["message"])
+                self.assertEqual(value["push"]["first_error"],
+                                 {"stage": "arguments", "code": "ARGUMENT_MISMATCH"})
+
+    def test_project_cli_beside_an_older_cli_refuses_any_mention_of_the_new_push(self) -> None:
+        """Limited re-review, B5: without the strict path nothing may fall back to argparse."""
+        old, new, sha = "git.push.change", self.EXPECTED_PUSH, "b" * 40
+        push = ["--branch", BRANCH]
+        with patch.object(project_cli_module, "shared", SimpleNamespace()):
+            for argv in (
+                ["--operation", new, "--operation", old, *push],
+                ["--operation=" + new, "--operation=" + old, *push],
+                ["--op", new, "--operation", old, *push],
+                ["--op=" + new, "--operation", old, *push],
+                ["--operation", old, "--operation", new, *push, "--sha", sha],
+                ["--operation", new, *push, "--sha", sha],
+                ["--operation", old, *push, new],
+                ["--operation", old, *push, "--", "--operation", new],
+                ["--operation", "gitea.issue.comment", "--number", "7", "--comment", new],
+                ["--operation", "gitea.issue.comment", "--number", "7", "--comment=" + new],
+            ):
+                with self.subTest(argv=argv):
+                    code, stdout, stderr, execute = self._project_cli(*argv)
+                    execute.assert_not_called()
+                    self.assertEqual((code, stdout), (20, ""))
+                    value = json.loads(stderr)
+                    self.assertEqual((value["status"], value["code"]),
+                                     ("BLOCKED_EXTERNAL", "ARGUMENT_MISMATCH"))
+            code, _stdout, stderr, execute = self._project_cli("--operation", old, *push)
+            self.assertEqual((code, stderr), (0, ""))
+            self.assertEqual(execute.call_args.args, (None, old))
+
+    def test_project_cli_prints_the_push_facts(self) -> None:
+        """S13, project entry: the values test_site_cli_prints_the_push_facts expects."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        inner = remote_runner(self.remote, self.commands)
+
+        def lost_reply(argv, *, cwd=None, env=None):
+            result = inner(argv, cwd=cwd, env=env)
+            return (subprocess.CompletedProcess(argv, 1, result.stdout, SENTINEL)
+                    if list(argv)[:2] == ["git", "push"] else result)
+
+        real = owner_module.write_marker
+
+        def write(git_dir, marker):
+            if marker.last_push_head is None:
+                return real(git_dir, marker)
+            raise owner_module.WorktreeOwnerError("WORKTREE_CLAIM_INVALID", str(git_dir))
+
+        broker = self.broker()
+        broker.runner = lost_reply
+        stdout, stderr = io.StringIO(), io.StringIO()
+        previous = os.getcwd()
+        os.chdir(self.linked)
+        try:
+            with patch.object(project_cli_module, "ProjectSourceBroker", lambda _declared, **_options: broker), \
+                    patch.object(owner_module, "write_marker", write), \
+                    redirect_stdout(stdout), redirect_stderr(stderr):
+                code = project_cli_main(["--operation", self.EXPECTED_PUSH, "--branch", BRANCH, "--sha", head])
+        finally:
+            os.chdir(previous)
+        self.assertEqual((code, stdout.getvalue()), (20, ""))
+        value = json.loads(stderr.getvalue())
+        self.assertEqual(set(value), {"status", "code", "message", "push"})
+        self.assertEqual((value["status"], value["code"]), ("BLOCKED_EXTERNAL", "REMOTE_BRANCH_MOVED"))
+        self.assertEqual(value["push"], {
+            "operation": self.EXPECTED_PUSH, "branch": BRANCH, "expected_head": head,
+            "first_error": {"stage": "transport", "code": "REMOTE_BRANCH_MOVED"},
+            "possible_write": True, "write_status": "UNKNOWN",
+            "remote_known": True, "observed_remote_head": head,
+            "ledger": {"status": "FAILED", "code": "WORKTREE_CLAIM_INVALID"}})
+        self.assertEqual(self._remote_branch(), head)
+        for text in (SENTINEL, self.temporary.name, SESSION, "aisoft-access-"):
+            self.assertNotIn(text, stderr.getvalue())
+
+    def test_project_cli_reports_an_unusable_declaration_with_push_facts(self) -> None:
+        (self.linked / ".aisoft/project.json").unlink()
+        code, stdout, stderr, execute = self._project_cli(
+            "--operation", self.EXPECTED_PUSH, "--branch", BRANCH, "--sha", "b" * 40)
+        execute.assert_not_called()
+        self.assertEqual((code, stdout), (20, ""))
+        value = json.loads(stderr)
+        self.assertEqual(value["code"], "PROJECT_DECLARATION_INVALID")
+        self.assertEqual(value["push"]["first_error"],
+                         {"stage": "local", "code": "PROJECT_DECLARATION_INVALID"})
+        self.assertEqual((value["push"]["branch"], value["push"]["expected_head"]), (BRANCH, "b" * 40))
+
+    def test_project_cli_refuses_every_odd_value_the_same_way(self) -> None:
+        """Review round 1, B1, project entry; and values come before the declaration."""
+        (self.linked / ".aisoft/project.json").unlink()
+        odd = ("change/" + "1" * 5000, "change/" + "1" * 5000 + "-long-issue", "", "/", "///", "change/",
+                    "change/7\n", "change/7-demo-change\n", "change/\u0667", "change/\uff17-demo-change",
+                    "\udcff")
+        for branch, sha in [(value, "b" * 40) for value in odd] + [(BRANCH, value) for value in (
+                "1" * 5000, "", "/", "b" * 40 + "\n", "\u0661" * 40, "\udcff")]:
+            with self.subTest(branch=branch[:20], sha=sha[:20]):
+                code, stdout, stderr, execute = self._project_cli(
+                    "--operation", self.EXPECTED_PUSH, "--branch", branch, "--sha", sha)
+                execute.assert_not_called()
+                self.assertEqual((code, stdout), (20, ""))
+                value = json.loads(stderr)
+                self.assertEqual((value["code"], value["push"]["first_error"]), (
+                    "ARGUMENT_INVALID", {"stage": "arguments", "code": "ARGUMENT_INVALID"}))
+                self.assertEqual((value["push"]["branch"], value["push"]["expected_head"]),
+                                 (None, "b" * 40) if branch != BRANCH else (BRANCH, None))
+                self.assertLess(len(stderr), 1000)
+
+    def _push_with_stuck_credential(self, operation, *, runner=None, **arguments):
+        """The credential directory cannot be removed; only a fake token is in it."""
+        directory = Path(self.temporary.name) / "stuck-credential"
+        directory.mkdir()
+        broker = self.broker()
+        if runner:
+            broker.runner = runner
+        if operation == self.EXPECTED_PUSH:
+            arguments["exact"] = self.exact(BRANCH, arguments["sha"])
+        # Replace only this module's references: the guard has its own directory.
+        with patch.object(project_source, "tempfile", SimpleNamespace(mkdtemp=lambda prefix: str(directory))), \
+                patch.object(project_source, "shutil", SimpleNamespace(rmtree=lambda *_args, **_options: None)):
+            try:
+                return broker.execute(None, operation, branch=BRANCH, **arguments), directory
+            except BrokerError as error:
+                return error, directory
+
+    def _stuck_facts(self, head, code, write, ledger):
+        return {
+            "operation": self.EXPECTED_PUSH, "branch": BRANCH, "expected_head": head,
+            "first_error": {"stage": "transport", "code": code},
+            "possible_write": write != "NOOP", "write_status": write,
+            "remote_known": True, "observed_remote_head": head,
+            "ledger": {"status": ledger, "code": None}}
+
+    def test_expected_push_reports_a_credential_file_it_could_not_remove(self) -> None:
+        """Review round 1, B4: the push facts stay, and the leftover is not hidden."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        inner = remote_runner(self.remote, self.commands)
+
+        def lost_reply(argv, *, cwd=None, env=None):
+            result = inner(argv, cwd=cwd, env=env)
+            return (subprocess.CompletedProcess(argv, 1, result.stdout, "")
+                    if list(argv)[:2] == ["git", "push"] else result)
+
+        for label, runner, code, write, ledger in (
+            ("transport failed first", lost_reply, "REMOTE_BRANCH_MOVED", "UNKNOWN", "RECORDED"),
+            ("nothing to send", None, "GUARD_CLEANUP_FAILED", "NOOP", "UNCHANGED"),
+        ):
+            with self.subTest(label):
+                error, directory = self._push_with_stuck_credential(self.EXPECTED_PUSH, runner=runner, sha=head)
+                self.assertIsInstance(error, BrokerError)
+                self.assertEqual((error.code, error.push), (code, self._stuck_facts(head, code, write, ledger)))
+                self.assertIn("the temporary credential file may still exist", str(error))
+                for text in (SENTINEL, str(directory), "stuck-credential", "/"):
+                    self.assertNotIn(text, str(error))
+                shutil.rmtree(directory)
+
+    def test_expected_push_that_published_reports_a_credential_leftover(self) -> None:
+        """B4: a successful first push, through the command line."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        error, directory = self._push_with_stuck_credential(self.EXPECTED_PUSH, sha=head)
+        self.assertIsInstance(error, BrokerError)
+        self.assertEqual(error.push, self._stuck_facts(head, "GUARD_CLEANUP_FAILED", "PUBLISHED", "RECORDED"))
+        self.assertEqual(self._remote_branch(), head)
+        self.assertTrue((directory / "credential").exists())
+
+    def test_expected_push_reports_a_credential_directory_it_cannot_look_up(self) -> None:
+        """Review round 2, B4: only a certain absence counts as removed."""
+        for name in ("EACCES", "EIO"):
+            with self.subTest(name), tempfile.TemporaryDirectory() as temporary:
+                self.remote, self.canonical, self.linked = build_project(temporary)
+                self.commands = []
+                head = git(["rev-parse", "HEAD"], cwd=self.linked)
+                directory = Path(temporary) / "stuck-credential"
+                directory.mkdir()
+                removals, lstat = [], os.lstat
+
+                def denied(path, *args, **options):
+                    if os.fspath(path) == str(directory):
+                        raise OSError(getattr(errno, name), "lookup failed", str(directory))
+                    return lstat(path, *args, **options)
+                broker = self.broker()
+                with patch.object(project_source, "tempfile",
+                                  SimpleNamespace(mkdtemp=lambda prefix: str(directory))), \
+                        patch.object(project_source, "shutil", SimpleNamespace(
+                            rmtree=lambda path, **_options: removals.append(path))), \
+                        patch.object(os, "lstat", denied), self.assertRaises(BrokerError) as caught:
+                    broker.execute(None, self.EXPECTED_PUSH, branch=BRANCH, sha=head,
+                                   exact=self.exact(BRANCH, head))
+                self.assertEqual(caught.exception.push, self._stuck_facts(
+                    head, "GUARD_CLEANUP_FAILED", "PUBLISHED", "RECORDED"))
+                self.assertIn("the temporary credential file may still exist", str(caught.exception))
+                self.assertNotIn(str(directory), str(caught.exception))
+                self.assertEqual(removals, [str(directory)] * 2, "the entry must try once more")
+
+    def test_expected_push_accepts_a_credential_directory_that_is_gone(self) -> None:
+        """B4 control: the real removal, seen as ENOENT."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        value = self.broker().execute(None, self.EXPECTED_PUSH, branch=BRANCH, sha=head,
+                                      exact=self.exact(BRANCH, head))
+        self.assertEqual(value["code"], "PUBLISHED")
+
+    def test_expected_push_needs_a_strictly_checked_request(self) -> None:
+        """Review round 2, B5: a lenient caller reaches the broker and stops there."""
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        fill = static_fill()
+        for exact in (None, True, {"branch": BRANCH, "sha": head}, self.exact(BRANCH, "c" * 40),
+                      self.exact("change/8-other-change", head)):
+            with self.subTest(exact=type(exact).__name__):
+                error = self.assertRefused("ARGUMENT_MISMATCH", lambda: self.broker(fill=fill).execute(
+                    None, self.EXPECTED_PUSH, branch=BRANCH, sha=head, exact=exact))
+                self.assertEqual(error.push["first_error"], {"stage": "arguments", "code": "ARGUMENT_MISMATCH"})
+        self.assertEqual((fill.calls, self.gitea.requests, self.commands), ([], [], []))
+        self.assertEqual(self._remote_branch(), "")
+
+    def test_the_old_push_still_ignores_a_credential_leftover(self) -> None:
+        value, _directory = self._push_with_stuck_credential("git.push.change")
+        self.assertEqual(value["code"], "PUBLISHED")
+
+    def test_project_cli_leaves_other_operations_lenient(self) -> None:
+        old, new = "git.push.change", self.EXPECTED_PUSH
+        for argv, operation, expected in (
+            (["--operation", old, "--branch", "change/8-other-change", "--branch", BRANCH], old, {"branch": BRANCH}),
+            (["--operation", "gitea.issue.comment", "--number", "7", "--comment", new],
+             "gitea.issue.comment", {"number": 7, "comment": new}),
+        ):
+            with self.subTest(operation):
+                code, _stdout, stderr, execute = self._project_cli(*argv)
+                self.assertEqual((code, stderr), (0, ""))
+                self.assertEqual(execute.call_args.args, (None, operation))
+                self.assertEqual({key: value for key, value in execute.call_args.kwargs.items()
+                                  if value is not None}, expected)
 
     def test_pull_body_contract_still_applies(self) -> None:
         self.assertRefused("ARGUMENT_INVALID", lambda: self.broker().execute(

@@ -7,6 +7,7 @@ every step must be served by the project's own .aisoft/bin entries, its
 """
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
@@ -14,6 +15,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tests.project_source_fixture import (
     AGENT, BRANCH, NAME, OWNER, ROOT, SENTINEL, SESSION, FakeGitea, GiteaServer, build_project,
@@ -180,6 +182,104 @@ class ProjectSourceEndToEndTest(unittest.TestCase):
                                          "--branch", BRANCH).stdout)
         self.assertEqual(pushed["code"], "PUBLISHED")
         self.assertEqual(git(["rev-parse", BRANCH], cwd=self.remote), git(["rev-parse", "HEAD"], cwd=self.linked))
+
+    # ---- #483: the exported entry and the expected-head push --------------
+
+    EXPECTED_PUSH = "git.push.change.expected"
+    # The commit #483 started from: the last version without the operation.
+    PREVIOUS_COMMIT = "13d9fc890319c67758f1c6ff3f6e630550852218"
+
+    def lose_the_reply(self) -> None:
+        """The server applies the push, another writer touches the ledger, the reply is lost."""
+        handler = self.server.httpd.RequestHandlerClass
+        answer = handler._git
+        marker = Path(git(["rev-parse", "--absolute-git-dir"], cwd=self.linked)) / "aisoft-owner.json"
+
+        def lost(request, method):
+            if method != "POST" or not request.path.endswith("/git-receive-pack"):
+                return answer(request, method)
+            stream, request.wfile = request.wfile, io.BytesIO()
+            try:
+                answer(request, method)
+            finally:
+                request.wfile = stream
+            if git(["for-each-ref", "refs/heads/" + BRANCH], cwd=self.remote):
+                value = json.loads(marker.read_text())
+                value["created"] = "2026-10-27T00:00:00+00:00"
+                marker.write_text(json.dumps(value))
+            request.send_response(500)
+            request.send_header("Content-Length", "0")
+            request.end_headers()
+        handler._git = lost
+
+    def expected_push(self, entry: str, head: str) -> subprocess.CompletedProcess:
+        argv = ("--operation", self.EXPECTED_PUSH, "--branch", BRANCH, "--sha", head)
+        if entry == "exported":
+            return self.run_kit("aisoft-access", *argv, check=False)
+        return subprocess.run(["bash", str(ROOT / "codex/tools/aisoft-access"), *argv], cwd=self.linked,
+                              env=self.env, text=True, capture_output=True, check=False)
+
+    def test_exported_entry_pushes_the_expected_head_like_the_source_entry(self) -> None:
+        """S26: S04 and S12 through both entries."""
+        published, failed = {}, {}
+        for entry in ("source", "exported"):
+            with self.subTest(entry, sample="S04"):
+                self.build()
+                head = git(["rev-parse", "HEAD"], cwd=self.linked)
+                result = self.expected_push(entry, head)
+                self.assertEqual((result.returncode, result.stderr), (0, ""))
+                value = json.loads(result.stdout)
+                self.assertEqual([value[key] for key in (
+                    "expected_head", "head", "pushed_head", "observed_remote_head")], [head] * 4)
+                self.assertEqual(git(["rev-parse", BRANCH], cwd=self.remote), head)
+                published[entry] = (set(value), {key: value[key] for key in (
+                    "status", "code", "operation", "branch", "previous_head", "write_status",
+                    "possible_write", "guard_executed", "identity", "project")})
+            with self.subTest(entry, sample="S12"):
+                self.build()
+                head = git(["rev-parse", "HEAD"], cwd=self.linked)
+                self.lose_the_reply()
+                result = self.expected_push(entry, head)
+                self.assertEqual((result.returncode, result.stdout), (20, ""), result.stderr)
+                value = json.loads(result.stderr)
+                self.assertEqual(value["push"], {
+                    "operation": self.EXPECTED_PUSH, "branch": BRANCH, "expected_head": head,
+                    "first_error": {"stage": "transport", "code": "REMOTE_BRANCH_MOVED"},
+                    "possible_write": True, "write_status": "UNKNOWN",
+                    "remote_known": True, "observed_remote_head": head,
+                    "ledger": {"status": "FAILED", "code": "WORKTREE_OWNER_MISMATCH"}})
+                self.assertEqual(git(["rev-parse", BRANCH], cwd=self.remote), head)
+                failed[entry] = result.stderr.replace(head, "HEAD")
+        self.assertEqual(published["exported"], published["source"])
+        self.assertEqual(failed["exported"], failed["source"])
+
+    def test_a_previous_kit_refuses_the_expected_push(self) -> None:
+        """S26: a project still on the previous usage bundle."""
+        def export_previous(checkout: Path) -> None:
+            source = Path(self.temporary.name) / "previous"
+            source.mkdir()
+            archive = subprocess.run(["git", "archive", self.PREVIOUS_COMMIT], cwd=ROOT, check=False,
+                                     capture_output=True)
+            if archive.returncode != 0:
+                self.fail(f"commit {self.PREVIOUS_COMMIT} is not in this checkout: this test runs the "
+                          "previous usage bundle from history and needs a full clone "
+                          "(git fetch --unshallow)")
+            subprocess.run(["tar", "-x", "-C", str(source)], input=archive.stdout, check=True)
+            subprocess.run(["bash", str(source / "codex/tools/usage-bundle.sh"), "--adopt", str(checkout),
+                            "--tools", "claude"], check=True, capture_output=True)
+        with patch(f"{__name__}.export_tool_kit", export_previous):
+            self.build()
+        head = git(["rev-parse", "HEAD"], cwd=self.linked)
+        result = self.expected_push("exported", head)
+        self.assertEqual((result.returncode, result.stdout), (20, ""))
+        value = json.loads(result.stderr)
+        self.assertEqual(value["code"], "REQUEST_DENIED")
+        self.assertNotIn("push", value)
+        self.assertEqual(git(["for-each-ref", "refs/heads/" + BRANCH], cwd=self.remote), "")
+        self.assertEqual(self.server.git_auth, [])
+        old = json.loads(self.run_kit("aisoft-access", "--operation", "git.push.change",
+                                      "--branch", BRANCH).stdout)
+        self.assertEqual((old["code"], old["pushed_head"]), ("PUBLISHED", head))
 
     def test_open_pr_refuses_a_first_time_template_add(self) -> None:
         """#445: a template main does not hold is never added through the project source."""

@@ -12,9 +12,13 @@ import sys
 from pathlib import Path
 
 from .broker import BrokerError, ReadCollection
+from . import cli as shared
 from .cli import _json, _validate_scope, _receipt_error
 from .project_source import ProjectSourceBroker, load_project_declaration
 
+
+# Same value as in cli.py and broker.py, spelled out for the same reason (#483).
+EXPECTED_PUSH_OPERATION = "git.push.change.expected"
 
 # Fixed next to this runtime in both layouts (codex/runtime -> codex/config), never
 # a caller argument.
@@ -37,6 +41,25 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+
+    def push(request) -> object:
+        broker = ProjectSourceBroker(load_project_declaration("."), label_manifest_path=str(LABEL_MANIFEST))
+        return broker.execute(None, EXPECTED_PUSH_OPERATION, branch=request.branch,
+                              sha=request.sha, exact=request)
+
+    if hasattr(shared, "run_expected_push"):
+        code = shared.run_expected_push(argv, push)
+        if code is not None:
+            return code
+    elif any(EXPECTED_PUSH_OPERATION in token for token in argv):
+        # An older cli.py has no strict path, and argparse below would let a later
+        # operation name win. Refuse every mention, wherever it stands (#483).
+        print(json.dumps({"status": "BLOCKED_EXTERNAL", "code": "ARGUMENT_MISMATCH",
+                          "message": EXPECTED_PUSH_OPERATION + " needs matching broker files; "
+                                     "these are from different versions"},
+                         ensure_ascii=False, sort_keys=True), file=sys.stderr)
+        return 20
     args = build_parser().parse_args(argv)
     try:
         declaration = load_project_declaration(".")
