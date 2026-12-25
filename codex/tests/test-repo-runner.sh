@@ -166,6 +166,7 @@ verb="$1"; shift
 if [[ "$verb" == show ]]; then
   unit="$1"
   [[ ! -e "$FAKE/show-denied" ]] || exit 1
+  if [[ -e "$FAKE/show-fails-once" ]]; then rm "$FAKE/show-fails-once"; exit 1; fi
   active="$(field "$unit" active)"
   printf 'LoadState=loaded\nActiveState=%s\nSubState=%s\nMainPID=%s\nInvocationID=%s\nControlGroup=%s\nNRestarts=0\nUnitFileState=%s\n' \
     "${active:-inactive}" "$(field "$unit" sub)" "$(field "$unit" pid)" "$(field "$unit" inv)" \
@@ -178,12 +179,15 @@ case "$verb" in
   daemon-reload|reset-failed) ;;
   start)
     [[ ! -e "$FAKE/start-fail.$unit" ]] || exit 1
+    # Nothing new comes up when the service is there already or on its way.
+    case "$(field "$unit" active)" in active|activating) put "$unit" active active; exit 0 ;; esac
     case "$unit" in
       act_runner@*) id="${unit#act_runner@}"; id="${id%.service}"
         name="$(jq -r .name "$REPO_RUNNER_SYSROOT/opt/act-runner/instances/$id/.runner")"
         bring_up "$unit" actrunners.slice "$name" ;;
       *) bring_up "$unit" system.slice global-runner ;;
     esac
+    [[ ! -e "$FAKE/show-denied-after-start" ]] || touch "$FAKE/show-denied"
     if [[ -e "$FAKE/kill-after.$unit" ]]; then rm "$FAKE/kill-after.$unit"; kill -TERM "$PPID"; fi ;;
   stop) bring_down "$unit" ;;
   enable) [[ ! -e "$FAKE/enable-fail" ]] || exit 1; put "$unit" enabled enabled ;;
@@ -408,6 +412,13 @@ rm "$INSTANCES/$A/elsewhere"
 run 1 register --repo demo/alpha --apply; has registration-exposed
 [[ ! -e "$INSTANCES/$A/elsewhere" ]] || fail 'registered through a link'
 not_called generate-runner-token; not_called 'systemctl start act_runner'
+# The file is gone but the service still runs with what it loaded: a second
+# registration would not replace that one.
+running_host; rm "$INSTANCES/$A/.runner"
+run 1 register --repo demo/alpha --apply; has instance-running; not_called generate-runner-token
+[[ ! -e "$INSTANCES/$A/.runner" ]] || fail 'registered next to a running service'
+touch "$FAKE/show-denied"; run 1 register --repo demo/alpha --apply; has instance-running; rm "$FAKE/show-denied"
+take_down "$UNIT_A"; run 0 register --repo demo/alpha --apply
 
 # --- preflight --------------------------------------------------------------
 ready_host
@@ -499,7 +510,18 @@ ready_host; FAKE_CPU_MAX='max 100000' start 1 demo/alpha; has limit-not-effectiv
 # The same failure on a runner that was enabled before must not claim otherwise.
 running_host; touch "$FAKE/journal-denied"; start 1 demo/alpha; has not-ready
 has 'enabled at boot: enabled'; expect_running "$UNIT_A"; not_called 'systemctl stop'; not_called 'systemctl disable'
-ready_host; touch "$FAKE/show-denied"; start 1 demo/alpha; has 'enabled at boot: unreadable'; not_called 'systemctl enable'
+ready_host; touch "$FAKE/show-denied-after-start"; start 1 demo/alpha; has 'enabled at boot: unreadable'; not_called 'systemctl enable'
+# Not knowing the state is no reason to start: the runner may be up already.
+for up in ready running; do
+  "${up}_host"; touch "$FAKE/show-fails-once"; before="$(state "$UNIT_A" active)$(state "$UNIT_A" inv)$(state "$UNIT_A" enabled)"
+  start 1 demo/alpha; has state-unreadable; lacks 'started:'
+  not_called 'systemctl start'; not_called 'systemctl enable'; not_called 'systemctl reset-failed'
+  [[ "$before" == "$(state "$UNIT_A" active)$(state "$UNIT_A" inv)$(state "$UNIT_A" enabled)" ]] || fail 'changed something it could not read'
+done
+start 0 demo/alpha; has 'already running: demo/alpha'
+# "started" is only said of a new service instance, whatever start returned.
+running_host; echo activating >"$FAKE/units/$UNIT_A/active"
+start 0 demo/alpha; called "systemctl start $UNIT_A"; has 'already running: demo/alpha'; lacks 'started:'
 ready_host; touch "$FAKE/enable-fail"; start 1 demo/alpha; has enable-failed
 expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''
 # The next run finishes the job: running and enabled is what start promises.

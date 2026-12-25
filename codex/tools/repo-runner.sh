@@ -336,7 +336,7 @@ own_file() { # file, more find conditions
 has_registration() { as_runner test -e "$1" || as_runner test -L "$1"; }
 restrict_registration() { # repo id
   local file="$SYSROOT$INSTANCES/$2/.runner"
-  own_file "$file" || die registration-exposed "$1: .runner is not a regular file of $RUNNER_USER; look at it before removing it"
+  own_file "$file" || die registration-exposed "$1: .runner is missing or not a regular file of $RUNNER_USER; look at it before removing it"
   as_runner chmod 600 "$file"
 }
 require_registered() { # repo id
@@ -457,6 +457,11 @@ cmd_register() {
     say "$REPO is already registered as $name, according to .runner; whether Gitea still accepts it is not checked here"
     return 0
   fi
+  # A service that still runs keeps the identity it loaded, so a second one
+  # would appear in Gitea and never come online.
+  unit_load "$(unit_of "$id")"
+  [[ "$U_ACTIVE" == inactive || "$U_ACTIVE" == failed ]] \
+    || die instance-running "$(unit_of "$id") is ${U_ACTIVE:-unreadable} without a .runner; drain and stop it first, see 01 section 4.1"
   token="$(runuser -u git -- gitea --config "$GITEA_CONFIG" actions generate-runner-token --scope "$REPO" 2>/dev/null)" \
     || die token-unavailable "gitea could not issue a token for $REPO; for its reason run: sudo -u git gitea --config $GITEA_CONFIG actions generate-runner-token --scope $REPO >/dev/null"
   [[ "$token" =~ ^[A-Za-z0-9]{40}$ ]] || { unset token; die token-unavailable 'gitea did not answer with exactly one token'; }
@@ -499,7 +504,7 @@ cmd_preflight() {
 }
 
 cmd_start() {
-  local id unit fresh=0
+  local id unit before
   id="$(instance_id "$REPO")" unit="$(unit_of "$id")"
   plan "instance=$id"
   plan "check that $REPO is prepared and registered"
@@ -510,10 +515,11 @@ cmd_start() {
   require_prepared "$REPO" "$id"
   require_registered "$REPO" "$id"
   unit_load "$unit"
+  [[ -n "$U_ACTIVE" ]] || die state-unreadable "systemd did not say whether $unit runs; nothing was started or enabled"
+  before="$U_INV"
   if [[ "$U_ACTIVE" != active ]]; then
     systemctl reset-failed "$unit" >/dev/null 2>&1 || true
     systemctl start "$unit" || die start-failed "$unit"
-    fresh=1
   fi
   # A started runner may already hold a job, so a failed check leaves it running.
   if ! wait_declared "$unit" "$(runner_name "$REPO" "$id")" || ! check_limits "$U_CGROUP"; then
@@ -521,7 +527,7 @@ cmd_start() {
   fi
   # Enabled last, so a reboot never brings up an instance that failed its checks.
   [[ "$U_ENABLED" == enabled ]] || systemctl enable "$unit" || die enable-failed "$unit runs but is not enabled; run start again"
-  if ((fresh)); then
+  if [[ "$U_INV" != "$before" ]]; then
     say "started: $REPO ($unit), accepted by Gitea. Check there that it is online and enabled"
   else
     say "already running: $REPO ($unit). Gitea accepted it when this service started; that is not checked now. Check there that it is online and enabled"
