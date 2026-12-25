@@ -245,7 +245,7 @@ updated: 2026-12-24
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "66bbdaf26491752c2caae5a990e54b7556a3c0e6",
-      "head": "c9e45236e85c1193fc6cea7a6c10506970ffbaed",
+      "head": "20969e847fbecf21db1982e0f538eb3a40fbcbed",
       "semantic_hash": "c0f76e3cb2c3eff53814347e0da94d1552b5d39b54341b1de61a47dd1abb1b1d",
       "validation_sha256": "6e4a885411eb9efa3671e78e84c203259783c7a420c667505dc25da4cfa27060",
       "ac": {
@@ -259,37 +259,37 @@ updated: 2026-12-24
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "工作树、T01 和 T02 的 ticket_base、change_base 到候选各一次，都退出 0。"
+          "evidence": "在 20969e84 上，工作树、origin/main、change_base、T01 和 T02 的 ticket_base 到 HEAD 各一次，都退出 0。"
         },
         {
           "command": "bash codex/tests/test-host-access-broker.sh",
           "result": "PASS",
-          "evidence": "退出 0。"
+          "evidence": "在 20969e84 上退出 0。"
         },
         {
           "command": "bash codex/tests/test-install-host-access-broker.sh",
           "result": "PASS",
-          "evidence": "退出 0，含 S22 到 S25、逐文件中断和新旧文件混配。"
+          "evidence": "在 20969e84 上退出 0，含 S22 到 S25、逐文件中断和 45 种新旧文件混配。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_host_access tests.test_main_integration tests.test_project_declared_source tests.test_project_source_e2e tests.test_worktree_owner",
           "result": "PASS",
-          "evidence": "限定核对返修后 337 项 OK。同样五个模块拆成 113、112、112 项三个进程并行跑，前面加了 env -u GIT_EDITOR。"
+          "evidence": "在 20969e84 上 337 项 OK。同样五个模块拆成 235 和 102 项两个进程并行跑，前面加了 env -u GIT_EDITOR。"
         },
         {
           "command": "bash codex/tools/aisoft check-change-documents",
           "result": "PASS",
-          "evidence": "221 个变更目录，gap=0。"
+          "evidence": "在 20969e84 上退出 0，changes=224 pass=2 gap=0。"
         },
         {
           "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref \"${AISOFT_USAGE_BASELINE_REF:-origin/main}\"",
           "result": "PASS",
-          "evidence": "基线 13d9fc89。VERIFIED 1.32.0 sha256:e86f701999d6a9e48496f0aa85a6c7265933b45bfb6c79b254a856b28accfe56。"
+          "evidence": "没有设 AISOFT_USAGE_BASELINE_REF，基线是 origin/main cce3a21d。VERIFIED 1.34.0 sha256:e985794661c83791f9ec602399b2995947b3ec8a0e6bfe984dffc667f59b3b33。"
         },
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "退出 0，含运行时单测 1087 项。"
+          "evidence": "在 20969e84 上退出 0，含运行时单测 1102 项。"
         },
         {
           "command": "样例 S12 到 S26",
@@ -299,12 +299,12 @@ updated: 2026-12-24
         {
           "command": "反向证明 M6 到 M11",
           "result": "PASS",
-          "evidence": "M1 到 M11 在第 2 轮返修后的代码上跑过。限定核对返修只改了项目入口的退回路径，另做了反向证明，见各轮返修的记录。"
+          "evidence": "M1 到 M11 在第 2 轮返修后的代码上跑过。限定核对返修只改了项目入口的退回路径，另做了反向证明，见各轮返修的记录。整合主干没有改这些代码，没有重跑。"
         },
         {
           "command": "旧版本发布记录逐字节比较",
           "result": "PASS",
-          "evidence": "基线 40 条记录按原文切出来，和候选逐字节相同，只多 1.32.0。"
+          "evidence": "origin/main 的 42 条记录按原文切出来，和候选逐字节相同，次序也相同，只多 1.34.0。"
         }
       ]
     }
@@ -552,6 +552,31 @@ M1 到 M11 也在返修后的代码上重跑，失守的反例不变。M4 的断
 - 对应的情形有两种：站点入口只有 `cli.py` 还是旧版，项目入口只有 `project_cli.py` 还是旧版。这时先写新操作、后写旧操作的命令会变成一次旧推送。
 - 处置是接受为残留，不改代码。两种情形只在安装换到一半时出现，发布包和正常安装都到不了。
 
+## 整合主干
+
+- 主干经 Broker 取回，是 `cce3a21de24b2e6cd1629e0b80451a2357a16350`，#485 的合并。从 `change_base` 到它还有 #480 和 #478。它们没有改 Broker、传输和写者的代码。
+- 先用 `425e9ea924f1e73d0511c615db7128d44baa9367` 撤回本票没发布的 1.32.0，以及 `03`、`06` 末尾来历表里本票的各一行。总控的模拟只列了使用包和 `06`，实际 `03` 也冲突，原因相同：#478 在同一位置加了一行。正文没有冲突。
+- 合并提交 `1a3885da67b519263e3ba8c8fa58c09201032905`，第一个父提交是上面这笔撤回，第二个是主干。没有冲突。文件树 `77518dd9987894b7c05dd119190ce5927f901c2d` 和重新算出的合并树相同，没有手工改动。
+- `20969e847fbecf21db1982e0f538eb3a40fbcbed` 把两行来历原样加回，主干的行都保留，补了审查索引本票一行，并发布使用包。主干已用到 1.33.0，本票是 1.34.0，摘要是 `e985794661c83791f9ec602399b2995947b3ec8a0e6bfe984dffc667f59b3b33`。代码截止在这一笔，之后只改本记录。
+- 主干的 42 个旧发布记录和候选里的按原文逐字节相同，次序也相同，只多出 1.34.0。
+- 相对主干的净差异 21 个文件，都在 Spec 的 `git_scope` 里。`git_scope` 里的 `test_main_integration.py` 没有用到。
+
+下面都在 `20969e84` 上跑，没有设 `AISOFT_USAGE_BASELINE_REF`，都加了 `env -u GIT_EDITOR`，同时最多 4 个测试进程：
+
+| 命令 | 结果 |
+|---|---|
+| `git diff --check`，工作树和四个基点到 HEAD | PASS，不到 1 秒 |
+| `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | PASS，1.34.0，不到 1 秒 |
+| `bash codex/tools/aisoft check-change-documents` | PASS，224 个变更目录，gap=0，4 秒 |
+| `bash codex/tests/test-host-access-broker.sh` | PASS，4 秒 |
+| `bash codex/tests/test-install-host-access-broker.sh` | PASS，45 种混配 0 种不对，122 秒 |
+| 五个单测模块，含 T01 的四个 | PASS，337 项。`test_host_access` 和 `test_worktree_owner` 235 项，163 秒。其余三个 102 项，201 秒 |
+| 旧操作 92 个场景对照，站点入口 46 个、项目入口 46 个 | PASS，111 秒和 117 秒 |
+| `bash codex/tests/smoke.sh` | PASS，退出 0，含运行时单测 1102 项，1098 秒 |
+
+- 旧操作对照的基准换成主干 `cce3a21d` 的导出。除三个程序摘要外逐字节相同。换完占位符以后，两边相同的 SHA-256，站点入口是 `a8b38bf4a786be4fd61499a37b3a844debb3f476b150b40642d1cf3244cc8da2`，项目入口是 `71e08cdc9767f63ee4de69e1384f7e067e3fe576c41d658288bbbb4910214756`。原来的对照脚本在电脑重启时被清掉，从会话记录里取回，只改了基准。
+- 反向证明没有重跑，因为整合没有改到相关代码。T01 的回执仍指向它自己的候选 `cf6bd971`，T02 的回执已更新到 `20969e84`。
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
@@ -580,11 +605,11 @@ M1 到 M11 也在返修后的代码上重跑，失守的反例不变。M4 的断
 
 ## 遗留风险与未完成项
 
-- T01 和 T02 已实现并自测，整票审查两轮和一次限定核对的发现，除下一条由负责人接受为残留以外都已改。限定核对之后的修复还没有经过审查。两边实际试跑、确认点 2、合并和安装都没有开始。
+- T01 和 T02 已实现并自测，整票审查两轮和一次限定核对的发现，除下一条由负责人接受为残留以外都已改。限定核对之后的修复还没有经过审查，和整合主干后的净差异一起等整合核对。两边实际试跑、确认点 2、合并和安装都没有开始。
 - **负责人 2026-12-25 10:20 接受为残留：安装换到一半时，混写两个操作名可能变成旧推送。**
   - 什么时候出现：安装或重装中途停下，站点入口只有 `cli.py` 还是旧版，或项目入口只有 `project_cli.py` 还是旧版。两个条件要同时满足，另一个是一条命令里先写新操作、后写旧操作，例如 `--operation git.push.change.expected --operation git.push.change --branch <分支>`。发布包和正常安装的文件都是配套的，到不了这里。
   - 行为：旧的命令行文件取最后一个操作名，执行一次普通的旧推送。写者、历史和范围检查都照常，但不核对指定的提交。只写新操作、重复 `--sha`、先旧后新，都会被拒绝。
   - 为什么不改：这时命令行文件本身就是旧版，行为和没升级时一样，交给 Broker 的就是一个正常的旧操作请求，新代码看不到前一个名字。
   - 怎么恢复：站点入口重跑安装脚本，项目入口重新采用完整的使用包，再核对完整安装。文件配套以后，混写会被拒绝。安装中断本来就不算装完，恢复之前不要用新操作。如果已经混写并推了出去，先读远端的提交，和核对过的提交比对，不同就停下交人。
 - 没有覆盖真实远端、真实安装、重装后的读回和真实推送。
-- 审查证据索引里本票那一行，等整票审查有结论以后再补。
+- 审查证据索引已补本票一行，整合核对的结论出来以后要更新。
