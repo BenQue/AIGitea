@@ -85,7 +85,8 @@ updated: 2026-12-25
 - 之前的经过：原写者会话 21:35 在项目线程问「是否同意推送 #489 的分支，并在平台仓提交它唯一的 PR？合并仍由你来点。」
   22:35 在项目聊天再问，写明「还有两件等你定，都建议同意」，第一件是「是否推送并提交 #489 的 PR？」（消息 id `cmsg_01XBx4ZKP7wpjum5fhJ75idADxBEU7Rasq3jAexbry6Dn4`）。
   负责人 22:35 答复「都建议同意」（消息 id `cmsg_01XBx4ZKP7wpjum5fhJ75idAS5bKeQ5jhtQoiApw1FTnER`）。
-- 确认时的候选 head 为 `e244a62ca1d255e2bbcc85fa17d20cc7e918bfa9`，之后只加了登记本节与令牌重置的记录。
+- 确认时的候选 head 为 `e244a62ca1d255e2bbcc85fa17d20cc7e918bfa9`，之后加了登记本节与令牌重置的记录，
+  并按推送闸门的要求重建了整合主干那一段历史，文件内容不变，见「首推被拒与历史重建」。
 - 授权只到推送本分支、提交唯一最终 PR 和修它的 CI，不含合并、安装和部署。
 - 以上消息由原写者会话转达，本会话没有直接读到。
 
@@ -529,6 +530,32 @@ updated: 2026-12-25
 | `env -u GIT_EDITOR bash codex/tests/smoke.sh`，在合并提交上完整运行 | PASS | rc=0，1073 秒，`PASS: repo-runner` 出现在执行区，`unit tests: 1537 of 1537 ran and passed, name by name`，末行 `Codex platform static smoke checks passed.`。之后的提交只改 `01` 的一句实测量级与本目录、证据索引的记录 |
 | `codex/tools/aisoft check-change-documents` | PASS | 226 个变更目录，gap=0 |
 | `codex/tools/aisoft classify 489`、`--apply 489`、`--verify 489` | PASS | 文档预检 OK；标签原本就对，`--apply` 为 no-op；`--verify` 读回 `projected`（platform、complex） |
+
+#### 首推被拒与历史重建（2026-12-25 22:38）
+
+首推返回 `MERGE_CONFLICT`，没有推上任何内容。闸门会重算历史里每个整合合并，只接受没有冲突、没有额外内容的合并；
+原合并提交手工解决过两处冲突，所以通不过，在后面追加提交也补不了。整合当时没有用闸门核对这一点，是本会话的疏漏。
+
+分支当时还没有推送过，`06` §1.0 允许在本地重放。做法如下，主干仍是 `28bd8b8fee6cb2a3f4b3018842e77925db2b5ace`，没有带入新的主干内容：
+
+1. 从 `9b26b15b6abfa274666f1081040aa7203d06712e` 起，把两个冲突文件退回合并基（`30632233a41d6e1014aa07ae5ebd5ef7435977fd`）。
+2. 对同一个主干做无冲突合并（`d99c74bfebe8b22051f8329b6988d9db8de53e0c`）。
+3. 原样加回两个文件，再依次重放后面 6 个提交。
+
+每一对提交的文件树哈希都相同，所以在旧提交上取得的测试与审查结论对应同样的文件内容。本文件其它地方写的是旧提交号，对照如下：
+
+| 旧提交 | 内容相同的新提交 |
+|---|---|
+| `96e0fc150e83de75297eb386a49809e569ace649` | `2d2942dbbe3686a4669fe9600279d68fdd4e6095` |
+| `d2630c0bef48e22b549f73d0877c591fdb4b7c04` | `0ef630513830ef0b17464e78f298faf74ff6c684` |
+| `7e85afb31be24d397f84bad54bffd86525f9479c` | `5fd562aea9ea849ff49e38982774225661d558a4` |
+| `baff2ad798baf2a773acc9dbd9b6cfa7528b0b2e` | `5eddb33ee7993f84fee79dea555d05d43ad473f2` |
+| `ce5f370a79241acbc08f08da36007ec732183800` | `aa8c190930094017d213af8c8c789723a7cc68bc` |
+| `e244a62ca1d255e2bbcc85fa17d20cc7e918bfa9` | `56fec475b979ee9be810dea7f7e2579b7134ed8f` |
+| `270093ef0166074aad480c7ef9f8462dd57ab51e` | `14bce85d6f9025ce0c121067677893f9aa2cf983` |
+
+- 用已安装的闸门代码离线核对：旧 head 复现 `MERGE_CONFLICT`，新 head 通过，核对 46 个提交。
+- 旧历史打包存在仓外 `pre-rebuild-270093ef.bundle`，SHA-256 `01070c794bfbf1f4d09c4701cd8f5c08c2054cefa0ce79b99aa0f6cb321eb1b2`。
 
 ### T06 验证
 
