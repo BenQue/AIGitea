@@ -5,6 +5,7 @@
   ],
   "files": {
     "architecture/catalog-releases/2026.08.3/catalog.json": 3,
+    "architecture/catalog-releases/2026.09.0/catalog.json": 3,
     "architecture/catalog.json": 3,
     "architecture/evidence/inventory.json": 1,
     "architecture/evidence/official-sources.md": 5

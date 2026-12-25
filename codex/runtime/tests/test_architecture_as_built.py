@@ -21,7 +21,7 @@ from aisoft_architecture.lockfile import build_lock
 
 ROOT = Path(__file__).resolve().parents[3]
 ARCH = ROOT / "architecture"
-TODAY = date(2026, 9, 5)
+TODAY = date(2026, 12, 24)
 
 
 class AsBuiltVersionTests(unittest.TestCase):
@@ -73,8 +73,8 @@ class AsBuiltVersionTests(unittest.TestCase):
                     "controls": [
                         "Exact as-built version, bounded expiry and a migration Issue."
                     ],
-                    "created_at": "2026-08-04",
-                    "expires_at": "2026-12-01",
+                    "created_at": "2026-12-01",
+                    "expires_at": "2027-01-31",
                     "migration_issue": "http://gitea.example:3000/app/issues/284",
                 }
             )
@@ -99,7 +99,7 @@ class AsBuiltVersionTests(unittest.TestCase):
         # as-built project stays releasable.
         self.assertNotIn("as_built", component)
         self.assertEqual(component["exception_id"], "ARCH-EX-2026-001")
-        self.assertEqual(component["exception_expires_at"], "2026-12-01")
+        self.assertEqual(component["exception_expires_at"], "2027-01-31")
         self.assertEqual(lock["exception_ids"], ["ARCH-EX-2026-001"])
 
     def test_as_built_lock_is_byte_identical_on_repeat(self) -> None:
@@ -117,7 +117,7 @@ class AsBuiltVersionTests(unittest.TestCase):
     def test_as_built_equal_to_the_pin_is_rejected_so_exceptions_do_not_rot(
         self,
     ) -> None:
-        self.declare_as_built("database.sqlite.3", "3.53.3")
+        self.declare_as_built("database.sqlite.3", "3.55.0")
         self.assert_code("AS_BUILT_NOT_REQUIRED")
 
     def test_as_built_requires_a_parseable_leading_major(self) -> None:
@@ -150,7 +150,7 @@ class AsBuiltVersionTests(unittest.TestCase):
         self.profile = load_json(ARCH / "profiles/linux-node-postgres-v1.json")
         self.project = load_json(ARCH / "fixtures/valid/linux-project.json")
         self.declare_as_built(
-            "oci.node.24-bookworm-slim", "24.18.1-bookworm-slim"
+            "oci.node.24-bookworm-slim", "24.24.1-bookworm-slim"
         )
         self.assert_code("AS_BUILT_DIGEST_FORBIDDEN")
 
@@ -165,7 +165,7 @@ class AsBuiltVersionTests(unittest.TestCase):
 
     def test_as_built_still_obeys_exception_expiry_and_duration_bounds(self) -> None:
         self.declare_as_built("database.sqlite.3", "3.53.1")
-        self.project["exceptions"][0]["expires_at"] = "2026-08-04"
+        self.project["exceptions"][0]["expires_at"] = "2026-12-24"
         self.assert_code("EXCEPTION_EXPIRED")
 
         self.setUp()
@@ -206,8 +206,8 @@ class AsBuiltVersionTests(unittest.TestCase):
                 "reason": "Legacy runtime major and an older build of it.",
                 "risk": "Both the major and the build trail the platform pin.",
                 "controls": ["One bounded exception covers both deviations."],
-                "created_at": "2026-08-04",
-                "expires_at": "2026-12-01",
+                "created_at": "2026-12-01",
+                "expires_at": "2027-01-31",
                 "migration_issue": issue,
             }
         )

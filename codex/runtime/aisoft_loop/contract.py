@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 from typing import Mapping, Optional
@@ -276,7 +278,7 @@ def load_contract(
 
 
 # Front matter fields written as a two-space indented mapping of scalars.
-MAPPING_FIELDS = frozenset({"documents", "route", "roles"})
+MAPPING_FIELDS = frozenset({"documents", "route", "roles", "acceptance"})
 
 # The route card (ADR 0002 D1). The closed sets are copied from
 # skills/aisoft-platform/references/route-policy.md, the single routing table;
@@ -338,6 +340,152 @@ def validate_route(front_matter: Mapping[str, object], repo: Path | None = None)
     if "route_provider" in front_matter:
         from .route_policy import validate_provider_route
         validate_provider_route(front_matter, repo=repo)
+
+
+def validate_acceptance(front_matter: Mapping[str, object], repo: Path | None = None) -> dict[str, str] | None:
+    """Return the independent acceptance declaration, or None when there is none (#478).
+
+    With a repository the declared criteria must also be an ordinary JSON file in
+    it. The format of that file belongs to the acceptance checks, not to this one.
+    """
+    if "acceptance" not in front_matter:
+        return None
+    declared = front_matter["acceptance"]
+    if not isinstance(declared, dict):
+        raise ContractError("acceptance must be a mapping")
+    if set(declared) != {"mode", "criteria"}:
+        raise ContractError("acceptance keys must be exactly criteria, mode")
+    if declared["mode"] != "independent":
+        raise ContractError(f"acceptance.mode={declared['mode']!r} must be independent")
+    criteria = declared["criteria"]
+    parts = PurePosixPath(criteria).parts
+    if (not criteria.endswith(".json") or criteria.startswith("/") or "\\" in criteria
+            or ".." in parts or criteria != "/".join(parts)):
+        raise ContractError("acceptance.criteria must be a .json path inside the repository")
+    if repo is not None:
+        cursor = repo
+        for part in parts:
+            cursor = cursor / part
+            if cursor.is_symlink():
+                raise ContractError("acceptance.criteria must not pass through a symlink: " + criteria)
+        if not cursor.is_file():
+            raise ContractError("acceptance.criteria must be a regular file: " + criteria)
+        _require_json(cursor.read_bytes(), criteria)
+    return {"mode": declared["mode"], "criteria": criteria}
+
+
+def _require_json(data: bytes, name: str) -> None:
+    def reject(constant: str) -> None:
+        raise ValueError("NaN and infinity are not JSON")
+
+    try:
+        json.loads(data, parse_constant=reject)
+    except (ValueError, RecursionError) as exc:
+        raise ContractError("acceptance.criteria is not JSON: " + name) from exc
+
+
+def committed_summary(repo: Path | str, issue_number: int, commit: str) -> tuple[str, str]:
+    """Path and text of the Issue's one mapped summary in a commit (#478)."""
+    directories = []
+    for _, kind, path in _tree_entries(repo, commit, "docs/changes/"):
+        try:
+            ChangeName.parse_directory(path.rsplit("/", 1)[-1], issue_number=issue_number)
+        except ChangeNameError:
+            continue
+        if kind == "tree":
+            directories.append(path)
+    if len(directories) != 1:
+        raise ContractError(f"commit {commit} must hold exactly one change directory for Issue {issue_number}")
+    directory = directories[0]
+    names = [path.rsplit("/", 1)[-1] for _, _, path in _tree_entries(repo, commit, directory + "/")]
+    summaries = [name for name in names if name == LEGACY_DOCUMENTS["summary"]
+                 or (NEW_DOCUMENT_RE.fullmatch(name) and name.startswith("summary-"))]
+    if len(summaries) != 1:
+        raise ContractError(f"{directory}: exactly one summary document is required")
+    path = f"{directory}/{summaries[0]}"
+    return path, _committed_text(repo, commit, path)
+
+
+def worktree_summary(repo: Path | str, issue_number: int) -> tuple[Path, str]:
+    """The same for the files as they are now, and no stricter, so that the two compare (#478)."""
+    _, directory = _change_directory(Path(repo).resolve(), issue_number)
+    path = _find_summary(directory)
+    return path, _read_document(directory, path, "summary")
+
+
+def committed_contract(repo: Path | str, issue_number: int, commit: str) -> dict[str, object]:
+    """What an approval binds, read from one commit and never from the worktree (#478)."""
+    from .route_policy import policy_path
+    from .ticket_execution import parse_plan
+
+    path, text = committed_summary(repo, issue_number, commit)
+    directory = path.rsplit("/", 1)[0]
+    summary = parse_front_matter(text)
+    if _as_int(summary.get("issue")) != issue_number:
+        raise ContractError(f"{directory}: summary issue does not match")
+    documents = summary.get("documents")
+    if not isinstance(documents, dict):
+        names = {name.rsplit("/", 1)[-1] for _, _, name in _tree_entries(repo, commit, directory + "/")}
+        documents = {role: name for role, name in LEGACY_DOCUMENTS.items() if name in names}
+    if "spec" not in documents:
+        raise ContractError(f"{directory}: a mapped spec is required")
+    declaration = validate_acceptance(summary)
+    if declaration is not None:
+        _require_json(committed_bytes(repo, commit, declaration["criteria"]), declaration["criteria"])
+    plan = documents.get("plan")
+    return {
+        "branch": summary.get("branch"),
+        "declaration": declaration,
+        "spec_sha256": hashlib.sha256(
+            committed_bytes(repo, commit, f"{directory}/{documents['spec']}")).hexdigest(),
+        "plan_semantic_sha256": None if plan is None else parse_plan(
+            _committed_text(repo, commit, f"{directory}/{plan}"))["semantic_hash"],
+        "route_policy_sha256": hashlib.sha256(policy_path().read_bytes()).hexdigest(),
+    }
+
+
+def _git_output(repo: Path | str, *arguments: str) -> bytes:
+    # The repository under review and the caller's environment decide nothing here:
+    # no replace references, no inherited GIT_* variables, no user configuration.
+    from aisoft_main_integration import git_environment
+    try:
+        result = subprocess.run(("git", "-C", str(repo), *arguments), check=False, capture_output=True,
+                                env=git_environment(), timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ContractError("Git read failed: git is unavailable") from exc
+    if result.returncode != 0:
+        reason = re.sub(r"[^\x20-\x7e]+", " ", result.stderr.decode(errors="replace"))
+        raise ContractError("Git read failed: " + reason.strip()[:200])
+    return result.stdout
+
+
+def _tree_entries(repo: Path | str, commit: str, path: str) -> list[tuple[str, str, str]]:
+    """(mode, type, path) of the entries at path; a trailing slash lists a directory."""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ContractError("commit must be a full 40-character id")
+    raw = _git_output(repo, "--literal-pathspecs", "ls-tree", "-z", "--full-tree", commit, "--", path)
+    entries = []
+    for line in raw.decode("utf-8", errors="surrogateescape").split("\0"):
+        if line:
+            meta, name = line.split("\t", 1)
+            mode, kind, _ = meta.split(" ")
+            entries.append((mode, kind, name))
+    return entries
+
+
+def committed_bytes(repo: Path | str, commit: str, path: str) -> bytes:
+    """One regular file of a commit or tree, byte for byte."""
+    entries = _tree_entries(repo, commit, path)
+    if len(entries) != 1 or entries[0][0] not in ("100644", "100755") or entries[0][2] != path:
+        raise ContractError(f"commit {commit} has no regular file {path}")
+    return _git_output(repo, "cat-file", "blob", f"{commit}:{path}")
+
+
+def _committed_text(repo: Path | str, commit: str, path: str) -> str:
+    try:
+        return committed_bytes(repo, commit, path).decode("utf-8")
+    except UnicodeError as exc:
+        raise ContractError(f"{path}: cannot read document") from exc
 
 
 def parse_front_matter(text: str) -> dict[str, object]:
@@ -445,6 +593,7 @@ def _document_context(
             text = _read_document(directory, path, role)
             parse_front_matter(text)
         validate_route(summary, directory.parent.parent.parent)
+        validate_acceptance(summary, directory.parent.parent.parent)
     except ContractError as exc:
         raise ContractError(f"change {directory.name}: {exc}") from exc
     return context
