@@ -566,12 +566,11 @@ sudo rm /opt/act-runner/instances/<编号>/.runner     # 注册凭据，在 Gite
    ```
 
 3. 注册。令牌只经过管道，**不要单独运行生成令牌的命令**，它会把令牌打到终端上。
-   已有 `.runner` 时先停下：确认它已作废，在 Gitea 删除旧的 runner，再删这个文件。
+   已有 `.runner` 时先停下：确认它已作废，在 Gitea 删除旧的 runner，再删这个文件。注册这一步返回非零就停下，不要接着启动。
 
    ```bash
-   cd /
    sudo test ! -e /opt/act-runner/.runner && sudo bash -c '
-     set -euo pipefail; umask 077
+     set -euo pipefail; umask 077; cd /
      runuser -u git -- gitea --config /etc/gitea/app.ini actions generate-runner-token |
        runuser -u gitea-runner -- env -C /opt/act-runner HOME=/opt/act-runner \
          act_runner register -c /opt/act-runner/config.yaml --instance http://localhost:3000 --name "$(hostname)-runner"'
