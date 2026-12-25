@@ -289,7 +289,7 @@ updated: 2026-12-24
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "在 20969e84 上退出 0，含运行时单测 1102 项。"
+          "evidence": "在 20969e84 上退出 0。发现的运行时单测 1509 项全部跑过并通过，smoke 按测试标识逐个比对。"
         },
         {
           "command": "样例 S12 到 S26",
@@ -561,7 +561,7 @@ M1 到 M11 也在返修后的代码上重跑，失守的反例不变。M4 的断
 - 主干的 42 个旧发布记录和候选里的按原文逐字节相同，次序也相同，只多出 1.34.0。
 - 相对主干的净差异 21 个文件，都在 Spec 的 `git_scope` 里。`git_scope` 里的 `test_main_integration.py` 没有用到。
 
-下面都在 `20969e84` 上跑，没有设 `AISOFT_USAGE_BASELINE_REF`，都加了 `env -u GIT_EDITOR`，同时最多 4 个测试进程：
+下面都在 `20969e84` 上跑，没有设 `AISOFT_USAGE_BASELINE_REF`，都加了 `env -u GIT_EDITOR`。同时最多跑 4 条命令。主干的 smoke 跑单测时自己还会再开最多 4 个进程，所以有一段时间总数超过了 4 个，用时偏长：
 
 | 命令 | 结果 |
 |---|---|
@@ -572,7 +572,7 @@ M1 到 M11 也在返修后的代码上重跑，失守的反例不变。M4 的断
 | `bash codex/tests/test-install-host-access-broker.sh` | PASS，45 种混配 0 种不对，122 秒 |
 | 五个单测模块，含 T01 的四个 | PASS，337 项。`test_host_access` 和 `test_worktree_owner` 235 项，163 秒。其余三个 102 项，201 秒 |
 | 旧操作 92 个场景对照，站点入口 46 个、项目入口 46 个 | PASS，111 秒和 117 秒 |
-| `bash codex/tests/smoke.sh` | PASS，退出 0，含运行时单测 1102 项，1098 秒 |
+| `bash codex/tests/smoke.sh` | PASS，退出 0，1098 秒。发现的运行时单测 1509 项全部跑过并通过，smoke 按测试标识逐个比对 |
 
 - 旧操作对照的基准换成主干 `cce3a21d` 的导出。除三个程序摘要外逐字节相同。换完占位符以后，两边相同的 SHA-256，站点入口是 `a8b38bf4a786be4fd61499a37b3a844debb3f476b150b40642d1cf3244cc8da2`，项目入口是 `71e08cdc9767f63ee4de69e1384f7e067e3fe576c41d658288bbbb4910214756`。原来的对照脚本在电脑重启时被清掉，从会话记录里取回，只改了基准。
 - 反向证明没有重跑，因为整合没有改到相关代码。T01 的回执仍指向它自己的候选 `cf6bd971`，T02 的回执已更新到 `20969e84`。
