@@ -26,7 +26,7 @@ updated: 2026-12-25
 - 接口、错误码和 `06` 的文字以映射 spec 为准。只改 spec `git_scope` 列出的文件。
 - **开工前提**：#483 与 #486 已合并，2026-12-25 已满足。本分支从未推送，合同提交已移到含两者的主线并更新 change_base。#486 改了路由表，开始回执绑定的是新表。
 - **审查安排**：共两次。合同按 #483 的最终代码核对之后，G0 之前，由 Codex 只读审合同。提交 PR 之前，由一个 Codex 会话审整张票，最多两轮，第二轮只看修复。仍有未解决的发现时交负责人裁决。
-- **G0 治理步骤**：首张开始回执之前，由当前写者把 spec 固定的文字写进 `06`，单独一个提交后停写。新会话重读合同、G0 差异和现行规则，接管后开始 T01。
+- **G0 治理步骤**：首张开始回执之前，由当前写者把 spec 固定的文字写进 `06`，并在它的来历表补一行，单独一个提交后停写。新会话重读合同、G0 差异和现行规则，接管后开始 T01。
 - 首张开始回执之后，开发中途不整合主线。期间主线前进的，必测改在独立克隆里跑，把克隆的 `origin/main` 固定为 change_base 并记进验证记录。这不代替整合后的验证。
 - **提交前整合主线**（办法与 #486 相同）：先生成线性历史的审查候选。主线前进过才整合一次，先用单独提交撤回本票未发布的使用包版本和会冲突的行，再做无冲突的 merge commit，然后按最新主线追加新的次版本，用真实的 `origin/main` 重跑全部验证。整票审查若已经完成，由原审查会话核对整合后的净差异，不沿用整合前的结论。
 - 会话自带 `GIT_EDITOR` 时，单测与 smoke 用 `env -u GIT_EDITOR` 运行。
@@ -66,7 +66,7 @@ updated: 2026-12-25
 | S6 | 读回为空、两条、短号、大写、别的分支 | 各自 `RESPONSE_SCHEMA_INVALID` |
 | S7a | `git.push.change` 与 `git.push.change.expected` 正常推送 | 成功回执和完整的远端调用序列与改动前一致 |
 | S7b | 两种推送，首次取回之后、首次读回之前主线前进 | `BASE_BRANCH_STALE`，未读目标分支。#483 操作的 `push` 整体比对：`first_error` 为 `remote` 阶段的 `BASE_BRANCH_STALE`，`possible_write` 为 false，`write_status` 与 `ledger.status` 为 `NOT_ATTEMPTED`，`remote_known` 为 false，`observed_remote_head` 为 null |
-| S7c | 两种推送，首次读回命令失败、首次读回格式非法 | `HOST_COMMAND_FAILED`、`RESPONSE_SCHEMA_INVALID`，#483 操作的 `push` 整体比对，阶段为 `remote` |
+| S7c | 两种推送，首次读回命令失败、首次读回格式非法、本地跟踪分支读取失败 | 异常类型、错误码与改动前一致，前两者为 `HOST_COMMAND_FAILED`、`RESPONSE_SCHEMA_INVALID`。#483 操作的 `push` 整体比对，阶段为 `remote` |
 | S8 | `git.fetch.change` 分支存在、不存在，以及读取与取回之间分支移动 | 输出与改动前一致，移动时为 `REMOTE_BRANCH_MOVED` |
 
 ### 反向证明
