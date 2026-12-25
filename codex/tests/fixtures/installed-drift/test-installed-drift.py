@@ -819,6 +819,38 @@ raise SystemExit("unexpected read through replaced parent")
         other.write_text('aisoft_install_source_guard new-component "$ROOT" operations 1\n')
         self.assertIn("installer-set-mismatch", json.dumps(self.check(2, repo=source)))
 
+    def test_top_level_worktrees_do_not_change_the_report(self):
+        def outcomes():
+            runs = (run(self.args()), run(self.args() + ["--source-only"]))
+            return [(p.returncode, p.stdout) for p in runs]
+        before = outcomes()
+        self.assertEqual([code for code, _ in before], [0, 0])
+        nested = self.fixture_source / "worktrees"
+        self.addCleanup(shutil.rmtree, nested, True)
+        pins = runpy.run_path(str(CHECKER.with_suffix(".py")), run_name="pins")["INSTALLER_PINS"]
+        for relative in pins:
+            copy = nested / "issue-1-other" / relative
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(self.fixture_source / relative, copy)
+        (nested / "issue-1-other/codex/install-new.sh").write_text(
+            'aisoft_install_source_guard new-component "$ROOT" operations 1\n')
+        self.assertEqual(outcomes(), before)
+
+    def test_own_installer_set_still_fails_closed_beside_worktrees(self):
+        source = self.clone_source()
+        self.check(0, repo=source, extra=["--source-only"])
+        # Only the checked directory's own top level is skipped.
+        deeper = source / "codex/worktrees/install.sh"
+        deeper.parent.mkdir()
+        deeper.write_text('aisoft_install_source_guard new-component "$ROOT" operations 1\n')
+        self.assertIn("installer-set-mismatch", json.dumps(self.check(2, repo=source)))
+        deeper.unlink()
+        # A copy inside a top-level worktree does not stand in for a missing installer.
+        spare = source / "worktrees/issue-1-other/sync/install.sh"
+        spare.parent.mkdir(parents=True)
+        (source / "sync/install.sh").rename(spare)
+        self.assertIn("installer-set-mismatch", json.dumps(self.check(2, repo=source)))
+
     def test_retired_broker_target_is_gap_without_reading(self):
         # #380 retired the routine pilot rollback the same way as the keychain helper;
         # #391 retired the VM profile migration tool and its runtime module.

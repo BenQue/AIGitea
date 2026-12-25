@@ -45,7 +45,7 @@ class GitSource:
     def __init__(self, repo: Path, at: str, repository: str, permission=None, *, instance=None):
         self.permission = permission or Permission()
         self.permission.require()
-        if any(k.startswith('GIT_') and k != 'GIT_PAGER' for k in os.environ):
+        if any(k.startswith('GIT_') and k not in ('GIT_PAGER', 'GIT_EDITOR') for k in os.environ):
             raise QueryRefused('ambient Git overrides are unsupported')
         if not isinstance(at, str) or not SHA.fullmatch(at):
             raise QueryRefused('invalid commit')
