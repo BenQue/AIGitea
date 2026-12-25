@@ -27,7 +27,7 @@ updated: 2026-12-25
 - 起草基线：2026-12-24 经 broker `git.fetch.main` 后，`origin/main` = `13d9fc890319c67758f1c6ff3f6e630550852218`。2026-12-25 #483、#486 合并后，合同提交移到新基线 `28bd8b8fee6cb2a3f4b3018842e77925db2b5ace`，没有冲突，本分支此前从未推送。
 - 环境：本机 Mac，worktree `worktrees/issue-487-fetch-main-head`。
 - 合同起草会话：Claude Code 会话 `ca2c9948-eaeb-4ddb-a42c-202aec4ef35f`，起草期间的原始记录逐条读回 `claude-opus-5-6` / `high`。
-- 本记录证明 AC-1 至 AC-7。T01 已完成，见「T01 实现记录」。整票审查、重装和 CI 还没有发生。
+- 本记录证明 AC-1 至 AC-7。T01 已完成，见「T01 实现记录」。整票审查已通过，重装和 CI 还没有发生。
 - T01 实现会话：Claude Code 会话 `a6dcb024-b299-4cf3-9aa2-df1e0f8e1eef`，`claude-sonnet-5-6` / `high`。本会话没有 `get_session` 工具，从会话记录读回，环境变量 `CLAUDE_EFFORT` 同为 `high`。
 
 ## 批准记录
@@ -185,12 +185,13 @@ AC-3 的含义因 B1 有调整，与负责人批准时的字面不同，已另�
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
 |---|---|---|---|---|---|
 | 1 | Claude | Codex GPT-6.3-Astra / high | `eda76cc4c6da54a4f04a977667aa718808de69ca` | FAIL | 两条必须修、两条建议，处置见下 |
+| 2 | Claude | Codex GPT-6.3-Astra / high | `71254bc0ee37677b41d6fb91c2a5f47a2978cfa5` | PASS | 只看修复。B1 由审查方撤回，B2、N1、N2 已解决，没有新发现 |
 
-审查由 `cross-review/review.py` 派出，编号 `487-整票`，审查会话 `01a2ad90-0159-7e70-bb2b-f3d317cf2d36`，回执核对为 `match`。审查前由 T01 会话对同一 head 生成审查候选，`mechanical_checks` 为 PASS。
+审查由 `cross-review/review.py` 派出，编号 `487-整票`，审查会话 `01a2ad90-0159-7e70-bb2b-f3d317cf2d36`，两轮回执核对都为 `match`。第 1 轮审查前由 T01 会话对同一 head 生成审查候选，`mechanical_checks` 为 PASS。
 
 | 发现 | 处置 |
 |---|---|
-| B1 读回带多余的首尾制表符时仍成功，全零提交号报成 `BASE_BRANCH_STALE` 而不是 `RESPONSE_SCHEMA_INVALID` | 不改，请审查方按下面的依据复核 |
+| B1 读回带多余的首尾制表符时仍成功，全零提交号报成 `BASE_BRANCH_STALE` 而不是 `RESPONSE_SCHEMA_INVALID` | 不改，依据见下。审查方第 2 轮撤回这条，接受不改 |
 | B2 S2 和原有的 `alphaapp` 用例，假远端会把未声明的远端名交给真实 Git | 采纳。两处都在启动命令之前拒绝 |
 | N1 S7a 对推送回执的四个 guard 字段只查是否存在 | 采纳。除临时目录和随机数外，逐项比对内容 |
 | N2 S4b 没有证明读过远端 | 采纳。补远端命令序列和跟踪分支的断言 |
@@ -213,7 +214,9 @@ AC-3 的含义因 B1 有调整，与负责人批准时的字面不同，已另�
 | 新增 N1a 至 N1c：回执的 `argv` 变空、程序摘要变空、`guard_argv` 少一项 | S7a 各自变红 |
 | 换回 `bf82f5e1` 的 `broker.py` 跑收紧后的样例 | S7a 至 S7c、S8 仍通过，S1 至 S6 变红，说明收紧后固定的仍是改动前的推送行为 |
 
-全量 smoke 在本轮修复后还没有重跑，提交 PR 前在最终候选上跑。
+第 2 轮指出，取回之后主线才变成全零时，错误分类仍与 spec 不同（报 `BASE_BRANCH_STALE`），但没有错误的提交号被放行，不要求修改。
+
+第 2 轮之后只加记录，不改代码、测试、使用包和合同。修复后的全量 smoke 与原审查会话的记录核对都在最终候选上做，结果写进确认点 2 候选和 Issue 评论，不回写本文件。
 
 ## 执行记录
 
@@ -336,4 +339,4 @@ AC-3 的含义因 B1 有调整，与负责人批准时的字面不同，已另�
 
 ## 遗留风险与未完成项
 
-- 整票审查、提交 PR 前的主线整合、安装、重装后的读回、required CI 均未发生。
+- 安装、重装后的读回、required CI 均未发生。2026-12-25 第 2 轮审查后再次取回主线，`origin/main` 仍等于 change_base，没有做主线整合。
