@@ -142,7 +142,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "f959c875ff3463c313a82b62a5ec124267e25587",
-      "head": "75c1d551cd2b6d42505815325c0398162660df65",
+      "head": "84c7b6cb15570c23011c436ef05b593184b26f5a",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "424fc9e3142398885799c76879c40c8746665aca683c69a9bb7217646259e2d9",
       "ac": {
@@ -156,12 +156,12 @@ updated: 2026-12-25
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 75c1d551 上退出 0，change_base 到 HEAD 的整段差异也查过。"
+          "evidence": "在 84c7b6cb 上退出 0，origin/main 到 HEAD 的整段差异也查过。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_acceptance_records tests.test_contract tests.test_ticket_execution",
           "result": "PASS",
-          "evidence": "在 75c1d551 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，226 项 OK，退出 0。"
+          "evidence": "在 84c7b6cb 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，226 项 OK，退出 0。"
         },
         {
           "command": "样例 S01 到 S16 逐项核对",
@@ -263,7 +263,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "ec7a646e965c20a64eae7c7b158d5f9e90cf6cdd",
-      "head": "75c1d551cd2b6d42505815325c0398162660df65",
+      "head": "84c7b6cb15570c23011c436ef05b593184b26f5a",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "bbd918f3e1b66f9b858d0dff523d0fbc3619e21d73d8fff2c3cd950f70c32490",
       "ac": {
@@ -279,12 +279,12 @@ updated: 2026-12-25
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 75c1d551 上退出 0。"
+          "evidence": "在 84c7b6cb 上退出 0。"
         },
         {
           "command": "PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_independent_acceptance tests.test_acceptance_records tests.test_main_integration tests.test_review_candidate",
           "result": "PASS",
-          "evidence": "在 75c1d551 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，461 项 OK，退出 0。"
+          "evidence": "在 84c7b6cb 上原样执行，另用 env -u GIT_EDITOR 去掉会话自带的变量，461 项 OK，退出 0。"
         },
         {
           "command": "样例 S17 到 S32 逐项核对",
@@ -386,7 +386,7 @@ updated: 2026-12-25
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       },
       "base": "3d679e4f76ab1f27ab01a29a774665b18c0cb22c",
-      "head": "75c1d551cd2b6d42505815325c0398162660df65",
+      "head": "84c7b6cb15570c23011c436ef05b593184b26f5a",
       "semantic_hash": "12ab27ab98538d1ca023d46f606ce35be9f2da5ad881c8ddcaba629d82443709",
       "validation_sha256": "278265ab7f12c79f878ffd2c27e0b3ae7e811eb32d6cc70455a4b6ccfa72568b",
       "ac": {
@@ -401,7 +401,7 @@ updated: 2026-12-25
         {
           "command": "git diff --check",
           "result": "PASS",
-          "evidence": "在 75c1d551 上退出 0，change_base 到 HEAD 的整段差异也查过。"
+          "evidence": "在 84c7b6cb 上退出 0，origin/main 到 HEAD 的整段差异也查过。"
         },
         {
           "command": "bash -n codex/tools/aisoft",
@@ -441,12 +441,12 @@ updated: 2026-12-25
         {
           "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref \"${AISOFT_USAGE_BASELINE_REF:-origin/main}\"",
           "result": "PASS",
-          "evidence": "AISOFT_USAGE_BASELINE_REF 设为 change_base bea0489f76acbaf5eff1d4a8db1edc21f909dc2f，VERIFIED 1.32.0。"
+          "evidence": "没有设 AISOFT_USAGE_BASELINE_REF，基线是整合后的 origin/main 89565f1791b8bc2555d5f55c3a4e98a2ad6f0119，VERIFIED 1.33.0。"
         },
         {
           "command": "bash codex/tests/smoke.sh",
           "result": "PASS",
-          "evidence": "同一基线下退出 0，用时 634 秒，单测 1436 项全过。运行时 GIT_EDITOR 已去掉。"
+          "evidence": "同一基线下退出 0，用时 3578 秒，其中大半电脑在睡眠，单测 1450 项全过。运行时 GIT_EDITOR 已去掉。"
         }
       ]
     }
@@ -527,6 +527,11 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | 整票-2 返修后，T03 的九条静态、入口、终态、使用包和文档命令，在 `75c1d551` 上 | PASS | 逐条见执行记录 |
 | 整票-2 返修后，`bash codex/tests/smoke.sh`，在 `75c1d551` 上 | PASS | 退出 0，634 秒，单测 1436 项，逐个标识比对相同 |
 | 整票-2 返修后，`/usr/bin/python3`（3.9.6）跑 `tests.test_acceptance_records` 和 `tests.test_independent_acceptance`，在 `75c1d551` 上 | PASS | 407 项 OK |
+| 整合主干后，T01 的两条必测命令，在 `84c7b6cb` 上 | PASS | `git diff --check` 退出 0。单元测试 226 项 OK，用时 289 秒 |
+| 整合主干后，T02 的两条必测命令，在 `84c7b6cb` 上 | PASS | 单元测试 461 项 OK，用时 1046 秒 |
+| 整合主干后，T03 的九条静态、入口、终态、使用包和文档命令，在 `84c7b6cb` 上 | PASS | 逐条见「整合主干」 |
+| 整合主干后，单独的全量单测，在 `84c7b6cb` 上 | PASS | 1450 项，发现的都跑了，全过。两个慢模块按测试类分开跑，其余一个进程 |
+| 整合主干后，`bash codex/tests/smoke.sh`，在 `84c7b6cb` 上 | PASS | 退出 0，单测 1450 项，逐个标识比对相同。3578 秒里大半在睡眠，见「整合主干」 |
 
 ## Acceptance criteria 结果
 
@@ -548,7 +553,7 @@ vector b'{"a":"\xe6\x94\xb6\xe8\xb4\xa7 \\"20\\"\\\\\\n\\t\\u0001","n":[1,true,-
 | AC-14 | PASS | S35、S36、S39。规则文字在 G0，已由 Codex 审过 |
 | AC-15 | PASS | S19（事实分别记录）、S38（短行输出里四种情形各自的事实，没有重推、重建或补签的建议） |
 | AC-16 | PASS | S15、S36、S37。旧包读到声明和旧开始回执两行另在 change_base 的导出上实测，见「T03 兼容组合」 |
-| AC-17 | PASS | 40 个旧发布记录按原文切出逐字节相同，全量单测、smoke、版本核对通过，没启用的输出对照见下。漂移检查属于安装后，不在本票 |
+| AC-17 | PASS | 整合后主干的 41 个旧发布记录按原文切出逐字节相同，本票是 1.33.0，全量单测、smoke、版本核对通过，没启用的输出对照见下。漂移检查属于安装后，不在本票 |
 | AC-18 | PASS | S40。两个没有上下文的新会话只读约定和四类样例，四类在两个时点能不能往下走、业务结论和主要原因都说对。约定和样例在那之后改过，改了哪些见「S40 之后改过什么」 |
 
 ## T01 实施证据
@@ -1144,6 +1149,59 @@ Plan 的 M24、M25、M26 所在的函数这次也改过，在同一版本上重�
 
 上一节「拿不准的地方」的第 2 条和第 4 条，这次由 B1 和主机别名解决。
 
+## 限定核对的返修
+
+同一个 Codex 会话核对了整票-2 的返修，八处里七处解决。剩下的一处和一条不阻断的边界在 `945d7cf6af99166b67a0016530191723656ce3b6` 改好，用例都先写，在 `7b6135b9` 的代码上看到失败再改。
+
+| 编号 | 怎么复现的 | 怎么改的 | 证明它的用例 |
+|---|---|---|---|
+| B11 | 运行时连续返回两条 `skip`，标签写了 | 答案必须恰好是一个对象，`gate` 只能是三个值之一，说没启用时 `declared` 必须是 false。写标签之前再判断一次，只有明确是「没启用」或「可以写」才往下走 | `test-mark-completed-issues.sh`：两条 `skip`、两条 `none`、一条接一条、放在数组里、后面多出文字、`none` 又写着有声明、没写 `declared`。这几种在带自己运行时的工具上跑。平铺安装另跑两条 `skip`、两条 `none` 和自相矛盾的，有站点目录和没有的都跑 |
+| B1 的边界 | 正式名单里的公钥还没生效，追加成功 | 从试签的签名里取出公钥，正式名单里只要有它就拒绝，不看生效时间。过期的也一样 | S14 `test_what_was_sealed_for_a_test_stays_diagnostic_in_the_installed_store` 里新加的两种 |
+
+反向证明，预期先写下再跑，都相符：
+
+- B11 两层都去掉，停在两条 `skip` 那一次，标签写了。
+- B11 只去掉严格校验，两条 `skip` 和两条 `none` 由写入前的判断拦住，停在 `none` 又写着有声明那一次。
+- B11 只去掉写入前的判断，测试全过。它是第二道，单独去掉时前一道已经拦住。
+- B1 去掉名单里的查找，`tests.test_acceptance_records` 150 项里只有上面那条用例失守。
+
+「整票-2 的返修」里「定下的做法和拿不准的地方」第 2 条说过期的旧公钥不算认得，现在改为一律拒绝。
+
+## 整合主干
+
+- 主干经 broker 取回，是 `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119`，#480 的合并。从 `change_base` 到它还有 #482。它们没有改路由表、本票合同和终态工具。
+- 先用 `3d161e67d44ad4004042172da876c7e557c38cbc` 撤回本票没发布的 1.32.0，成员清单保留。
+- 合并提交 `5b436a0d1d8ab3ce5637694446e396bda2defe29`，第一个父提交是上面这笔撤回，第二个是主干。没有冲突。文件树 `8ad7f408d7c6e00deba308bf07db890217eacf28` 和重新算出的合并树相同，没有手工改动。
+- 主干占用了 1.32.0，本票顺延为 1.33.0，在 `84c7b6cb15570c23011c436ef05b593184b26f5a` 发布，摘要是 `d1700fc4f48688028cd65bfc9055a6fb7f35a71569d95ced86cd0f792a34da0e`。代码截止在这一笔，之后只改本记录和审查索引。
+- 主干的 41 个旧发布记录和候选里的按原文逐字节相同，次序也相同，只多出 1.33.0。
+- 相对主干的净差异 33 个文件，都在 Spec 的 `git_scope` 里，没有夹带。`git_scope` 里的 `test_session_contract.py` 没有用到。
+- 样例的上游原件里写着工具版本 1.32.0，那是样例数据，核对不看它，没有改。
+
+下面都在 `84c7b6cb` 上跑，没有设 `AISOFT_USAGE_BASELINE_REF`，基线是 `origin/main`，同时最多 4 个进程。中途电脑重启过一次。重启前已经通过的 T01、T03 其余命令、对照和一部分全量单测沿用，T02 从头重跑，剩下的全量单测和 smoke 在重启后跑，都是同一个提交：
+
+| 命令 | 结果 |
+|---|---|
+| T01 的单元测试 | PASS，226 项，289 秒 |
+| T02 的单元测试 | PASS，461 项，1046 秒 |
+| `git diff --check` 和 `git diff --check origin/main HEAD` | PASS，0 秒 |
+| `bash -n codex/tools/aisoft` | PASS，0 秒 |
+| `bash -n codex/tools/mark-completed-issues.sh` | PASS，0 秒 |
+| `shellcheck codex/tools/aisoft codex/tools/mark-completed-issues.sh` | PASS，0 秒 |
+| `bash codex/tests/test-aisoft-entry.sh` | PASS，37 秒 |
+| `bash codex/tests/test-mark-completed-issues.sh` | PASS，24 秒 |
+| `bash codex/tests/test-usage-bundle.sh` | PASS，9 秒 |
+| `bash codex/tools/aisoft check-change-documents` | PASS，2 秒 |
+| `bash codex/tools/usage-bundle.sh --verify --baseline-ref "${AISOFT_USAGE_BASELINE_REF:-origin/main}"` | PASS，0 秒 |
+| 单独的全量单测 | PASS，1450 项。两个慢模块按测试类分开跑，每项只跑一次 |
+| `bash codex/tests/smoke.sh` | PASS，单测 1450 项，3578 秒 |
+
+smoke 的 3578 秒不能当成代码的耗时。系统电源日志显示，这段时间里电脑睡眠合计约 2807 秒，醒着约 771 秒，OrbStack 同时占着大量 CPU。T02 比整合前慢，也是在同样的负载下跑的。整合后的耗时没有另外在空闲时量过。
+
+没启用时的对照，基准换成主干的导出：
+
+- 终态工具：主干没有改过它和它读的文件。这次返修改过它，所以重跑，52 次的输出、错误、退出码和 broker 调用日志全部逐字节相同。
+- 项目入口：主干改过项目检查和架构检查，所以也重跑。42 次里 34 次逐字节相同，6 次只差版本号、摘要或提交号。剩下的是 `--help` 多出的 `acceptance` 一段，和坏项目堆栈里 `cli.py` 的行号，和整合前一样。
+
 ## 交叉审查
 
 | 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
@@ -1160,6 +1218,7 @@ Plan 的 M24、M25、M26 所在的函数这次也改过，在同一版本上重�
 | S40 冷读 | Claude | Codex（gpt-6.3-astra / high，只读）和 Claude（claude-sonnet-5-6 / high，关掉自动记忆）各一个没有上下文的新会话 | 只有约定和四类样例，都是返修之前的版本 | PASS | 只给约定和四类样例，不算代码审查。两家都说对结论和主要原因，也都指出样例时间矛盾、错版的结论会误导、约定几处没写清，都已改 |
 | 整票-1 | Claude | Codex（gpt-6.3-astra / xhigh，只读，Herdr t1pb） | `ee9c84eae2439a1339c879cbf6081ab411c5f9ee` | FAIL | `change_base` 到 HEAD 整张票，合同、规范和安全三个方面都没过。十二处阻断、三条非阻断，全部采纳，处置见「整票-1 的返修」。五处拿不准的地方审查方和总控意见一致，不用动 |
 | 整票-2 | Claude | Codex（gpt-6.3-astra / xhigh，只读，Herdr t1pg） | `6b17f9dfd4f1c7386861efa42855e0b10185a367` | FAIL | 只看修复。十二处阻断里五处解决，七处还有缺口，全部采纳，处置见「整票-2 的返修」。换了会话，因为上一个会话压缩过上下文，审核工具不让续派 |
+| 整票-2 后的限定核对 | Claude | Codex（gpt-6.3-astra / xhigh，只读，同一会话 Herdr t1pg） | `7b6135b92192219385034a68880fb7555cf42113` | FAIL | 只核对整票-2 的返修。八处里七处解决，B11 还有一条路：调用方的运行时连续返回两条 JSON，仍会写标签。另有一条不阻断的 B1 边界。都已改，处置见「限定核对的返修」 |
 
 方案阶段四次的型号、强度和只读权限，都由共用审核工具从审查会话的原始记录读回，与要求一致。原文 SHA-256 依次是 `b90f3054b9ab5d23eb0598ea7e804584e699ca22a5e04eb33e3fdc8b1b42b29b`、`cd1e368848bcbcfe2626b59ba4adaca5accfb550dbfd11fe0665b97cf5496583`、`c47ef5d73aee54c5ad8aa9c92b0c498d74c86dc9f737553cad94fad392f9fde6` 和 `4ee50a5c2b60e1f215fd9784ecf9b08fe358ba668e30475fc08aa544d4b0d6fe`。
 
@@ -1167,7 +1226,7 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 代码-1 的原文 SHA-256 是 `bfcb6f661b0ef612122a03890043b856264e404b73288c59d6651ed5c81ade8c`。型号、强度和只读权限按总控的返修单登记。
 代码-2 的原文 SHA-256 是 `17bee7111b93fe241264b6531331177a0d0d088d3d508175fb1576084e4e09e1`。
-整票-1 的原文 SHA-256 是 `d4cc071470dcfa7e5c6269e0dd4795724320a129615a7b1291d9e8fe7ec8d5ca`，整票-2 的是 `581019a6faeac54e2f0dc9e872e461ec006c86c59220703444d02e007d7100ba`。型号、强度和只读权限按总控的返修单登记。
+整票-1 的原文 SHA-256 是 `d4cc071470dcfa7e5c6269e0dd4795724320a129615a7b1291d9e8fe7ec8d5ca`，整票-2 的是 `581019a6faeac54e2f0dc9e872e461ec006c86c59220703444d02e007d7100ba`，之后限定核对的是 `5f2f02b6d5e9a4d7b55e938ebf72f12916b8bcebe619c98db91a87fea76f0992`。型号、强度和只读权限按总控的返修单登记。
 
 ### 代码-1 的处置
 
@@ -1258,7 +1317,7 @@ G0 两次的原文 SHA-256 依次是 `f7740bfd7793a80e539aae2a30fee262d98d4d4074
 
 ## 遗留风险与未完成项
 
-三张票都已完成。整张票审了两轮，第 2 轮剩下的七处和主机别名已经返修，等第 2 轮的审查会话只核对这次的改动。审查索引行、整合主干、推送、合并、安装和现场启用都没有开始。
+三张票都已完成。整张票审了两轮，又做了一次限定核对，剩下的一处也已返修。主干已整合到 `89565f17`，使用包顺延为 1.33.0，等 Codex 核对相对主干的净差异。推送、合并、安装和现场启用都没有开始。
 
 留给 T03 和启用时确认的：
 
