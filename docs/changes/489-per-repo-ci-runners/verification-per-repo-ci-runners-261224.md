@@ -409,6 +409,14 @@ updated: 2026-12-25
 - 本票范围 `8c25ed72fbc5820f86cc18f6d84d70fd875a920f` 到该 head：4 个提交、8 个文件；差异摘要 `9df16847c5f0287cf160641640aaabe144ac7b3bc80e7d92c3578e8c69040f20`。
 - 工作树没有遗漏的改动。路由表摘要 `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`，与开始回执一致。
   包摘要 `5fb9d43161d1a3415edd4dd62634befcef4e0416b996cd9bbd707e097389c112`，原文在仓外 `t06-review-candidate.json`。
+
+第二次（五条发现修改之后，以这一次为准）：`--head 924845f285f4a914523cf7d638e9a86b7636a567`，rc=0，`mechanical_checks` 为 PASS。
+
+- 整票范围 36 个提交、12 个文件，差异摘要 `2395e5c95ec6f24f69cf12dc8ff013f268f879b4cb28ed1ea064b26ad1d2bc55`；本票范围 7 个提交、8 个文件，差异摘要 `b510a8cb046eb7c5e4e817b37c25cbe1115f7b9c976939d4a625d7ac1faeaac6`。
+- 工作树没有遗漏的改动，路由表摘要与开始回执一致。包摘要 `3bf26400fb08dba208e19d5bf3135f7ecd69eb84c66f3e0d632105a11ad9b1be`，原文在仓外 `t06-review-candidate-2.json`。
+
+两次都适用：
+
 - 它只证明范围完整，不是审查结论（输出为 `NOT REVIEWED`）；审查结论以「交叉审查」表为准。登记本段的提交在受检 head 之后，只改本文件。
 - T06 未完成：第 2 轮之后的修改未再审，AC-2、AC-3、AC-11 都是 NOT RUN，不写完成回执。
 
