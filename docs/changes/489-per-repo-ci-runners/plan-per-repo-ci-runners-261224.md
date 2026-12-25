@@ -132,6 +132,8 @@ updated: 2026-12-25
 <!-- execution-evidence:start -->
 T01 完成，记录见 verification 的执行围栏。
 T02 完成，记录见 verification 的执行围栏。提交后按合同停止。
+T04 的现场回退演练由负责人 2026-12-25 取消，AC-9 已在 spec 改写。上文 T04 与「部署与回滚」里关于回退演练的步骤不再执行；
+正文保留原样，因为改动它会使已完成票的执行记录失效。
 T03 完成，记录见 verification 的执行围栏。负责人用只读查询代替逐页核对。提交后停止，T04 由新会话接手。
 <!-- execution-evidence:end -->
 
