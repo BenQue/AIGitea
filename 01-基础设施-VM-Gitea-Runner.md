@@ -497,10 +497,10 @@ pub.dev 不可达时 job 会红，持久 `PUB_CACHE` 只减少重复下载，不
 ### 4.5 给仓库配专用 runner
 
 新仓库不用等这一步：workflow 写 `runs-on: global` 就能跑。任务多、或不想和别的新仓库排队时再配。
-下面的命令由负责人在 VM 内以管理员权限执行；`repo-runner.sh` 不加 `--apply` 只打印计划。每个命令块都包在一个失败即停的子 shell 里：
-要整块执行，中途报错就停在那一步，先查清楚再从头重跑。
+下面的命令由负责人在 VM 内以管理员权限执行；`repo-runner.sh` 不加 `--apply` 只打印计划。多步的命令块要整块执行，中途报错就停在那一步：
+先查清楚再重跑，不要跳过它往下做。
 
-**先准备**，随时可以做，不影响正在跑的任务：
+**先准备**，不影响正在跑的任务。例外：脚本里的 unit 模板或 slice 改过、还没有应用时，先按 §4.1「改值与回滚」排空。
 
 ```bash
 ( set -euo pipefail
@@ -511,14 +511,14 @@ pub.dev 不可达时 job 会红，持久 `PUB_CACHE` 只减少重复下载，不
 )
 ```
 
-做完后在该仓库的 Settings → Actions → Runners 页重置注册令牌。它可以重复注册 runner，直到被重置。
+三条都可以重复执行。做完后在该仓库的 Settings → Actions → Runners 页重置注册令牌，它可以重复注册 runner，直到被重置。
 
 **再切换**。同一个仓库同一时刻只能跑一个任务，否则它固定的端口、共用目录与 CI 数据库会冲突。Global 与专用 runner 都能领到这个仓库的任务，
-所以要先让仓库静下来，再启动专用 runner。还没有跑过 CI 的仓库从第 3 步开始。
+所以要先让仓库静下来，再启动专用 runner。还没有跑过 CI 的仓库只做第 3、4 步。
 
-1. 通知这个仓库的使用者暂停推送、手动触发和重跑；有定时触发的也先停掉。等它的 run 全部结束，`global` 与 `ubuntu-latest` 两种标签都算，
-   包括排队中的；没有 runner 能领的那些，直接取消。
-2. 跑 `status`，确认原来的 runner 上没有这个仓库的残留：Gitea 显示已取消的任务，进程可能还在。Global runner 是 `no-direct-child` 就可以继续；
+1. **让仓库静下来**。记下它现在开着哪些触发方式（推送、手动触发、定时触发），通知使用者全部暂停，也不要重跑旧 run。
+   等它的 run 全部结束，`global` 与 `ubuntu-latest` 两种标签都算，包括排队中的；没有 runner 能领的那些，直接取消。
+2. 跑 `status`，确认原来的 runner 上没有这个仓库的残留：Gitea 显示已取消的任务，进程可能还在。原来的 runner 是 `no-direct-child` 就可以继续；
    是别的状态时按 `06` §1.0.1、§1.0.2 核对那些进程属于哪个仓库，属于这个仓库就等它结束或处置完。
 3. 启动专用 runner，再到该仓库的 Runners 页核对它在线、未禁用、标签是 `ubuntu-latest`：
 
@@ -526,53 +526,63 @@ pub.dev 不可达时 job 会红，持久 `PUB_CACHE` 只减少重复下载，不
    sudo bash codex/tools/repo-runner.sh start --repo <owner/name> --apply   # 启动、核对标签与上限，再设为开机启动
    ```
 
+   报错就不要换标签：查清后重跑 `start`；决定放弃时按「撤掉」第 2 到 4 步收拾，再恢复第 1 步记下的触发方式。
+   输出 `already running` 表示实例早已在运行，Gitea 现在是否还接受它，只能到页面核对。
 4. 走一个 PR，把全部 workflow 里的 `runs-on` 改成 `ubuntu-latest`。workflow 名与 job 名不变，必需检查不受影响。
    核对这个 PR 与合并后 `main` 的 run 由专用 runner 领取：`gitea.actions.run.read` 的 `jobs[].runner_name`。
-5. 其余活动分支先整合 `main`，逐个确认没有旧标签（`git grep 'runs-on' <分支> -- .gitea/workflows .github/workflows`），再恢复推送。
-   切换之前的 run 不要重跑，它用的是旧标签；需要时重新推送。
-
-`repo-runner.sh` 的命令都可以重复执行，`start` 只启动这一个仓库的 runner。实例早已在运行时，`start` 只能看到服务启动时 Gitea 的接受记录，
-现在是否还接受要到页面核对。
+5. **恢复**。其余活动分支先整合 `main`，逐个确认没有旧标签（`git grep 'runs-on' <分支> -- .gitea/workflows .github/workflows`）。
+   然后恢复第 1 步记下的每一种触发方式：推送、手动触发、定时触发。有定时触发的，核对下一次按时跑了。
+   切换之前的 run 仍然不要重跑，它用的是旧标签；需要时重新推送。
 
 专用 runner 的任务工作区路径不要加长：测试库会把 Unix 套接字放在 `$RUNNER_TEMP` 下，套接字路径最多 107 字节，
 所以实例目录用 6 位编号，没有用仓库名。`$HOME` 下的缓存（`.npm`、`.pub-cache` 等）仍由所有仓库共用。
 
-**撤掉一个专用 runner**，顺序与切换时相同，先让仓库静下来，停掉原来的，再换标签：
+**撤掉一个专用 runner**，顺序与切换时相同：先让仓库静下来，停掉原来的，再换标签。
 
-1. 确认 Global runner 在线、未禁用，然后做上面「再切换」的第 1 步。
+1. 确认 Global runner 在线、未禁用，然后做「再切换」的第 1 步，同样记下原来开着的触发方式。
 2. 按 §4.1 排空这个专用 runner。它禁用之后不用恢复。
-3. 停用并清理。读回确实已停止、已停用，才删注册凭据：
+3. 停用并清理。编号从 `status` 里取，命令会先核对它与仓库对得上：
 
    ```bash
    ( set -euo pipefail
+     R=<owner/name>
      N=<编号>
-     sudo systemctl disable --now "act_runner@$N.service"
-     test "$(systemctl show "act_runner@$N.service" -p ActiveState --value)" = inactive
-     test "$(systemctl show "act_runner@$N.service" -p UnitFileState --value)" = disabled
+     U="act_runner@$N.service"
+     D="/etc/systemd/system/$U.d"
+     grep -Fx "Repository=$R" "$D/10-repository.conf"
+     test "$(ls -A "$D")" = 10-repository.conf || { echo "停下：$D 里还有别的文件，先弄清是谁加的" >&2; exit 1; }
+     sudo systemctl disable --now "$U"
+     test "$(systemctl show "$U" -p ActiveState --value)" = inactive
+     test "$(systemctl show "$U" -p UnitFileState --value)" = disabled
      sudo rm -f "/opt/act-runner/instances/$N/.runner"
-     sudo rm -rf "/etc/systemd/system/act_runner@$N.service.d"      # 只有 10-repository.conf
+     sudo rm "$D/10-repository.conf"
+     sudo rmdir "$D"
      sudo systemctl daemon-reload
      echo '已撤掉'
    )
    ```
 
-   没有看到「已撤掉」就是停在了中途。`.runner` 一定要删：`register` 只看本地文件，留着作废的凭据会当成已注册。
-   `10-repository.conf` 也要删：`status` 靠它列出实例，留着会一直显示一个没有运行的 runner。
+   没有看到「已撤掉」就是停在了中途。删除 `10-repository.conf` 之前停下的，查清后整块重跑；之后停下的，补跑剩下的几行。
+   `.runner` 要删，因为 `register` 只看本地文件，留着作废的凭据会当成已注册；`10-repository.conf` 要删，因为 `status` 靠它列出实例。
 4. 在 Gitea 删除这个 runner。
-5. 走一个 PR 把 `runs-on` 改回 `global`，核对由 Global runner 领取；其余活动分支照「再切换」第 5 步处理，然后恢复推送。
+5. 走一个 PR 把 `runs-on` 改回 `global`，核对由 Global runner 领取，再照「再切换」第 5 步恢复第 1 步记下的每一种触发方式。
    还写着 `ubuntu-latest` 的分支一推送就会一直排队。
 
 实例目录里的其他文件留着不影响别的仓库。以后重新接入，从 `prepare` 开始。
 
-`register` 或 `start` 报 `registration-incomplete`、`registration-unreadable`，多半是注册中途断了：先在 Gitea 删除同名的离线 runner，
-再删掉这个 `.runner`，重新 `register`。
+**注册文件有问题时**，`register`、`preflight` 与 `start` 会拒绝：
 
-**退回全平台共用一个 runner**：逐个排空并停用全部专用 runner，再给 Global runner 的 `labels` 加一行 `"ubuntu-latest:host"`，
+- `registration-incomplete`、`registration-unreadable`：多半是注册中途断了。先在 Gitea 删除同名的离线 runner，再删掉这个 `.runner`，重新 `register`。
+- `registration-exposed`：权限不对的，重跑 `register` 会改回 600。仍然报错就说明它不是 `gitea-runner` 的普通文件，先查清是谁放的，不要直接删。
+- `instance-running`：`.runner` 没有了而服务还在运行。先按 §4.1 排空并停掉服务，再重新 `register`。
+
+**退回全平台共用一个 runner**：逐个排空并停用全部专用 runner（`sudo systemctl disable --now act_runner@<编号>`），再给 Global runner 的 `labels` 加一行 `"ubuntu-latest:host"`，
 排空、重启并核对它领到任务。专用 runner 全部停用之前不要加这个标签。这条路径没有在现场演练过；出问题时缺省是就地修复那个 runner。
 
-**重建 Global runner**（新主机或注册丢失时；没有在现场演练过）。它的文件是手工维护的，由负责人在 VM 内执行：
+**重建 Global runner**（新主机或注册丢失时；没有在现场演练过）。它的文件是手工维护的，由负责人在 VM 内执行。
+旧服务还在运行时重新注册，不会替换旧进程，所以要先按 §4.1 排空并停掉；第 3 步的命令会再核对一次。
 
-1. 先给任意一个仓库跑过 `prepare --apply`，它会写出 `actrunners.slice`。没有这个文件，合计上限不会生效。
+1. 先给任意一个仓库跑过 `prepare --apply`，它会写出 `actrunners.slice`。
 2. 写基础 unit `/etc/systemd/system/act_runner.service`，再写 §4.1 里的 `config.yaml`（属主 `gitea-runner`）与两个 drop-in：
 
    ```ini
@@ -595,10 +605,15 @@ pub.dev 不可达时 job 会红，持久 `PUB_CACHE` 只减少重复下载，不
    ```
 
 3. 注册。令牌只经过管道，**不要单独运行生成令牌的命令**，它会把令牌打到终端上。
-   已有 `.runner` 时命令会停下：先确认它已作废，在 Gitea 删除旧的 runner，再删这个文件。注册失败，或凭据的属主、权限不对，都不会启动服务。
+   服务在运行、第 1、2 步的文件不齐、已有 `.runner`、注册失败，或凭据的属主、权限不对，命令都会停下，不启动服务。
+   已有的 `.runner` 先确认作废，在 Gitea 删除旧的 runner，再删这个文件。注册已经成功、停在后面的，不要再注册，查清后补跑剩下的几行。
 
    ```bash
    ( set -euo pipefail
+     A="$(systemctl show act_runner.service -p ActiveState --value)"
+     [[ "$A" == inactive || "$A" == failed ]] || { echo "停下：act_runner.service 是 $A，先按 §4.1 排空并停掉" >&2; exit 1; }
+     sudo ls /opt/act-runner/config.yaml /etc/systemd/system/act_runner.service /etc/systemd/system/actrunners.slice \
+       /etc/systemd/system/act_runner.service.d/10-config.conf /etc/systemd/system/act_runner.service.d/20-global.conf
      sudo test ! -e /opt/act-runner/.runner
      sudo bash -c '
        set -euo pipefail; umask 077; cd /
