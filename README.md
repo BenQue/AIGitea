@@ -41,7 +41,7 @@ flowchart TB
 
     subgraph VM1["🖥️ SCM/CI 主机 · role=scm-ci"]
         GITEA["Gitea<br/>仓库/issue/PR/Actions"]
-        RUNNER["act_runner(host 模式)<br/>checkout/build/test/package"]
+        RUNNER["act_runner(host 模式，每仓一个，另有 Global)<br/>checkout/build/test/package"]
         VERD["Verdaccio<br/>npm 缓存"]
         MAIL["Mailpit<br/>邮件捕获"]
         ART["不可变制品<br/>checksum + 引用保护"]
@@ -302,6 +302,8 @@ fresh-session typed canary；不得把静态 file metadata 或单层 `PASS` 写�
 | change 模板 digest 广播与发布包摘要两套核对的整合；canonical 模板的全历史内容锁 | 无 | `03` §3 |
 | Gitea 侧 Actions 清理超时（`ZOMBIE_TASK_TIMEOUT` 等）是否显式钉住 | 无 | `01` §4.1 |
 | Linux host executor 到点不终止步骤进程树（后代一直持有输出管道时，时限没有约束力），以及 `orbstack.runner.status` 看不到到点后的残留进程、runner 关停时取消的 job 可能被记成 success：升级到含修复的 runner，或平台侧按 cgroup 检测与清理 | 无 | `01` §4.1、`06`「CI 停滞判定」 |
+| broker 的 `orbstack.runner.status` 扩展到全部 runner（现在只看得到 Global runner；忙闲判断暂用 `repo-runner.sh status`） | 无；由下一张改 broker 的票带上 | `06` §1.0.1 |
+| 新项目的 CI 模板与接入手册「首个 CI」改用 `runs-on: global`（现在仍写 `ubuntu-latest`，没有专用 runner 时会一直排队） | #492 | `01` §4.5、`06` 踩坑 37 |
 | release reader 读 V2 architecture lock（目前只接受 V1，下游采用 V2 前须先解决） | 无 | [architecture](architecture/README.md) |
 | Matt 技能的 fresh-session 行为：Codex 会话实际调用 Matt 技能、Claude 侧 `retro`（Codex 模型回合本身由交叉审查记录证明；marketplace 注册与来源切换已在本机完成，以 `check-plugin-pin.sh` 读回为准） | 无 | `08` §5 |
 | GitHub 入站同步 timer 启用（须先完成身份权限读回与 one-shot 验收） | 各项目 | `07`「GitHub 入站同步候选」 |
