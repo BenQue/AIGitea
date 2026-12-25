@@ -1,8 +1,10 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from aisoft_loop.contract import (
     COMPLEXITY_LABELS,
@@ -411,6 +413,104 @@ class ContractTests(unittest.TestCase):
         self.write_new_contract(route="route: small-direct")
         with self.assertRaisesRegex(ContractError, "route must be a mapping"):
             resolve_documents(self.repo, 57)
+
+    # The independent acceptance declaration (#478, spec section 1).
+    DECLARATION = "acceptance:\n  mode: independent\n  criteria: acceptance/criteria.json"
+
+    def declare(self, number: int, declaration: str, *, criteria: bool = True) -> None:
+        self.write_new_contract(number=number, route=self.SMALL_ROUTE + "\n" + declaration)
+        if criteria:
+            target = self.repo / "acceptance" / "criteria.json"
+            target.parent.mkdir(exist_ok=True)
+            target.write_text("{}\n")
+
+    def test_acceptance_declaration_is_read_back(self) -> None:
+        from aisoft_loop.contract import resolve_summary
+        self.declare(57, self.DECLARATION)
+        _, summary = resolve_summary(self.repo, 57)
+        self.assertEqual(summary["acceptance"],
+                         {"mode": "independent", "criteria": "acceptance/criteria.json"})
+
+    def test_malformed_acceptance_declaration_fails_the_document_preflight(self) -> None:
+        cases = (
+            ("acceptance:", "acceptance must be a mapping"),
+            ("acceptance: independent", "acceptance must be a mapping"),
+            ("acceptance: []", "acceptance must be a mapping"),
+            ("acceptance:\n  - independent", "acceptance must be a mapping"),
+            ("acceptance:\n  mode: independent", "exactly criteria, mode"),
+            ("acceptance:\n  criteria: acceptance/criteria.json", "exactly criteria, mode"),
+            (self.DECLARATION + "\n  rounds: 5", "exactly criteria, mode"),
+            (self.DECLARATION.replace("mode: independent", "mode:"), "empty acceptance value"),
+            (self.DECLARATION.replace("mode: independent", "mode: ''"), "acceptance.mode"),
+            (self.DECLARATION.replace("mode: independent", "mode: self"), "acceptance.mode"),
+            (self.DECLARATION.replace("criteria: acceptance", "criteria: /acceptance"), "acceptance.criteria"),
+            (self.DECLARATION.replace("criteria: acceptance", "criteria: ../acceptance"), "acceptance.criteria"),
+            (self.DECLARATION.replace("criteria: acceptance", "criteria: acceptance/../acceptance"),
+             "acceptance.criteria"),
+            (self.DECLARATION.replace("criteria.json", "criteria.yaml"), "acceptance.criteria"),
+        )
+        for index, (declaration, needle) in enumerate(cases):
+            with self.subTest(declaration=declaration):
+                self.declare(100 + index, declaration)
+                with self.assertRaisesRegex(ContractError, needle):
+                    resolve_documents(self.repo, 100 + index)
+
+    def test_acceptance_criteria_must_be_a_plain_json_file_in_the_repository(self) -> None:
+        self.declare(57, self.DECLARATION, criteria=False)
+        with self.assertRaisesRegex(ContractError, "regular file"):
+            resolve_documents(self.repo, 57)
+        outside = self.repo.parent / (self.repo.name + "-outside")
+        outside.mkdir()
+        self.addCleanup(outside.rmdir)
+        self.addCleanup((outside / "criteria.json").unlink)
+        (outside / "criteria.json").write_text("{}\n")
+        directory = self.repo / "acceptance"
+        directory.symlink_to(outside)
+        with self.assertRaisesRegex(ContractError, "symlink"):
+            resolve_documents(self.repo, 57)
+        directory.unlink()
+        directory.mkdir()
+        (directory / "criteria.json").symlink_to(outside / "criteria.json")
+        with self.assertRaisesRegex(ContractError, "symlink"):
+            resolve_documents(self.repo, 57)
+        (directory / "criteria.json").unlink()
+        for text in ("mode: yaml\n", '{"a": NaN}\n', '{"a": -Infinity}\n'):
+            (directory / "criteria.json").write_text(text)
+            with self.assertRaisesRegex(ContractError, "JSON"):
+                resolve_documents(self.repo, 57)
+        (directory / "criteria.json").write_text("{}\n")
+        resolve_documents(self.repo, 57)
+
+    def test_committed_contract_reads_the_commit_and_not_the_worktree(self) -> None:
+        import hashlib
+        from aisoft_loop.contract import committed_contract
+        self.declare(57, self.DECLARATION)
+        directory = self.repo / "docs/changes/57-bounded-fix"
+        spec = directory / "spec-bounded-fix-260808.md"
+        subprocess.run(("git", "add", "."), cwd=self.repo, check=True)
+        subprocess.run(("git", "commit", "-qm", "contract"), cwd=self.repo, check=True)
+        head = subprocess.run(("git", "rev-parse", "HEAD"), cwd=self.repo, check=True,
+                              capture_output=True, text=True).stdout.strip()
+        committed = spec.read_bytes()
+        spec.write_text("changed in the worktree only\n")
+        facts = committed_contract(self.repo, 57, head)
+        self.assertEqual(facts["branch"], "change/57-bounded-fix")
+        self.assertEqual(facts["declaration"],
+                         {"mode": "independent", "criteria": "acceptance/criteria.json"})
+        self.assertEqual(facts["spec_sha256"], hashlib.sha256(committed).hexdigest())
+        self.assertIsNone(facts["plan_semantic_sha256"])
+        self.assertRegex(facts["route_policy_sha256"], r"^[0-9a-f]{64}$")
+        with self.assertRaisesRegex(ContractError, "58"):
+            committed_contract(self.repo, 58, head)
+        with self.assertRaises(ContractError) as missing:
+            committed_contract(self.repo, 57, "0" * 40)
+        self.assertTrue(str(missing.exception).isprintable())
+        self.assertLessEqual(len(str(missing.exception)), 300)
+        # Neither a replace reference nor the caller's Git settings change what is read.
+        subprocess.run(("git", "commit", "-qam", "changed"), cwd=self.repo, check=True)
+        subprocess.run(("git", "replace", head, "HEAD"), cwd=self.repo, check=True)
+        with patch.dict(os.environ, {"GIT_DIR": str(self.repo / "nowhere")}):
+            self.assertEqual(committed_contract(self.repo, 57, head), facts)
 
     def test_new_named_contract_rejects_slug_and_created_date_drift(self) -> None:
         directory = self.write_new_contract()
