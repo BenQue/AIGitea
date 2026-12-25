@@ -673,6 +673,109 @@ updated: 2026-12-25
           "evidence": "10:07:30 到 10:08:02，测试步骤 skipped，与负责人的查询结果一致"
         }
       ]
+    },
+    "T04": {
+      "start": {
+        "identity": {
+          "issue": 489,
+          "branch": "change/489-per-repo-ci-runners",
+          "owner": "local_c7447628-f352-4cdb-aeac-c62ab8b2710b",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-489-per-repo-ci-runners",
+          "provider": "claude",
+          "plan_path": "docs/changes/489-per-repo-ci-runners/plan-per-repo-ci-runners-261224.md",
+          "semantic_hash": "b0967c008aba6010814d0fb40293485a0c03e627e1a24ee77c0be2bf4f692ca6"
+        },
+        "ticket": "T04",
+        "ticket_base": "8eb2db74d40819ca066f7d3519c3aa02f82bedf4",
+        "raw_plan_sha256": "144decb8fe51e34d0ae64bbf40fd1fe8a03f154e528697010e998bdcb104d96a",
+        "scope": [
+          "docs/changes/489-per-repo-ci-runners/summary-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/spec-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/plan-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/verification-per-repo-ci-runners-261224.md",
+          ".gitea/workflows/ci.yml",
+          "codex/tools/repo-runner.sh",
+          "codex/tests/test-repo-runner.sh",
+          "codex/tests/smoke.sh",
+          "01-基础设施-VM-Gitea-Runner.md",
+          "06-运维手册与踩坑集.md",
+          "README.md",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/489/issue-489-c6f955b05d541539-b0967c008aba6010.md",
+        "scratch": ".superpowers/sdd/issue-489-c6f955b05d541539-b0967c008aba6010",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "8eb2db74d40819ca066f7d3519c3aa02f82bedf4",
+      "head": "92df79d8e4f45a012b865ed1a73f85a290eda15f",
+      "semantic_hash": "b0967c008aba6010814d0fb40293485a0c03e627e1a24ee77c0be2bf4f692ca6",
+      "validation_sha256": "9cd2a8df4969b683f9623b25b2133f4dc9253f73024159d167123dd5e6f2a46f",
+      "ac": {
+        "AC-6": "PASS",
+        "AC-7": "PASS",
+        "AC-8": "PASS",
+        "AC-9": "PASS"
+      },
+      "checks": [
+        {
+          "command": "repo-runner.sh status 与 runner 列表查询（负责人运行现场脚本时输出，会话读日志）",
+          "result": "PASS",
+          "evidence": "6 个专用实例与 Global 都在线、可接单；停共用服务前两次读数一致"
+        },
+        {
+          "command": "cgroup 与 systemctl 只读读回（会话，12-25 17:43）",
+          "result": "PASS",
+          "evidence": "cpu.max、memory.max、cpu.weight 与 D5 一致；oom、oom_kill 与重启次数都是 0；启用的只有 6 个实例与 act_runner.service"
+        },
+        {
+          "command": "gitea.actions.run.read（run 3265 到 3285）",
+          "result": "PASS",
+          "evidence": "编号连续，领取者与起止时间见 verification；3272 与 3273、3283 与 3280 跨仓重叠，3273 与 3274 同仓先后执行"
+        },
+        {
+          "command": "gitea.actions.job.logs.read（跨窗口与重叠的任务）",
+          "result": "PASS",
+          "evidence": "日志有测试通过数、无残留与 Job succeeded；没有缓存损坏的报错，日志中段被截掉"
+        },
+        {
+          "command": "AC-8 耗时统计",
+          "result": "PASS",
+          "evidence": "排队 4、4、3 秒；重叠时 360、390 秒，中位数 375 秒，上限 437 秒；样本数按负责人 12-25 18:26 的决定"
+        }
+      ]
     }
   }
 }
