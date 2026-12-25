@@ -395,6 +395,18 @@ updated: 2026-12-25
 | P2-3 命令块里前一步失败，后一步仍会执行 | 成立。`set -e` 只在内层生效 | 命令块整体放进失败即停的子 shell；撤掉时先读回已停止、已停用，再删凭据 |
 | P3-1 撤掉的 runner 仍出现在 `status` 里 | 成立。`status` 按 drop-in 列出实例 | 撤掉时一并删除 drop-in，并写明重新接入从 `prepare` 开始 |
 
+### T06 候选范围包（整合主干之前）
+
+整合主干后路由表会换，`review-candidate` 与 `prepare-ticket --resume` 会因摘要不符被拒，所以在整合前运行一次：
+`codex/tools/aisoft review-candidate 489 T06 --head e8bfbdaec05ec1212bb5898aa36b77b59d5cb69f`，rc=0，`mechanical_checks` 为 PASS。
+
+- 整票范围 `89565f1791b8bc2555d5f55c3a4e98a2ad6f0119` 到该 head：33 个提交、12 个文件，都在 `git_scope` 内；差异摘要 `d73143f36f8e5a3451ed9b3b890aa79c9cd79034387c9a9d0ba2ba9a86f22d37`。
+- 本票范围 `8c25ed72fbc5820f86cc18f6d84d70fd875a920f` 到该 head：4 个提交、8 个文件；差异摘要 `9df16847c5f0287cf160641640aaabe144ac7b3bc80e7d92c3578e8c69040f20`。
+- 工作树没有遗漏的改动。路由表摘要 `e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae`，与开始回执一致。
+  包摘要 `5fb9d43161d1a3415edd4dd62634befcef4e0416b996cd9bbd707e097389c112`，原文在仓外 `t06-review-candidate.json`。
+- 它只证明范围完整，不是审查结论（输出为 `NOT REVIEWED`）；审查结论以「交叉审查」表为准。登记本段的提交在该 head 之后，只改本文件。
+- T06 未完成：审查还有未解决的发现，AC-2、AC-3、AC-11 都是 NOT RUN，不写完成回执。
+
 ### T06 验证
 
 | Command / check | Result | Evidence |
