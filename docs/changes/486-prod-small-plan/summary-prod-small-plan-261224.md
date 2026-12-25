@@ -35,9 +35,9 @@ route:
 confidence: high
 override_reason: effort 由 R3 的 max 改为 high。负责人 2026-12-24 原话「关于 D 点的模型档位建议直接使用我们在 codex 的最新的模型选型和推理强度分档结论」。
 depends_on: []
-status: approved
+status: pr-open
 branch: change/486-prod-small-plan
-pr_url:
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/494
 created: 2026-12-24
 updated: 2026-12-24
 ---
