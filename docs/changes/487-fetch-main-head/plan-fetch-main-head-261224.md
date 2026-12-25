@@ -13,9 +13,10 @@ risk_flags:
   - external-contract
 depends_on:
   - 483
+  - 486
 branch: change/487-fetch-main-head
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # #487 实施计划
@@ -23,8 +24,8 @@ updated: 2026-12-24
 ## 全局约束与接口
 
 - 接口、错误码和 `06` 的文字以映射 spec 为准。只改 spec `git_scope` 列出的文件。
-- **开工前提**：#483 已合并。合同批准后仍要等到这一步。届时本分支从未推送，把合同提交移到最新主线，更新 change_base，重读 #483 合并后的 `_git`、`06` §1.0 和本 spec。有冲突或前提变化就停下。
-- **审查安排**：共两次。#483 合并、合同按其最终代码核对之后，G0 之前，由 Codex 只读审合同。提交 PR 之前，由一个 Codex 会话审整张票，最多两轮，第二轮只看修复。仍有未解决的发现时交负责人裁决。
+- **开工前提**：#483 与 #486 已合并，2026-12-25 已满足。本分支从未推送，合同提交已移到含两者的主线并更新 change_base。#486 改了路由表，开始回执绑定的是新表。
+- **审查安排**：共两次。合同按 #483 的最终代码核对之后，G0 之前，由 Codex 只读审合同。提交 PR 之前，由一个 Codex 会话审整张票，最多两轮，第二轮只看修复。仍有未解决的发现时交负责人裁决。
 - **G0 治理步骤**：首张开始回执之前，由当前写者把 spec 固定的文字写进 `06`，单独一个提交后停写。新会话重读合同、G0 差异和现行规则，接管后开始 T01。
 - 首张开始回执之后，开发中途不整合主线。提交前主线有变化时用 merge commit 整合一次，重新发布版本并复审。
 - 会话自带 `GIT_EDITOR` 时，单测与 smoke 用 `env -u GIT_EDITOR` 运行。
@@ -48,7 +49,7 @@ updated: 2026-12-24
 - **接口/约束**：先写失败的测试，再改代码。推送路径的远端调用次数、顺序和错误码保持不变。测试用本地假远端和假传输，不碰真实远端。使用包版本取主线最新版本的下一个次版本，兼容级别为 minor。
 - **验证**：运行 `env -u GIT_EDITOR PYTHONPATH=codex/runtime python3 -B -m unittest tests.test_host_access tests.test_project_declared_source tests.test_project_source_e2e tests.test_main_integration`、`bash codex/tests/test-host-access-broker.sh`、`bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main`、`bash codex/tools/aisoft check-change-documents`、`env -u GIT_EDITOR LC_ALL=C bash codex/tests/smoke.sh` 和 `git diff --check origin/main HEAD`。按下方样例逐项核对，并在临时副本中做反向证明。另由 Claude 用源码版 broker 对平台仓的真实远端取回一次主线，核对返回的提交号与远端一致。
 - **Expected**：命令均退出零。样例结果与下表一致，反向证明逐一变红。真实远端只验证一次正常取回。没有覆盖已安装的 broker 和重装后的读回。
-- **停止条件**：不改变推送行为就做不到，或 #483 的最终代码与本 spec 的前提不符。
+- **停止条件**：不改变推送行为就做不到，或发现代码与本 spec 的前提不符。
 
 ### 样例
 
@@ -60,7 +61,7 @@ updated: 2026-12-24
 | S4 | 取回之后、读回之前主线前进 | `BASE_BRANCH_STALE`，没有成功回执 |
 | S5 | S4 之后重跑 | 成功，返回新提交号 |
 | S6 | 读回为空、两条、短号、大写、别的分支 | 各自 `RESPONSE_SCHEMA_INVALID` |
-| S7 | 推送成功，以及推送时主线前进 | 输出与远端调用序列和改动前一致 |
+| S7 | `git.push.change` 与 `git.push.change.expected` 推送成功，以及推送时主线前进 | 输出与远端调用序列和改动前一致 |
 | S8 | `git.fetch.change` 分支存在与不存在 | 输出与改动前一致 |
 
 ### 反向证明

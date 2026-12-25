@@ -13,6 +13,7 @@ risk_flags:
   - external-contract
 depends_on:
   - 483
+  - 486
 git_scope:
   - docs/changes/487-fetch-main-head/summary-fetch-main-head-261224.md
   - docs/changes/487-fetch-main-head/spec-fetch-main-head-261224.md
@@ -26,7 +27,7 @@ git_scope:
   - docs/governance/review-evidence-index.md
 branch: change/487-fetch-main-head
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # #487 Spec：`git.fetch.main` 返回 `main_head`
@@ -105,7 +106,7 @@ updated: 2026-12-24
 
 | 风险 | 处理 |
 |---|---|
-| 与 #483 改同一处代码和同一册文档 | 本票在 #483 合并后才开工。开工前把分支移到含 #483 的主线上，按它的最终代码核对本 spec，不符就停下更新合同 |
+| 与 #483 改同一处代码和同一册文档，#486 又改了路由表 | 本票在两者合并后才开工。分支已移到含两者的主线，前提逐条核对过，见 verification |
 | 抽取共用函数影响推送 | 推送的远端调用次数、顺序和错误码由测试固定，AC-5 做前后对照 |
 | 多个会话共用同一份本地仓库，跟踪分支被别的会话更新 | 只比较本次读到的远端值。不一致就失败，不返回猜测值 |
 | 合并后有人以为已生效 | 完成记录写明源码合并、使用包发布和两台重装是三件事。重装前站点入口仍是旧行为 |

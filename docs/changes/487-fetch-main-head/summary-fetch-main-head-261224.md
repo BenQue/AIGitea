@@ -35,11 +35,12 @@ confidence: high
 override_reason: 'effort 由 max 改为 high。负责人 2026-12-24 定模型档位直接采用最新的选型和推理强度分档结论，即选型表 V1.0。需求收敛由 ADR 0004 与实施设计的多轮确认承担，路由技能集合不变'
 depends_on:
   - 483
+  - 486
 status: approved
 branch: change/487-fetch-main-head
 pr_url:
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # #487 · 取回主线时返回确切提交号
