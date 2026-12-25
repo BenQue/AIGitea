@@ -38,7 +38,7 @@ updated: 2026-12-25
 | T02 | `repo-runner.sh`、测试与 smoke 接入 | T01 | done |
 | T03 | 仓库盘点与冲突检查，负责人核对 | T01 | done |
 | T04 | 现场准备、注册、切换、回退演练与实测 | T02, T03 | done |
-| T05 | `01`、`06`、README 的 as-built 与缺口登记 | T04 | pending |
+| T05 | `01`、`06`、README 的 as-built 与缺口登记 | T04 | done |
 | T06 | 全量闸门、整票审查、确认点 2 候选 | T05 | pending |
 
 ## T01：平台 `ci.yml` 自动取消
@@ -136,6 +136,7 @@ T04 的现场回退演练由负责人 2026-12-25 取消，AC-9 已在 spec 改�
 正文保留原样，因为改动它会使已完成票的执行记录失效。
 T03 完成，记录见 verification 的执行围栏。负责人用只读查询代替逐页核对。提交后停止，T04 由新会话接手。
 T04 完成，记录见 verification 的执行围栏。AC-8 的样本数按负责人 2026-12-25 的决定，第 3 次待补记。
+T05 完成，记录见 verification 的执行围栏。同时精简了 `repo-runner.sh`，依据见 spec D7。脚本提交后按治理规则停止，T06 由新会话接手。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

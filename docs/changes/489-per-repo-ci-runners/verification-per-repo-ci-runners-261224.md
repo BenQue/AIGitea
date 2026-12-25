@@ -808,6 +808,101 @@ updated: 2026-12-25
           "evidence": "排队 4、4、3 秒；重叠时 360、390 秒，中位数 375 秒，上限 437 秒；样本数按负责人 12-25 18:26 的决定"
         }
       ]
+    },
+    "T05": {
+      "start": {
+        "identity": {
+          "issue": 489,
+          "branch": "change/489-per-repo-ci-runners",
+          "owner": "local_c7447628-f352-4cdb-aeac-c62ab8b2710b",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-489-per-repo-ci-runners",
+          "provider": "claude",
+          "plan_path": "docs/changes/489-per-repo-ci-runners/plan-per-repo-ci-runners-261224.md",
+          "semantic_hash": "b0967c008aba6010814d0fb40293485a0c03e627e1a24ee77c0be2bf4f692ca6"
+        },
+        "ticket": "T05",
+        "ticket_base": "a16df55743c946f67605963f57de8be7aea1335e",
+        "raw_plan_sha256": "c0a43a9cc6e3ca2d505b84cd91597af1609eab3bdc2ffc45d95bee8992f2c5d1",
+        "scope": [
+          "docs/changes/489-per-repo-ci-runners/summary-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/spec-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/plan-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/verification-per-repo-ci-runners-261224.md",
+          ".gitea/workflows/ci.yml",
+          "codex/tools/repo-runner.sh",
+          "codex/tests/test-repo-runner.sh",
+          "codex/tests/smoke.sh",
+          "01-基础设施-VM-Gitea-Runner.md",
+          "06-运维手册与踩坑集.md",
+          "README.md",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/489/issue-489-c6f955b05d541539-b0967c008aba6010.md",
+        "scratch": ".superpowers/sdd/issue-489-c6f955b05d541539-b0967c008aba6010",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "a16df55743c946f67605963f57de8be7aea1335e",
+      "head": "34d0801704dd39d3b3db702ee871d0dc8cc8a2e0",
+      "semantic_hash": "b0967c008aba6010814d0fb40293485a0c03e627e1a24ee77c0be2bf4f692ca6",
+      "validation_sha256": "7608da1cafa051abd438c5b1d623eee65b7cc10ce1c3af49071c9f83179e38bc",
+      "ac": {
+        "AC-10": "PASS"
+      },
+      "checks": [
+        {
+          "command": "rg -n '唯一执行位|共用执行位|capacity: 1|act_runner\\.service|orbstack\\.runner\\.status|为 Idle' 01-基础设施-VM-Gitea-Runner.md 06-运维手册与踩坑集.md README.md",
+          "result": "PASS",
+          "evidence": "16 处命中逐条看过：没有把共用 runner 写成现状的句子，保留项见「T05 执行记录」"
+        },
+        {
+          "command": "bash codex/tests/test-repo-runner.sh",
+          "result": "PASS",
+          "evidence": "Mac 的 bash 3.2.57 与虚拟机的 bash 5.3.9 都是 rc=0；12 处变异逐个变红"
+        },
+        {
+          "command": "gitea.issue.comment --number 456",
+          "result": "PASS",
+          "evidence": "评论已发出，写明任务目录与忙闲判断的变化"
+        },
+        {
+          "command": "smoke 第 951 行到结尾的文档守卫",
+          "result": "PASS",
+          "evidence": "README 缺口行修正后 rc=0；完整 smoke 由 T06 在整合主干后运行"
+        }
+      ]
     }
   }
 }
