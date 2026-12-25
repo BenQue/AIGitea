@@ -534,6 +534,8 @@ class ContractTests(unittest.TestCase):
         import hashlib
         from aisoft_loop.contract import committed_contract
         self.declare(57, self.DECLARATION)
+        # #486: a small may lack a plan only as a contract approved without declaring one.
+        self.drop_plan(status="approved")
         directory = self.repo / "docs/changes/57-bounded-fix"
         spec = directory / "spec-bounded-fix-260808.md"
         subprocess.run(("git", "add", "."), cwd=self.repo, check=True)
