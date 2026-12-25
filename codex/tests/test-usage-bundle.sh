@@ -632,4 +632,23 @@ for landing, provider in [('.claude','claude'),('.agents','codex'),('.cursor','c
 print('three provider exports / route CLI / prepare API: PASS; source fixture only')
 PY_WORKFLOW
 
+# #478: independent acceptance travels with the release, on its own: the two
+# modules, the four samples and, for each tool, the one convention.
+bash "$tool" --build "$tmp/acceptance-export" >/dev/null
+for module in acceptance_records independent_acceptance; do
+  cmp "$root/codex/runtime/aisoft_loop/$module.py" \
+    "$tmp/acceptance-export/project/.aisoft/lib/codex/runtime/aisoft_loop/$module.py" ||
+    fail "the release does not carry $module.py"
+done
+for sample in normal wrong-version missing compound-failure; do
+  cmp "$root/usage/samples/independent-acceptance/$sample.json" \
+    "$tmp/acceptance-export/project/.aisoft/lib/usage/samples/independent-acceptance/$sample.json" ||
+    fail "the release does not carry the sample $sample"
+done
+for base in .claude/skills .agents/skills .cursor/skills; do
+  cmp "$root/skills/aisoft-platform/references/independent-acceptance.md" \
+    "$tmp/acceptance-export/project/$base/aisoft-platform/references/independent-acceptance.md" ||
+    fail "$base does not carry the acceptance convention"
+done
+
 echo 'test-usage-bundle: PASS'

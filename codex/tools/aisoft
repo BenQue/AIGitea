@@ -53,6 +53,11 @@ usage: aisoft <command> [args]
   complete [--project ID] (--range R | --apply N...)
                                         terminal lifecycle after merge (dry-run without --apply)
   project-check [--kind software|docs] [--remote] [--today D]
+  acceptance show|ready|result N         independent acceptance, read only [--json]
+      [--records DIR], or --sample NAME without N. ready: may the independent run start.
+      result: is there a formal pass for this version, and did the owner accept it.
+      0 formal pass (show: readable), 1 blocked, incomplete or diagnostic,
+      2 cannot be judged, or the Issue is not enabled.
   labels-provision                      align repository labels to the canonical set (idempotent)
   bundle status                         this checkout against its pinned bundle release
   version                               bundle_version, bundle_digest and source SHA
@@ -347,6 +352,15 @@ case "$command" in
     ;;
   complete)
     bash "$tools/mark-completed-issues.sh" --repo "$repo" ${args[@]+"${args[@]}"}
+    ;;
+  acceptance)
+    # Read only, and nothing of this shell reaches it: what it reads live comes from
+    # the source that serves the project, started in an environment of its own.
+    account_home="$(python3 -I -c 'import os, pwd; print(pwd.getpwuid(os.geteuid()).pw_dir)')"
+    env -i HOME="$account_home" LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+      PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+      python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from aisoft_loop.cli import main; raise SystemExit(main())' \
+      "$root/codex/runtime" acceptance ${args[@]+"${args[@]}"} --repo "$repo" --tools "$tools"
     ;;
   project-check)
     bash "$tools/aisoft-project-check.sh" --repo "$repo" ${args[@]+"${args[@]}"}

@@ -18,7 +18,7 @@ from unittest.mock import patch
 from aisoft_loop.contract import ContractError
 from aisoft_loop.review_candidate import validate_reviews
 from aisoft_loop.ticket_execution import digest, records
-from .test_ticket_execution import PLAN
+from .test_ticket_execution import CARD, PLAN, SmallFixture
 
 
 class RangeTests(GitFixture):
@@ -266,3 +266,39 @@ class RangeTests(GitFixture):
         self.assertEqual(package['resolved_execution_entry'], 'executing-plans')
         self.assertEqual(package['review_axes'], [])
         self.assert_only_empty_reviews_accepted(package)
+
+
+class ProductionSmallCandidateTests(SmallFixture):
+    """#486 S06: a production small starts from its plan and still lists no review axes."""
+
+    def package(self, provider, **kw):
+        self.small(**kw)
+        self.record_in_summary({'change_base': self.base, 'tickets': {}})
+        self.save('record change base')
+        self.prepare(provider=provider)
+        self.commit('fixed by ' + provider)
+        package = review_candidate(self.repo, 57, 'T01', self.run_git('rev-parse', 'HEAD').strip(), issue=self.issue)
+        self.assertEqual((package['route']['process'], package['mechanical_checks']), ('small-direct', 'PASS'))
+        return package
+
+    def test_486_s06_codex_candidate_lists_no_review_axes(self):
+        package = self.package('codex')
+        self.assertEqual(package['resolved_execution_entry'], 'implement')
+        self.assertEqual(package['review_axes'], [])
+        validate_reviews(self.repo, package, [], issue=self.issue)
+
+    def test_486_s06_claude_candidate_lists_no_review_axes(self):
+        package = self.package('claude')
+        self.assertEqual(package['resolved_execution_entry'], 'executing-plans')
+        self.assertEqual(package['review_axes'], [])
+
+    def named_code_review(self, provider, skills):
+        package = self.package(provider, card=(provider, {**CARD, 'skills': skills + ', code-review'}),
+                               override='skills 加 code-review，负责人要求')
+        self.assertEqual(package['review_axes'], ['Standards', 'Spec'])
+
+    def test_486_s06_claude_contract_naming_code_review_keeps_both_axes(self):
+        self.named_code_review('claude', 'verification-before-completion')
+
+    def test_486_s06_codex_contract_naming_code_review_keeps_both_axes(self):
+        self.named_code_review('codex', 'issue-session-flow')

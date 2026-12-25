@@ -15,7 +15,7 @@ Issue #N
 - 所有变更必须有 Issue、映射的 `summary` 与映射的 `spec`（#436）。summary 是短索引与机器元信息；需求、范围、
   acceptance criteria 与风险只写在 spec。
 - spec 分简版与完整版，plan 是否必须，都按路由表「[文档义务](skills/aisoft-platform/references/route-policy.md)」查：
-  small 用简版 spec、不写 plan；无高风险 flag 的 development complex 用简版 spec 加 plan；development complex
+  small 用简版 spec，开发阶段不写 plan，生产（含未声明阶段）加 plan（#486）；无高风险 flag 的 development complex 用简版 spec 加 plan；development complex
   含高风险 flag 与 production complex 用完整版 spec 加 plan（#444 起开发阶段 complex 一律要 plan）。本册不复述那张表。
 - **交付阶段**：`change_control` 为 `development` 的仓库（项目来源取自 `.aisoft/project.json`，站点来源取自 manifest），
   complex 同样按 plan 的 Txx 执行；#444 之前已批准、未声明 plan 的旧合同仍用合成 `T01`，验收取自 spec。未声明该字段的仓库一律按 `production` 处理。`verification` 的取舍
@@ -59,7 +59,7 @@ worktree 零感知（实例见 `06` 踩坑 28）。归属由三样东西支撑�
 | 机制 | 命令 / 位置 | 它能回答什么 |
 |---|---|---|
 | 归属标记 | `$(git rev-parse --git-dir)/aisoft-owner.json` | 这个 worktree 属于哪个 Issue 的哪个会话 |
-| 推送闸门 | broker `git.push.change` | **谁**可以推这条分支 |
+| 推送闸门 | broker `git.push.change`、`git.push.change.expected` | **谁**可以推这条分支；后者还核对要推的是不是**指定的提交** |
 | 只读扫描 | `aisoft-loop scan-worktrees --repo <checkout>` | 本机哪些 change worktree 的 HEAD 已经离开了它最近一次 push |
 
 建完 worktree 立刻 claim，并在此后每次调 broker 推送时带上同一个会话 id：
@@ -71,7 +71,7 @@ AISOFT_SESSION_ID=<本会话 id> PYTHONPATH=codex/runtime python3 -m aisoft_loop
 
 会话 id 走环境变量而不是 broker 参数：broker 的 `arguments` 是精确集合，给既有操作加参数
 会让全部既有调用方当场 `ARGUMENT_MISMATCH`（`06` 踩坑 26）。没有标记、标记不合法、标记指向
-别的分支、`AISOFT_SESSION_ID` 缺失或与标记不符，`git.push.change` 一律 fail closed，四个
+别的分支、`AISOFT_SESSION_ID` 缺失或与标记不符，两个推送操作一律 fail closed，四个
 错误码分别是 `WORKTREE_UNCLAIMED`、`WORKTREE_CLAIM_INVALID` 与两种
 `WORKTREE_OWNER_MISMATCH`，拒绝发生在解析凭据之前，不产生任何网络写。
 
@@ -83,6 +83,7 @@ AISOFT_SESSION_ID=<本会话 id> PYTHONPATH=codex/runtime python3 -m aisoft_loop
 3. 交出方不得再写这个 worktree；旧会话 id 推送会被 `WORKTREE_OWNER_MISMATCH` 拒绝。需要再写时由当前写者按这三步交回。
 
 首票之前可交接；开始执行票以后，在票完成并留下执行记录时交接。接手方从下一票继续，进行中的票不得跨写者 `--resume`。
+声明了独立业务验收的票，接手方另跑 `aisoft acceptance show N` 读回批准、余量和没做完的动作（§7「独立业务验收」）。
 
 #### 闸门拦不到什么，以及因此必须做的一步
 
@@ -90,9 +91,18 @@ AISOFT_SESSION_ID=<本会话 id> PYTHONPATH=codex/runtime python3 -m aisoft_loop
 回执追认：broker 独立复核 original/current remote tip 的祖先链、提交来源、完整 DAG/tree、合同范围和
 fresh main。已安装的 broker 缺少这些能力时停止，不调用 leased rewrite。
 
+已经核对过某个提交、只允许发送它时，用 `git.push.change.expected`，参数是 `branch` 和 `sha`，都必填，
+`sha` 填核对过的 40 位提交。它先认写者，再在解析凭据之前比较 `sha`、HEAD 和精确分支，有一个不同就报
+`EXPECTED_HEAD_MISMATCH`，不发送。写者身份没变、HEAD 却换成了另一个合法提交，归属闸门看不出来，这一步能拦住。
+不是写者的会话过不了归属检查，得不到本地的版本，也不会知道指定的提交对不对。一开始就指定了错的提交，
+broker 看不出来，所以 `sha` 要取自核对记录，不要在调用时现读 HEAD 填进去。
+
+`git.push.change` 仍然有效，规则不变。主机没重装时新操作会被拒绝，这时停下，不退回旧操作。
+参数、回执和错误码见 `06` §1.0。
+
 逐次检出仍保留两处：
 
-- **推送之后**：`git.push.change` 的返回体带 `pushed_head`（本次推上去的 40 位 SHA）与
+- **推送之后**：两个推送操作的返回体都带 `pushed_head`（本次推上去的 40 位 SHA）与
   `previous_head`（该分支上一次 push 的 SHA）。**首次 push 核对 `pushed_head` 是否等于
   `AWAITING_PR_CONFIRMATION` 候选中已核验的 exact head；PR summary-only 回填与范围内 CI
   修复的每次后续 push，则比对该次 fresh 本地验证并记录的 exact head。每次比较都是必做步骤。**
@@ -101,6 +111,8 @@ fresh main。已安装的 broker 缺少这些能力时停止，不调用 leased 
   仅作审计信息，不能替代本次验证锚。提交授权仍绑定 exact Issue/branch/policy，合法回填与范围内
   CI 修复不新增每 commit 确认；范围扩大、他人改写或 `pushed_head` 不匹配立即停止并查明原因，
   不得把未知改写直接登记为新的合法 head。首次候选在确认后变更时先停止并更新候选验证证据。
+  `git.push.change.expected` 的发送前核对不代替这一步；它的回执另带 `branch` 和 `expected_head`，
+  `expected_head`、`head`、`pushed_head` 和 `observed_remote_head` 必须相同。
 - **推送之前**：`scan-worktrees` 把同一状态报成 `rewritten`（HEAD 不是最近一次 push 的后代）。
   `unclaimed` 与 `claim-invalid` 同样计入 GAP；`ahead`（有未推送的本地 commit）与 `unpushed`
   照列但不计——否则这条命令在整个实现期都是红的，读者会被训练成忽略它。
@@ -210,7 +222,8 @@ docs/changes/N-short-description/
 接口/全局约束和停止条件。Txx 是唯一任务身份，SP 的 Task N 仅为派生视图。
 会话不得自行修改已经确认的 acceptance criteria 或扩大范围。
 执行视图、语义摘要/正常状态恢复、BASE/HEAD、证据与治理 STOP/fresh-run 统一遵循
-[execution-adapter](skills/aisoft-platform/references/execution-adapter.md)；small 不增票图，
+[execution-adapter](skills/aisoft-platform/references/execution-adapter.md)；开发阶段的 small 不增票图，
+生产（含未声明阶段）的 small 按 plan 执行，一张 Ticket 就够，
 #444 之前已批准、未声明 plan 的 development complex 旧合同使用 spec AC + synthetic T01。
 
 ### 声明与实际文件共用一个校验结果
@@ -354,7 +367,8 @@ Matt triage 另有两个正交维度：category 使用 `triage/bug` 或 `triage/
 ## 5. 小变更路径
 
 Issue 按 §1 选入口标签后进入判级。先查 type、contract_effect、强制风险及显式标签。符合 small 条件才投影 `complexity/small`。
-按 D5 写 summary 和简版 Spec（含 `git_scope`），免 Plan。文档预检 OK 后，由人确认合同与启动，复核 `approved` 后实现和验证。
+写 summary 和简版 Spec（含 `git_scope`）。开发阶段按 D5 免 Plan。生产（含未声明阶段）按 D6 另写 Plan，一张 Ticket 就够，
+批准后用 `prepare-ticket` 开工，已批准且 `required_docs` 未声明 Plan 的旧合同仍按 Spec 直接做。文档预检 OK 后，由人确认合同与启动，复核 `approved` 后实现和验证。
 提交、检查与人工合并按 §7，部署另行授权。
 
 ## 6. 复杂变更路径
@@ -435,6 +449,25 @@ PR 里写，不等合并。确认点 2 的候选带一行交叉审查结论。
 只补一条范围的执行细节：首次阶段审查从仓库首个提交开始时，范围包含该提交本身的初始树（按对空树的 diff 审），两个锚点仍写 40 位 SHA。
 生产阶段的 complex 照旧：平台仓按上一节逐票交叉审查；项目仓按路由，R3 按 P1 跑 `code-review`，R4 是 `human-merge`，不新增逐票审查。
 
+### 独立业务验收（可选，按项目启用）
+
+项目在站点配置里登记启用，票也在 Summary 顶层声明 `acceptance` 时，本票另由独立的一方验收。项目没启用、票也没声明时照原流程工作。
+有声明的票在没启用的项目里只能出诊断，不能据此写终态。
+声明、记录格式、授权、原因码和命令的完整约定见 [独立业务验收](skills/aisoft-platform/references/independent-acceptance.md)，本册只写它和本流程的关系。
+
+- **候选外的证据**：批准、冻结判据的记录、制品记录、校准、验收运行、返修计数、预览和本人决定，都放在候选外的记录库。
+  判据文件和驱动仍在仓内。
+  它们不写进 Verification 或 PR 正文，签收后也不为补记录修改候选。开发侧自测照旧写进 Verification，只算自测。
+- **正式和诊断**：工具读取时判断级别，同时满足约定第 3 节的四条才是正式。缺一条就是诊断，写明缺哪条，
+  不能用来交验、放行合并或写终态。
+- **时机**：确认点不变。负责人在确认点 1 另签一条批准记录。最终 PR 的必需 CI 通过、制品和校准齐备后跑
+  `aisoft acceptance ready N`，退出 0 才开始独立验收运行。`aisoft acceptance result N` 跑两次：负责人决定之前看签收条件，
+  接受之后、合并之前再核对一次，退出 0 才请负责人合并。合并后由 `aisoft complete` 核对（§11）。
+- **读同一份结果**：交接、PR 核对和终态都读 `aisoft acceptance show N`，不另抄一份结论。
+- **合入方式**：声明过的 Issue 只能用普通合并提交合入。
+
+独立业务验收不替代代码审查、必需 CI 和人的合并，也不授权部署。
+
 ### 治理表回写（平台仓）
 
 平台批次在 `docs/governance/remediation-roadmap.md` 有一行，或要在 `docs/governance/platform-e2e-acceptance.md` 追加、补全一行时，
@@ -456,6 +489,7 @@ main 读回），由把它明确写进合同范围的平台批次追加或补全
 - 旧 Issue 与历史文档不重命名；新 writer 只产生语义 basename，并要求目录、branch、worktree 与同一 slug 一致。
 - `AWAITING_PR_CONFIRMATION` 与 `READY_FOR_REVIEW` 是会话流程的两个持久状态；VM 上没有无人值守的执行引擎（ADR 0002）。
 - source 合并、本机安装、项目采用与现场运行是各自独立的证据层，不能互相推断。
+- 独立业务验收的证据在候选外，只有正式结论可用。诊断结论、CI 通过、应用自报版本和截图都不能代替它（§7「独立业务验收」）。
 
 ## 10. 依赖 Issue
 
@@ -540,6 +574,11 @@ verification 不能作为“含 verification”的有效合同进入此表。
 | 是 | `application-deploy` | 跳过并给出 `requires-deployment`，等部署链路写 `deployed` |
 | 是 | `application-deploy-selective`（**缺省**） | `completed`，`reason` 记为 `deployment-not-guaranteed` |
 | 是 | `none` | `completed`，`reason` 记为 `no-deployment-chain` |
+
+声明了独立业务验收的 Issue 不走上表：只由 `aisoft complete` 在合并后核对通过时写 `completed`，不等部署钩子。
+没有正式接受、合并结果对不上或读不到记录库时跳过并写原因。异常的票要由负责人签一条写明允许写终态的「合并后处置」，
+工具写入时注明是处置，不算验收通过。项目已启用、记录库却读不到时，没声明的票也跳过。
+原因和走法见 [独立业务验收](skills/aisoft-platform/references/independent-acceptance.md) 第 11 节。
 
 两个条件回答两个不同的问题：`required_docs` 说的是「这次变更欠不欠一份验证记录」，
 `deployment_lifecycle` 说的是「这个仓库的部署链路会不会覆盖到本次 merge」。
@@ -678,3 +717,6 @@ broker 因操作表陈旧而拒绝时，工具报 `broker-operation-missing`，d
 | #460 | — | 按 Issue 绑定角色，确认点 1 前审方案，换写者按三步交接，按轮记录方案与代码审查 |
 | #462 | — | 代码审查按风险分档：开发阶段改为阶段审查、首次生产发布前硬性；逐票审查第 3 轮仍 FAIL 交负责人，PASS 后只做记录核对 |
 | #468 | — | 收尾先把本机主 checkout 的 `main` 快进到远端，前置条件不满足就停下报告 |
+| #478 | — | 可选的独立业务验收：证据放在候选外，正式与诊断分开，声明过的 Issue 合并后核对本人决定才到终态 |
+| #483 | — | 推送闸门多一个带提交号的操作 `git.push.change.expected`，指定的提交对不上就不发送 |
+| #486 | — | 生产（含未声明阶段）的 small 也要 Plan：路由表 D5 限定开发阶段，新增 D6；已批准且未声明 Plan 的旧合同不追溯 |

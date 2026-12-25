@@ -617,9 +617,11 @@ def ratchet(rows, baseline):
 
 def validate_source(repo: Path, surfaces: list[Surface]):
     discovered = set()
+    # The checkout's own top-level worktrees/ is gitignored and holds other branches (#485).
     candidates = (p for p in repo.rglob("install*.sh")
-                  if not ({".git", ".claude", ".agents", ".codex", "archive", "vendor", "tests"}
-                          & set(p.relative_to(repo).parts)))
+                  if p.relative_to(repo).parts[0] != "worktrees"
+                  and not ({".git", ".claude", ".agents", ".codex", "archive", "vendor", "tests"}
+                           & set(p.relative_to(repo).parts)))
     for p in candidates:
         text = read_bytes(p, repo).decode("utf-8")
         if re.search(r"^\s*aisoft_install_source_guard\s", text, re.M):

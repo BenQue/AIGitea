@@ -53,7 +53,7 @@ LOGIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")
 # argument sets are taken from EXPECTED_OPERATIONS so the two can never drift;
 # every maintenance-layer operation is absent on purpose.
 PROJECT_OPERATIONS = (
-    "git.fetch.main", "git.fetch.change", "git.push.change",
+    "git.fetch.main", "git.fetch.change", "git.push.change", "git.push.change.expected",
     "gitea.repo.read",
     "gitea.issue.read", "gitea.issue.list", "gitea.issue.create", "gitea.issue.update",
     "gitea.issue.comment", "gitea.issue.comments.read",
@@ -230,7 +230,8 @@ def declared_contract(declaration: ProjectDeclaration) -> AccessContract:
     )
     operations = tuple(
         OperationContract(name, *EXPECTED_OPERATIONS[name][:2], EXPECTED_OPERATIONS[name][2])
-        for name in PROJECT_OPERATIONS
+        # A contract.py from another version may not know every name (#483).
+        for name in PROJECT_OPERATIONS if name in EXPECTED_OPERATIONS
     )
     governance = ProjectGovernance(base_url=declaration.base_url, owner=declaration.owner)
     return AccessContract(raw={}, path=declaration.path, governance=governance,  # type: ignore[arg-type]
@@ -367,6 +368,23 @@ class ProjectSourceBroker(HostAccessBroker):
                  "GIT_CONFIG_VALUE_3": "false"}
         self._git_env = git_environment(fixed)
         return self._git_env
+
+    def _release_push_credential(self) -> bool:
+        # The expected-head push must not hide a credential left on disk (#483), so
+        # look instead of trusting the removal, and accept only a certain absence:
+        # a lookup that fails for any other reason proves nothing.
+        directory = self._credential_dir
+        self._drop_credential_file()
+        if directory is None:
+            return True
+        try:
+            os.lstat(directory)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            pass
+        self._credential_dir = directory  # execute() tries once more
+        return False
 
     def _drop_credential_file(self) -> None:
         self._git_env = None

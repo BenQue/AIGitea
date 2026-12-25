@@ -21,7 +21,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 from aisoft_change_name import ChangeName, ChangeNameError, SLUG_PATTERN, select_change_name
 from aisoft_worktree_owner import (
-    WorktreeOwnerError, authorize_push, caller_session, record_push, pin_original_remote,
+    WorktreeOwnerError, authorize_push, caller_session, record_push, pin_original_remote, read_marker,
 )
 
 from aisoft_main_integration import (
@@ -316,6 +316,184 @@ class BrokerError(RuntimeError):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
+
+
+# Spelled out here and in cli.py rather than imported: the installer replaces one
+# file at a time, and a half-replaced runtime must still answer (#483).
+EXPECTED_PUSH_OPERATION = "git.push.change.expected"
+
+# The step names of the expected-head push and what a refusal there means (#483).
+# Text taken from an exception never reaches this operation's output: it can hold
+# a path, a command line or a credential. The code and the facts say the rest.
+PUSH_STAGE_MESSAGES = {
+    "local": "the project, worktree, remote URL, branch, history or scope was refused",
+    "owner": "the calling session is not the recorded writer of this worktree",
+    "identity": "the credential or its identity was refused",
+    "remote": "the remote could not be read or is not in the expected state",
+    "transport": "the push command or its guard failed; push states what is known",
+    "ledger": "the writer record could not be updated; push states what is known",
+    "readback": "the state after the push could not be confirmed; push states what is known",
+}
+PUSH_FALLBACK_CODES = {
+    "transport": "PUSH_READBACK_UNKNOWN", "readback": "PUSH_READBACK_UNKNOWN",
+    "ledger": "LEDGER_WRITE_FAILED",
+}
+ERROR_CODE_RE = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
+
+
+class _UntrackedPush:
+    """Every other Git operation: the hooks below do nothing."""
+
+    expected_head = None
+
+    def enter(self, stage: str) -> None:
+        return
+
+    def read_tip(self, read):
+        return read(lambda _tip: None)
+
+    def write_ledger(self, write, unchanged):
+        return write()
+
+    def ledger_done(self, status: str) -> None:
+        return
+
+
+class PushFacts(_UntrackedPush):
+    """What one expected-head push knows, each fact from its own observation."""
+
+    def __init__(self, branch: object, sha: object) -> None:
+        self.branch = self.expected_head = None
+        try:
+            self.branch = ChangeName.parse_branch(branch).branch
+        except (ValueError, TypeError):
+            # ValueError also covers an Issue number too long for int().
+            pass
+        if type(sha) is str and COMMIT_SHA_RE.fullmatch(sha) and sha != "0" * 40:
+            self.expected_head = sha
+        self.stage = "arguments"
+        self.first_error: dict[str, str] | None = None
+        self.receipt: dict[str, object] | None = None
+        self.credential_left = False
+        self.remote: tuple[bool, str | None] = (False, None)
+        self.ledger: dict[str, str | None] = {"status": "NOT_ATTEMPTED", "code": None}
+
+    def require_values(self) -> None:
+        """Format only, before any local or remote read; never echo a value."""
+        if self.expected_head is None:
+            raise BrokerError("ARGUMENT_INVALID",
+                              "sha must be one nonzero commit id of 40 lowercase hexadecimal digits")
+        if self.branch is None:
+            raise BrokerError("ARGUMENT_INVALID",
+                              "branch must be an exact change/N or change/N-short-description branch")
+
+    def enter(self, stage: str) -> None:
+        self.stage = stage
+
+    def note(self, stage: str, exc: BaseException) -> None:
+        """Keep the first failure; the callers report each one as it happens."""
+        if self.first_error is None:
+            self.first_error = {"stage": stage, "code": self._code(stage, exc)}
+
+    @staticmethod
+    def _code(stage: str, exc: BaseException) -> str:
+        code = getattr(exc, "code", None)
+        if type(code) is str and ERROR_CODE_RE.fullmatch(code):
+            return code
+        return PUSH_FALLBACK_CODES.get(stage, "CONTRACT_INVALID")
+
+    def read_tip(self, read):
+        """Remember the last read of the change ref; a failed one leaves it unknown.
+
+        read reports what it saw before it applies any naming rule, so a refusal
+        by such a rule does not turn a known ref into an unknown one.
+        """
+        self.remote = (False, None)
+
+        def observed(tip: str | None) -> None:
+            self.remote = (True, tip)
+        return read(observed)
+
+    def write_ledger(self, write, unchanged):
+        """Run one ledger write; if it fails, say what a fresh read still shows."""
+        try:
+            return write()
+        except Exception as exc:
+            code = self._code("ledger", exc)
+            try:
+                status = "FAILED" if unchanged() else "UNKNOWN"
+            except Exception:
+                status = "UNKNOWN"
+            self.ledger = {"status": status, "code": code}
+            error = WorktreeOwnerError(code, "writer ledger update failed")
+            self.note("ledger", error)
+            raise error from exc
+
+    def ledger_done(self, status: str) -> None:
+        self.ledger = {"status": status, "code": None}
+
+    def failure(self, exc: Exception) -> BrokerError:
+        self.note(self.stage, exc)
+        assert self.first_error is not None
+        message = PUSH_STAGE_MESSAGES.get(self.first_error["stage"])
+        if message is None:
+            # Both remaining stages raise only fixed text, plus commit ids.
+            message = str(exc) if isinstance(exc, BrokerError) else "the request was refused"
+        if self.credential_left:
+            message += "; the temporary credential file may still exist"
+        error = BrokerError(self.first_error["code"], message)
+        receipt = self.receipt or {}
+        error.publication_reference = dict(receipt) or None
+        error.push = {
+            "operation": EXPECTED_PUSH_OPERATION, "branch": self.branch,
+            "expected_head": self.expected_head, "first_error": dict(self.first_error),
+            "possible_write": receipt.get("possible_write", False),
+            "write_status": receipt.get("write_status", "NOT_ATTEMPTED"),
+            "remote_known": self.remote[0], "observed_remote_head": self.remote[1],
+            "ledger": dict(self.ledger),
+        }
+        return error
+
+
+class ExactPushRequest:
+    """The arguments of one expected-head push, read strictly from the command line.
+
+    Holding an instance means the check passed; execute() accepts this operation
+    only with one, so a caller that parsed leniently, such as a command line from
+    another version, cannot reach the push.
+    """
+
+    def __init__(self, argv: Sequence[str], *, project_argument: bool = False) -> None:
+        names = (*(("--project",) if project_argument else ()), "--operation", "--branch", "--sha")
+        given: list[str] = []
+        operations: set[str] = set()
+        values: dict[str, str] = {}
+        tokens = iter(argv)
+        for token in tokens:
+            name, joined, value = token.partition("=")
+            if name not in names:
+                self._refuse("takes only " + ", ".join(names) + ", each spelled in full")
+            if not joined:
+                value = next(tokens, "-")
+                if value.startswith("-"):
+                    self._refuse("argument " + name + " has no value")
+            if name == "--operation":
+                operations.add(value)
+            given.append(name)
+            values[name] = value
+        if operations - {EXPECTED_PUSH_OPERATION}:
+            self._refuse("cannot be combined with another operation")
+        if len(set(given)) != len(given):
+            self._refuse("takes each argument only once")
+        if set(given) != set(names):
+            self._refuse("requires " + ", ".join(names))
+        self.project = values.get("--project")
+        self.branch = values["--branch"]
+        self.sha = values["--sha"]
+
+    @staticmethod
+    def _refuse(message: str) -> None:
+        raise BrokerError("ARGUMENT_MISMATCH", EXPECTED_PUSH_OPERATION + " " + message)
 
 
 def _strict_collaborator_permission(
@@ -1086,12 +1264,8 @@ class HostAccessBroker:
         color: str | None = None,
         description: str | None = None,
         token_kind: str | None = None,
+        exact: object = None,
     ) -> object:
-        try:
-            project = self.contract.project(project_id)
-            operation = self.contract.operation(operation_name)
-        except AccessContractError as exc:
-            raise BrokerError("REQUEST_DENIED", str(exc)) from exc
         arguments = {
             "number": number,
             "reference": reference,
@@ -1116,6 +1290,13 @@ class HostAccessBroker:
             key for key, value in arguments.items()
             if value is not None
         }
+        if operation_name == EXPECTED_PUSH_OPERATION:
+            return self._expected_push(project_id, branch, sha, supplied, exact)
+        try:
+            project = self.contract.project(project_id)
+            operation = self.contract.operation(operation_name)
+        except AccessContractError as exc:
+            raise BrokerError("REQUEST_DENIED", str(exc)) from exc
         if supplied != set(operation.arguments):
             raise BrokerError("ARGUMENT_MISMATCH", "operation arguments do not match the typed contract")
 
@@ -2664,9 +2845,47 @@ class HostAccessBroker:
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise BrokerError("RESPONSE_SCHEMA_INVALID", "Gitea returned invalid JSON") from exc
 
+    def _expected_push(self, project_id: str, branch: object, sha: object, supplied: set[str],
+                       exact: object) -> object:
+        """Send exactly one named commit; every failure carries `push` facts (#483)."""
+        facts = PushFacts(branch, sha)
+        value: object = None
+        failed: Exception | None = None
+        try:
+            if supplied != {"branch", "sha"}:
+                raise BrokerError("ARGUMENT_MISMATCH", "operation arguments do not match the typed contract")
+            if type(exact) is not ExactPushRequest or (exact.branch, exact.sha) != (branch, sha):
+                raise BrokerError("ARGUMENT_MISMATCH", "the request did not pass the strict argument check; "
+                                  "the broker files may be from different versions")
+            facts.require_values()
+            facts.enter("local")
+            try:
+                project = self.contract.project(project_id)
+                operation = self.contract.operation(EXPECTED_PUSH_OPERATION)
+            except AccessContractError as exc:
+                raise BrokerError("REQUEST_DENIED", str(exc)) from exc
+            value = self._git(project, operation, branch=facts.branch, facts=facts)
+        except Exception as exc:
+            facts.note(facts.stage, exc)
+            failed = exc
+        if not self._release_push_credential():
+            facts.credential_left = True
+            leftover = BrokerError("GUARD_CLEANUP_FAILED", "temporary credential file not removed")
+            facts.note("transport", leftover)
+            failed = failed or leftover
+        if failed is not None:
+            raise facts.failure(failed) from failed
+        return value
+
+    def _release_push_credential(self) -> bool:
+        """Whether no credential file of this push is left; the site source writes none."""
+        return True
+
     def _git(
         self, project: ProjectContract, operation: OperationContract, *, branch: str | None,
+        facts: _UntrackedPush = _UntrackedPush(),
     ) -> object:
+        expected = facts.expected_head
         canonical = project.mac_checkout
         if canonical is None:
             raise BrokerError("TARGET_UNAVAILABLE", "project has no approved Mac checkout")
@@ -2682,7 +2901,8 @@ class HostAccessBroker:
         owner = None
         git_dir = None
         local = GitRepository(checkout, runner=self.runner)
-        if operation.name == "git.push.change":
+        pushing = operation.name in {"git.push.change", EXPECTED_PUSH_OPERATION}
+        if pushing:
             assert safe_branch is not None
             try:
                 local.assert_supported()
@@ -2691,18 +2911,29 @@ class HostAccessBroker:
                 if local.text("status", "--porcelain"):
                     raise BrokerError("WORKTREE_DIRTY", "change worktree must be clean")
                 head = local.text("rev-parse", "HEAD")
-                if local.text("rev-parse", "refs/heads/" + safe_branch) != head:
+                exact = local.text("rev-parse", "refs/heads/" + safe_branch)
+                # With an expected head the comparison waits for the owner check
+                # below, so another session cannot learn anything from it.
+                if expected is None and exact != head:
                     raise BrokerError("TARGET_MISMATCH", "exact branch differs from HEAD")
                 git_dir = local.text("rev-parse", "--absolute-git-dir")
+                facts.enter("owner")
                 owner = authorize_push(git_dir, branch=safe_branch, session=caller_session())
                 if os.path.realpath(owner.worktree) != checkout:
                     raise BrokerError("WORKTREE_OWNER_MISMATCH", "marker worktree differs")
             except (GitError, WorktreeOwnerError) as exc:
                 raise BrokerError(exc.code, str(exc)) from exc
+            facts.enter("expected")
+            if expected is not None and (expected != head or expected != exact):
+                read = "; ".join(name + " is " + value for name, value in (
+                    ("HEAD", head), ("the exact branch", exact)) if value != expected)
+                raise BrokerError("EXPECTED_HEAD_MISMATCH", "expected " + expected + "; " + read)
 
+        facts.enter("identity")
         credential = self.credentials.resolve(project, operation)
         self._verify_identity(credential)
         env = self._git_credential_environment(credential)
+        facts.enter("remote")
         local = GitRepository(checkout, runner=self.runner, env=env,
                               template_context=lambda: self._template_context(project))
         result: dict[str, object] = {
@@ -2725,14 +2956,24 @@ class HostAccessBroker:
                     raise BrokerError("REMOTE_BRANCH_MOVED", "change ref moved during read")
             result.update(remote_known=True, remote_head=current)
             return result
-        if operation.name != "git.push.change":
+        if not pushing:
             raise BrokerError("OPERATION_UNIMPLEMENTED", "Git operation is not implemented")
         assert safe_branch is not None and owner is not None and git_dir is not None
         self._run(["git", "fetch", remote_name, main_refspec], cwd=checkout, env=env)
         main = self._read_main_head(remote_name, checkout, env)
         if local.text("rev-parse", main_ref) != main:
             raise BrokerError("BASE_BRANCH_STALE", "main moved during fetch; re-read and verify")
-        remote = self._change_tip(safe_branch, remote_name, checkout, env)
+
+        def read_tip() -> str | None:
+            return facts.read_tip(lambda observed: self._change_tip(
+                safe_branch, remote_name, checkout, env, observed))
+
+        def record_landed() -> None:
+            facts.write_ledger(lambda: record_push(git_dir, head=head, expected_owner=owner),
+                               lambda: read_marker(git_dir).last_push_head == owner.last_push_head)
+            facts.ledger_done("RECORDED")
+
+        remote = read_tip()
         if owner.last_push_head is not None and remote != owner.last_push_head:
             raise BrokerError("REMOTE_BRANCH_MOVED", "remote differs from the last observed publication")
         if owner.original_remote_known and owner.original_remote_head is not None and remote is None:
@@ -2745,6 +2986,7 @@ class HostAccessBroker:
             # Fetch the exact current tip, never a caller-selected ref or force.
             self._run(["git", "fetch", remote_name, "refs/heads/" + safe_branch], cwd=checkout, env=env)
         original = owner.original_remote_head if owner.original_remote_known else remote
+        facts.enter("local")
         try:
             if not local.ancestor(main, head):
                 raise GitError("BASE_BRANCH_STALE", "candidate does not contain freshly read manifest main")
@@ -2753,42 +2995,60 @@ class HostAccessBroker:
                                  paths=scope.paths, history_head=scope.history_head,
                                  history_paths=scope.history_paths)
             scope.verify()
-            owner = pin_original_remote(git_dir, head=remote, branch=safe_branch, session=caller_session())
+            facts.enter("ledger")
+            owner = facts.write_ledger(
+                lambda: pin_original_remote(git_dir, head=remote, branch=safe_branch, session=caller_session()),
+                lambda: not read_marker(git_dir).original_remote_known)
+            facts.enter("local")
             if local.text("rev-parse", "HEAD") != head or local.text("symbolic-ref", "--short", "HEAD") != safe_branch:
                 raise GitError("HEAD_MOVED", "verified local candidate moved")
             if local.text("status", "--porcelain"):
                 raise GitError("WORKTREE_DIRTY", "verified local worktree became dirty")
+            facts.enter("remote")
             if self._read_main_head(remote_name, checkout, env) != main:
                 raise GitError("BASE_BRANCH_STALE", "main advanced before transport")
+            facts.enter("local")
             scope.verify()
             if remote == head:
-                if self._change_tip(safe_branch, remote_name, checkout, env) != head:
+                facts.enter("remote")
+                if read_tip() != head:
                     raise GitError("REMOTE_BRANCH_MOVED", "no-op ref moved during readback")
+                facts.enter("local")
                 local.verify_history(head=head, main=main, original=owner.original_remote_head,
                                      remote=head, paths=scope.paths, history_head=scope.history_head,
                                      history_paths=scope.history_paths)
                 receipt = {"head": head, "previous_head": remote, "observed_remote_head": head,
                            "possible_write": False, "guard_executed": False, "write_status": "NOOP"}
+                if expected is not None:
+                    facts.receipt = receipt
             else:
+                facts.enter("transport")
                 try:
+                    # The old push keeps the old call: during an install the
+                    # shared module can still be the previous version.
+                    tracked = {} if expected is None else {"facts": facts}
                     receipt = ordinary_push(local, remote_name=remote_name, branch=safe_branch,
                                             head=head, remote=remote,
-                                            read_remote=lambda: self._change_tip(safe_branch, remote_name, checkout, env))
+                                            read_remote=read_tip, **tracked)
                 except GitError as exc:
                     # A transport failure can follow an actual write. Preserve
                     # an exact observed H before returning the truthful failure.
                     if exc.receipt and exc.receipt.get("observed_remote_head") == head:
                         try:
-                            record_push(git_dir, head=head, expected_owner=owner)
+                            record_landed()
                         except WorktreeOwnerError:
                             pass
                     raise
             receipt.update(main=main, original_remote_head=owner.original_remote_head)
+            facts.enter("ledger")
             try:
                 if owner.last_push_head != head:
-                    record_push(git_dir, head=head, expected_owner=owner)
+                    record_landed()
+                else:
+                    facts.ledger_done("UNCHANGED")
             except WorktreeOwnerError as exc:
                 raise GitError(exc.code, "remote observed H but marker update failed", receipt) from exc
+            facts.enter("readback")
             try:
                 observed_main = self._read_main_head(remote_name, checkout, env)
             except BrokerError as exc:
@@ -2804,6 +3064,8 @@ class HostAccessBroker:
                 raise GitError(exc.code, str(exc), receipt) from exc
             result.update(receipt, code="NOOP" if remote == head else "PUBLISHED",
                           session=owner.session, pushed_head=head)
+            if expected is not None:
+                result.update(branch=safe_branch, expected_head=expected)
             return result
         except (GitError, WorktreeOwnerError) as exc:
             receipt = getattr(exc, "receipt", None)
@@ -2826,9 +3088,13 @@ class HostAccessBroker:
     def _template_context(self, project: ProjectContract) -> object:
         return template_scope_context(self.contract, project.project_id)
 
-    def _change_tip(self, branch: str, remote_name: str, checkout: str, env: Mapping[str, str]) -> str | None:
+    def _change_tip(self, branch: str, remote_name: str, checkout: str, env: Mapping[str, str],
+                    observed: Callable[[str | None], None] = lambda _tip: None) -> str | None:
         name = ChangeName.parse_branch(branch)
         heads = self._remote_change_heads(remote_name, name.issue_number, checkout, env)
+        values = [sha for n, sha in heads if n.branch == branch]
+        if len(values) <= 1:
+            observed(values[0] if values else None)
         try:
             selected = select_change_name(name.issue_number, [n for n, _sha in heads], required=False)
         except ChangeNameError as exc:
@@ -2837,7 +3103,6 @@ class HostAccessBroker:
             raise BrokerError("CHANGE_NAME_CONFLICT", "remote already uses another name for this Issue")
         if name.is_legacy and selected is None:
             raise BrokerError("LEGACY_BRANCH_MISSING", "legacy branch requires remote evidence")
-        values = [sha for n, sha in heads if n.branch == branch]
         if len(values) > 1:
             raise BrokerError("RESPONSE_SCHEMA_INVALID", "duplicate exact remote ref")
         return values[0] if values else None

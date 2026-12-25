@@ -128,8 +128,12 @@ def review_candidate(repo: Path, number: int, tid: str, head: str, *,
         sources[str(spec.relative_to(repo))] = digest(spec.read_bytes())
     # #462: the development phase reviews code at stage reviews, never per
     # ticket, so its package names no axes; mechanical checks above still run.
-    axes = [] if ctx['route']['process'] == 'complex-development' else (
-        ['Standards', 'Spec'] if (execution_entry(ctx['route'], ctx['provider']) == 'implement'
+    # #486: a production small gains none from its execution entry, only from a
+    # contract that names code-review.
+    process = ctx['route']['process']
+    axes = [] if process == 'complex-development' else (
+        ['Standards', 'Spec'] if ((process != 'small-direct'
+                                   and execution_entry(ctx['route'], ctx['provider']) == 'implement')
                                   or 'code-review' in concrete_skills(ctx['route']['skills'])) else [])
     package = {'identity': receipt_identity(ctx), 'ticket': tid, 'ticket_range': ticket_range,
                'change_range': change_range, 'source_documents': sources,

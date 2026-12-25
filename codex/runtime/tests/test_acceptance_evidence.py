@@ -344,7 +344,7 @@ class EvidenceTests(GitFixture):
         self.query(code=2)
         self.summary.write_text(self.summary.read_text().replace(': complex', ': small')
                                 .replace('feature', 'bugfix').replace('effect: add', 'effect: restore'))
-        self.assertRegex(self.query(), r'REVIEW M1-\d+ D5')
+        self.assertRegex(self.query(), r'REVIEW M1-\d+ D6')
         self.summary.write_text(self.summary.read_text().replace(': small', ': complex').replace('bugfix', 'feature')
                                 .replace('effect: restore', 'effect: add'))
         project = self.repo / '.aisoft/project.json'
@@ -353,6 +353,40 @@ class EvidenceTests(GitFixture):
         self.assertIn('D3', self.query())
         self.summary.write_text(self.summary.read_text().replace('approved', 'spec-drafting'))
         self.query(code=2)
+
+    def test_486_s08_approved_small_without_a_plan_is_checked_against_its_spec(self):
+        self.omit('plan', self.plan)
+        self.summary.write_text(self.summary.read_text().replace(': complex', ': small')
+                                .replace('feature', 'bugfix').replace('effect: add', 'effect: restore'))
+        approved = self.summary.read_text()
+        # Opening the PR does not turn a contract approved without a plan into a gap.
+        for status in ('approved', 'pr-open', 'completed'):
+            with self.subTest(status=status):
+                self.summary.write_text(approved.replace('status: approved', f'status: {status}'))
+                self.assertRegex(self.query(), r'REVIEW M1-\d+ D6免Plan，按S核对')
+        self.summary.write_text(approved.replace('status: approved', 'status: analyzed'))
+        self.assertIn('缺少必需 plan', self.query(code=2))
+        # The development phase still owes none, whatever the status.
+        project = self.repo / '.aisoft/project.json'
+        project.parent.mkdir()
+        project.write_text(json.dumps({'repository': 'admin/fixture', 'change_control': 'development'}))
+        self.assertRegex(self.query(), r'REVIEW M1-\d+ D5免Plan，按S核对')
+
+    def test_486_s08_mapped_but_undeclared_plan_is_not_read(self):
+        text = self.summary.read_text()
+        self.assertEqual(text.count('  - plan\n'), 1)
+        self.summary.write_text(text.replace('  - plan\n', ''))
+        declared_complex = self.query()
+        self.assertNotIn('免Plan', declared_complex)
+        self.summary.write_text(self.summary.read_text().replace(': complex', ': small')
+                                .replace('feature', 'bugfix').replace('effect: add', 'effect: restore'))
+        approved = self.summary.read_text()
+        for plan in (PLAN, PLAN.split('## Ticket graph')[0]):
+            self.plan.write_text(plan)
+            for status in ('approved', 'pr-open', 'completed'):
+                with self.subTest(status=status, legal=plan == PLAN):
+                    self.summary.write_text(approved.replace('status: approved', f'status: {status}'))
+                    self.assertRegex(self.query(), r'REVIEW M1-\d+ D6免Plan，按S核对')
 
     def test_summary_results_and_pr_backfill(self):
         self.omit('verification', self.verification)

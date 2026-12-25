@@ -12,7 +12,7 @@
 | 路由卡 | summary front matter 的 `route:` 块（process、tier、effort、skills、method、verify、review、confirm），确认点 1 显示为「路由」行；人可覆盖并写 `override_reason` | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | process | 路由卡的开发路径：`awaiting-triage`、`small-direct`、`complex-development`、`complex-production` | [路由表](skills/aisoft-platform/references/route-policy.md) |
 | tier / effort | 模型档位（standard、frontier、max）与推理强度（medium、high、max）；合同只写档位，型号按工具映射 | [双工具](08-双工具共存与实施.md) |
-| `change_control` | 仓库的交付阶段：complex 变更在 `development` 与缺省 `production` 都要求 plan（#444），`development` 无高风险 flag 时用简版 spec；所有 Issue 都有 spec。`development` 即首次生产发布前的开发阶段：批次 Issue、route 卡 `confirm: 1` | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
+| `change_control` | 仓库的交付阶段：complex 变更在 `development` 与缺省 `production` 都要求 plan（#444），`development` 无高风险 flag 时用简版 spec；small 用简版 spec，只在 `production`（含未声明）要求 plan（#486）；所有 Issue 都有 spec。`development` 即首次生产发布前的开发阶段：批次 Issue、route 卡 `confirm: 1` | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | 合成 T01 | #444 之前已批准、未声明 plan 的 development complex 旧合同把 spec 的全部验收标准当作一个 ticket `T01` 实现 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | 确认点 1 / 确认点 2 | 两个人工确认：合同/启动确认（持久化 `approved`）与提交唯一最终 PR 前确认；都不授权合并或部署。开发阶段（`confirm: 1`）只有确认点 1，`approved` 同时授权 push 与唯一最终 PR | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | 执行引擎 | 把路由卡执行到 PR 候选的程序；VM 上的版本已退出，今后只在 Mac 上分阶段重建，产出止于 PR 候选 | [ADR 0002](docs/adr/0002-deterministic-development-flow.md) |
@@ -23,6 +23,10 @@
 | 审查节奏 | 代码审查按仓库交付阶段与判级分三档：开发阶段只做阶段审查；生产 small 不逐票审；生产 complex 照旧：平台仓逐票交叉审查，项目仓按路由（R3 跑 `code-review`，R4 是 `human-merge`） | [路由表](skills/aisoft-platform/references/route-policy.md#审查节奏) |
 | 阶段审查 | 开发阶段在规划阶段收口、负责人指定的里程碑与首次生产发布前，由另一方只读审查上次阶段审查以来 `main` 的累计 diff；切换到 `production` 之前必做 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md#阶段审查开发阶段) |
 | 记录核对 | 逐票代码审查 PASS 之后只改 verification（平台仓另加审查证据索引本票一行）的提交，由同一审查会话核对只动记录、与原输出一致，不再算一轮 | [路由表](skills/aisoft-platform/references/route-policy.md#审查节奏) |
+| 独立业务验收 | 可选能力：由独立的一方按冻结的判据验收同一份制品，负责人试用后签名决定。项目登记启用、票也声明 `acceptance` 才生效，和代码审查互不替代 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
+| 记录库 | 独立业务验收放在候选外的 Git 仓库，存批准、冻结判据的记录、结果、计数和本人决定，正式记录都由保管账户加封 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
+| 保管账户 | 负责写入并加封验收记录的独立账户，开发会话用不了 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
+| 正式 / 诊断 | 验收记录的来源级别 `formal` / `diagnostic`，和业务结论分开输出。诊断结论不能用来交验、放行合并或写终态 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
 | Controller | 已退出：VM 上加载合同、选择任务并管理远端交付状态的编排程序；现由会话按两个确认点执行 | [编排](04-Agent编排与定时任务.md) |
 | Provider | 可承担出方案、审方案、实现或审代码的模型提供者。实现方由 `route_provider` 决定；审查独立性按 provider id 判定，另开会话不会改变该 id | [双工具](08-双工具共存与实施.md) |
 | Frontier ticket | Ticket graph 中前置依赖均已完成、当前可执行的任务 Txx | [编排](04-Agent编排与定时任务.md) |

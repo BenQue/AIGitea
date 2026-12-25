@@ -234,6 +234,84 @@ emit() {
   '
 }
 
+# #478: the check of independent acceptance. It decides whether a terminal label is
+# written for an enabled project, so nothing of this shell reaches it: its environment is
+# fixed and its Python takes no module from the caller or the current directory. A flat
+# layout has no runtime beside it; one that the caller's PYTHONPATH names can say that
+# something is missing, but its "complete" is not taken. That nothing is enabled is taken
+# only where nothing can be: on a host without a site configuration.
+acceptance_path=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+acceptance_site=/usr/local/etc/aisoft/acceptance
+acceptance_runtime=""
+acceptance_runtime_given=1
+if [ -d "$tool_dir/../runtime" ]; then
+  acceptance_runtime="$(cd -- "$tool_dir/../runtime" && pwd)"
+  acceptance_runtime_given=0
+else
+  IFS=: read -r -a runtime_entries <<<"${PYTHONPATH:-}"
+  for runtime_entry in ${runtime_entries[@]+"${runtime_entries[@]}"}; do
+    if [ -n "$runtime_entry" ] && [ -f "$runtime_entry/aisoft_loop/cli.py" ]; then
+      acceptance_runtime="$(cd -- "$runtime_entry" && pwd)"
+      break
+    fi
+  done
+fi
+acceptance_check() {
+  env -i LANG=C.UTF-8 LC_ALL=C.UTF-8 PATH="$acceptance_path" python3 -I -B -c '
+import sys
+runtime = sys.argv.pop(1)
+if runtime:
+    sys.path.insert(0, runtime)
+from aisoft_loop.cli import main
+raise SystemExit(main())' "$acceptance_runtime" acceptance-complete "$@"
+}
+
+# Only a directory that is clearly not there counts as none; one that cannot be looked at
+# is there, the same as for the check.
+acceptance_site_absent() {
+  env -i PATH="$acceptance_path" python3 -I -B -c '
+import os, sys
+try:
+    os.lstat(sys.argv[1])
+except FileNotFoundError:
+    raise SystemExit(0)
+raise SystemExit(1)' "$acceptance_site" 2>/dev/null
+}
+
+# One typed call through the source the check has read from (its answer is in $gate),
+# started the way the check started it: the site entry from /, the entry of a project
+# that declares itself from its checkout.
+acceptance_invoke() (
+  entry="$(jq -er '.target.entry' <<<"$gate")" || exit 1
+  account_home="$(env -i PATH="$acceptance_path" python3 -I -c \
+    'import os, pwd; print(pwd.getpwuid(os.geteuid()).pw_dir)')" || exit 1
+  if [ "$(jq -r '.target.source' <<<"$gate")" = project ]; then
+    cd -- "$repo" || exit 1
+  else
+    set -- --project "$(jq -r '.target.project' <<<"$gate")" "$@"
+    cd / || exit 1
+  fi
+  env -i HOME="$account_home" LANG=C.UTF-8 LC_ALL=C.UTF-8 PATH="$acceptance_path" PYTHONDONTWRITEBYTECODE=1 \
+    "$entry" "$@"
+)
+
+# The address of the repository a label of this run would land in. The check compares it
+# with the repository it judges: a name can belong to several. An address that carries a
+# user is not passed on, and then no enabled project is written. What the entry is really
+# told is the project, so the check gets that too. The entry of a project that declares
+# itself is told none; it goes by the owner/name in the declaration.
+writes_to=""
+writes_project="$project"
+if [ "$AISOFT_ACCESS_SOURCE" = project ]; then
+  declared_target="$(aisoft_project_declared_repository "$repo" || true)"
+  declared_target="${declared_target#*$'\t'}"
+  writes_project="${declared_target#*$'\t'}"
+  writes_to="$(git -C "$repo" remote get-url "${declared_target%%$'\t'*}" 2>/dev/null || true)"
+elif prefix="$(jq -er '"\(.base_url)/\(.owner)"' "$manifest" 2>/dev/null)"; then
+  writes_to="$prefix/$repository"
+fi
+case "$writes_to" in *@*) writes_to="" ;; esac
+
 seen=""
 failed=0
 for issue in "${issues[@]}"; do
@@ -270,6 +348,65 @@ for issue in "${issues[@]}"; do
       "shared resolver returned invalid required document JSON for Issue #$issue" false ''
     continue
   fi
+  # #478: an Issue that uses independent acceptance reaches completed only through
+  # the check after its merge, and waits for no deployment. Everything that is
+  # clearly not enabled goes on exactly as before; what cannot be proven either way
+  # is skipped with a reason. The answer is exactly one object that says one of three
+  # things; a second one, or one that contradicts itself, is no answer.
+  gate=""
+  if ! gate="$(
+    acceptance_check "$issue" --repo "$repo" --tools "$tool_dir" --writes-to "$writes_to" \
+      --writes-project "$writes_project" 2>/dev/null
+  )" || ! gate="$(jq -ces 'select(length == 1) | .[0] | select(type == "object") | select(
+      (.gate == "none" and .declared == false)
+      or ((.declared | type) == "boolean" and (.reason | type) == "string"
+        and (.gate == "skip" or (.gate == "complete" and (.target.entry | type) == "string"))))' \
+      <<<"$gate" 2>/dev/null)"; then
+    emit "$issue" skip acceptance-records-unavailable \
+      "the independent acceptance check for Issue #$issue did not run, so it cannot be told whether it is enabled" \
+      false ''
+    continue
+  fi
+  gate_kind="$(jq -r '.gate' <<<"$gate")"
+  if [ "$gate_kind" = complete ] && [ "$acceptance_runtime_given" -eq 1 ]; then
+    emit "$issue" skip acceptance-diagnostic-only \
+      "the independent acceptance check for Issue #$issue came from the caller's PYTHONPATH; run the tool from its own layout" \
+      false ''
+    continue
+  fi
+  if [ "$gate_kind" = none ] && [ "$acceptance_runtime_given" -eq 1 ] && ! acceptance_site_absent; then
+    emit "$issue" skip acceptance-records-unavailable \
+      "that independent acceptance is not enabled for Issue #$issue was said by the caller's PYTHONPATH, and this host has a site configuration; run the tool from its own layout" \
+      false ''
+    continue
+  fi
+  if [ "$gate_kind" = skip ]; then
+    gate_detail="$(jq -r '.detail // ""' <<<"$gate")"
+    # A declared Issue that a deployment already labelled is not finished work.
+    if [ "$(jq -r '.declared' <<<"$gate")" = true ]; then
+      labels=""
+      if jq -e '.target' <<<"$gate" >/dev/null; then
+        labels="$(acceptance_invoke --operation gitea.issue.labels.read --number "$issue" 2>/dev/null || true)"
+      elif [ -n "$broker" ] || [ "$AISOFT_ACCESS_SOURCE" = project ]; then
+        labels="$(aisoft_access_invoke "$broker" --operation gitea.issue.labels.read --number "$issue" 2>/dev/null || true)"
+      fi
+      if jq -e '[.. | objects | .name? // empty] | index("deployed") != null' <<<"$labels" >/dev/null 2>&1; then
+        gate_detail="$gate_detail; this Issue already carries deployed without a formal acceptance, so it is not complete"
+      fi
+    fi
+    emit "$issue" skip "$(jq -r '.reason' <<<"$gate")" "$gate_detail" false ''
+    continue
+  fi
+  # Only these two go on to a write. Not having matched anything above is no permission.
+  case "$gate_kind" in
+    none | complete) ;;
+    *)
+      emit "$issue" skip acceptance-records-unavailable \
+        "the independent acceptance check for Issue #$issue gave no usable answer" false ''
+      continue
+      ;;
+  esac
+
   # Two questions, and before #163 this one condition was made to answer both.
   # "Does this change owe a verification document?" is what required_docs says.
   # "Will a deployment write deployed for this merge?" is not a property of the
@@ -287,7 +424,10 @@ for issue in "${issues[@]}"; do
   # already deployed Issue to completed.
   completed_reason=""
   completed_detail=""
-  if grep -Fxq 'verification' <<<"$required_docs"; then
+  if [ "$gate_kind" = complete ]; then
+    completed_reason="$(jq -r '.reason' <<<"$gate")"
+    completed_detail="$(jq -r '.detail' <<<"$gate")"
+  elif grep -Fxq 'verification' <<<"$required_docs"; then
     case "$lifecycle_branch" in
       every-merge)
         emit "$issue" skip requires-deployment \
@@ -310,11 +450,17 @@ for issue in "${issues[@]}"; do
     emit "$issue" set-completed "$completed_reason" "$completed_detail" false ''
     continue
   fi
-  [ -n "$broker" ] || [ "$AISOFT_ACCESS_SOURCE" = project ] ||
-    fail 'host access broker is unavailable; --apply needs it to write'
+  # What an acceptance allows is written through the source it was read from.
+  invoke=(aisoft_access_invoke "$broker")
+  if [ "$gate_kind" = complete ]; then
+    invoke=(acceptance_invoke)
+  else
+    [ -n "$broker" ] || [ "$AISOFT_ACCESS_SOURCE" = project ] ||
+      fail 'host access broker is unavailable; --apply needs it to write'
+  fi
   written=""
   if ! written="$(
-    aisoft_access_invoke "$broker" --operation gitea.issue.labels.set \
+    "${invoke[@]}" --operation gitea.issue.labels.set \
       --number "$issue" --lifecycle completed
   )"; then
     emit "$issue" set-completed broker-refused \

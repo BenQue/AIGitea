@@ -282,8 +282,94 @@ bash "$ROOT/sync/tests/test-install.sh"
 # bug 正是因此潜伏到有人换了调用方式才暴露（#205）。加 -t 让 CI 本身以严格模块名
 # 运行整套测试，覆盖的不只是 test_import_hygiene.py 的 AST 扫描认得的写法。
 # 两种调用发现并执行的 538 条测试逐条一致，见 #205 的 verification 记录。
-PYTHONPATH="$ROOT/codex/runtime" python3 -m unittest discover \
-  -s "$ROOT/codex/runtime/tests" -t "$ROOT/codex/runtime" -v
+# #478: the acceptance modules sign, seal and commit real records, and one after another
+# with the rest they would triple this step. Each of their test classes runs in a process
+# of its own beside the one that runs everything else, at most four at a time. The list is
+# still what discovery finds (same top level as above), and every process reports the tests
+# it started by their full names: a test that was left out and one that ran twice would add
+# up to the same number, but not to the same names.
+PYTHONPATH="$ROOT/codex/runtime" python3 - "$ROOT/codex/runtime" <<'PY_UNIT'
+import collections
+import concurrent.futures
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+# argv: a file for the names of the tests that were started, then what to run.
+CHILD = """
+import json, sys, unittest
+started = []
+
+
+class Result(unittest.TextTestResult):
+    def startTest(self, test):
+        started.append(test.id())
+        super().startTest(test)
+
+
+suite = unittest.defaultTestLoader.loadTestsFromNames(sys.argv[2:])
+outcome = unittest.TextTestRunner(verbosity=2, resultclass=Result).run(suite)
+with open(sys.argv[1], "w", encoding="utf-8") as report:
+    json.dump(started, report)
+raise SystemExit(0 if outcome.wasSuccessful() else 1)
+"""
+
+top = sys.argv[1]
+loader = unittest.TestLoader()
+found = loader.discover(top + "/tests", top_level_dir=top)
+if loader.errors:
+    sys.exit("\n".join(loader.errors))
+
+
+def walk(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from walk(item)
+        else:
+            yield item
+
+
+HEAVY = {"tests.test_acceptance_records", "tests.test_independent_acceptance"}
+together, alone, expected = [], [], collections.Counter()
+for test in walk(found):
+    expected[test.id()] += 1
+    module = type(test).__module__
+    unit = f"{module}.{type(test).__qualname__}" if module in HEAVY else module
+    units = alone if module in HEAVY else together
+    if unit not in units:
+        units.append(unit)
+
+
+def run(names):
+    with tempfile.TemporaryDirectory() as directory:
+        report = os.path.join(directory, "started.json")
+        result = subprocess.run([sys.executable, "-c", CHILD, report, *names], capture_output=True, text=True)
+        try:
+            with open(report, encoding="utf-8") as stream:
+                return names, result, json.load(stream)
+        except (OSError, ValueError):  # it ended before it could say what it had run
+            return names, result, []
+
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+    results = list(pool.map(run, [together] + [[name] for name in alone]))
+ran, failed = collections.Counter(), []
+for names, result, started in results:
+    sys.stderr.write(result.stdout + result.stderr)
+    ran.update(started)
+    if result.returncode:
+        failed.append(names[0] if len(names) == 1 else "the other modules")
+if failed or ran != expected:
+    for label, names in (("not run", expected - ran), ("run more often than found", ran - expected)):
+        for name in sorted(names):
+            print(f"{label}: {name}", file=sys.stderr)
+    sys.exit(f"unit tests: {sum(ran.values())} started, "
+             f"{sum(expected.values())} found; failed: {', '.join(failed) or 'none'}")
+print(f"unit tests: {sum(ran.values())} of {sum(expected.values())} ran and passed, name by name")
+PY_UNIT
 
 # The change document front matter gate, applied to this repository itself
 # (#142). Every change directory must resolve through resolve-documents, and no

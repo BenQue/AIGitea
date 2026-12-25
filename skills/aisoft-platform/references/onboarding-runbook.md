@@ -336,7 +336,8 @@ VM 上的 Development Loop 已随 #391 退出（ADR 0002）；开发由 Mac 上�
 5. 判级对真实 Issue 输出确定性分类，投影工具写入正确且互斥的标签。
 6. Small Issue 从明确合同开始实现并准备绿色 PR。
 7. 任何 Issue 缺 spec，或缺路由表「文档义务」要求的 plan 时拒绝，补齐后执行；#444 之前已批准、
-   未声明 plan 的 development complex 旧合同从 spec 读取可测验收标准并使用合成 `T01`。
+   未声明 plan 的 development complex 旧合同从 spec 读取可测验收标准并使用合成 `T01`；已批准且
+   `required_docs` 未声明 plan 的生产 small 旧合同按 spec 直接实现（#486）。
 8. 普通测试失败由会话自修复。
 9. 合同冲突、外部阻塞和三次同因失败正确升级。
 10. CI failure feedback 能进入下一轮。
@@ -364,6 +365,7 @@ VM 上的 Development Loop 已随 #391 退出（ADR 0002）；开发由 Mac 上�
 1. 把 `codex/tools/mark-deployed-issues.sh` 复制或以固定版本纳入应用仓库，并只在
    应用健康检查成功后调用；工具会把包括 `completed` 在内的其它 lifecycle 替换为
    唯一 `deployed`。
+   部署脚本会调用这个钩子的项目，首版不能启用[独立业务验收](independent-acceptance.md)。已启用的项目要接入它，先按该约定第 2 节逐票核实。
 2. 用显式 `GITEA_URL/GITEA_OWNER/GITEA_REPO` 运行
    `codex/tools/sync-gitea-repository-settings.sh`，读回 merge 后删除源分支为 true。
 3. 在应用自身 PR 中验证多 `Closes #N`、标签保留、API 失败 best-effort 和

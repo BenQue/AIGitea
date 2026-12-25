@@ -13,12 +13,12 @@ jq -e '
   .status == "PASS" and
   .contract_version == "host-access-broker/v1" and
   .project_count == 7 and
-  .operation_count == 34 and
+  .operation_count == 35 and
   .merge_operation_count == 0
 ' "$TMP/validate.json" >/dev/null
 
 jq -e '
-  ([.operations[].name] | length == 34) and
+  ([.operations[].name] | length == 35) and
   ([.operations[].name] | index("application.target.preflight.read") == null) and
   (has("application_targets") | not) and
   ([.operations[] | select(.name == "gitea.credential.rotate")][0]
@@ -55,6 +55,9 @@ jq -e '
   ([.operations[] | select(.name == "gitea.pull.create")][0].arguments == ["issue", "title", "body"]) and
   ([.operations[] | select(.name == "gitea.commit.status.read")][0].arguments == ["sha"]) and
   ([.operations[] | select(.name == "git.push.change")][0].arguments == ["branch"]) and
+  ([.operations[] | select(.name == "git.push.change.expected")][0]
+    == {"name":"git.push.change.expected","identity_route":"project-agent",
+        "mutating":true,"arguments":["branch","sha"]}) and
   ([.operations[] | select(.name == "host.access.audit")][0].arguments == []) and
   ([.operations[] | select(.name == "host.onboarding.check")][0].arguments == []) and
   ([.operations[] | select(.name == "gitea.labels.read")][0].arguments == []) and

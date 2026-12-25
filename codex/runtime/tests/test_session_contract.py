@@ -764,5 +764,148 @@ class SessionContractTests(unittest.TestCase):
         ))
 
 
+    # #486: only a development-phase small goes without a plan. Each pair is the
+    # phrase in force and the phase-free wording it replaced; the scan below also
+    # refuses new sentences that say it again without naming a phase.
+    PRODUCTION_SMALL_PLAN = {
+        ISSUE_FLOW: (
+            ("small 用简版 spec，开发阶段不写 plan，生产（含未声明阶段）加 plan（#486）；", "small 用简版 spec、不写 plan；"),
+            ("开发阶段的 small 不增票图，", "small 不增票图，"),
+            ("生产（含未声明阶段）的 small 按 plan 执行，一张 Ticket 就够，", ""),
+            ("开发阶段按 D5 免 Plan。生产（含未声明阶段）按 D6 另写 Plan，一张 Ticket 就够，", "按 D5 免 Plan。"),
+            ("批准后用 `prepare-ticket` 开工，已批准且 `required_docs` 未声明 Plan 的旧合同仍按 Spec 直接做。", ""),
+            ("生产（含未声明阶段）的 small 也要 Plan：路由表 D5 限定开发阶段，新增 D6；", ""),
+        ),
+        "04-Agent编排与定时任务.md": (
+            ("开发阶段的 small（D5）免 Plan，生产（含未声明阶段）的 small（D6）和全部 complex 都要 Plan。",
+             "small 免 Plan，complex 都要 Plan。"),
+            ("简版 spec、生产（含未声明阶段）要求的 plan 与文档预检完整时", "简版 spec 与文档预检完整时"),
+        ),
+        "08-双工具共存与实施.md": (
+            ("small 保持 small-direct，开发阶段直接按 spec 实现，生产（含未声明阶段）按 plan 执行；", "small 保持 small-direct；"),
+            ("small 用简版 spec，开发阶段不写 plan，生产（含未声明阶段）并有 `plan-*`；", "small 用简版 spec、不写 plan，"),
+        ),
+        "AGENTS.md": (
+            ("small 写简版 spec，开发阶段批准后直接实现，生产（含未声明阶段）再用 `$to-tickets #N` 出 plan，批准后按 Txx 执行。",
+             "small 写简版 spec，批准后直接实现。"),
+        ),
+        "GLOSSARY.md": (
+            ("small 用简版 spec，只在 `production`（含未声明）要求 plan（#486）；", ""),
+        ),
+        "README.md": (
+            ("summary 和简版 Spec，生产（含未声明阶段）另写 Plan", "summary 和简版 Spec"),
+        ),
+        PLATFORM: (
+            ("small 用简版 spec，开发阶段不写 plan，生产（含未声明阶段）加 plan（#486），", "small 用简版 spec、不写 plan，"),
+            ("small 出简版，开发阶段跳过 `$to-tickets`，生产（含未声明阶段）照常 `$to-tickets`，", "small 出简版并跳过 `$to-tickets`，"),
+            ("complex 与生产（含未声明阶段）的 small 都补 plan，开发阶段的 small 不写）", "complex 都补 plan，small 不写）"),
+            ("small 写简版 spec，开发阶段不写 plan，生产（含未声明阶段）另写 plan，", "small 只写简版 spec、不写 plan，"),
+        ),
+        ROUTE_POLICY: (
+            ("| D5 | R5 且 `change_control: development` | `lite` | `none` |", "| D5 | R5 | `lite` | `none` |"),
+            ("| D6 | R5 | `lite` | `required` |", ""),
+            ("R2 和 D6 的 plan 按 provider 默认的 `@plan` 执行", "R2 的 plan 按 provider 默认的 `@plan` 执行"),
+            ("`plan: none` 时不写 plan，开发阶段的 small 直接按 spec 验收实现；", "`plan: none` 时不写 plan，small 直接按 spec 验收实现；"),
+            ("D2/D3/D6 的 route 卡不变", "D2/D3 的 route 卡不变"),
+            ("生产阶段（含未声明阶段）的 small 也要 plan（#486），一张 Ticket 就够，用 `prepare-ticket` 开工，不增加审查轮次；", ""),
+        ),
+        EXECUTION_ADAPTER: (
+            ("开发阶段的 small 按 small-direct 执行简版 spec，不因这些接口增加票图或双轴审查；",
+             "small 按 small-direct 执行简版 spec，不因这些接口增加票图或双轴审查。"),
+            ("生产（含未声明阶段）的 small 用简版 spec 加映射 plan，一张 Ticket 就够", ""),
+            ("生产 small 默认也不做第 5–6 步，`review_axes` 为空；合同写明要 `code-review` 的照列（#486）。", ""),
+        ),
+        "skills/aisoft-platform/references/greenfield-planning.md": (
+            ("生产（含未声明阶段）的 small 也要另写 plan（#486），只有开发阶段的 small 不写。", ""),
+        ),
+        "skills/aisoft-platform/references/onboarding-runbook.md": (
+            ("`required_docs` 未声明 plan 的生产 small 旧合同按 spec 直接实现（#486）。", ""),
+        ),
+        "skills/aisoft-platform/references/project-align.md": (
+            ("按路由表「文档义务」要 plan 的（含生产阶段的 small，#486）另带一份 plan。", ""),
+        ),
+        "skills/aisoft-matt-workflow/SKILL.md": (
+            ("and so does every production small (#486; an undeclared phase counts as production, and one ticket is enough);"
+             " a development-phase small owes none.", ""),
+            ("A production small skips the same step and axes unless its contract names `code-review` (#486).", ""),
+            ("a development-phase small does not acquire a ticket graph merely by using this adapter",
+             "small does not acquire a ticket graph or Matt two-axis review merely by using this adapter"),
+        ),
+        SESSION_FLOW: (
+            ("（生产阶段的 small 也要 plan，未声明阶段按生产，#486）", ""),
+        ),
+        "skills/gitea-analyze-change/SKILL.md": (
+            ("to `summary` and `spec` for a development-phase `small`, to `summary`, `spec`, and `plan` for a production `small`",
+             "to `summary` and `spec` for `small`"),
+            ("table applies only to a development-phase small.", "table applies only to small."),
+        ),
+        "skills/gitea-spec-plan/SKILL.md": (
+            ("with no plan in the development phase and with the plan in production (#486;", "and no plan;"),
+        ),
+        "skills/gitea-development-loop/SKILL.md": (
+            ("for production `small` (an undeclared phase counts as production), require a plan (#486);", ""),
+            ("for a legacy, development-phase small, approved production small that never declared a plan,",
+             "for a legacy, small,"),
+            (" The synthetic `T01` only selects the work; `prepare-ticket` issues no receipt for a legacy production small.", ""),
+        ),
+        "skills/gitea-implement-change/SKILL.md": (
+            ("for complex work and for a production small (#486; an undeclared phase counts as production)", "for complex work"),
+            (" An approved production small whose summary `required_docs` omits `plan` is a legacy contract (#486):"
+             " implement it straight from its spec.", ""),
+            (" A production small keeps the TDD and test steps but skips the code-review step unless its contract names"
+             " `code-review` (#486).", ""),
+        ),
+        "templates/project/AGENTS.md": (
+            ("写简版，`development` 不写 plan、批准后直接实现，`production`（含未声明）另出 plan、批准后执行 Txx。",
+             "写简版、不写 plan，批准后直接实现。"),
+        ),
+        "usage/CONTRACT.md": (
+            ("`development` 的 small 不写 plan（平台路由表「文档义务」，#436），`production`（含未声明）的 small 要写 plan，",
+             "small 不写 plan（平台路由表「文档义务」，#436）。"),
+        ),
+        "usage/USER-GUIDE.md": (
+            ("small 用简版 Spec，开发阶段（D5）免 Plan，生产或未声明阶段（D6）要 Plan，一张 Ticket 就够。",
+             "small 按现行 D5 用简版 Spec、免 Plan，"),
+            ("#486 起路由表 D6 按此执行，生产 small 也要 Plan。", "发布包 1.27.1 的 D5 仍允许 small 免 Plan，差异待治1处理。"),
+            ("已批准且同样未声明 Plan 的生产 small 旧合同按 Spec 直接做。", ""),
+            ("新 D3、新 D6 和所有 D2 缺 Plan 都要停。", "新 D3 和所有 D2 缺 Plan 都要停。"),
+        ),
+    }
+    SMALL_WITHOUT_PLAN = re.compile(
+        r"不(?:再|另)?写|不增|不用|不要|不需|无需|免|跳过|直接(?:按|做|实现)|straight from|\bno plan\b|without a plan"
+        r"|does not acquire|\bskips?\b|`?plan: none", re.IGNORECASE)
+    PLAN_WORDS = re.compile(r"plan|to-tickets|票图|ticket|直接(?:按|做|实现)|straight from", re.IGNORECASE)
+    PHASE_WORDS = re.compile(r"开发阶段|生产|development|production", re.IGNORECASE)
+    # A phase that belongs to the complex half of the sentence says nothing about the small.
+    COMPLEX_PHASE = re.compile(r"(?:development|production|生产|开发阶段)[ 的]*complex", re.IGNORECASE)
+
+    def _phase_free_small_rules(self, text):
+        """Sentences saying a small goes without a plan and naming no phase."""
+        joined = re.sub(r"\n(?!\s*(?:[-*|#>`]|\d+\.\s|\n|$))\s*", " ", text)
+        found = []
+        for sentence in re.split(r"[。；\n]|;\s|\.\s", joined):
+            if (re.search(r"(?<![a-z-])small(?![a-z-])", sentence) and self.SMALL_WITHOUT_PLAN.search(sentence)
+                    and self.PLAN_WORDS.search(sentence) and not self.PHASE_WORDS.search(self.COMPLEX_PHASE.sub("", sentence))):
+                found.append(sentence.strip())
+        return found
+
+    def test_486_s12_every_current_document_names_the_phase(self):
+        for path, pairs in self.PRODUCTION_SMALL_PLAN.items():
+            with self.subTest(path=path):
+                self.assertEqual(self._phase_free_small_rules(self._source(path)), [])
+                self._check_file_phrases(path, pairs)
+        self.assertNotIn("待治1", self._source("usage/USER-GUIDE.md"))
+
+    def test_486_s12_scan_catches_phase_free_wording(self):
+        source = self._source(self.ISSUE_FLOW)
+        for sentence in ("small 用简版 spec、不写 plan。", "small 免 Plan，complex 都要 Plan。",
+                         "small 按 D5 用简版 Spec、免 Plan。", "small 不写 plan，production complex 用完整版 spec 加 plan。",
+                         "small 写简版 spec，批准后直接实现。",
+                         "small 出简版并跳过 `$to-tickets`。", "small 不增票图。", "small 不需要另出 plan。",
+                         "For small write the short spec and no plan.",
+                         "A small is implemented straight from its spec."):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(len(self._phase_free_small_rules(source + "\n\n" + sentence + "\n")), 1)
+
 if __name__ == "__main__":
     unittest.main()

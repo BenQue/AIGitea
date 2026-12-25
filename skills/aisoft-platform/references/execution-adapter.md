@@ -35,7 +35,9 @@ blocked_by、AC、验证命令与 Expected、共享接口/全局约束及停止�
 SP 的 Task N 只是从 canonical Txx 生成的可再生视图，保留原 Txx 与全部约束。
 不能把映射 Txx plan 直接传给只识 Task N 的上游脚本，也不能人工维护第二份 plan。
 Matt 继续接收 exact Issue/Txx 与所需合同路径。#444 之前已批准、未声明 plan 的 development complex 旧合同使用 spec AC 与合成 T01；
-small 按 small-direct 执行简版 spec，不因这些接口增加票图或双轴审查。
+开发阶段的 small 按 small-direct 执行简版 spec，不因这些接口增加票图或双轴审查；
+生产（含未声明阶段）的 small 用简版 spec 加映射 plan，一张 Ticket 就够，每票要求同上，用 `prepare-ticket` 开工，不增加双轴审查。
+已批准且 `required_docs` 未声明 plan 的生产 small 旧合同仍按 spec 直接实现（#486）。
 
 平台派生视图/回执放在 `.superpowers/aisoft/<Issue>/`，原版 SP scratch 放在
 `.superpowers/sdd/<派生plan-basename>/`。派生 basename 带 Issue、owner 和语义摘要的稳定标识；
@@ -127,6 +129,7 @@ small 按 small-direct 执行简版 spec，不因这些接口增加票图或双�
 
 开发阶段（路由 `process` 为 `complex-development`）只做第 1–4 步，不做第 5–6 步的两轴审查，候选包的 `review_axes` 为空；
 代码审查由路由表「审查节奏」的阶段审查覆盖。
+生产 small 默认也不做第 5–6 步，`review_axes` 为空；合同写明要 `code-review` 的照列（#486）。
 
 机器只证明祖先、净 diff、状态与身份等确定性条件。文件路径白名单不能证明语义归属，
 它也不能证明编辑器未保存内容不存在。候选包须区分“机械检查已通过”与“范围归属仍需审查”，
@@ -163,6 +166,9 @@ source/local、CI、installed、真实 provider session、live 分开。未执�
 保留原始命令与输出、首答、失败和审查原文，另记复验与处置。可引用同版同条件的已有证据，注明出处和未覆盖项，
 不重复抄录。合同指定的必测仍按要求实跑，机械检查不能代替语义核对。最终 PR 的 CI 未发生就写待核，
 部分验证不能记作完整 PASS，也不能据此写完成回执。
+
+Summary 声明了 `acceptance` 的票，开发侧自测照旧写进 Verification。独立验收的批准、结果和本人决定只留在候选外的记录库，
+恢复和交接时用 `aisoft acceptance show N` 读取，不抄进候选，也不拿自测顶替。约定见 [独立业务验收](independent-acceptance.md)。
 
 治理文件必须由获批 complex 合同的独立受控步骤应用，commit 后停止。
 fresh run 重读批准合同、治理 diff、当前规则、exact worktree/owner/HEAD 后继续。

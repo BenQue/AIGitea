@@ -36,7 +36,7 @@ implementation and review. Read them on first use; do not reload if already read
    high-risk flag get the short form (goal, scope and non-scope, acceptance, needed risk, `git_scope`). Production complex
    keeps lifecycle `spec-drafting` until the complete contract is validated.
 4. Where the route policy's `文档义务` table requires a plan, run `$to-tickets #N` and publish the approved `Txx`
-   vertical-slice dependency graph to the mapped `plan` file. Every development complex owes a plan (#444); only a contract approved before #444 without one uses synthetic `T01`. Default mode stays inside the parent Issue.
+   vertical-slice dependency graph to the mapped `plan` file. Every development complex owes a plan (#444), and so does every production small (#486; an undeclared phase counts as production, and one ticket is enough); a development-phase small owes none. An approved production small whose `required_docs` never declared a plan is still implemented straight from its spec. Only a contract approved before #444 without one uses synthetic `T01`. Default mode stays inside the parent Issue.
    Apply the shared [ticket slicing principles](../aisoft-platform/references/execution-adapter.md#拆票原则) when planning the graph.
    Follow the [verification rules](../aisoft-platform/references/execution-adapter.md#验证写法与映射). In each Txx
    `验证` field, put each required command, including its arguments, in a separate pair of single backticks. Make it
@@ -48,6 +48,7 @@ implementation and review. Read them on first use; do not reload if already read
    on both axes. Fixes append commits and revalidate the new HEAD under the existing contract. In the development phase
    (route `process` `complex-development`, route-policy `审查节奏`), skip Matt `implement`'s `/code-review` step and both axes:
    test, pin HEAD and check omissions only; the stage review covers code review.
+   A production small skips the same step and axes unless its contract names `code-review` (#486).
    At start or resume and before completion, review or handoff, [trace the ticket's evidence](../aisoft-platform/references/execution-adapter.md#按需核对验收证据).
    Use the mapped originals directly if the optional lookup is unavailable. Reuse only applicable results, check conflicts
    at the source and leave later obligations open until verified.
@@ -69,7 +70,8 @@ implementation and review. Read them on first use; do not reload if already read
   only when the route requires them.
 - Route selection: explicitly bind the provider and expand concrete skills using
   [route-policy](../aisoft-platform/references/route-policy.md). Claude/Cursor keep their SP default;
-  small does not acquire a ticket graph or Matt two-axis review merely by using this adapter.
+  a development-phase small does not acquire a ticket graph merely by using this adapter, and no small acquires
+  Matt two-axis review that way.
 - Execution views, resume receipts, final change BASE, findings and governance STOP/fresh-run use the shared execution
   adapter above. Its helper interfaces require runtime support; source text alone does not prove command availability.
 

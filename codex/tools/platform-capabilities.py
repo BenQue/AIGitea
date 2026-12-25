@@ -22,7 +22,7 @@ class Parser(argparse.ArgumentParser):
 
 def repository_identity(repo):
     """Only the governed platform checkout or one of its associated worktrees."""
-    if any(k.startswith('GIT_') and k != 'GIT_PAGER' for k in os.environ):
+    if any(k.startswith('GIT_') and k not in ('GIT_PAGER', 'GIT_EDITOR') for k in os.environ):
         raise QueryRefused('unsupported environment')
     broker = json.loads((ROOT / 'codex/config/host-access-broker.json').read_text())
     governance = json.loads((ROOT / 'codex/config/gitea-governance.json').read_text())
@@ -36,8 +36,9 @@ def repository_identity(repo):
     expected = broker['site']['gitea_url'].rstrip('/') + '/' + identity + '.git'
 
     def git(directory, *args):
+        env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
         p = subprocess.run(['git', '--no-pager', '-c', 'core.fsmonitor=false', *args], cwd=directory,
-                           capture_output=True, text=True, timeout=10)
+                           capture_output=True, text=True, timeout=10, env=env)
         if p.returncode:
             raise QueryRefused('untrusted source')
         return p.stdout.strip()

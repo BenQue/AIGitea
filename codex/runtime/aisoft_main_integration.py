@@ -488,12 +488,13 @@ def validate_pre_push(data, *, branch, head, remote):
 
 class PushGuard:
     """Fixed code/argv copied from this module, never an editable repo hook."""
-    def __init__(self, repository, branch, head, remote, *, remote_name="origin"):
+    def __init__(self, repository, branch, head, remote, *, remote_name="origin", facts=None):
         self.repository = repository
         self.branch = branch
         self.head = oid(head)
         self.remote = oid(remote, True)
         self.remote_name = remote_name
+        self.facts = facts
 
     def __enter__(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="aisoft-pre-push-")
@@ -530,6 +531,9 @@ class PushGuard:
 
     def run(self, runner=None):
         self.assert_pinned()
+        if self.facts is not None:
+            # #483: only from here on can anything have been written.
+            self.facts.receipt.update(possible_write=True, write_status="UNKNOWN")
         return (runner or self.repository.runner)(self.argv, cwd=str(self.repository.repo), env=self.env)
 
     def receipt(self):
@@ -545,21 +549,55 @@ class PushGuard:
                 "guard receipt binding differs", "GUARD_DENIED")
         return data
 
-    def __exit__(self, *_args):
-        self.temporary.cleanup()
+    def __exit__(self, kind, error, _traceback):
+        if self.facts is not None and error is not None:
+            self.facts.note("transport", error)
+        try:
+            self.temporary.cleanup()
+        except Exception as exc:
+            if self.facts is None:
+                raise
+            # #483: a failed cleanup is reported, but never replaces the error or
+            # the write status the transport already established.
+            failure = GitError("GUARD_CLEANUP_FAILED", "guard cleanup failed", dict(self.facts.receipt))
+            self.facts.note("transport", failure)
+            if kind is None:
+                raise failure from exc
 
 
-def ordinary_push(repository, *, remote_name, branch, head, remote, read_remote, runner=None):
-    """One attempt only. Preserve an actual/possible write on every failure."""
+def _require_verified_update(result, executed, head, branch):
+    require(executed is not None, "fixed guard was not executed", "GUARD_NOT_EXECUTED")
+    require(result.returncode == 0, "ordinary push refused/transport failed", "REMOTE_BRANCH_MOVED")
+    statuses = [line.split("\t") for line in result.stdout.splitlines()
+                if len(line) >= 2 and line[1] == "\t"]
+    require(len(statuses) == 1 and statuses[0][0] in {" ", "*"}
+            and statuses[0][1] == head + ":refs/heads/" + branch,
+            "transport did not perform the verified ref update", "PUSH_STATUS_INVALID")
+
+
+def ordinary_push(repository, *, remote_name, branch, head, remote, read_remote, runner=None,
+                  facts=None):
+    """One attempt only. Preserve an actual/possible write on every failure.
+
+    facts comes only from the expected-head push (#483). It is told about each
+    failure when it happens, so a later one cannot take its place. It does not
+    change what runs. Two things differ from the old push: a write counts as
+    possible only once the command starts, and a failed guard cleanup is raised
+    with the receipt instead of hiding it.
+    """
     receipt = {"head": oid(head), "previous_head": oid(remote, True),
                "observed_remote_head": None, "possible_write": False,
                "guard_executed": False, "write_status": "NOT_ATTEMPTED"}
-    with PushGuard(repository, branch, head, remote, remote_name=remote_name) as guard:
+    if facts is not None:
+        facts.receipt = receipt
+    with PushGuard(repository, branch, head, remote, remote_name=remote_name, facts=facts) as guard:
         receipt.update(argv=guard.argv, guard_program_sha256=guard.program_hash,
                        guard_hook_sha256=guard.hook_hash, guard_argv=guard.guard_argv)
         guard.assert_pinned()
-        receipt["possible_write"] = True
-        receipt["write_status"] = "UNKNOWN"
+        if facts is None:
+            receipt["possible_write"] = True
+            receipt["write_status"] = "UNKNOWN"
+        stage = "transport"
         try:
             result = guard.run(runner)
             guard.assert_pinned()
@@ -568,18 +606,21 @@ def ordinary_push(repository, *, remote_name, branch, head, remote, read_remote,
             if executed is not None and executed.get("code") != "PASS":
                 receipt.update(possible_write=False, write_status="REFUSED")
                 raise GitError(executed["code"], "pre-push guard refused transport")
+            if facts is not None:
+                # The outcome of the command is known before the remote is read.
+                try:
+                    _require_verified_update(result, executed, head, branch)
+                except GitError as exc:
+                    facts.note(stage, exc)
+            stage = "readback"
             receipt["observed_remote_head"] = oid(read_remote(), True)
-            require(executed is not None, "fixed guard was not executed", "GUARD_NOT_EXECUTED")
-            require(result.returncode == 0, "ordinary push refused/transport failed", "REMOTE_BRANCH_MOVED")
-            statuses = [line.split("\t") for line in result.stdout.splitlines()
-                        if len(line) >= 2 and line[1] == "\t"]
-            require(len(statuses) == 1 and statuses[0][0] in {" ", "*"}
-                    and statuses[0][1] == head + ":refs/heads/" + branch,
-                    "transport did not perform the verified ref update", "PUSH_STATUS_INVALID")
+            _require_verified_update(result, executed, head, branch)
             require(receipt["observed_remote_head"] == head, "remote readback differs", "PUSH_READBACK_UNKNOWN")
             receipt["write_status"] = "PUBLISHED"
             return receipt
         except Exception as exc:
+            if facts is not None:
+                facts.note(stage, exc)
             if receipt["observed_remote_head"] is None:
                 try:
                     receipt["observed_remote_head"] = oid(read_remote(), True)

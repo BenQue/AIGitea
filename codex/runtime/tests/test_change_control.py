@@ -166,7 +166,8 @@ class ChangeControlRouteTests(unittest.TestCase):
         self.assertEqual(production.lifecycle_label, development.lifecycle_label)
         self.assertEqual(production.complexity_label, development.complexity_label)
 
-    def test_small_route_is_unaffected_by_phase(self) -> None:
+    def test_small_route_owes_a_plan_only_in_production(self) -> None:
+        """#486：判级不随阶段变，只有生产（含缺省）的最少文档多一份 plan。"""
         small = Classification(
             change_type="bugfix",
             requested_complexity="auto",
@@ -179,11 +180,13 @@ class ChangeControlRouteTests(unittest.TestCase):
             required_docs=("summary", "spec"),
             override_reason="",
         )
-        for phase in sorted(PHASES):
+        self.assertEqual(small.route(), small.route(change_control="production"))
+        for phase, documents in (("production", ("summary", "spec", "plan")), ("development", ("summary", "spec"))):
             with self.subTest(phase=phase):
                 route = small.route(change_control=phase)
                 self.assertEqual(route.effective_complexity, "small")
-                self.assertEqual(route.required_docs, ("summary", "spec"))
+                self.assertEqual(route.lifecycle_label, "approved")
+                self.assertEqual(route.required_docs, documents)
 
     def test_unsupported_phase_fails_closed(self) -> None:
         with self.assertRaisesRegex(ClassificationError, "change_control"):

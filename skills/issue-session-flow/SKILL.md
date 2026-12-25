@@ -86,6 +86,7 @@ aisoft scan-worktrees --repo <checkout>
 受调度时，交接说明还须传递原调度目标、直接授权依据、报告责任、固定版本和未完成项，
 以及已发消息、补发次数、送达证据或未核实处。原写者停写、停发。合法接手者复核授权覆盖自己后继承回报进度，
 只补缺项。换写者不重置同一次交付，也不授予新的通信权限。
+Summary 声明了 `acceptance` 时，接手方另跑 `aisoft acceptance show N`，读回批准、余量和没做完的动作。结果未明的动作先读回，不重做。
 
 ## 两种会话
 
@@ -236,7 +237,7 @@ commit、测试与普通修复、必需的更宽闸门、判级投影。确认�
 
 ## 确认点 1：合同/启动
 
-triage、判级与路由要求的 semantic docs 完整、`aisoft classify N` 的「文档预检」为 OK 后，输出 exact Issue 合同并询问是否开始实现。预检不是 OK 就按它给的补齐办法补文档，不进入确认点 1。
+triage、判级与路由要求的 semantic docs 完整（生产阶段的 small 也要 plan，未声明阶段按生产，#486）、`aisoft classify N` 的「文档预检」为 OK 后，输出 exact Issue 合同并询问是否开始实现。预检不是 OK 就按它给的补齐办法补文档，不进入确认点 1。
 确认后只把映射 summary 的 `status` 改为 `approved`（spec、plan 不再带 `status`，#408）；它只授权合同内实现、测试和修复，不授权提交 PR、merge 或 deploy。开发阶段 route 卡 `confirm: 1` 时它另外授权本 Issue exact 分支的 push 与唯一最终 PR，仍不授权 merge 或 deploy。
 
 候选里固定带一行路由，取自 summary 的 `route:`（查 `aisoft-platform` 技能的 `references/route-policy.md` 得出），
@@ -250,6 +251,9 @@ triage、判级与路由要求的 semantic docs 完整、`aisoft classify N` 的
 
 涉及调度回报时，在已有确认点一并明确合法执行者（含接手者）、原调度目标、允许的消息类别和对应回读范围。
 跨会话任务书、交接地址和工具可用性都不能代替负责人的直接授权。
+
+票声明了独立业务验收（Summary 顶层 `acceptance`）时，候选里另列判据文件和要批准的动作、范围、上限与期限，由负责人在本确认点另签一条批准记录。
+聊天里的同意启动开发，不能代替这条签名。约定见 [独立业务验收](../aisoft-platform/references/independent-acceptance.md)。
 
 只在 summary 绑定了 `roles` 时，在路由行下面加两行：
 
@@ -297,6 +301,18 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
 读到 `projection-missing` 或 `projection-mismatch` 就修复合同内的投影（回去跑 `--apply`）并重新读回；读到 `broker-operation-missing` 就是本机 broker
 操作表陈旧，两台重装后重跑，不要往权限方向查；其它不可读结果作为 blocker 报告。`projection-window-closed` 是遗漏的证据，不是补写或覆盖的许可。未接入平台的项目跳过这一行。
 
+## 独立业务验收（票有声明时）
+
+Summary 顶层声明了 `acceptance` 的票都走本节，不管有没有确认点 2，开发阶段也一样。每一步都用命令的真实读回：
+
+1. 最终 PR 的必需 CI 通过、停在 `READY_FOR_REVIEW` 之后，先读 `aisoft acceptance show N`。
+2. 开始独立验收运行之前跑 `aisoft acceptance ready N`，退出 0 才开始。
+3. 负责人决定之前跑 `aisoft acceptance result N` 看签收条件。这时还没有接受，报 `DECISION_MISSING` 是正常的，也不放行合并。
+4. 负责人签了接受以后、合并之前再跑一次 `aisoft acceptance result N`，退出 0 才请负责人合并，并提醒用普通合并提交合入。
+
+其他退出码按输出的原因码说明缺什么、由谁补，停在原处。不为补验收记录修改候选。
+约定见 [独立业务验收](../aisoft-platform/references/independent-acceptance.md)。
+
 ## 收尾（人确认已合并后执行）
 
 1. 取回主干：经 typed 操作入口运行 `git.fetch.main`，远端名取它回执的 `remote_name`（未接入平台的项目用它自己的远端），
@@ -316,6 +332,7 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
    本地 `main` 与 `<target>` 的分叉情况报告给人，等人处理后从第 1 步重新开始：重新取回、重新固定 `<target>`，
    再确认本票的 merge 在它里面，不沿用停下前的 `<target>`。
    **不 stash、不 reset、不切分支、不提交**；这一步是本地操作，不经 broker，也不碰任何 change worktree。
+   声明了独立业务验收的票，在第 3 步 dry-run 之前先读 `aisoft acceptance show N`。
 3. 终态标签先 **dry-run**：接入平台的项目跑 `aisoft complete --project <id> --range <range>`，验证逐 Issue 判定计划。未接入的项目确认 `Closes #N` 已把 Issue 关掉。同时对本 Issue 跑一次 `aisoft classify --verify N`（**用编号，不用 `--range`**）：报 `projection-window-closed` 说明合并前那一步漏了，如实记录并按 `03` §11 处置，**不补写、不加 override**。
 
    念计划前先读第一行 `{"selector":"range",…}`：`commits` 是这个 range 实际覆盖的 merge，
@@ -332,6 +349,8 @@ PR 在 required CI 全绿后停在 `READY_FOR_REVIEW` 等人 merge。
    requires-deployment` 去等一次必然到来的部署，`none` 与缺省的 `application-deploy-selective`
    都当场到 `completed`（#192）。两个条件都由工具读取，不要自己判断该写 `completed` 还是
    `deployed`；计划里出现你不认识的 `reason` 时读 `detail`，它写着依据，绝不推断已部署。
+   声明了独立业务验收的 Issue，`aisoft complete` 会另外核对本人决定和实际合并结果。读到 `acceptance-` 开头的跳过原因时，
+   按 [独立业务验收](../aisoft-platform/references/independent-acceptance.md) 第 11 节补齐条件或交负责人，不改用其他入口写终态。
 5. 读回 PR 的实际合并 SHA、Issue 关闭情况、终态和对应 CI，区分最终 PR head 的必需检查与合并后的主线检查。
    按现行合同核实结果，回报进度不改变终态标签规则。文档自查时，接入平台的项目跑 `aisoft check-change-documents`。
 6. 重装并读回：平台仓的变更按下方「平台仓重装读回（维护层）」执行；项目仓在报告里写「重装：不适用」。

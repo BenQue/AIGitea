@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import os
 import copy
+import re
 import shutil
 import sys
 import subprocess
@@ -12,6 +13,9 @@ from unittest.mock import patch
 
 from aisoft_capabilities.sources import GitSource, inventory, collection_coverage, read_collection, SourceGap
 from aisoft_capabilities.permissions import Permission, QueryRefused
+
+OTHER_GIT_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
+                       'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CONFIG_COUNT', 'GIT_SSH_COMMAND')
 
 
 class CapabilitySourcesTests(unittest.TestCase):
@@ -224,6 +228,23 @@ class CapabilitySourcesTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('duplicate-feature', {g['kind'] for g in report['gaps']})
 
+    def test_git_editor_is_ignored_by_the_source_and_changes_nothing(self):
+        with patch.dict(os.environ):
+            os.environ.pop('GIT_EDITOR', None)
+            without = json.dumps(self.query(), sort_keys=True)
+            os.environ['GIT_EDITOR'] = 'true'
+            self.assertEqual(json.dumps(self.query(), sort_keys=True), without)
+
+    def test_other_git_variables_stay_rejected_with_or_without_git_editor(self):
+        for name in OTHER_GIT_VARIABLES:
+            for editor in ({}, {'GIT_EDITOR': 'true'}):
+                with self.subTest(name=name, editor=bool(editor)), patch.dict(os.environ):
+                    os.environ.pop('GIT_EDITOR', None)
+                    os.environ.update({name: '1', **editor})
+                    with self.assertRaises(QueryRefused) as refused:
+                        GitSource(self.repo, self.at, 'fixture/platform')
+                    self.assertEqual(str(refused.exception), 'ambient Git overrides are unsupported')
+
     def test_skill_member_without_target_and_duplicate_members_reconcile(self):
         b = json.loads((self.repo / 'usage/bundle.json').read_text())
         b['members'] = [{'source': 'code.py', 'mode': 'skill'}] * 2
@@ -292,6 +313,51 @@ class CapabilitySourcesTests(unittest.TestCase):
             self.assertNotIn('sensitive', result.stderr)
             errors.add(result.stderr)
         self.assertEqual(len(errors), 1)
+
+    def test_cli_git_editor_changes_no_output_and_never_reaches_git(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        tools = Path(outside.name)
+        editor, calls, editor_ran = tools / 'editor', tools / 'git-calls', tools / 'editor-ran'
+        editor.write_text(f'#!/bin/sh\ntouch "{editor_ran}"\n')
+        # Read-only Git never starts an editor, so also record what Git receives.
+        (tools / 'git').write_text(f'#!/bin/sh\necho "${{GIT_EDITOR+leaked}} $*" >> "{calls}"\n'
+                                   f'exec "{shutil.which("git")}" "$@"\n')
+        for script in (editor, tools / 'git'):
+            script.chmod(0o755)
+        path = {'PATH': f'{tools}{os.pathsep}{os.environ["PATH"]}'}
+        with patch.dict(os.environ):
+            os.environ.pop('GIT_EDITOR', None)
+            for output_format in ('markdown', 'json'):
+                args = ('list', '--at', self.at, '--format', output_format)
+                without = self.cli(*args, extra_env=path)
+                calls.unlink()
+                with_editor = self.cli(*args, extra_env={**path, 'GIT_EDITOR': str(editor)})
+                self.assertEqual(without.returncode, 0, without.stderr)
+                self.assertEqual((with_editor.returncode, with_editor.stderr),
+                                 (without.returncode, without.stderr))
+                if output_format == 'json':
+                    # The only wall-clock field; it differs between any two runs.
+                    stamp = r'"observed_at": "[^"]+"'
+                    self.assertEqual(re.sub(stamp, '', with_editor.stdout), re.sub(stamp, '', without.stdout))
+                else:
+                    self.assertEqual(with_editor.stdout, without.stdout)
+                received = calls.read_text().splitlines()
+                self.assertTrue(received, 'the recording git was not used')
+                self.assertEqual([line for line in received if line.startswith('leaked')], [])
+        self.assertFalse(editor_ran.exists(), 'the query ran GIT_EDITOR')
+
+    def test_cli_other_git_variables_stay_rejected_with_or_without_git_editor(self):
+        with patch.dict(os.environ):
+            os.environ.pop('GIT_EDITOR', None)
+            control = self.cli('list', '--at', self.at, extra_env={'GIT_EDITOR': 'true'})
+            self.assertEqual(control.returncode, 0, control.stderr)
+            for name in OTHER_GIT_VARIABLES:
+                for editor in ({}, {'GIT_EDITOR': 'true'}):
+                    with self.subTest(name=name, editor=bool(editor)):
+                        result = self.cli('list', '--at', self.at, extra_env={name: '1', **editor})
+                        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                         (2, '', '查询无法安全完成：参数、来源或必要对象不可核实。\n'))
 
     def test_cli_project_filter_cannot_claim_current_effectiveness(self):
         result = self.cli('list', '--at', self.at, '--project', 'example', '--format', 'json')

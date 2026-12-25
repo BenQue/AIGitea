@@ -36,7 +36,8 @@
   用 superpowers `executing-plans`，Codex 用 `$implement #N Txx`）；
   `development` 的 complex 同样先写 spec 再写 plan（#444），含高风险 flag 时用完整版 spec。所有 Issue
   都交付 spec：small 与无高风险的 development complex 用简版（目标、范围与非范围、验收、必要风险、`git_scope`），
-  small 不写 plan（平台路由表「文档义务」，#436）。summary 只作短索引。所有路由都要交付 summary `required_docs`
+  `development` 的 small 不写 plan（平台路由表「文档义务」，#436），`production`（含未声明）的 small 要写 plan，
+  一张 Ticket 就够（#486）；已批准且 `required_docs` 未声明 plan 的生产 small 旧合同仍按 spec 直接实现。summary 只作短索引。所有路由都要交付 summary `required_docs`
   声明的文档（例如欠验证记录时的 `verification`）。确认点 1 前 `aisoft classify N` 的「文档预检」须为 OK。
   三者都要 `approved` 复核后才进入实现；`triage/ready-for-agent` 不等于 `approved`。
 - **两个确认点。** 人确认 Issue 合同并启动开发；本地实现与验证完成后，人确认提交唯一最终 PR，
@@ -106,6 +107,7 @@ pin 的版本，项目不得手改。Gitea 与 Git 访问经 §6 选定的来源
 | `scan-worktrees` | 只读扫描 change worktree 是否被改写 |
 | `classify N`、`classify --apply N`、`classify --verify N` | 判级投影：计划（含路由行）、写入、读回 |
 | `complete --project ID --range R` / `--apply N…` | 合并后终态：先 dry-run，再按 pinned 编号写入；终态写入同时移除 triage state，挂 `triage/wontfix` 的 Issue 拒写 |
+| `acceptance show N`、`acceptance ready N`、`acceptance result N` | 独立业务验收（可选），只读，依次用于：恢复现场；开始独立验收运行之前核对；负责人决定之前，和接受之后、合并之前，各核对一次。站点登记启用本项目，且 Summary 顶层声明 `acceptance`（`mode: independent` 和 `criteria: <判据文件>`）才生效，完整约定见 `aisoft-platform` 技能的 `references/independent-acceptance.md` |
 | `project-check` | 对齐检查（见 §6） |
 | `bundle status` | 本仓与 pin 版本的核对结果 |
 | `version` | 自报 `bundle_version`、`bundle_digest` 与源 SHA |

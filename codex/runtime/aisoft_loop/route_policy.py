@@ -112,7 +112,8 @@ def _row_index(effective: str | None, change_control: str, risky: bool) -> int:
 
 # The 文档义务 table (#436). Its conditions are pinned like the route rows: a prose
 # edit to their meaning needs an interpreter update, never a silent pass.
-DOCUMENT_ROWS = [('D1', 'R1'), ('D2', 'R2 且含高风险 flag'), ('D3', 'R2'), ('D4', 'R3 或 R4'), ('D5', 'R5')]
+DOCUMENT_ROWS = [('D1', 'R1'), ('D2', 'R2 且含高风险 flag'), ('D3', 'R2'), ('D4', 'R3 或 R4'),
+                 ('D5', 'R5 且 `change_control: development`'), ('D6', 'R5')]
 
 
 def document_obligations(classification: Classification, *, change_control: str = 'production',
@@ -135,7 +136,8 @@ def document_obligations(classification: Classification, *, change_control: str 
     effective = classification.route(change_control=change_control).effective_complexity
     risky = _risky(text, classification, high_risk)
     index = _row_index(effective, change_control, risky)
-    row = (0, 1 if risky else 2, 3, 3, 4)[index]
+    # #486: only a development-phase small stops at D5; any other small owes a plan (D6).
+    row = (0, 1 if risky else 2, 3, 3, 4 if change_control == 'development' else 5)[index]
     spec, plan = values[row][0][0], values[row][1][0]
     from .contract import _required_roles
     declared = _required_roles(list(classification.required_docs))
@@ -143,6 +145,22 @@ def document_obligations(classification: Classification, *, change_control: str 
     if 'verification' in declared:
         roles.append('verification')
     return {'row': rows[row][0], 'spec': spec, 'plan': plan, 'required_docs': roles}
+
+
+def approved_without_plan(summary: Mapping[str, object], obligations: Mapping[str, object]) -> bool:
+    """An approved contract that never declared a plan its row started to require.
+
+    #444 (D3) and #486 (D6) are not retroactive, and the platform holds no
+    verifiable approval time, so the approved summary's own fields decide. A new
+    contract is stopped earlier: confirmation point 1's document preflight reports
+    the missing plan before approval. D2 and D4 stay strict (#436). A D6 contract
+    whose PR is already open was approved before it, so it stays exempt; D3 keeps
+    the #444 reading, approved only.
+    """
+    from .contract import PR_BEARING_STATUSES, _required_roles
+    statuses = {'D3': {'approved'}, 'D6': {'approved'} | PR_BEARING_STATUSES}
+    return (summary.get('status') in statuses.get(obligations['row'], ())
+            and 'plan' not in _required_roles(summary.get('required_docs')))
 
 
 def declared_documents(summary: Mapping[str, object], documents: Mapping[str, str]) -> dict:
