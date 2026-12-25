@@ -3479,7 +3479,7 @@ class HostAccessBrokerTests(unittest.TestCase):
             head = self._git(["rev-parse", "HEAD"], cwd=checkout)
             self._git(["update-ref", "refs/remotes/gitea/change/73", head], cwd=checkout)
             self._git(["update-ref", "refs/remotes/gitea/main", head], cwd=checkout)
-            github ="https://github.com/BenQue/AlphaApp.git"
+            github = "https://github.com/BenQue/AlphaApp.git"
             gitea = "http://gitea-ci.orb.local:3000/admin/AlphaApp.git"
             self._git(["remote", "add", "origin", github], cwd=checkout)
             self._git(["remote", "add", "gitea", gitea], cwd=checkout)

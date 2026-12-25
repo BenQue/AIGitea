@@ -146,6 +146,17 @@ S7a 对两种推送各做首次发布、增量发布和无可推送三步，回�
 - S2 用的是 `project_source_fixture.py` 的假远端（不在本票 `git_scope` 内，未改）。它只映射 `origin`，别的名字会交给本机 Git；夹具仓库只有 `origin`，S2 另外比对了实际命令。
 - `git.fetch.main` 取回成功后，如果本地跟踪分支读取失败，两个 CLI 入口给出 `CONTRACT_INVALID`（`Git rejected objects/operation`），没有成功回执。站点入口已实际运行确认，项目入口按代码判断（`GitError` 是 `ValueError`）。这与推送读跟踪分支失败时的现有处理相同，spec 写的是沿用现有处理，本票未改。plan 的样例没有要求这一项，没有加用例。
 
+### T01 交回后的核对
+
+写者交回合同会话 `ca2c9948-eaeb-4ddb-a42c-202aec4ef35f`，`claim-worktree --takeover` 返回 `taken-over`。该会话读过全部代码、测试与记录的差异，并做了这些核对：
+
+- 重跑 S1 至 S8 和改过的原有用例，共 12 项，全部通过。
+- 1.35.0 及以前的发布记录与 `origin/main` 逐项相同，只多 1.36.0。
+- 原始日志与上表一致。T01 会话记录里的回复逐条读回 `claude-sonnet-5-6` / `high`。
+- 再次取回主线，`origin/main` 仍是 `28bd8b8fee6cb2a3f4b3018842e77925db2b5ace`。
+
+核对时改了一处：`test_host_access.py` 里原有用例的一行赋值被 T01 多删了一个空格，已恢复，只影响排版，该用例重跑通过。
+
 ## 交叉审查
 
 ### 合同审查（动手前）
