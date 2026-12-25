@@ -37,7 +37,7 @@ updated: 2026-12-25
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 两种入口返回可信的主线提交号，并随使用包发布 | - | pending |
+| T01 | 两种入口返回可信的主线提交号，并随使用包发布 | - | done |
 
 ## T01：返回并核对 `main_head`
 
@@ -106,7 +106,7 @@ updated: 2026-12-25
 ## 执行证据
 
 <!-- execution-evidence:start -->
-尚未执行。实际记录写入映射 verification。
+T01 已完成。回执、命令结果、样例对照和反向证明记在本票 Verification。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
