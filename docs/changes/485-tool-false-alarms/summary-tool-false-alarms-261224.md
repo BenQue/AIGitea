@@ -31,7 +31,7 @@ status: approved
 branch: change/485-tool-false-alarms
 pr_url:
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # #485 · 漂移检查和能力查询在正常环境里误报
@@ -72,6 +72,11 @@ override_reason: effort 由 R5 的 medium 改为 high。负责人 2026-12-24 确
 
 - 负责人 2026-12-24 22:56 在项目线程答复「这两份合同开工 #485 和 #486」。之前 21:48 已同意立一张小票修这两处误报。
 - 授权范围是合同内的本地实现、测试和修复，不含推送、建 PR、合并、安装和部署。提交唯一最终 PR 前还要确认点 2。
+
+## 确认点 2
+
+- 总控会话 2026-12-25 09:47 在项目线程问：「要我提交 #478 的 PR，等它合并后再提交 #485 的 PR 吗？」负责人 10:20 答复：「按你的建议办」。#478 已合并（PR 490），轮到本票。
+- 授权范围是整合主干、提交唯一最终 PR 和修它的 CI，不含合并、安装和部署。
 
 ## 执行结果
 
@@ -129,3 +134,18 @@ override_reason: effort 由 R5 的 medium 改为 high。负责人 2026-12-24 确
 | `bash codex/tools/aisoft check-change-documents` | 通过 |
 
 相对 `89565f17` 的净差异仍是本票 7 个文件。
+
+2026-12-25 再次整合到 `8ee64a02af1691db80853e01a6397640f7434d5d`（#478 合并），普通合并提交 `e31c0c3156251f4ceb597b96fc76ec72f4582a3b`，无冲突，两边没有相同的文件。下表在这个合并提交上重跑，其后只增加文档记录。
+
+| 命令 | 结果 |
+|---|---|
+| `python3 -B -m unittest tests.test_capability_sources`（带 `GIT_EDITOR=true`） | 40 项 OK |
+| 同上，`env -u GIT_EDITOR` | 40 项 OK |
+| `bash codex/tests/test-installed-drift.sh` | 48 项 OK |
+| `env -u GIT_EDITOR` 全量单测 | 1454 项 OK |
+| `env -u GIT_EDITOR bash codex/tests/smoke.sh` | 通过，rc 0 |
+| `git diff --check`（工作树与相对主干） | 通过 |
+| `bash codex/tools/aisoft check-change-documents` | 通过 |
+| `bash codex/tools/aisoft classify --verify 485` | `projected` |
+
+相对 `8ee64a02` 的净差异仍是本票 7 个文件。
