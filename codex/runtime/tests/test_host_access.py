@@ -3478,7 +3478,8 @@ class HostAccessBrokerTests(unittest.TestCase):
             self._git(["commit", "-q", "-m", "fixture"], cwd=checkout)
             head = self._git(["rev-parse", "HEAD"], cwd=checkout)
             self._git(["update-ref", "refs/remotes/gitea/change/73", head], cwd=checkout)
-            github = "https://github.com/BenQue/AlphaApp.git"
+            self._git(["update-ref", "refs/remotes/gitea/main", head], cwd=checkout)
+            github ="https://github.com/BenQue/AlphaApp.git"
             gitea = "http://gitea-ci.orb.local:3000/admin/AlphaApp.git"
             self._git(["remote", "add", "origin", github], cwd=checkout)
             self._git(["remote", "add", "gitea", gitea], cwd=checkout)
@@ -3490,7 +3491,8 @@ class HostAccessBrokerTests(unittest.TestCase):
                 if argv[:3] == ["git", "fetch", "gitea"]:
                     return subprocess.CompletedProcess(argv, 0, "", "")
                 if argv[:4] == ["git", "ls-remote", "--heads", "gitea"]:
-                    return subprocess.CompletedProcess(argv, 0, head + "\trefs/heads/change/73\n", "")
+                    ref = "refs/heads/main" if argv[4:] == ["refs/heads/main"] else "refs/heads/change/73"
+                    return subprocess.CompletedProcess(argv, 0, head + "\t" + ref + "\n", "")
                 return subprocess.run(
                     list(argv), cwd=cwd, env=env, check=False, text=True,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -5551,6 +5553,141 @@ class HostAccessBrokerTests(unittest.TestCase):
         if operation == self.EXPECTED_PUSH:
             receipt.update(branch=self.FF_BRANCH, expected_head=head)
         return receipt
+
+    def _fetch_main(self, broker):
+        return broker.execute("aisoft-platform", "git.fetch.main")
+
+    def _fetched(self, linked, head):
+        return {"status": "PASS", "project": "aisoft-platform", "operation": "git.fetch.main",
+                "identity": "aisoft-platform-agent", "checkout": os.path.realpath(linked),
+                "remote_name": "origin", "main_head": head}
+
+    def _tracking_head(self, linked) -> str:
+        return self._git(["rev-parse", "refs/remotes/origin/main"], cwd=linked)
+
+    def test_fetch_main_returns_the_head_read_from_the_remote(self) -> None:
+        """#487 S1."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote, canonical, linked, broker, commands = self._main_head_fixture(temporary)
+            before = self._tracking_head(linked)
+            self._advance_remote_main(remote, canonical, "merged")
+            head = self._remote_sha(remote, "main")
+            self.assertNotEqual(head, before)
+            self.assertEqual(self._fetch_main(broker), self._fetched(linked, head))
+            self.assertEqual(self._tracking_head(linked), head)
+            self.assertEqual(commands, [self.MAIN_FETCH, self.MAIN_READ])
+
+    def test_fetch_main_reads_only_the_declared_remote(self) -> None:
+        """#487 S3: the declared remote is gitea; origin is another remote with
+        the same main, and reaching for it fails."""
+        with tempfile.TemporaryDirectory() as temporary:
+            remote = Path(temporary) / "remote.git"
+            checkout = Path(temporary) / "repo"
+            self._git(["init", "-q", "--bare", "-b", "main", str(remote)])
+            self._git(["init", "-q", "-b", "main", str(checkout)])
+            self._git(["config", "user.name", "fixture"], cwd=checkout)
+            self._git(["config", "user.email", "fixture@localhost"], cwd=checkout)
+            (checkout / "README.md").write_text("baseline\n")
+            self._git(["add", "README.md"], cwd=checkout)
+            self._git(["commit", "-q", "-m", "baseline"], cwd=checkout)
+            self._git(["remote", "add", "origin", "https://github.com/BenQue/AlphaApp.git"], cwd=checkout)
+            self._git(["remote", "add", "gitea", "http://gitea-ci.orb.local:3000/admin/AlphaApp.git"],
+                      cwd=checkout)
+            self._git(["push", "-q", str(remote), "refs/heads/main:refs/heads/main"], cwd=checkout)
+            self._git(["update-ref", "refs/remotes/origin/main", "HEAD"], cwd=checkout)
+            head = self._git(["rev-parse", "HEAD"], cwd=checkout)
+            commands: list = []
+            broker = HostAccessBroker(
+                self._temporary_project_checkout_contract("alphaapp", checkout),
+                credentials=StaticCredentials(),
+                transport=lambda method, url, headers, body: (
+                    200, {}, b'{"login":"alphaapp-agent","is_admin":false}'
+                ),
+                runner=self._declared_remote_runner(remote, commands, declared="gitea"),
+                invocation_cwd=str(checkout),
+            )
+            self.assertEqual(broker.execute("alphaapp", "git.fetch.main"), {
+                "status": "PASS", "project": "alphaapp", "operation": "git.fetch.main",
+                "identity": "alphaapp-agent", "checkout": os.path.realpath(checkout),
+                "remote_name": "gitea", "main_head": head})
+            self.assertEqual(commands, [
+                ["git", "fetch", "gitea", "refs/heads/main:refs/remotes/gitea/main"],
+                ["git", "ls-remote", "--heads", "gitea", "refs/heads/main"]])
+
+    def test_fetch_main_refuses_a_main_that_moved_then_succeeds_on_rerun(self) -> None:
+        """#487 S4 and S5."""
+        with tempfile.TemporaryDirectory() as temporary:
+            place: dict = {}
+
+            def advance(argv, result):
+                if argv == self.MAIN_FETCH and place:
+                    self._advance_remote_main(place.pop("remote"), place.pop("canonical"), "moved")
+                return result
+            remote, canonical, linked, broker, commands = self._main_head_fixture(temporary, hook=advance)
+            place.update(remote=remote, canonical=canonical)
+            with self.assertRaises(BrokerError) as caught:
+                self._fetch_main(broker)
+            self.assertEqual(caught.exception.code, "BASE_BRANCH_STALE")
+            self.assertEqual(commands, [self.MAIN_FETCH, self.MAIN_READ])
+            head = self._remote_sha(remote, "main")
+            self.assertNotEqual(self._tracking_head(linked), head)
+            self.assertEqual(self._fetch_main(broker), self._fetched(linked, head))
+
+    def test_fetch_main_accepts_a_tracking_ref_already_moved_to_the_same_head(self) -> None:
+        """#487 S4b: another session fetched the new main into the shared tracking ref."""
+        with tempfile.TemporaryDirectory() as temporary:
+            place: dict = {}
+
+            def advance_and_fetch(argv, result):
+                if argv == self.MAIN_FETCH and place:
+                    remote, canonical = place.pop("remote"), place.pop("canonical")
+                    self._advance_remote_main(remote, canonical, "moved")
+                    self._git(["fetch", "-q", str(remote), "refs/heads/main:refs/remotes/origin/main"],
+                              cwd=canonical)
+                return result
+            remote, canonical, linked, broker, _commands = self._main_head_fixture(
+                temporary, hook=advance_and_fetch)
+            place.update(remote=remote, canonical=canonical)
+            before = self._tracking_head(linked)
+            value = self._fetch_main(broker)
+            head = self._remote_sha(remote, "main")
+            self.assertNotEqual(head, before)
+            self.assertEqual(value, self._fetched(linked, head))
+
+    def test_fetch_main_without_a_readback_reports_no_success(self) -> None:
+        """#487 S4c."""
+        def fail_read(argv, result):
+            if argv == self.MAIN_READ:
+                return subprocess.CompletedProcess(argv, 128, "", "fatal")
+            return result
+
+        with tempfile.TemporaryDirectory() as temporary:
+            *_rest, broker, commands = self._main_head_fixture(temporary, hook=fail_read)
+            with self.assertRaises(BrokerError) as caught:
+                self._fetch_main(broker)
+            self.assertEqual(caught.exception.code, "HOST_COMMAND_FAILED")
+            self.assertEqual(commands, [self.MAIN_FETCH, self.MAIN_READ])
+
+    def test_fetch_main_refuses_a_malformed_readback(self) -> None:
+        """#487 S6."""
+        for label, answer in (
+            ("empty", lambda head: ""),
+            ("two refs", lambda head: (head + "\trefs/heads/main\n") * 2),
+            ("short id", lambda head: head[:12] + "\trefs/heads/main\n"),
+            ("uppercase id", lambda head: head.upper() + "\trefs/heads/main\n"),
+            ("another branch", lambda head: head + "\trefs/heads/other\n"),
+        ):
+            with self.subTest(label), tempfile.TemporaryDirectory() as temporary:
+                def rewrite(argv, result, answer=answer):
+                    if argv == self.MAIN_READ:
+                        head = result.stdout.split("\t")[0]
+                        return subprocess.CompletedProcess(argv, 0, answer(head), "")
+                    return result
+                *_rest, broker, commands = self._main_head_fixture(temporary, hook=rewrite)
+                with self.assertRaises(BrokerError) as caught:
+                    self._fetch_main(broker)
+                self.assertEqual(caught.exception.code, "RESPONSE_SCHEMA_INVALID")
+                self.assertEqual(commands, [self.MAIN_FETCH, self.MAIN_READ])
 
     def test_push_receipts_and_remote_calls_are_unchanged(self) -> None:
         """#487 S7a: first publication, a later one, then nothing left to send."""

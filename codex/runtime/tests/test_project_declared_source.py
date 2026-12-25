@@ -421,6 +421,23 @@ class OperationsTest(ProjectSourceCase):
         self.assertEqual({label["name"] for label in self.gitea.issues[10]["labels"]},
                          {"pr-open", "triage/wontfix"})
 
+    def test_fetch_main_returns_the_head_read_from_the_declared_remote(self) -> None:
+        """#487 S2: the project entry returns the same receipt as the site entry."""
+        (self.canonical / "merged.md").write_text("merged\n")
+        git(["add", "merged.md"], cwd=self.canonical)
+        git(["commit", "-q", "-m", "merged elsewhere"], cwd=self.canonical)
+        git(["push", "-q", str(self.remote), "refs/heads/main:refs/heads/main"], cwd=self.canonical)
+        head = git(["rev-parse", "main"], cwd=self.remote)
+        self.assertNotEqual(git(["rev-parse", "refs/remotes/origin/main"], cwd=self.linked), head)
+        self.assertEqual(self.broker().execute(None, "git.fetch.main"), {
+            "status": "PASS", "project": NAME, "operation": "git.fetch.main", "identity": AGENT,
+            "checkout": os.path.realpath(self.linked), "remote_name": "origin", "main_head": head})
+        self.assertEqual(git(["rev-parse", "refs/remotes/origin/main"], cwd=self.linked), head)
+        self.assertEqual(
+            [argv for argv, _env in self.commands if argv[:2] in (["git", "fetch"], ["git", "ls-remote"])],
+            [["git", "fetch", "origin", "refs/heads/main:refs/remotes/origin/main"],
+             ["git", "ls-remote", "--heads", "origin", "refs/heads/main"]])
+
     def test_git_publication_and_pull_request_flow(self) -> None:
         broker = self.broker()
         fetched = broker.execute(None, "git.fetch.main")
