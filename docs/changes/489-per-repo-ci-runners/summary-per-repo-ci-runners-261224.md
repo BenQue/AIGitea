@@ -33,9 +33,9 @@ route:
 confidence: high
 override_reason: 'effort 由 max 改为 high。依据负责人 2026-12-24 采用的选型表 V1.0，合同与架构设计用 Opus 5.6、推理强度 high。to-spec 与 to-tickets 在 Claude 端只能由人触发，合同按平台模板写成。'
 depends_on: []
-status: approved
+status: pr-open
 branch: change/489-per-repo-ci-runners
-pr_url:
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/495
 created: 2026-12-24
 updated: 2026-12-24
 ---
