@@ -364,6 +364,7 @@ VM 上的 Development Loop 已随 #391 退出（ADR 0002）；开发由 Mac 上�
 1. 把 `codex/tools/mark-deployed-issues.sh` 复制或以固定版本纳入应用仓库，并只在
    应用健康检查成功后调用；工具会把包括 `completed` 在内的其它 lifecycle 替换为
    唯一 `deployed`。
+   部署脚本会调用这个钩子的项目，首版不能启用[独立业务验收](independent-acceptance.md)。已启用的项目要接入它，先按该约定第 2 节逐票核实。
 2. 用显式 `GITEA_URL/GITEA_OWNER/GITEA_REPO` 运行
    `codex/tools/sync-gitea-repository-settings.sh`，读回 merge 后删除源分支为 true。
 3. 在应用自身 PR 中验证多 `Closes #N`、标签保留、API 失败 best-effort 和
