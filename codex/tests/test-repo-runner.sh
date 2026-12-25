@@ -398,9 +398,16 @@ done
 ready_host; chmod 644 "$INSTANCES/$A/.runner"
 for command in preflight start; do run 1 "$command" --repo demo/alpha --apply; has registration-exposed; done
 run 0 register --repo demo/alpha --apply; run 0 preflight --repo demo/alpha --apply
-# A link planted by a job is not a registration.
-mv "$INSTANCES/$A/.runner" "$INSTANCES/$A/elsewhere"; ln -s elsewhere "$INSTANCES/$A/.runner"
+# A link planted by a job is not a registration, and what it points to is not
+# ours to change. A dangling one must not become the place to register into.
+mv "$INSTANCES/$A/.runner" "$INSTANCES/$A/elsewhere"; chmod 640 "$INSTANCES/$A/elsewhere"
+ln -s elsewhere "$INSTANCES/$A/.runner"; : >"$FAKE/calls"
 for command in register preflight start; do run 1 "$command" --repo demo/alpha --apply; has registration-exposed; done
+[[ -n "$(find "$INSTANCES/$A/elsewhere" -perm 640)" ]] || fail 'refused a link but changed its target'
+rm "$INSTANCES/$A/elsewhere"
+run 1 register --repo demo/alpha --apply; has registration-exposed
+[[ ! -e "$INSTANCES/$A/elsewhere" ]] || fail 'registered through a link'
+not_called generate-runner-token; not_called 'systemctl start act_runner'
 
 # --- preflight --------------------------------------------------------------
 ready_host
@@ -467,10 +474,12 @@ run 0 prepare --repo demo/alpha --apply; : >"$FAKE/calls"; start 1 demo/alpha; h
 ready_host; edit_runner "$A" '.labels=["other:host"]'; start 1 demo/alpha; has label-mismatch; not_started
 ready_host; echo '# edited by hand' >>"$INSTANCES/$A/config.yaml"; start 1 demo/alpha; has not-prepared; not_started
 
-ready_host; start 0 demo/alpha; has "running: demo/alpha"; expect_running "$UNIT_A"; others_untouched
+ready_host; start 0 demo/alpha; has "started: demo/alpha"; lacks 'already running'; expect_running "$UNIT_A"; others_untouched
 [[ "$(grep -nF "systemctl enable $UNIT_A" "$FAKE/calls" | cut -d: -f1)" -gt \
   "$(grep -nF "systemctl start $UNIT_A" "$FAKE/calls" | cut -d: -f1)" ]] || fail 'enabled before it was started'
-: >"$FAKE/calls"; start 0 demo/alpha; not_called 'systemctl start'; not_called 'systemctl enable'; expect_running "$UNIT_A"
+# Again: nothing to do, and an old acceptance is not presented as a current one.
+: >"$FAKE/calls"; start 0 demo/alpha; has 'already running: demo/alpha'; has 'not checked now'; lacks 'started:'
+not_called 'systemctl start'; not_called 'systemctl enable'; expect_running "$UNIT_A"
 # the second repository joins while the first one is working
 add_process "$UNIT_A" 6001 "$(state "$UNIT_A" pid)" 3; before="$(state "$UNIT_A" inv)"
 start 0 demo/beta; expect_running "$UNIT_B"; not_called "$UNIT_A"; not_called "$GLOBAL"
@@ -493,7 +502,8 @@ has 'enabled at boot: enabled'; expect_running "$UNIT_A"; not_called 'systemctl 
 ready_host; touch "$FAKE/show-denied"; start 1 demo/alpha; has 'enabled at boot: unreadable'; not_called 'systemctl enable'
 ready_host; touch "$FAKE/enable-fail"; start 1 demo/alpha; has enable-failed
 expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''
-rm "$FAKE/enable-fail"; start 0 demo/alpha; expect_running "$UNIT_A"
+# The next run finishes the job: running and enabled is what start promises.
+rm "$FAKE/enable-fail"; start 0 demo/alpha; has 'not checked now'; expect_running "$UNIT_A"
 # interrupted between start and enable, then run again
 ready_host; touch "$FAKE/kill-after.$UNIT_A"; start 143 demo/alpha
 expect_state "$UNIT_A" active active; expect_state "$UNIT_A" enabled ''

@@ -325,10 +325,25 @@ require_prepared() { # repo id
 # .runner says which name, server and labels were registered. Its repository
 # scope is not in the file; that is fixed by the token this script asked for,
 # and by the instance being bound to one repository. Whether Gitea still knows
-# the runner is not in the file either: start finds out.
+# the runner is not in the file either.
+#
+# The file itself comes first: a job runs as the same user and may have put a
+# symlink there. Nothing is read or changed through one.
+own_file() { # file, more find conditions
+  local file="$1"; shift
+  [[ -n "$(as_runner find "$file" -prune -type f -user "$RUNNER_USER" "$@" 2>/dev/null)" ]]
+}
+has_registration() { as_runner test -e "$1" || as_runner test -L "$1"; }
+restrict_registration() { # repo id
+  local file="$SYSROOT$INSTANCES/$2/.runner"
+  own_file "$file" || die registration-exposed "$1: .runner is not a regular file of $RUNNER_USER; look at it before removing it"
+  as_runner chmod 600 "$file"
+}
 require_registered() { # repo id
   local file="$SYSROOT$INSTANCES/$2/.runner" name address labels
-  as_runner test -f "$file" || die not-registered "$1 has no .runner; run register first"
+  has_registration "$file" || die not-registered "$1 has no .runner; run register first"
+  own_file "$file" -perm 600 \
+    || die registration-exposed "$1: .runner must be a regular file of $RUNNER_USER with mode 600; run register again"
   name="$(as_runner jq -er .name "$file" 2>/dev/null)" || die registration-unreadable "$1: no name in .runner"
   address="$(as_runner jq -er .address "$file" 2>/dev/null)" || die registration-unreadable "$1: no address in .runner"
   labels="$(as_runner jq -er '.labels | join(",")' "$file" 2>/dev/null)" \
@@ -339,9 +354,6 @@ require_registered() { # repo id
   # Presence only; the credential itself is never printed.
   as_runner jq -e '(.id | type == "number" and . > 0) and ([.uuid, .token] | all(type == "string" and length > 0))' \
     "$file" >/dev/null 2>&1 || die registration-incomplete "$1: .runner lacks its id, uuid or credential; see 01 section 4.5"
-  # -prune looks at a symlink itself, and the mode of a link is never 600.
-  [[ -n "$(as_runner find "$file" -prune -user "$RUNNER_USER" -perm 600 2>/dev/null)" ]] \
-    || die registration-exposed "$1: .runner must be a regular file of $RUNNER_USER with mode 600; run register again"
 }
 
 expect_limit() { # what actual expected
@@ -359,7 +371,8 @@ check_limits() { # cgroup of a member service
 }
 
 # Running, and accepted by Gitea under the expected name and label. The daemon
-# logs this line once per start, after the server acknowledged it.
+# logs this line once per start, after the server acknowledged it. For a service
+# that has been up for a while it says nothing about today.
 wait_declared() { # unit name
   local waited=0 pattern lines
   pattern="labels: [$LABEL_NAME], declare successfully"
@@ -438,10 +451,10 @@ cmd_register() {
   begin_apply
   require_prepared "$REPO" "$id"
   # act_runner would read the token as the answer to "overwrite? [y/N]".
-  if as_runner test -e "$SYSROOT$INSTANCES/$id/.runner"; then
-    as_runner chmod 600 "$SYSROOT$INSTANCES/$id/.runner" || true
+  if has_registration "$SYSROOT$INSTANCES/$id/.runner"; then
+    restrict_registration "$REPO" "$id"
     require_registered "$REPO" "$id"
-    say "$REPO is already registered as $name, according to .runner; start checks that Gitea still accepts it"
+    say "$REPO is already registered as $name, according to .runner; whether Gitea still accepts it is not checked here"
     return 0
   fi
   token="$(runuser -u git -- gitea --config "$GITEA_CONFIG" actions generate-runner-token --scope "$REPO" 2>/dev/null)" \
@@ -455,7 +468,7 @@ cmd_register() {
   printf '%s\n' "${output//"$token"/<redacted>}"
   unset token output
   ((rc == 0)) || die registration-failed "act_runner register exited $rc; if Gitea now lists an offline $name, remove it before retrying"
-  as_runner chmod 600 "$SYSROOT$INSTANCES/$id/.runner" || true
+  restrict_registration "$REPO" "$id"
   require_registered "$REPO" "$id"
   say "registered $REPO as $name"
 }
@@ -486,7 +499,7 @@ cmd_preflight() {
 }
 
 cmd_start() {
-  local id unit
+  local id unit fresh=0
   id="$(instance_id "$REPO")" unit="$(unit_of "$id")"
   plan "instance=$id"
   plan "check that $REPO is prepared and registered"
@@ -500,6 +513,7 @@ cmd_start() {
   if [[ "$U_ACTIVE" != active ]]; then
     systemctl reset-failed "$unit" >/dev/null 2>&1 || true
     systemctl start "$unit" || die start-failed "$unit"
+    fresh=1
   fi
   # A started runner may already hold a job, so a failed check leaves it running.
   if ! wait_declared "$unit" "$(runner_name "$REPO" "$id")" || ! check_limits "$U_CGROUP"; then
@@ -507,7 +521,11 @@ cmd_start() {
   fi
   # Enabled last, so a reboot never brings up an instance that failed its checks.
   [[ "$U_ENABLED" == enabled ]] || systemctl enable "$unit" || die enable-failed "$unit runs but is not enabled; run start again"
-  say "running: $REPO ($unit). Check in Gitea that it is online and enabled"
+  if ((fresh)); then
+    say "started: $REPO ($unit), accepted by Gitea. Check there that it is online and enabled"
+  else
+    say "already running: $REPO ($unit). Gitea accepted it when this service started; that is not checked now. Check there that it is online and enabled"
+  fi
 }
 
 # --- arguments ------------------------------------------------------------------------
