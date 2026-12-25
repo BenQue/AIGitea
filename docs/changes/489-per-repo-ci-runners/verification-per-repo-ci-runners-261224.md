@@ -235,6 +235,7 @@ updated: 2026-12-25
 | `stage-b.sh` | 确认共用 runner 已在 Gitea 禁用并排空，再调用 `cutover` | `565c2d724af9242f20a584eb7992bce87ce35b487da7e0cfcd14404f5638b86e` |
 | `stage-c.sh` | 确认新实例都在线且可接单，再调用 `retire-shared` | `46fd0fb395b656993fdd91bb38f3557fa7f1aa07d8d25a39bdae81de9dbe973d` |
 | `stage-drill.sh` | 回退演练：依次引导页面操作并核对，调用 `rollback`、`cutover`、`retire-shared` | `d8e3bf1cfea36e9323180f90cfd1f50b6fb5a1bdbc09ae93ac9539f435d64c66` |
+| `stage-global.sh` | 把停用的共用 runner 改成只带 `global` 标签并启动，页面启用由负责人操作 | `4f415d7668acde415fdbe1c4157622189f8e8b21a8d8a68a716d5ee938cf631c` |
 
 - 禁用状态、任务是否结束、有没有迟到的领取，由脚本以只读事务查询 Gitea 数据库判断，代替负责人在页面上核对；禁用与启用仍由负责人在页面上操作。
 - `stage-b.sh` 与 `stage-c.sh` 在本机临时数据库和假的工具命令上测了七种情况：未禁用、有任务在跑后结束、迟到领取、等待期间被重新启用、
@@ -258,6 +259,14 @@ updated: 2026-12-25
   spec 的 AC-9 与异常处置据此改写：不做现场回退演练，出现问题就地修复。
 - 因此没有现场证据证明 `rollback` 可用，它只有测试覆盖。旧的共用 runner 的目录、注册文件与 unit 仍按合同保留。
 - 12:51 读回：共用 runner 为 inactive、disabled；6 个实例均为 active、enabled，重启次数与 `oom_kill` 均为 0。演练脚本没有运行过，状态没有被改动。
+
+## 追加 Global runner（2026-12-25）
+
+- 负责人 13:03（+08:00）在项目线程回复：「我希望是一步到位。目前六个仓库配置专用的 runner，但是保留一个 Global 的 runner 用于新建仓库，
+  但是没有配置专有 runner」。会话此前给出的做法是改 6 个仓库的标签；核对后改用只改 Global 标签的做法（spec D2a），并在线程里向负责人说明。
+- 依据：Gitea v1.26.4 `models/actions/runner.go` 的 `CanMatchLabels` 要求任务标签全部命中；act_runner v1.0.7 `daemon.go` 以配置文件的
+  `runner.labels` 覆盖注册时的标签，并在启动时上报。
+- `stage-global.sh` 在临时数据库与假命令上测过五种情况：正常、重复运行、未禁用、配置内容与预期不同、启动后标签没有更新。后三种都停下且不启用 Global。
 
 ## Acceptance criteria 结果
 
