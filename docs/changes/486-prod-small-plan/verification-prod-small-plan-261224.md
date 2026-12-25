@@ -311,6 +311,112 @@ T01 的候选代码是 `b889bbaae69235c5dbc5990cbf1798f460a5a12d`。开工后主
 
 返修以后，表里十条都重跑过，一次对上。T01 第一次跑时，六条失守的用例就和写下的相同，但 M1、M4、M5 的断言原文没有对上。M1 和 M5 是脚本里把字典打印的键序写错，已改。M4 的用例先红在远端解析，没有直接说明票被放行，所以把进程内的断言提到前面，预期改成 `ContractError not raised`。改后重跑，六条都对上。
 
+## 整合主干
+
+2026-12-25 由会话 `76e8f82a-0fd6-4afa-a22b-97a3cc95e54b` 接管工作树，读回 `taken-over`。接手时 HEAD 是 `545981ff76d478e1a08b1f700d4b4a48dcf80ef7`，工作树干净。
+
+- 主干经 Broker 取回，是 `3485e29b4386e48e068765daee3bf129015462d5`，#483 的合并。从 `change_base` 到它还有 #480、#478 和 #485。
+- `2049fd47dfba4638b471247c658dbb66bf26e33d` 撤回本票没发布的 1.32.0，和 `03` 末尾来历表里本票的一行。
+- 合并提交 `9f8a131651a1cfb9bdbb810bc405c1ca009cd0ff`，第一个父提交是上面这笔撤回，第二个是主干。没有冲突。文件树 `114e407c9f53da98561f2b2e156774dc2d4ab4c9` 和重新算出的合并树相同，没有手工改动。
+- `6f49fceb90e2f74171e10ee73f9432097575f7ef` 改一处测试，原因见下。
+- `0756197eef4780a605f853d1f8f6a708828cea2a` 加回来历行，主干的行都保留，补了审查索引本票一行，发布使用包 1.35.0，摘要 `2c9ab8f6a5aef78fdd68f1491691106358699f0105597332818aa12b3fade5b4`。代码截止在这一笔，之后只改本记录。
+- 相对主干的净差异 45 个文件，都在 Spec 的 `git_scope` 里。`git_scope` 里的 `project_source_fixture.py` 没有用到。
+
+### 自动合并过的十个文件
+
+十个文件两边的改动都逐处读过，另外扫过主干这段时间新增的全部文档文字。
+
+- 没有找到不分阶段的「small 不写 plan」和同义说法，所以按 AC-7 要改的文字是零处。
+- #478 的独立业务验收和 D6 不矛盾。它另走签名批准和候选外的记录，不替代代码审查，也没有写哪种票不用 Plan。批准记录里的 Plan 摘要可以是空的，没有 Plan 的旧合同也写得进去。
+- 有一处 Git 看不出来的冲突，在 `test_contract.py`。#478 新加的 `test_committed_contract_reads_the_commit_and_not_the_worktree` 断言 Plan 摘要是空的，靠的是 small 夹具没有 Plan。本票已经让这个夹具带上 Plan，合并后报 `exactly one Ticket graph is required`。改成先去掉 Plan，用已批准的旧合同，断言一条没改。运行时代码没有改。
+
+### 重跑结果
+
+都在 `0756197e` 上跑，没有设 `AISOFT_USAGE_BASELINE_REF`，都加了 `env -u GIT_EDITOR`，基线是取回的 `origin/main`。
+
+| 命令或核对 | 结果 |
+|---|---|
+| `git diff --check`，工作树，和 `13d9fc89`、`545981ff`、`3485e29b` 三个基点到 HEAD | PASS，不到 1 秒 |
+| `bash codex/tools/aisoft check-change-documents` | PASS，225 项变更，0 个缺口，2 秒 |
+| `bash codex/tests/test-usage-bundle.sh` | PASS，11 秒 |
+| `bash codex/tools/usage-bundle.sh --verify --baseline-ref origin/main` | PASS，`VERIFIED 1.35.0`，不到 1 秒 |
+| `bash codex/tests/smoke.sh` | PASS，退出 0，发现的 1537 项运行时单测全部跑过并通过。从开始到结束 4214 秒，其中 18:27 到 19:22 机器合盖睡眠约 54 分钟，实际约 950 秒 |
+| 旧发布记录逐字节比较 | PASS。主干的 43 条记录按原文切出来，和候选逐字节相同，次序也相同，拼接后的 SHA-256 都是 `613017140678da3910a4d40be176598e82704a07695adae70d971ede752fe28e`，只多 1.35.0 |
+| 归档 | PASS。主干原有的归档文件逐字节不变，清单只多一条，原有条目不变。`source_commit` `d2d1f3b4ac29bee71355a6fe822fbf4fa9899b1e` 是 HEAD 的祖先，从它读出的路由表和两个解释代码，摘要都和登记的相同 |
+| 样例 S01 到 S08、S11、S12 | PASS，在 smoke 的单测里 |
+| S09 逐项跑单票证据检查 | PASS。除本票外 224 项，主干的工具和本票的工具各跑一遍，223 项输出相同。只有 #485 不同，一行 `D5免Plan` 变成 `D6免Plan`，结论不变。它正是已批准、没有声明 Plan 的生产 small |
+| S10 前后对照 | PASS。改动前用主干的工具。四种合同状态、六条命令共 24 次，退出码、标准输出和错误输出逐字节相同，只遮去路由表的摘要和路径。远端是固定答复的替身 |
+| 反向证明 M1 到 M6 | PASS。实际失守的和表里写下的完全相同，断言原文都对得上，没改的副本全部通过。脚本是重写的，返修时补充的四条没有重跑 |
+
+全量单测没有单独再跑，smoke 会发现并逐项跑全部单测，按测试标识核对没有漏跑和重跑。T01 的回执没有改，仍指向它自己的候选 `b889bbaa`，里面写的 1.32.0 是当时的版本，已经撤回。
+
+## 在途的票
+
+2026-12-25 在两份一次性的独立克隆里验证，没有碰两张票的工作树和分支。两张票在盘点期间都有新提交，下面是用新提交重测的结果。本票用 `0756197eef4780a605f853d1f8f6a708828cea2a`。
+
+| 票 | 用的提交 | 分支上的开始回执 | 还没做完的小票 |
+|---|---|---|---|
+| #479 | `850acd2556c307028ef0e7c29111b9367b88880f` | T01 到 T03，都是旧路由表 | T03 进行中，T04 |
+| #489 | `a16df55743c946f67605963f57de8be7aea1335e` | T01 到 T04，都是旧路由表 | T05、T06 |
+
+做法：
+
+- 每份克隆分两组，一组是原分支，一组另外合入本票。合入 #479 时 `03`、审查索引和 `usage/bundle.json` 有冲突，克隆里取本票的一边。合入 #489 没有冲突。
+- 回执绑定了工作树路径，换了目录也会被拒，说法和摘要不符时一样。所以先把两组回执里的路径都改成克隆的路径。
+- 命令是 `bash codex/tools/aisoft --repo <克隆> …`，Issue 经已安装的 Broker 只读读取。
+
+### 1 取下一张小票
+
+| 命令 | 没有合入本票 | 合入本票以后 |
+|---|---|---|
+| `prepare-ticket 489 T05 --provider claude` | 给出回执 | 退出 2，`ticket preparation refused: T04: completion needs matching persisted start receipt` |
+| `prepare-ticket 489 T05 --provider claude --resume`，回执在合入前取好 | 能接着做 | 退出 2，原话同上 |
+| `review-candidate 489 T05 --head <HEAD>`，回执在合入前取好 | 摘要核对通过，停在还没有新提交 | 退出 2，`review candidate refused: start identity/plan/route/scope no longer matches` |
+| `prepare-ticket 479 T04 --provider claude` | 退出 2，`ticket preparation refused: dependency is not complete: T03` | 退出 2，原话相同，和路由表无关 |
+| 同上，在克隆里模拟 T03 已完成 | 给出回执 | 退出 2，`ticket preparation refused: T03: completion needs matching persisted start receipt` |
+| 同上，只把回执里的旧摘要换成新摘要 | 不适用 | 给出回执，说明拒绝只来自路由表摘要 |
+
+**剩下的回执不能一次取齐。** 前一张没做完，后一张取不到：
+
+- #489 的 T05 现在就能取。T06 报 `dependency is not complete: T05`，要在合入本票之前取到它，T05 得先做完。
+- #479 的 T04 要等 T03 做完才取得到。
+
+### 2 文档检查、读合同和证据检查
+
+合入本票以后，两张票的这些命令都不因为旧回执失败：
+
+| 命令 | #479 | #489 |
+|---|---|---|
+| `check-change-documents` | 退出 0，226 项，0 个缺口 | 退出 0，226 项，0 个缺口 |
+| `check-change-documents --issue N --evidence` | 退出 0，没有 BLOCK | 退出 0，没有 BLOCK |
+| `resolve-documents N`、`classify N` | 退出 0，文档预检 OK | 退出 0，文档预检 OK |
+| `load_contract` 读合同 | 通过，19 条 AC | 通过，11 条 AC |
+
+证据检查的输出和没有合入时相比，只有快照的提交号不同。模拟 T03 已完成的 #479 也通过。
+
+### 3 还有哪些命令比对路由表摘要
+
+比对**开始回执**里的摘要的，只有 `prepare-ticket`、`prepare-ticket --resume` 和 `review-candidate`。代码在 `ticket_execution.py` 的 `completed`、`prepare_ticket` 和 `review_candidate.py` 的 `started`，没有别的调用方。`resolve-route` 只输出当前摘要，不比对。
+
+另有一组命令比对的是**独立业务验收的批准记录**里的路由表摘要，不是开始回执，不符时报 `CONTRACT_CHANGED`：
+
+| 命令 | 在哪里 |
+|---|---|
+| `aisoft acceptance show N`、`ready N`、`result N` | 主干，#478 |
+| `aisoft complete`，只对声明了 `acceptance` 的票 | 主干，#478 |
+| 保管账户的入库，和负责人签名前核对草稿 | #479 分支，还没合并 |
+
+本机没有 `/usr/local/etc/aisoft`，站点配置还没装，所以现在没有正式的批准记录会受影响。
+
+### 另外查到的
+
+#479 的安装程序 `codex/acceptance-host/install.py` 写死了 30 个平台文件的 SHA-256。合入本票以后有 11 个对不上：
+
+- 5 个来自本票：`classification.py`、`contract.py`、`route_policy.py`、`ticket_execution.py` 和 `route-policy.md`。
+- 6 个来自 #483。
+
+它写死的使用包版本是 1.34.0。#479 整合本票时，这些都要重新登记。
+
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
@@ -363,8 +469,9 @@ T01 的候选代码是 `b889bbaae69235c5dbc5990cbf1798f460a5a12d`。开工后主
 
 ## 遗留风险与未完成项
 
-- 当前状态：整张票审查已通过，等 #478、#483 合并后整合主干。
-- 审查索引本票一行留到整合时补。主干整合和整合后的验证、合并、安装都没有做。
+- 当前状态：整张票审查已通过，已整合主干 `3485e29b` 并重跑验证。整合后的净差异还没有经审查方核对。推送、建 PR、合并和安装都没有做。
+- 合同要求等拿着旧回执的票合并以后本票才能合。现在 #479 和 #489 还拿着旧回执，见「在途的票」。
+- `independent-acceptance.md` 第 12 节写「平台升级前已有开始回执的在途票，继续有效」，说的是 #478 那次升级。本票换了路由表，旧回执在取下一张小票时会被拒绝，单看那一句会误解。这个文件不在本票的 `git_scope` 里，没有改。
 - 交 PR 前在 Claude 和 Codex 里各实际跑一遍，还没有做。S06 是用两个 provider 参数在测试检出里跑的，不是两个真实会话。
 - 没有覆盖真实项目的升级和采用。
 
