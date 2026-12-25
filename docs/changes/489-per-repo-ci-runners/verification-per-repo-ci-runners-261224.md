@@ -206,6 +206,12 @@ updated: 2026-12-25
 | 合同-2 | Claude（合同作者） | 同一会话 | `edde6d33fe256cf3f14dcefb4fccd6f6cc2fc098` | FAIL | 首轮的 P2、P3 与自动恢复风险判为已解决，其中 P2-3 的异常处置仍需统一。新发现 P1 两项（再次切换漏掉恢复接单、禁用前在途的领取请求）、P2 一项（异常处置前后不一致），已按建议修订，修订后的文本未再审，交负责人在确认点 1 裁决 |
 | 1 | 待填写 | 待填写 | 待填写 | NOT RUN | 待填写 |
 
+## T03 执行记录
+
+- 盘点提交 `f9cd903f49ab03072f1d02326300627adaaa86fb`，核对与复查提交 `b2ea51f5448c8fc7cbc4e73a0a90458f08125afd`。两者之间夹着 T02 的两个提交，
+  所以回执的 base 到 head 范围包含 T02 的改动。T03 自己只改了 verification 与 plan。
+- 会话读回型号 claude-opus-5-6、推理强度 high（盘点时读取），与路由卡一致。
+
 ## T02 执行记录
 
 - 提交 `63604ca30132979b8f46abd02c49db721e0ac20e`：新增 `codex/tools/repo-runner.sh`、`codex/tests/test-repo-runner.sh`，接入 smoke 的语法、ShellCheck 与执行区。
@@ -422,6 +428,101 @@ updated: 2026-12-25
           "command": "repo-runner.sh status（在 VM 上只读运行）",
           "result": "PASS",
           "evidence": "与 orbstack.runner.status 的主进程、直接子进程数、最近任务一致；当时没有任务在跑"
+        }
+      ]
+    },
+    "T03": {
+      "start": {
+        "identity": {
+          "issue": 489,
+          "branch": "change/489-per-repo-ci-runners",
+          "owner": "822e9b5d-21bb-4250-b711-ab49c6cd5f73",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-489-per-repo-ci-runners",
+          "provider": "claude",
+          "plan_path": "docs/changes/489-per-repo-ci-runners/plan-per-repo-ci-runners-261224.md",
+          "semantic_hash": "b0967c008aba6010814d0fb40293485a0c03e627e1a24ee77c0be2bf4f692ca6"
+        },
+        "ticket": "T03",
+        "ticket_base": "2dd3a96e8e4ce5d5c2dd8ee35d39d62cd7569b6c",
+        "raw_plan_sha256": "4a0f4e3e2ff7023f2c7a7ca3f84acd464dc55967ec0d00a85b9f9865a1bcc7f2",
+        "scope": [
+          "docs/changes/489-per-repo-ci-runners/summary-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/spec-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/plan-per-repo-ci-runners-261224.md",
+          "docs/changes/489-per-repo-ci-runners/verification-per-repo-ci-runners-261224.md",
+          ".gitea/workflows/ci.yml",
+          "codex/tools/repo-runner.sh",
+          "codex/tests/test-repo-runner.sh",
+          "codex/tests/smoke.sh",
+          "01-基础设施-VM-Gitea-Runner.md",
+          "06-运维手册与踩坑集.md",
+          "README.md",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/489/issue-489-f35f73435ea942b5-b0967c008aba6010.md",
+        "scratch": ".superpowers/sdd/issue-489-f35f73435ea942b5-b0967c008aba6010",
+        "policy_sha256": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "high",
+          "skills": "to-spec, to-tickets, executing-plans, verification-before-completion",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      },
+      "base": "2dd3a96e8e4ce5d5c2dd8ee35d39d62cd7569b6c",
+      "head": "b2ea51f5448c8fc7cbc4e73a0a90458f08125afd",
+      "semantic_hash": "b0967c008aba6010814d0fb40293485a0c03e627e1a24ee77c0be2bf4f692ca6",
+      "validation_sha256": "a810a3d895ca28d4eeb9974997e25182a823a592dfdce2c1eaaa25d64e212aad",
+      "ac": {
+        "AC-5": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git grep / git ls-tree（各仓已取回的远端活动分支，两类 workflow 目录与 CI 脚本）",
+          "result": "PASS",
+          "evidence": "盘点表与冲突检查表；12-25 复查只有 A 前进，冲突结论不变"
+        },
+        {
+          "command": "journalctl -u act_runner.service 与 gitea.service（VM 只读）",
+          "result": "PASS",
+          "evidence": "2026-11-21 以来领取过任务的正好是平台仓与 A 到 D，都在清单内"
+        },
+        {
+          "command": "psql 只读事务查询（负责人 2026-12-25 10:14 执行，脚本与结果在仓外）",
+          "result": "PASS",
+          "evidence": "开启 Actions 的仓库正好 6 个；runner 只有共用的 1 个；没有名称含 RUNNER 的变量；没有未结束的任务。会话读过脚本与结果原文"
+        },
+        {
+          "command": "gitea.actions.run.read（A 的最新 main）",
+          "result": "PASS",
+          "evidence": "10:07:30 到 10:08:02，测试步骤 skipped，与负责人的查询结果一致"
         }
       ]
     }
