@@ -300,6 +300,69 @@ status: in-progress
           "evidence": "496-T01-G2-resume/review/15-documents（退出 0，changes=227 pass=2 gap=0）"
         }
       ]
+    },
+    "T02": {
+      "start": {
+        "identity": {
+          "issue": 496,
+          "branch": "change/496-pr-list-capacity",
+          "owner": "01a2b327-47ad-7952-a76c-8ba30c886a87",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-496-pr-list-capacity",
+          "provider": "codex",
+          "plan_path": "docs/changes/496-pr-list-capacity/plan-pr-list-capacity-261226.md",
+          "semantic_hash": "ddb1839ba000f9df1b5d5d3ccadf45b8accbf3ccbef2b107f9a866b15292ec12"
+        },
+        "ticket": "T02",
+        "ticket_base": "48f321266b3472a0145155f00b2409d12b09fdfc",
+        "raw_plan_sha256": "3536a7e3145009de78b3b9b8d3e03790506f51fce3f6d7aa7f2a454f9f40e8e7",
+        "scope": [
+          "docs/changes/496-pr-list-capacity/summary-pr-list-capacity-261226.md",
+          "docs/changes/496-pr-list-capacity/spec-pr-list-capacity-261226.md",
+          "docs/changes/496-pr-list-capacity/plan-pr-list-capacity-261226.md",
+          "docs/changes/496-pr-list-capacity/verification-pr-list-capacity-261226.md",
+          "06-运维手册与踩坑集.md",
+          "codex/runtime/aisoft_host_access/broker.py",
+          "codex/runtime/tests/test_host_access_complete_reads.py",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/496/issue-496-7ef5bb6e66752c7d-ddb1839ba000f9df.md",
+        "scratch": ".superpowers/sdd/issue-496-7ef5bb6e66752c7d-ddb1839ba000f9df",
+        "policy_sha256": "69fdfa9bcb05d69f68d0958ba5e06321bb23988ec9bc6398f4af1d516a85c48c",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider+security",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
     }
   }
 }
