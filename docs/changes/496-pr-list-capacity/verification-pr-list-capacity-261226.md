@@ -25,7 +25,7 @@ status: in-progress
 
 ## 基线与范围
 
-- 合同起点 `origin/main` 与工作树初始 HEAD 均为 `1430cc42a4d8af1ed89a7513d626afa3511ef633`。此处仅记录起点。尚无实施候选、实审 HEAD、推送回执或 PR。
+- 合同起点 `origin/main` 与工作树初始 HEAD 均为 `1430cc42a4d8af1ed89a7513d626afa3511ef633`。当时尚无实施候选、实审 HEAD、推送回执或 PR。后续 T01 治理版本及核收见下文。
 - 建票前基线（北京时间 2026-12-26 20:21:38，已安装站点入口）。`all` 与 `closed` 均退出 20，stdout 为空，stderr 为 `READ_SCAN_BOUND` 完整输出越界，stderr SHA-256 前缀均为 `3871b98bd22a`。`open` 退出 0，双遍终页均为 1，条数为 0，stdout / stderr SHA-256 前缀分别为 `37517e5f3dc6`、`7ed29264dc57`。对应立项保管目录下 `read-checks.json` 和三组 `pre-issue-<state>.stdout/.stderr`。仅为旧故障观察，不证明完整历史、取得当前发布许可或候选已达标。
 - 负责记录 AC-1～AC-8。实现、独立复核、真实提交与 CI、另批现场各按发生阶段追加。每项注明命令、预期、实际、版本、环境、退出码、原件定位、摘要与限制。正文和敏感数据只在获准位置保存。不得用合同检查代替执行证据。
 
@@ -33,7 +33,7 @@ status: in-progress
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| T01 · V0/V1 判据、版本、治理差异与交接 | in-progress | 已接手并取得开始回执，见下方 T01 开始记录。 |
+| T01 · V0/V1/V5 治理部分 | PASS | 见 T01 治理完成记录。完成对象为 G2，仅含 AC-7 治理部分。R 复审和实际交接另核。 |
 | T02 · V1/V2 旧版对照、混合及边界样本 | NOT RUN | 尚无候选和实测。 |
 | T02 · V3 完整性、回执、CLI 与告警 | NOT RUN | 待获准执行。 |
 | T02 · V4 资源、隔离、时间及拒绝路径 | NOT RUN | 未测峰值，未启动并发或压力测试。 |
@@ -56,7 +56,7 @@ status: in-progress
 | AC-4 | NOT RUN | T02 · 三状态、分页、4,950 条与非法数据。 |
 | AC-5 | NOT RUN | T02 · CLI、双流、读者兼容及损坏拒收。 |
 | AC-6 | NOT RUN | T02 · 峰值 RSS、两路隔离、时限、观察线与权限反证。 |
-| AC-7 | NOT RUN | T01 的判据和交接、T02 的完整候选、回归、逆向验证、提交推演及复核分别记录。 |
+| AC-7 | 部分通过 | T01 的 G2 治理验证及同版实审通过。R 复验与实审、实际交接、T02 完整候选、回归、逆向验证、提交推演及整票复核均待核。 |
 | AC-8 | NOT RUN | 合并后另批逐机进行。实际提交端、其他主机及下游采用分别判断。 |
 
 ## 交叉审查
@@ -72,8 +72,8 @@ status: in-progress
 |---|---|---|
 | A · 方案第 1 轮 | FAIL | 2026-12-26。出方案方 Codex，独立只读复核方 Codex A（`gpt-6.3-astra` / `max`）。A-R1-01、A-R1-02 阻断确认点 1，A-R1-03～06 为补强建议。详见下节。 |
 | A · 方案第 2 轮 | PASS | 2026-12-26。原独立只读 Codex A（`gpt-6.3-astra` / `persistent`）。首轮六项全部解决，原两项阻断解除。两项后续核验见本节末，均不阻断确认点 1。 |
-| B · 候选 | NOT RUN | 逐票完整 BASE 和 HEAD，Standards 与 Spec 分列，再列整票覆盖及遗漏检查。 |
-| C · S1 安全 | NOT RUN | 与 B 一一对齐冻结版本，单列安全反例、实测原件、未覆盖项与结论。 |
+| B · T01 治理候选 | Standards PASS，Spec PASS | G、G2 各按原起点完成一轮同版实审，详见下文。R、T02 和整票未审。 |
+| C · T01 治理 S1 安全 | PASS | G、G2 与 B 同版，分别完成一轮独立安全复核。R、T02 和整票未审。 |
 | Ben · 确认点 1 | 已批准 | 2026-12-26。批准本版合同和 R3 甲票安排，按 Plan 启动 T01、满足交接条件后接续 T02。详见下方启动记录。 |
 | Ben · 确认点 2 | 未批准 | 分列实际复核局限和风险、适用时的历史缺口与竞态、唯一 PR 与限定回填授权。 |
 
@@ -157,6 +157,47 @@ status: in-progress
 - `bash codex/tools/aisoft claim-worktree --branch change/496-pr-list-capacity --worktree "$PWD" --takeover` 退出 0，返回 `taken-over`，归属读回与下方写者一致。`bash codex/tools/aisoft prepare-ticket 496 T01 --provider codex` 退出 0，返回 `prepared`。原始回执与缓存逐项一致，已核策略、九个范围路径及 Plan 全文和语义摘要。原件见 T01 会话保管目录 `496-T01-G` 中的 `10-takeover.stdout`、`11-owner-readback.json`、`12-prepare.stdout` 和 `13-start.json`，最后一份 SHA-256 为 `00b42573b9bdb47ec66d0b77739c2175a876f55f399b7fff5cc0addf55d6384b`。
 - 此次仅登记 T01 `in-progress` 和开始回执。Plan 执行证据段保留送审时点，当前任务状态见任务图。T01 仅承担 AC-7 的治理与交接部分，治理提交后须停写。固定版本验证、B 和 C 的同版复核、完成记录及交接尚待办理。T02 仍为 `pending`。
 
+### T01 治理完成记录
+
+**本次只核 AC-7 的治理部分。** 完成对象为 G2。下方回执保留原始 `start`，五项检查均绑定原 `ticket_base` 和 G2。R 的复验、同版实审和实际交接按 Plan V0 ⑥～⑧另记。T02 仍为 `pending`。
+
+| 版本 | 完整提交号 | 已核事实 |
+|---|---|---|
+| T01 起点 | `83d3ae71ddfd78f3b3030cabb9eb57ced6519314` | 已批合同，整票起点仍为 `1430cc42a4d8af1ed89a7513d626afa3511ef633`。 |
+| 开始记录 | `1f57985814f44849a1e3d645d6e0bb75f1a496fc` | 仅 Plan、Verification 登记状态和原始回执。 |
+| G | `30f85d5c66a5762a8bc80bb40f19726c61165bee` | 仅 06 增加 49 行。提交即停，下一回合原身份恢复并完成首轮验证。 |
+| G2 | `cebc9420222bf70d10ec8637042b928db81270e5` | 唯一父为 G。仅 06 增加 5 行，补明身份响应与 PR 页超限可能同报错。再次停写，下一回合原身份恢复、重验。 |
+
+#### 写者验证
+
+原写者为原生 Codex，实际 `gpt-6.3-astra / max`。沿用开始记录中已核验的 `implement` 及平台适配。两次 `bash codex/tools/aisoft prepare-ticket 496 T01 --provider codex --resume` 均退出 0，返回 `prepared`。身份、策略、语义、原件、缓存和唯一执行区一致。两轮均核实主线未漂移、提交线性、无范围外改动或遗漏，四份忽略文件仅为执行缓存和派生视图。编辑器未保存内容为 `UNKNOWN`。
+
+原件按写者保管目录相对定位，摘要均为 SHA-256。首版 `496-T01-G-resume/30-index.json` 为 `9198edc0208e675fa1e37374b631ec1aaed006ff1463fbf5af6eb2d37849656a`。修订版 `496-T01-G2-resume/核收/04-证据索引.json` 为 `aaf1a3ec702fe6fd904887433886c359b62d6bf0e0141fdd9d1e5626094fef3d`。以下路径相对修订版目录。
+
+- 停写和恢复见 `private/08-resume-preflight.json`、`private/09-resume.stdout`。G2 于北京时间 2026-12-26 23:23:05 提交，23:23:32 结束该回合。23:23:55 原写者开启新回合，23:26:04 恢复完成。
+- 五项依 Plan T01 原序在本机工作树根执行。首版见 `496-T01-G-resume/15-five.json`，均退出 0。G2 于 23:26:23–23:26:25 实跑，见 `review/15-five.json`（`1cb504082b3fca2b9f6cdb360630a40d8517132db2821ed8add3340d64b2a9b4`）。下方 `checks` 逐项列命令、实得和文件前缀，后缀 `.cmd/.started/.finished/.rc/.stdout/.stderr` 分别保留命令、起止时间、退出码和双流。三项格式检查无输出，路径仅 06、Plan、Verification，文档及 PR 地址检查均通过，符合预期。五项 stderr 为空。
+- `bash codex/tools/aisoft review-candidate 496 T01 --head "${REVIEW_HEAD:?}"` 以 G2 完整号执行，退出 0。`private/21-review-candidate.stdout` 包标识为 `3a48a3b237109a632edbff58f71ada028d4aba4f42a2d0237fbb1e4fd4a0abe6`，票内差异摘要为 `7cab3cc315ece9db092576ab64ab77d12a1af6f15b40052663c3fa603f7e892d`。机械检查 PASS，独立结论另列。G2 暂存与送审差异的摘要差别仅来自文件头的中文路径转义。
+- `review/16-existing-regression.stderr` 两项回归通过。`review/17-handoff.py`、`review/18-handoff-checked.json` 记录十项临时 Git 反例。未完成、缺一项或全部必测、非祖先 HEAD、原 owner 与缓存不符、他人直接恢复、换主后恢复旧票，七例由程序拒绝。记录和缓存共同偏离独立原件、R 未实审、交出后换版三例由交接核查拦停。十例均未产生后票回执。真实接手正例未运行。
+- `review/19-diagnostic.py`、`review/20-diagnostic-checked.json` 与逐例双流覆盖旧版受限读取。28 组中 12 组成功，16 组按预期拒绝。身份响应、首个数据页、第二遍空终页超限时，同一传输条件下错误输出相同，已发 PR 页请求各为 0、1、4。声明超限时未读正文。无可靠阶段证据不得据此判为清单容量问题。既有测试文件第 215 行出现转义 `SyntaxWarning`，脚本退出 0。模拟响应未覆盖真实网络解帧。
+- `review/29-V1-G2.json` 核对三种状态既有双流、06、样本和独立挑战安排。旧版 `all/closed` 仅证实完整输出越界，`open` 仅证实当时开放项为空。未重取真实清单。扩容、资源与并发实测、整票复核、CI、安装和现场查重均未核收。
+
+#### 同版实审与处置
+
+两轮各以原 T01 起点至表列完整 HEAD 实审。原 P1 核实 B、C 为不同的原生 Codex 只读会话，两轮实际均为 `gpt-6.3-astra / max`。原跨提供方审核仍为 `NOT RUN`，同提供方共同盲区及负责人裁决保留。下表以 P1 本票开发核收目录为根，每行列报告相对路径和 SHA-256。
+
+| 实审对象 | 角色与原件 | 结论及可核位置 |
+|---|---|---|
+| G · 第 1 轮 | `04-T01-G实审/B/独立复核原文.md` · `ee6919126bebb310c1e6bcfcec148a881da8ff8e3f768684000e6e58c0e7aab2` | Standards PASS，Spec PASS。第五节 B-G-01 低，身份与分页可出现相同诊断。 |
+| G · 第 1 轮 | `04-T01-G实审/C/独立复核原文.md` · `067b57107bfceb20354645efd50ea83af444ae253a26403ef9cccf6519304d28` | S1 PASS。第四节 C-G-01 非阻断，身份超限时可能尚无 PR 请求。 |
+| G2 · 第 2 轮 | `07-T01-G2实审/B/独立复核原文.md` · `df2b45b8f2ee013325c6b36ebe92fba16fcb6ea30781883051d5ed6356bc84a3` | Standards PASS，Spec PASS。第四、五节独立空集样本 12 组，三个失败位置分别请求 0、1、2 页。B-G-01 已解决，无新增。 |
+| G2 · 第 2 轮 | `07-T01-G2实审/C/独立复核原文.md` · `9539e85998e1237c533a644d31e060954be953ed2b478f8a8383801e308e3302` | S1 PASS。第三至六节独立 17 组，4 组成功、13 组按预期拒绝，覆盖身份与分页独立限额、期限和完整性。C-G-01 已解决，无新增。 |
+
+两轮联合核收见对应目录的 `joint-receipt.json`，G 为 `8b10cd89efaa9ce6f62379197ca7da3cbb648144ae0ae392dfa8f94967e8d263`，G2 为 `726f3fef0e7867a7d121bc16431a112683b986c5d9015aaef8ec395babd002af`。两条首轮建议合并为一次受控返修，见 06 第 260–264 行。误指向未形成的 R 时，双方均在对象核对阶段停止，见 `07-T01-G2实审` 下 B、C 各自的 `early-stopped.md`，不计实审轮次。更正后 B 核写者固定范围、正式包和原件，未取得 P1 另制清单。C 另核 P1 冻结清单。P1 对齐两方原文的完整提交对、包标识和差异摘要。
+
+两方均独立重跑前四项。B 在隔离副本重跑本票文档检查，全仓结果核写者原件。C 的第五项及交接套件核写者原件。独立审核仅覆盖相应治理版本。R 含 Plan，仍须从原起点完整复审，另核 G2 到 R 的限定差异。完成回执本身不放行交接。
+
+**预算。** 截至本次登记前四个已结束的主执行回合共 2,448,426 毫秒，本回合另计。首次预警线为累计 4 小时。自主实质返修已用 1/4，余 3 批。审核、调度另计，新增付费 0。Token 按执行回合可观察值在受控记录中分列。两轮实审均无阻断，确认点 2 未批准。
+
 ## 执行回执
 
 ```aisoft-execution
@@ -224,7 +265,41 @@ status: in-progress
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      }
+      },
+      "base": "83d3ae71ddfd78f3b3030cabb9eb57ced6519314",
+      "head": "cebc9420222bf70d10ec8637042b928db81270e5",
+      "semantic_hash": "ddb1839ba000f9df1b5d5d3ccadf45b8accbf3ccbef2b107f9a866b15292ec12",
+      "validation_sha256": "f5042af4f537c715cfd5c5ff1eeaaf7b6e34005ef19e6f30809588fb85d29702",
+      "ac": {
+        "AC-7": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "496-T01-G2-resume/review/11-worktree（退出 0，无输出）"
+        },
+        {
+          "command": "git diff --cached --check",
+          "result": "PASS",
+          "evidence": "496-T01-G2-resume/review/12-staged（退出 0，无输出）"
+        },
+        {
+          "command": "git diff --check \"${TICKET_BASE:?}\" \"${REVIEW_HEAD:?}\"",
+          "result": "PASS",
+          "evidence": "496-T01-G2-resume/review/13-ticket-check（退出 0，无输出）"
+        },
+        {
+          "command": "git diff --name-status \"${TICKET_BASE:?}\" \"${REVIEW_HEAD:?}\"",
+          "result": "PASS",
+          "evidence": "496-T01-G2-resume/review/14-ticket-names（退出 0，仅 06、Plan、Verification 三项 M）"
+        },
+        {
+          "command": "bash codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "496-T01-G2-resume/review/15-documents（退出 0，changes=227 pass=2 gap=0）"
+        }
+      ]
     }
   }
 }
