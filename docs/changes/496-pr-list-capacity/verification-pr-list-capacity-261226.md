@@ -16,7 +16,7 @@ depends_on: []
 branch: change/496-pr-list-capacity
 created: 2026-12-26
 updated: 2026-12-26
-status: pending
+status: in-progress
 ---
 
 # Verification · #496 完整 PR 清单
@@ -33,7 +33,7 @@ status: pending
 
 | Command / check | Result | Evidence |
 |---|---|---|
-| T01 · V0/V1 判据、版本、治理差异与交接 | NOT RUN | 尚未启动 T01。 |
+| T01 · V0/V1 判据、版本、治理差异与交接 | in-progress | 已接手并取得开始回执，见下方 T01 开始记录。 |
 | T02 · V1/V2 旧版对照、混合及边界样本 | NOT RUN | 尚无候选和实测。 |
 | T02 · V3 完整性、回执、CLI 与告警 | NOT RUN | 待获准执行。 |
 | T02 · V4 资源、隔离、时间及拒绝路径 | NOT RUN | 未测峰值，未启动并发或压力测试。 |
@@ -149,11 +149,83 @@ status: pending
 
 本次只登记批准和整票起点。T01、T02 的开始与完成回执分别由实际写者取得。实施、交接与 B、C 复核按批准的 Plan 办理，执行会话仅向原 P1 回报本票获准事项。确认点 2 前不得推送或创建 PR，合并由人操作，安装及现场核验另批。
 
+### T01 开始记录
+
+2026-12-26 22:41（北京时间），T01 由独立的原生 Codex 执行会话接手，实际配置为 `gpt-6.3-astra / max`。原写者已停写，没有在途操作。接手时工作树干净，合同提交 `83d3ae71ddfd78f3b3030cabb9eb57ced6519314` 为本票 `ticket_base`，唯一父提交为整票 `change_base`。主线与整票起点相同，未见同号远端分支。核实 Issue 开放且为 `approved`，正文、评论和批准版本一致，判级读回 `projected`，文档检查无缺口。
+
+- 执行入口取自已核验的 Matt v1.3.1（`24fe0ef7737efae15c87225755e9f6f5965e4888`）的 `implement`。平台、Matt 适配及 `issue-session-flow` 的本机副本与合同提交的对应源文件一致。执行回执列出仓内快照，其中的历史版本未用于执行。
+- `bash codex/tools/aisoft claim-worktree --branch change/496-pr-list-capacity --worktree "$PWD" --takeover` 退出 0，返回 `taken-over`，归属读回与下方写者一致。`bash codex/tools/aisoft prepare-ticket 496 T01 --provider codex` 退出 0，返回 `prepared`。原始回执与缓存逐项一致，已核策略、九个范围路径及 Plan 全文和语义摘要。原件见 T01 会话保管目录 `496-T01-G` 中的 `10-takeover.stdout`、`11-owner-readback.json`、`12-prepare.stdout` 和 `13-start.json`，最后一份 SHA-256 为 `00b42573b9bdb47ec66d0b77739c2175a876f55f399b7fff5cc0addf55d6384b`。
+- 此次仅登记 T01 `in-progress` 和开始回执。Plan 执行证据段保留送审时点，当前任务状态见任务图。T01 仅承担 AC-7 的治理与交接部分，治理提交后须停写。固定版本验证、B 和 C 的同版复核、完成记录及交接尚待办理。T02 仍为 `pending`。
+
 ## 执行回执
 
 ```aisoft-execution
 {
   "change_base": "1430cc42a4d8af1ed89a7513d626afa3511ef633",
-  "tickets": {}
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 496,
+          "branch": "change/496-pr-list-capacity",
+          "owner": "01a2b2c8-dbd0-7f70-a694-f6b206a1ff92",
+          "worktree": "/Users/benque/MyDocs/AISoftPlatform/worktrees/issue-496-pr-list-capacity",
+          "provider": "codex",
+          "plan_path": "docs/changes/496-pr-list-capacity/plan-pr-list-capacity-261226.md",
+          "semantic_hash": "ddb1839ba000f9df1b5d5d3ccadf45b8accbf3ccbef2b107f9a866b15292ec12"
+        },
+        "ticket": "T01",
+        "ticket_base": "83d3ae71ddfd78f3b3030cabb9eb57ced6519314",
+        "raw_plan_sha256": "6cc124d3204e34608adf7528ef119e1ef12d70f0c87a4629cdaf34fc0fde2ea3",
+        "scope": [
+          "docs/changes/496-pr-list-capacity/summary-pr-list-capacity-261226.md",
+          "docs/changes/496-pr-list-capacity/spec-pr-list-capacity-261226.md",
+          "docs/changes/496-pr-list-capacity/plan-pr-list-capacity-261226.md",
+          "docs/changes/496-pr-list-capacity/verification-pr-list-capacity-261226.md",
+          "06-运维手册与踩坑集.md",
+          "codex/runtime/aisoft_host_access/broker.py",
+          "codex/runtime/tests/test_host_access_complete_reads.py",
+          "usage/bundle.json",
+          "docs/governance/review-evidence-index.md"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/496/issue-496-11089565b7bb9d16-ddb1839ba000f9df.md",
+        "scratch": ".superpowers/sdd/issue-496-11089565b7bb9d16-ddb1839ba000f9df",
+        "policy_sha256": "69fdfa9bcb05d69f68d0958ba5e06321bb23988ec9bc6398f4af1d516a85c48c",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "cross-provider+security",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
+    }
+  }
 }
 ```
