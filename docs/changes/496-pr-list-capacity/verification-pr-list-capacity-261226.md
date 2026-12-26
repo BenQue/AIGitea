@@ -304,3 +304,39 @@ status: in-progress
   }
 }
 ```
+
+## T01 完成记录 R 的复验与第 3 轮专项复核
+
+2026-12-27，原 P1 核收本轮结论。前文的待审、未执行和预算读数保留各自登记时点。以下只记录 [Plan V0 ⑥](./plan-pr-list-capacity-261226.md#t01-停写恢复和交接顺序) 的结果。**AC-7 整项仍为部分通过。**
+
+- 原始 `ticket_base` 为 `83d3ae71ddfd78f3b3030cabb9eb57ced6519314`，实审 HEAD 为 R `cee43461fe3901c217db1af66946edf4d64e803e`。四笔线性提交依次为开始记录、G、G2、R，净变更仅 06、Plan、Verification。完整票内差异 SHA-256 为 `91236c5cce5591ede06de34e6c0ddaef30420ae0174a5f6fd677fd93f233fdec`。
+- R 的唯一父及 T01 完成对象均为 G2 `cebc9420222bf70d10ec8637042b928db81270e5`。另核 G2 至 R 仅有 Plan 的 T01 状态推进及本票 Verification，差异 SHA-256 为 `8a492b3a048ef0d0ea9f7a72bccecdd1557ec13133e4a8f10f8dfa5d6ab83e75`。两段差异依次见写者保管目录 `496-T01-R/` 下的 `private/30-ticket-diff.stdout` 和 `private/29-record-diff.stdout`。
+
+### 原写者复验
+
+原生 Codex 写者实际为 `gpt-6.3-astra / max`，沿用开始记录所列执行入口与版本。以下时间为北京时间 2026-12-26，路径相对写者的 `496-T01-R/`。命令、时间、退出码及双流按同名前缀保存，见 `核收/03-R证据索引.json`，SHA-256 为 `f00edf2ce400cf07de4e6496519894932145eecfb027c93ff8d54d0c78091cdf`。
+
+| 实核项 | 预期与实际 | 原件及 SHA-256 |
+|---|---|---|
+| 23:49:31–32 原身份恢复 | `bash codex/tools/aisoft prepare-ticket 496 T01 --provider codex --resume` 退出 0，如期返回 `done-evidence-verified`。已逐项核清原始 `start`、归属及四份缓存和派生文件，任务语义未变。 | `private/20-resume.stdout` · `9a995f6d943ccc00eb34142d76823106625e71e6654d9be418488b80143671b1` |
+| 23:49:50–54 五项必测 | 在本票工作树根取上述原起点和 R，依 Plan 第 57 行原序实跑。五项均退出 0，stderr 为空。三项格式检查无输出，范围仅上述三项 M，文档检查为 `changes=227 pass=2 gap=0`，均符合预期。 | `review/21-worktree` 至 `review/25-documents`，汇总 `review/27-five-R.json` · `94af4789558077978c479bf4cfc6ffdec65ccf36bdbac892608fd4e9038d3913` |
+| 23:50:22–24 固定候选 | `bash codex/tools/aisoft review-candidate 496 T01 --head "${REVIEW_HEAD:?}"` 绑定 R，退出 0，机械检查 PASS。包标识为 `a4b12b5b206ea0b07a139b0e5fc8f0e9ce1bfd901ff5b3fadc9f665e5685b0b6`。 | `private/28-review-candidate.stdout` · `c6fabfc91b1ca6ea96898fdc88d47bb14228f0600a45d8a9dd9d3294442206b5` |
+
+### 版本提示与独立核查
+
+`bash codex/tools/aisoft check-change-documents --issue 496 --evidence` 退出 0，快照 `551b812d`，提示 `REVIEW V207版本`。写者 `496-T01-R/` 下 `private/26-evidence.stdout` 的 SHA-256 为 `1596a295de16afc0c8ac0d78a73e39b8e9b397cec560e160075861ee2c16bb18`。V207 指 R 当时 Verification 第 207 行 `"T01": {`，即执行回执的任务起始行。按 [版本诊断逻辑](../../../codex/runtime/aisoft_loop/acceptance_evidence.py#L1143) 需人工核实版本。已核第 208–268 行原始 `start`、第 269–275 行起点、完成对象、两项摘要及 AC、第 276–302 行五项命令和结果。与 G2 的核收版本和 `496-T01-G2-resume/review/` 下 11 至 15 各项原件一一对应，未以 R 重跑替换。未发现版本、语义或证据错配。
+
+**C-R-01 非阻断，保留交接复核。** B、C 分别在隔离副本挑战 9 项、6 项变体。两方均观察到把完成对象换为旧 G 或 R 自身、把证据换成其他版本的非空说明时，[完成校验](../../../codex/runtime/aisoft_loop/ticket_execution.py#L531) 仍可返回真。祖先关系及非空描述不足以确认指定的 G2 和证据位置。两方均另核实际提交、身份与原件后接受本次记录。交接仍须独立比对这些事实。
+
+### 同版结论与限制
+
+原 P1 确认原 B、C 为不同的独立只读原生 Codex 会话，实际配置均为 `gpt-6.3-astra / max`。两方均覆盖上述完整票内范围及 G2 至 R 的限定差异。以下路径相对 P1 本票开发核收目录 `09-T01-R实审/`。联合核收 `joint-receipt.json` 的 SHA-256 为 `b7af606d08606dc2e41dcab6e10f2abc8cbb39986e603ec4c34164ae80c48139`。
+
+| 角色 | 本轮结论与实核边界 | 原文、行号与 SHA-256 |
+|---|---|---|
+| B 技术 | Standards PASS，Spec PASS。核完整差异、范围、状态、完成依据及反例，重跑前四项和隔离副本本票文档检查，全仓结果核原件。无新增整改项。 | `B/独立复核原文.md` 第 57–95、125–228、245–281 行 · `548d9c0c1353eb8dfb0081ad55801e17804a9e319424879dbc8b49aee3847e87` |
+| C 安全 | S1 PASS。核资源、权限、完整性、恢复和证据，重跑前四项，第五项及 G2 交接和诊断样本核原件。C-R-01 处置见上。 | `C/独立复核原文.md` 第 38–50、52–117、119–129 行 · `dafd0ecf67a5715d04af9785c385d383f2bbfa8b4d03d345961e189a19fcf87c` |
+
+A 首轮 FAIL、二轮 PASS 及 G、G2 两轮结论保留。此前 R 尚未形成时的对象核对不计实审。B 双轴和 C S1 本次各为 T01 第 3 轮，阻断均为零。跨提供方审核 `NOT RUN`，同提供方共同盲区及实际风险待负责人在确认点 2 裁决。前五个已结束的主执行回合累计 3,245,062 毫秒，本回合另计，未达 4 小时首次预警。自主实质返修 1/4，余 3 批。调度、审核另计，Token 按可得原件分列，新增付费 0。
+
+本轮未覆盖真实交接、T02、整票实审、正式提交与 CI、安装或现场 AC-8。旧版与模拟限制保留，编辑器未保存内容为 `UNKNOWN`。完成回执只覆盖 G2 的 AC-7 治理份额。按 V0、V5，原 B、C 仍须核对追加记录和最终版本，P1 核实交接条件后方可接手。
