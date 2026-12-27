@@ -186,6 +186,7 @@ AC-3 的含义因 B1 有调整，与负责人批准时的字面不同，已另�
 |---|---|---|---|---|---|
 | 1 | Claude | Codex GPT-6.3-Astra / high | `eda76cc4c6da54a4f04a977667aa718808de69ca` | FAIL | 两条必须修、两条建议，处置见下 |
 | 2 | Claude | Codex GPT-6.3-Astra / high | `71254bc0ee37677b41d6fb91c2a5f47a2978cfa5` | PASS | 只看修复。B1 由审查方撤回，B2、N1、N2 已解决，没有新发现 |
+| 限定整合 1/1 | Codex gpt-6.3-astra / high（交付接续） | Codex gpt-6.3-astra / high（原整票会话，独立只读） | `f3c6f2f0d23b2c9783fc4be2ce6a64cd54e12825` | Standards PASS、Spec PASS、整票限定整合 PASS | M..C 无新增发现，允许进入纯记录核对。新增内容跨提供方审核 NOT RUN |
 
 审查由 `cross-review/review.py` 派出，编号 `487-整票`，审查会话 `01a2ad90-0159-7e70-bb2b-f3d317cf2d36`，两轮回执核对都为 `match`。第 1 轮审查前由 T01 会话对同一 head 生成审查候选，`mechanical_checks` 为 PASS。
 
@@ -381,9 +382,7 @@ Plan 第 51 行六条原命令均在 C、`origin/main` 为 M 时退出 0。四�
 
 ### 同提供方限定整合复核
 
-| 轮次 | 实现方 | 审查方 | exact head | 结论 | 发现与处置 |
-|---|---|---|---|---|---|
-| 限定整合 1/1 | Codex gpt-6.3-astra / high（交付接续） | Codex gpt-6.3-astra / high（原整票会话，独立只读） | `f3c6f2f0d23b2c9783fc4be2ce6a64cd54e12825` | Standards PASS、Spec PASS、整票限定整合 PASS | M..C 无新增发现，允许进入纯记录核对。新增内容跨提供方审核 NOT RUN |
+本轮结论见「交叉审查」节「整票审查」表的“限定整合 1/1”行。
 
 审核编号 `SF-P1-487-LIMITED-INTEGRATION-C-261227`，原审会话 `01a2ad90-0159-7e70-bb2b-f3d317cf2d36`，原件 SHA-256 为 `435a5e656ea0e8eac3d44384ff20024180c1ebdf31a3d2c1e3723c8667736f6b`。审核者独立核对历史、整合树、差异及原始验证证据，另跑使用包和 Git 差异检查。其余长时测试、变异、裸仓挑战及真实远端取回均未由审核者独立重跑。
 
