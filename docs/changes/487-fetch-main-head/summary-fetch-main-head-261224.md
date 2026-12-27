@@ -36,9 +36,9 @@ override_reason: 'effort 由 max 改为 high。负责人 2026-12-24 定模型档
 depends_on:
   - 483
   - 486
-status: approved
+status: pr-open
 branch: change/487-fetch-main-head
-pr_url:
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/500
 created: 2026-12-24
 updated: 2026-12-25
 ---
