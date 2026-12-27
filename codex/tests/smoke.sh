@@ -76,6 +76,7 @@ for script in \
   "$ROOT/codex/tools/aisoft-platform-readiness.sh" \
   "$ROOT/codex/tools/git-credential-aisoft-host.sh" \
   "$ROOT/codex/tools/install-runner-flutter.sh" \
+  "$ROOT/codex/tools/repo-runner.sh" \
   "$ROOT/codex/agent/gitea-token.sh" \
   "$ROOT/codex/agent/change-merge-range.sh" \
   "$ROOT/codex/agent/aisoft-project-target.sh" \
@@ -102,6 +103,7 @@ for script in \
   "$ROOT/codex/tools/check-installed-drift.sh" \
   "$ROOT/codex/tests/test-installed-drift.sh" \
   "$ROOT/codex/tests/test-install-runner-flutter.sh" \
+  "$ROOT/codex/tests/test-repo-runner.sh" \
   "$ROOT/codex/tests/test-codex-drift.sh" \
   "$ROOT/skill-for-claude/check-plugin-pin.sh" \
   "$ROOT/codex/tests/test-claude-plugin-pin.sh" \
@@ -146,6 +148,7 @@ if command -v shellcheck >/dev/null; then
     "$ROOT/codex/tools/aisoft-platform-readiness.sh" \
     "$ROOT/codex/tools/git-credential-aisoft-host.sh" \
     "$ROOT/codex/tools/install-runner-flutter.sh" \
+    "$ROOT/codex/tools/repo-runner.sh" \
     "$ROOT/codex/tools/aisoft-project-check.sh" \
     "$ROOT/codex/tools/change-template-sync.sh" \
     "$ROOT/templates/project/ci/merge-preview.sh" \
@@ -178,6 +181,7 @@ if command -v shellcheck >/dev/null; then
     "$ROOT/codex/tools/check-installed-drift.sh" \
     "$ROOT/codex/tests/test-installed-drift.sh" \
     "$ROOT/codex/tests/test-install-runner-flutter.sh" \
+    "$ROOT/codex/tests/test-repo-runner.sh" \
     "$ROOT/codex/tests/test-codex-drift.sh" \
     "$ROOT/skill-for-claude/check-plugin-pin.sh" \
     "$ROOT/codex/tests/test-claude-plugin-pin.sh" \
@@ -263,6 +267,8 @@ bash "$ROOT/codex/tests/test-installer-source-guard.sh"
 bash "$ROOT/codex/tools/check-installed-drift.sh" --source-only
 bash "$ROOT/codex/tests/test-installed-drift.sh"
 bash "$ROOT/codex/tests/test-install-runner-flutter.sh"
+# #489: fake systemd, Gitea and act_runner only; never the CI host's own runner.
+bash "$ROOT/codex/tests/test-repo-runner.sh"
 # ADR 0001 D3 (#368): project names outside allowed places may only shrink.
 python3 -B "$ROOT/codex/tests/check-project-leak.py"
 bash "$ROOT/codex/tests/test-registry-preflight.sh"

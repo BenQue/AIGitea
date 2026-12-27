@@ -1,4 +1,4 @@
-"""Issue #336 source acceptance: synthetic transport/refs; no installed custody access."""
+"""Issues #336 and #496 source acceptance: synthetic transport/refs; no installed custody access."""
 import copy
 import hashlib
 import io
@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 from email.message import Message
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -49,6 +49,162 @@ class ReadFixture:
 
     def read(self, state='all'):
         return self.broker.execute('aisoft-platform', 'gitea.pulls.read', state=state)
+
+
+# These are synthetic entries in the existing test manifests. Keep expectations
+# independent of the broker's selected project, byte limits and serializers.
+PROJECTS = {'aisoft-platform': ('admin/aisoft-platform', 'aisoft-platform-agent'),
+            'deltadb': ('admin/DeltaDB', 'deltadb-agent')}
+
+
+def sample(count, project='aisoft-platform', *, output_size=None, state='all', legacy_body=None):
+    items = [pull(i) for i in range(1, count + 1)]
+    for item in items:
+        if legacy_body is not None:
+            item['body'] = 'x' * legacy_body
+            continue
+        number = item['number']
+        item['base']['repo']['full_name'] = PROJECTS[project][0]
+        item['state'] = 'open' if number % 3 == 1 else 'closed'
+        item['merged'] = number % 3 == 0
+        item['head']['ref'] = f'renamed/{number}' if number > 50 else f'original/{number}'
+        item['title'] = f'{project} 清单 "{number}"'
+        item['body'] = '换行\n反斜线\\' + ('🚀' if number == 1 else '')
+    if output_size is not None:
+        padding, extra = divmod(output_size - len(expected_bytes(items)), count)
+        assert padding >= 0
+        for i, item in enumerate(items):
+            item['body'] += 'x' * (padding + (i < extra))
+    return [item for item in items if state == 'all' or item['state'] == state]
+
+
+def expected_row(item):
+    return json.dumps(item, sort_keys=True, ensure_ascii=False, separators=(', ', ': ')).encode()
+
+
+def expected_bytes(items):
+    return b'[' + b', '.join(map(expected_row, items)) + b']\n'
+
+
+def compact_pages(items, cap=50):
+    return [json.dumps(items[i:i + cap], ensure_ascii=False, separators=(',', ':')).encode()
+            for i in range(0, len(items), cap)] + [b'[]']
+
+
+def scan_pages(items, *, page_size=None, scan=1, total_delta=None, second=None):
+    """Padding is legal JSON whitespace. The two scans are compared after parsing."""
+    first = compact_pages(items, 1 if total_delta is not None else 50)
+    scans = [first, compact_pages(second) if second is not None else first.copy()]
+    if page_size is not None:
+        scans[scan - 1][0] = first[0].ljust(page_size)
+    if total_delta is not None:
+        for index, pages in enumerate(scans):
+            lengths = (3_000_000, 3_000_000, 2_388_606 + index * total_delta, 2)
+            scans[index] = [raw.ljust(n) for raw, n in zip(pages, lengths, strict=True)]
+    return scans[0] + scans[1]
+
+
+def verify_streams(raw, err, project, state, items, terminal):
+    """A receiver must reject even a parseable prefix or a proof from another read."""
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError('duplicate key')
+        return dict(pairs)
+
+    proof = json.loads(err.decode(), object_pairs_hook=unique)
+    if not isinstance(proof, dict) or type(proof.get('observed_at')) is not int or proof['observed_at'] <= 0:
+        raise ValueError('invalid observation')
+    repo, identity = PROJECTS[project]
+    expected = dict(schema='aisoft.broker.pull-collection/v1', status='PASS', project=project,
+                    repository=repo, identity=identity, operation='gitea.pulls.read', state=state,
+                    count=len(items), server_total=len(items), scan_count=2, limit=50,
+                    max_pages_per_scan=100, terminal_empty_pages=[terminal, terminal],
+                    stdout_sha256=hashlib.sha256(raw).hexdigest(), observed_at=proof['observed_at'])
+    if json.dumps(proof, sort_keys=True) != json.dumps(expected, sort_keys=True) or not raw.startswith(b'['):
+        raise ValueError('untrusted collection')
+    # Keep the original bytes. Decode one complete row at a time so a single
+    # non-BMP character doesn't widen an entire near-limit array in memory.
+    offset = 1
+    for index, item in enumerate(items):
+        row = expected_row(item)
+        end = offset + len(row)
+        actual = raw[offset:end]
+        if actual != row or json.loads(actual, object_pairs_hook=unique) != item:
+            raise ValueError('unexpected row')
+        if index + 1 < len(items):
+            if raw[end:end + 2] != b', ':
+                raise ValueError('invalid separator')
+            end += 2
+        offset = end
+    if raw[offset:] != b']\n':
+        raise ValueError('invalid terminator')
+    return proof
+
+
+class OfflinePulls:
+    """Exercise the real CLI and its default transport. Replace only custody and network IO."""
+    def __init__(self, pages, count, project='aisoft-platform', state='all', framing='chunked'):
+        self.pages, self.count, self.project, self.state = pages, count, project, state
+        self.framing = framing
+        self.login = PROJECTS[project][1]
+        self.requests = []
+        self.ticks = []
+        self.delay = 0
+        self.on_read = None
+
+    def clock(self):
+        now = time.monotonic() + self.delay
+        self.ticks.append(now)
+        return now
+
+    def transport(self, method, url, headers, body, *, response_limit, deadline):
+        call = dict(url=url, limit=response_limit, deadline=deadline, chunks=[], timeouts=[])
+        self.requests.append(call)
+        return _pull_transport(method, url, headers, body, response_limit=response_limit, deadline=deadline)
+
+    def open(self, request, timeout):
+        call = self.requests[-1]
+        call.update(method=request.get_method(), open_timeout=timeout)
+        index = len(self.requests) - 2
+        message = Message()
+        if request.full_url.endswith('/api/v1/user'):
+            raw = json.dumps(dict(login=self.login, is_admin=False)).encode()
+        else:
+            raw = self.pages[index]
+            message['X-Total-Count'] = str(self.count)
+            if self.framing == 'length':
+                message['Content-Length'] = str(len(raw))
+            elif self.framing == 'chunked':
+                message['Transfer-Encoding'] = 'chunked'
+        call.update(headers=dict(message), size=len(raw))
+        source = io.BytesIO(raw)
+
+        def read1(limit):
+            chunk = source.read(min(limit, 32768))
+            call['chunks'].append((limit, len(chunk)))
+            if self.on_read:
+                self.on_read(index, call)
+            return chunk
+
+        sock = SimpleNamespace(settimeout=call['timeouts'].append)
+        fp = SimpleNamespace(raw=SimpleNamespace(_sock=sock))
+        return nullcontext(SimpleNamespace(status=200, fp=fp, headers=message, read1=read1))
+
+    def cli(self, *args):
+        clock = SimpleNamespace(monotonic=self.clock, time=time.time)
+        with (patch('aisoft_host_access.broker.CredentialResolver', return_value=StaticCredentials()),
+              patch('aisoft_host_access.broker.build_opener', return_value=self),
+              patch('aisoft_host_access.broker._pull_transport', self.transport),
+              patch('aisoft_host_access.broker.time', clock)):
+            return main(['--access-manifest', str(ACCESS), '--governance-manifest', str(GOVERNANCE),
+                         'broker', '--project', self.project, '--operation', 'gitea.pulls.read',
+                         '--state', self.state, *args])
+
+    def capture(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = self.cli(*args)
+        return rc, out.getvalue().encode(), err.getvalue().encode()
 
 
 class CompletePullReads(unittest.TestCase):
@@ -163,14 +319,27 @@ class CompletePullReads(unittest.TestCase):
             self.fails(fixture, 'READ_SCAN_TIME_BOUND')
         self.assertEqual(fixture.calls, [])
 
-    def test_aggregate_scan_and_single_page_byte_bounds_fail_closed(self):
-        fixture = ReadFixture(125)
-        for item in fixture.items:
-            item['body'] = 'x' * 30000
-        self.fails(fixture, 'READ_SCAN_BOUND')
-        fixture = ReadFixture(1)
-        fixture.items[0]['body'] = 'x' * (2 * 1024 * 1024)
-        self.fails(fixture, 'READ_SCAN_BOUND')
+    def test_both_former_output_failures_now_return_every_body(self):
+        for count, size in ((125, 30000), (1, 2 * 1024 * 1024)):
+            with self.subTest(count=count):
+                fixture = ReadFixture(count)
+                for item in fixture.items:
+                    item['body'] = 'x' * size
+                self.assertEqual(fixture.read(), fixture.items)
+                self.assertEqual(len(fixture.calls), 2 * ((count + 49) // 50 + 1))
+
+    def test_alternate_transport_cannot_return_more_than_its_limit(self):
+        for delta, stop in ((None, 1), (1, 8), (3, 7)):
+            with self.subTest(delta=delta):
+                fixture = ReadFixture(3, cap=1)
+                if delta is None:
+                    pages = compact_pages(fixture.items, 1) * 2
+                    pages[0] = pages[0].ljust(4_194_305)
+                else:
+                    pages = scan_pages(fixture.items, total_delta=delta)
+                fixture.mutate = lambda call, page, result: (200, result[1], pages[call - 1])
+                self.fails(fixture, 'READ_SCAN_BOUND')
+                self.assertEqual(len(fixture.calls), stop)
 
     def test_empty_page_total_and_entry_count_must_agree(self):
         fixture = ReadFixture(1)
@@ -212,7 +381,7 @@ class CompletePullReads(unittest.TestCase):
 
     def test_nested_duplicate_nonfinite_utf8_and_wrong_scalar_types_fail(self):
         for raw in (b'[{"meta":{"x":1,"x":2}}]', b'[Infinity]', b'[-Infinity]',
-                    b'[{"extra":1e999}]', b'\xff', b'["\ud800"]'):
+                    b'[{"extra":1e999}]', b'\xff', br'["\ud800"]'):
             with self.subTest(raw=raw):
                 fixture = ReadFixture(1)
                 fixture.mutate = lambda c, p, r: (200, {'X-Total-Count': '1'}, raw)
@@ -299,6 +468,175 @@ class CompletePullReads(unittest.TestCase):
         self.assertEqual(json.loads(err.getvalue())['stdout_sha256'], hashlib.sha256(raw).hexdigest())
 
 
+class PullCapacity(unittest.TestCase):
+    def check_scan(self, items, pages, *, project='aisoft-platform', state='all', framing='chunked',
+                   stop=None, output_failure=False):
+        reader = OfflinePulls(pages, len(items), project, state, framing)
+        rc, raw, err = reader.capture()
+        terminal = len(pages) // 2
+        identity, *calls = reader.requests
+        self.assertTrue(identity['url'].endswith('/api/v1/user'))
+        self.assertEqual(identity['deadline'], reader.ticks[0] + 55)
+        self.assertEqual(identity['limit'], 131072)
+        self.assertEqual(len(calls), stop or len(pages))
+        remaining = 16_777_216
+        for i, call in enumerate(calls):
+            page = i % terminal + 1
+            path = f'/repos/{PROJECTS[project][0]}/pulls?state={state}&sort=oldest&limit=50&page={page}'
+            self.assertEqual(call['method'], 'GET')
+            self.assertEqual(call['url'], identity['url'].removesuffix('/user') + path)
+            limit = min(4_194_304, remaining)
+            self.assertEqual(call['limit'], limit)
+            self.assertEqual(call['deadline'], reader.ticks[0] + 55)
+            self.assertEqual(len(call['timeouts']), len(call['chunks']))
+            got = 0
+            for requested, size in call['chunks']:
+                self.assertEqual(requested, min(65536, limit + 1 - got))
+                got += size
+            if len(pages[i]) > limit:
+                self.assertEqual(i + 1, stop)
+                self.assertEqual(got, 0 if framing == 'length' else limit + 1)
+            else:
+                self.assertEqual(got, len(pages[i]))
+                self.assertEqual(call['chunks'][-1][1], 0)
+                remaining -= got
+        if stop:
+            self.assertEqual((rc, raw), (20, b''))
+            reason = json.loads(err)
+            declared = framing == 'length' and not output_failure
+            self.assertEqual(reason['code'], 'RESPONSE_SCHEMA_INVALID' if declared else 'READ_SCAN_BOUND')
+            detail = 'Content-Length' if declared else 'input'
+            if output_failure:
+                detail = 'complete pull output'
+            self.assertIn(detail, reason['message'])
+        else:
+            self.assertEqual(rc, 0, err)
+            verify_streams(raw, err, project, state, items, terminal)
+        return raw, err
+
+    def test_both_scans_enforce_page_bound_before_and_during_read(self):
+        items = sample(1)
+        for scan in (1, 2):
+            for delta in (-1, 0, 1):
+                pages = scan_pages(items, page_size=4_194_304 + delta, scan=scan)
+                for framing in ('length', 'absent', 'chunked'):
+                    with self.subTest(scan=scan, delta=delta, framing=framing):
+                        self.check_scan(items, pages, framing=framing,
+                                        stop=(2 * scan - 1) if delta > 0 else None)
+
+    def test_shared_budget_includes_empty_pages_and_stops_on_first_excess(self):
+        items = sample(3)
+        for delta, stop in ((-1, None), (0, None), (1, 8), (3, 7)):
+            pages = scan_pages(items, total_delta=delta)
+            self.assertEqual(sum(map(len, pages)), 16_777_216 + delta)
+            for framing in ('length', 'absent', 'chunked'):
+                with self.subTest(delta=delta, framing=framing):
+                    self.check_scan(items, pages, framing=framing, stop=stop)
+
+    def test_serialized_output_includes_newline_and_each_scan_is_bounded(self):
+        for size in (6_144_000, 8_388_607, 8_388_608, 8_388_609):
+            with self.subTest(size=size):
+                items = sample(500, output_size=size)
+                self.assertEqual(len(expected_bytes(items)), size)
+                pages = scan_pages(items)
+                self.assertEqual(len(pages), 22)
+                self.assertLess(sum(map(len, pages)), 16_777_216)
+                self.check_scan(items, pages, stop=11 if size == 8_388_609 else None, output_failure=True)
+        first = sample(500, output_size=8_388_608)
+        pages = scan_pages(first, second=sample(500, output_size=8_388_609))
+        self.assertLess(sum(map(len, pages)), 16_777_216)
+        self.check_scan(first, pages, stop=22, output_failure=True)
+
+    def test_filter_sets_short_pages_and_project_binding(self):
+        for project in PROJECTS:
+            for state in ('open', 'closed', 'all'):
+                for count in (0, 50, 67):
+                    with self.subTest(project=project, state=state, count=count):
+                        items = sample(3 * count, project, state=state)[:count]
+                        pages = compact_pages(items, 25 if count == 67 else 50) * 2
+                        self.check_scan(items, pages, project=project, state=state)
+        items = sample(4950)
+        self.check_scan(items, scan_pages(items))
+
+    def test_foreign_identity_repository_and_unapproved_parameters(self):
+        for project, other in (('aisoft-platform', 'deltadb'), ('deltadb', 'aisoft-platform')):
+            for fault, error, calls in [('login', 'IDENTITY_MISMATCH', 1),
+                                        ('repo', 'RESPONSE_SCHEMA_INVALID', 2),
+                                        ('extra', 'ARGUMENT_MISMATCH', 0),
+                                        ('unknown', 'REQUEST_DENIED', 0)]:
+                with self.subTest(project=project, fault=fault):
+                    items = sample(1, other if fault == 'repo' else project)
+                    reader = OfflinePulls(scan_pages(items), 1, project)
+                    if fault == 'login':
+                        reader.login = PROJECTS[other][1]
+                    if fault == 'unknown':
+                        reader.project = 'not-authorized'
+                    rc, raw, err = reader.capture(*(['--number', '2'] if fault == 'extra' else []))
+                    self.assertEqual((rc, raw, json.loads(err)['code']), (20, b'', error))
+                    self.assertEqual(len(reader.requests), calls)
+                    self.assertNotIn(b'token-agent', err)
+        for args in (('--limit', '999'), ('--state', 'invalid')):
+            reader = OfflinePulls([], 0)
+            with self.assertRaises(SystemExit) as caught:
+                reader.capture(*args)
+            self.assertEqual(caught.exception.code, 2)
+            self.assertFalse(reader.requests)
+
+    def test_receiver_rejects_damaged_or_unrelated_data(self):
+        items = sample(2)
+        raw, err = self.check_scan(items, scan_pages(items))
+        foreign = sample(2, 'deltadb')
+        _, wrong_proof = self.check_scan(foreign, scan_pages(foreign), project='deltadb')
+        for output, receipt in [(raw[:-1], err), (b'[]\n', err), (raw, b''), (raw, wrong_proof),
+                                (raw, err + err), (raw, err.replace(b'"count":', b'"count":2,"count":'))]:
+            with self.assertRaises(ValueError):
+                verify_streams(output, receipt, 'aisoft-platform', 'all', items, 2)
+        for field, value in [('state', 'closed'), ('identity', 'other'), ('count', 3),
+                             ('server_total', 0), ('terminal_empty_pages', [2, 3]),
+                             ('stdout_sha256', '0' * 64)]:
+            bad = json.dumps(dict(json.loads(err), **{field: value})).encode()
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_streams(raw, bad, 'aisoft-platform', 'all', items, 2)
+
+    def test_equal_count_changed_number_order_or_body(self):
+        items = sample(3)
+        for fault in ('number', 'order', 'body'):
+            second = copy.deepcopy(items)
+            if fault == 'order':
+                second.reverse()
+            else:
+                second[0][fault] = 9 if fault == 'number' else 'changed'
+            reader = OfflinePulls(scan_pages(items, second=second), 3)
+            rc, raw, err = reader.capture()
+            with self.subTest(fault=fault):
+                self.assertEqual((rc, raw, json.loads(err)['code']), (20, b'', 'READ_COLLECTION_MOVED'))
+                self.assertEqual(len(reader.requests), 5)
+
+    def test_identity_slow_chunk_and_second_terminal_share_one_deadline(self):
+        items = sample(1)
+        pages = scan_pages(items, page_size=100000)
+        for index in (-1, 0, 3):
+            for elapsed in (54.999, 55, 56):
+                with self.subTest(index=index, elapsed=elapsed):
+                    reader = OfflinePulls(pages, 1)
+                    clock = [0]
+                    reader.clock = lambda: clock[0]
+
+                    def advance(i, call):
+                        if i == index and len(call['chunks']) == (2 if i == 0 else 1):
+                            clock[0] = elapsed
+
+                    reader.on_read = advance
+                    rc, raw, err = reader.capture()
+                    self.assertEqual({r['deadline'] for r in reader.requests}, {55})
+                    if elapsed < 55:
+                        self.assertEqual(rc, 0)
+                        verify_streams(raw, err, reader.project, reader.state, items, 2)
+                    else:
+                        self.assertEqual((rc, raw, json.loads(err)['code']), (20, b'', 'READ_SCAN_TIME_BOUND'))
+                        self.assertEqual(len(reader.requests), index + 2)
+
+
 class BoundedPullTransport(unittest.TestCase):
     def response(self, chunks, headers=()):
         message = Message()
@@ -329,7 +667,9 @@ class BoundedPullTransport(unittest.TestCase):
         for headers in ([('Content-Length', '2'), ('content-length', '2')],
                         [('Content-Length', '2'), ('Transfer-Encoding', 'chunked')],
                         [('Content-Encoding', 'gzip')], [('Transfer-Encoding', 'gzip')],
-                        [('Content-Length', '3')]):
+                        [('Content-Length', '1')], [('Content-Length', '3')],
+                        [('Content-Length', '-2')], [('Content-Length', '00000002')],
+                        [('Content-Length', '10000000')]):
             response, _ = self.response([b'[]', b''], headers)
             with self.subTest(headers=headers), self.assertRaises(BrokerError) as caught:
                 self.read(response)
