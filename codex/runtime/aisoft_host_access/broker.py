@@ -195,8 +195,9 @@ COLLABORATOR_USER_REQUIRED_FIELDS = frozenset({
 PULL_LIMIT = 50
 PULL_MAX_PAGES = 100
 PULL_MAX_COUNT = 4950
-PULL_INPUT_MAX_BYTES = 4 * 1024 * 1024
-PULL_OUTPUT_MAX_BYTES = 2 * 1024 * 1024
+PULL_PAGE_MAX_BYTES = 4 * 1024 * 1024
+PULL_INPUT_MAX_BYTES = 16 * 1024 * 1024
+PULL_OUTPUT_MAX_BYTES = 8 * 1024 * 1024
 PULL_TIMEOUT_SECONDS = 55
 CHANGE_READ_TIMEOUT_SECONDS = 60
 CHANGE_READ_MAX_BYTES = 65536
@@ -1693,22 +1694,22 @@ class HostAccessBroker:
             numbers: set[int] = set()
             expected_total = None
             for page in range(1, PULL_MAX_PAGES + 1):
-                remaining_bytes = PULL_INPUT_MAX_BYTES - received_bytes
-                if remaining_bytes <= 0:
+                page_limit = min(PULL_PAGE_MAX_BYTES, PULL_INPUT_MAX_BYTES - received_bytes)
+                if page_limit <= 0:
                     raise BrokerError("READ_SCAN_BOUND", "pull input budget exhausted")
                 url = f"{repo_api}/pulls?state={state}&sort=oldest&limit={PULL_LIMIT}&page={page}"
                 status, headers, raw = transport(
                     "GET", url, {"Accept": "application/json", "Authorization": f"token {credential.token}"},
-                    None, response_limit=remaining_bytes, follow_redirects=False)
+                    None, response_limit=page_limit, follow_redirects=False)
                 if type(status) is not int or status != 200:
                     code = f"HTTP_{status}" if status in (401, 403, 404) else "HTTP_ERROR"
                     raise BrokerError(code, "pull scan did not return HTTP 200")
-                items, declared = _pull_framing(headers, remaining_bytes)
+                items, declared = _pull_framing(headers, page_limit)
                 if not isinstance(raw, bytes):
                     raise BrokerError("RESPONSE_SCHEMA_INVALID", "pull response body is invalid")
-                received_bytes += len(raw)
-                if received_bytes > PULL_INPUT_MAX_BYTES:
+                if len(raw) > page_limit:
                     raise BrokerError("READ_SCAN_BOUND", "pull input exceeds the scan bound")
+                received_bytes += len(raw)
                 if declared is not None and declared != len(raw):
                     raise BrokerError("RESPONSE_SCHEMA_INVALID", "pull Content-Length does not match the body")
                 totals = [value for key, value in items if key.casefold() == "x-total-count"]
