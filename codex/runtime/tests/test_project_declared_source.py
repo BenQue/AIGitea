@@ -42,6 +42,17 @@ def static_fill(token=SENTINEL, username=AGENT):
     return fill
 
 
+def only_declared_remote(runner):
+    """#487: refuse any other remote before the command starts, so it cannot reach a network."""
+    def guarded(argv, *, cwd=None, env=None):
+        argv = list(argv)
+        if argv[:2] in (["git", "fetch"], ["git", "push"], ["git", "ls-remote"]):
+            if next((token for token in argv[2:] if not token.startswith("-")), None) != "origin":
+                return subprocess.CompletedProcess(argv, 128, "", "undeclared remote name")
+        return runner(argv, cwd=cwd, env=env)
+    return guarded
+
+
 class ProjectSourceCase(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
@@ -59,7 +70,7 @@ class ProjectSourceCase(unittest.TestCase):
         declared = load_project_declaration(str(cwd or self.linked))
         return ProjectSourceBroker(
             declared, credentials=ProjectCredentials(declared, fill=fill or static_fill()),
-            transport=gitea or self.gitea, runner=remote_runner(self.remote, self.commands),
+            transport=gitea or self.gitea, runner=only_declared_remote(remote_runner(self.remote, self.commands)),
             label_manifest_path=str(LABELS), invocation_cwd=str(cwd or self.linked),
         )
 
@@ -420,6 +431,23 @@ class OperationsTest(ProjectSourceCase):
         self.assertEqual(puts(10), [])
         self.assertEqual({label["name"] for label in self.gitea.issues[10]["labels"]},
                          {"pr-open", "triage/wontfix"})
+
+    def test_fetch_main_returns_the_head_read_from_the_declared_remote(self) -> None:
+        """#487 S2: the project entry returns the same receipt as the site entry."""
+        (self.canonical / "merged.md").write_text("merged\n")
+        git(["add", "merged.md"], cwd=self.canonical)
+        git(["commit", "-q", "-m", "merged elsewhere"], cwd=self.canonical)
+        git(["push", "-q", str(self.remote), "refs/heads/main:refs/heads/main"], cwd=self.canonical)
+        head = git(["rev-parse", "main"], cwd=self.remote)
+        self.assertNotEqual(git(["rev-parse", "refs/remotes/origin/main"], cwd=self.linked), head)
+        self.assertEqual(self.broker().execute(None, "git.fetch.main"), {
+            "status": "PASS", "project": NAME, "operation": "git.fetch.main", "identity": AGENT,
+            "checkout": os.path.realpath(self.linked), "remote_name": "origin", "main_head": head})
+        self.assertEqual(git(["rev-parse", "refs/remotes/origin/main"], cwd=self.linked), head)
+        self.assertEqual(
+            [argv for argv, _env in self.commands if argv[:2] in (["git", "fetch"], ["git", "ls-remote"])],
+            [["git", "fetch", "origin", "refs/heads/main:refs/remotes/origin/main"],
+             ["git", "ls-remote", "--heads", "origin", "refs/heads/main"]])
 
     def test_git_publication_and_pull_request_flow(self) -> None:
         broker = self.broker()

@@ -2941,10 +2941,8 @@ class HostAccessBroker:
             "status": "PASS", "project": project.project_id, "operation": operation.name,
             "identity": project.project_agent, "checkout": checkout, "remote_name": remote_name,
         }
-        main_ref = "refs/remotes/" + remote_name + "/main"
-        main_refspec = "refs/heads/main:" + main_ref
         if operation.name == "git.fetch.main":
-            self._run(["git", "fetch", remote_name, main_refspec], cwd=checkout, env=env)
+            result["main_head"] = self._fetch_main(local, remote_name, checkout, env)
             return result
         if operation.name == "git.fetch.change":
             assert safe_branch is not None
@@ -2960,10 +2958,7 @@ class HostAccessBroker:
         if not pushing:
             raise BrokerError("OPERATION_UNIMPLEMENTED", "Git operation is not implemented")
         assert safe_branch is not None and owner is not None and git_dir is not None
-        self._run(["git", "fetch", remote_name, main_refspec], cwd=checkout, env=env)
-        main = self._read_main_head(remote_name, checkout, env)
-        if local.text("rev-parse", main_ref) != main:
-            raise BrokerError("BASE_BRANCH_STALE", "main moved during fetch; re-read and verify")
+        main = self._fetch_main(local, remote_name, checkout, env)
 
         def read_tip() -> str | None:
             return facts.read_tip(lambda observed: self._change_tip(
@@ -3107,6 +3102,19 @@ class HostAccessBroker:
         if len(values) > 1:
             raise BrokerError("RESPONSE_SCHEMA_INVALID", "duplicate exact remote ref")
         return values[0] if values else None
+
+    def _fetch_main(self, local: GitRepository, remote_name: str, checkout: str,
+                    env: Mapping[str, str]) -> str:
+        """Fetch the manifest main and return the head the remote itself reports (#487).
+
+        The tracking ref only corroborates that head: other sessions share it.
+        """
+        main_ref = "refs/remotes/" + remote_name + "/main"
+        self._run(["git", "fetch", remote_name, "refs/heads/main:" + main_ref], cwd=checkout, env=env)
+        main = self._read_main_head(remote_name, checkout, env)
+        if local.text("rev-parse", main_ref) != main:
+            raise BrokerError("BASE_BRANCH_STALE", "main moved during fetch; re-read and verify")
+        return main
 
     def _read_main_head(self, remote_name: str, checkout: str, env: Mapping[str, str]) -> str:
         value = self._run(["git", "ls-remote", "--heads", remote_name, "refs/heads/main"],
