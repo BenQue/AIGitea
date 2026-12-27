@@ -48,6 +48,7 @@ updated: 2026-12-26
 
 - [Gitea #496](http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/496) · [正式 Spec](./spec-pr-list-capacity-261226.md) · [正式 Plan](./plan-pr-list-capacity-261226.md) · [验证记录](./verification-pr-list-capacity-261226.md)。状态及唯一 PR 由文首字段维护。
 - 专项依据为 2026-12-26 已签发的《负责人一次性有限专项决定》R3 第一、二节甲票条款及排他确认。原件、签发记录、排他补充的 SHA-256 前缀依次为 `2e42582fb11b`、`716e8d3a9dfd`、`73fa188c29c3`。获准人员据此向保管方核原件。适用边界见 Spec，审核及交接见 Plan。
+- 2026-12-27 负责人就 A-R2-01 作出补充裁决（SHA-256 前缀 `0674d41eb5e1`），保留原启动批准，收窄 H1 回填后的实质返修权限。见 [Spec 停写与恢复条件](./spec-pr-list-capacity-261226.md#本票唯一-pr-的来源和停止条件)及 [A 二轮更正与裁决记录](./verification-pr-list-capacity-261226.md#方案更正与负责人裁决)。
 
 ## AI 判级
 
