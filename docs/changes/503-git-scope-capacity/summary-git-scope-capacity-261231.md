@@ -49,7 +49,7 @@ updated: 2026-12-31
 
 [平台 Issue #503](http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/503) · [完整版 Spec](./spec-git-scope-capacity-261231.md) · [执行 Plan](./plan-git-scope-capacity-261231.md) · [Verification](./verification-git-scope-capacity-261231.md)
 
-2026-12-31 负责人只同意按每份 512 条编制合同并送确认点 1。此版待审，线上仍为 `open / needs-analysis`。未代签启动、指派审查方或授予发布权。唯一工作树名为 `issue-503-git-scope-capacity`，写者依本树归属记录核对。
+2026-12-31，负责人经原调度指定 **Gemini Neon 接替已停用的 Claude 审核**，并确定开工原件保管条件和 Plan V4、V6、V1 的安排。此次仅修订每份清单 512 条的四稿，仍停在确认点 1 候选。线上仍为 `open / needs-analysis`。未批准启动、送审、外发或发布。保留原认领树 `issue-503-git-scope-capacity`，写者按本树归属记录核对。
 
 ## AI 判级
 
@@ -81,4 +81,4 @@ override_reason: ''
 
 ### 缺失的 acceptance criteria 或决策
 
-验收见 Spec 的 AC-1 至 AC-9。无已知缺失的前置 Issue。审查资格、资源裁定办法及兼容窗口见 Spec 末节，未解决前不启动。现行生产规则不预绑 `roles`。
+验收见 Spec 的 AC-1 至 AC-9。开工前须补齐适用于本存量 S1 票的正式异方及安全审查依据和执行路径，另须以非敏感样本实证 #502 或等效机制可保全首件、合法交接和独立核验。两项齐备后方可再请负责人批准启动。见 Spec 末节及 Plan V0、V5。保留原路由与两次确认，未填不受支持的 `roles`。绝对预算留待实测后裁定。
