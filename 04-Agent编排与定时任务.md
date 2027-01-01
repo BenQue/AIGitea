@@ -7,10 +7,10 @@
 - Matt `triage → to-spec → to-tickets` 对齐平台需求与计划阶段，执行入口由 [路由表](skills/aisoft-platform/references/route-policy.md)
   的显式 provider 映射决定，保持现有默认分工。上游技能原文不改，平台合同通过 adapter 约束其副作用。
 - Issue、summary、Spec 和适用的 Plan 构成执行合同。开发阶段的 small（D5）免 Plan，生产（含未声明阶段）的 small（D6）和全部 complex 都要 Plan。开发普通 D3 用简版 Spec，开发高风险 D2 和生产 D4 用完整版。仅 #444 前已批准且未声明 Plan 的 D3 旧合同可按 Spec 合成 T01，详见[路由表「文档义务」](skills/aisoft-platform/references/route-policy.md#文档义务)和 [03 §6](03-Issue-Spec-Plan与单闸门开发流程.md#6-复杂变更路径)。
-- 人确认启动且会话复核 `approved` 后，在 `change/N-short-description` 本地原子提交，有计划时每次只做一张前置已完成的 Txx。提交 PR 前完成本地验证、文档检查、判级读回 `projected` 及适用审查。
-- 未声明交付阶段或读取失败按生产处理。平台和生产项目等确认点 2 才能推送与提 PR。只有明确声明 `change_control: development` 时按 C1 执行，`approved` 同时授权该 Issue 确切分支 push 与唯一 PR，满足条件即提交。开发阶段默认阶段审查，已指定或绑定的逐票审查仍要执行。
+- 人确认启动且会话复核 `approved` 后，在 `change/N-short-description` 本地原子提交，有计划时每次只做一张前置已完成的 Txx。提交 PR 前完成本地验证、文档检查、判级读回 `projected` 及适用的安全验证。
+- 未声明交付阶段或读取失败按生产处理。平台和生产项目等确认点 2 才能推送与提 PR。只有明确声明 `change_control: development` 时按 C1 执行，`approved` 同时授权该 Issue 确切分支 push 与唯一 PR，满足条件即提交。
 - 平台仓的推送、PR 和判级投影走 broker。项目按[使用合同](usage/CONTRACT.md)选择受控访问来源，项目自声明来源用 `aisoft-access`。按[治理配置](codex/config/gitea-governance.json)与[工作流](.gitea/workflows/ci.yml)，平台 PR 看 `CI / verify (pull_request)`，主线 `CI / verify (push)` 和技能、Linux 专题里的旧 test 示例均不能替代。项目仓看自己的保护规则与工作流，缺现场读回标待核。
-- Claude Code 与 Codex 对等，共用同一合同；平台仓 complex 由未参与实现的一方只读交叉审查。
+- 各执行工具共用同一合同。按任务选择工具，测试与交付不依赖其他模型。
 - 最终 PR 只由人合并；生产部署不由任何会话执行。
 
 ### 仓库初始化
@@ -24,9 +24,8 @@
 `retro` 仅由人明确选择 Matt 来源后运行，输出待审候选，不自动改规则或持续自调用。
 新项目采用 [GLOSSARY.md](GLOSSARY.md)；旧 CONTEXT 文档按 [domain 合同](docs/agents/domain.md) 保留业务规则与引用。
 每个 ticket 按自身 AC 验证，全部完成后再做整个 spec 的完整性检查；已有合同决策不重复询问。
-Txx 执行视图、frontier 与恢复、Matt 本地候选提交后的固定范围审查及整批 change_base，
+Txx 执行视图、frontier 与恢复、Matt 本地候选提交后的固定范围核对及整批 change_base，
 统一见 [execution-adapter](skills/aisoft-platform/references/execution-adapter.md)。
-它不把每票 Matt 双轴义务扩给 small/SP，也不替代平台 complex 最终另一 provider 的实际新 HEAD 审查。
 治理独立提交后停止，fresh run 重读后继续同一批准范围，不增加启动确认。
 
 ## 2. 判级输出

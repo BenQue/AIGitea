@@ -59,7 +59,7 @@ Ticket ID 固定为 `Txx`；依赖只引用本表中的 ID，图与正文的 blo
 
 <!-- execution-evidence:start -->
 尚未执行。实际记录 ticket_base、起始状态、provider/入口来源、验证结果、candidate_head、
-审查范围与 findings；可引用本 Issue 映射 verification，不另建证据权威。
+遗留风险与处置。可引用本 Issue 映射 verification，不另建证据权威。
 <!-- execution-evidence:end -->
 
 语义摘要仅排除图中的 Status 单元、updated 与这段成对标识的执行证据；原始全文摘要另存审计。

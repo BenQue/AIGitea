@@ -1,10 +1,10 @@
 # 软件开发与自动化部署运维平台 · 总纲
 
-AISoft 把项目接入、Issue 判级、开发、审核、CI 和交付收尾串成一条可核验的流程。AI 在获批范围内实现和验证，人决定启动并审核合并唯一 PR。部署独立授权。
+AISoft 把项目接入、Issue 判级、开发、测试、CI 和交付收尾串成一条可核验的流程。AI 在获批范围内实现和验证，人决定启动并审核合并唯一 PR。部署独立授权。
 
 **[提交第一张 Issue](usage/USER-GUIDE.md#第一张-issue-怎么走)** · [准备工具与接入项目](usage/USER-GUIDE.md) · [按功能找规则](#52-功能地图) · [查进度与验收](#53-路线进度与证据)
 
-先看项目采用的版本和交付阶段。平台维护及生产项目在启动、提交 PR 前各确认一次。明确声明 `development` 的未投产项目只确认启动。阶段未声明或读取失败按生产处理。具体合同、审查、检查和合并后动作见上面的第一张 Issue。
+先看项目采用的版本和交付阶段。平台维护及生产项目在启动、提交 PR 前各确认一次。明确声明 `development` 的未投产项目只确认启动。阶段未声明或读取失败按生产处理。具体合同、验证和合并后动作见上面的第一张 Issue。
 
 ## 1. 状态怎么读
 
@@ -107,11 +107,11 @@ sequenceDiagram
     alt small
         A->>A: summary 和简版 Spec，生产（含未声明阶段）另写 Plan
     else complex
-        A->>A: summary、spec-drafting、按路由写 Spec 和 Plan，完成适用的方案审查
+        A->>A: summary、spec-drafting、按路由写 Spec 和 Plan，完成文档预检
     end
     A->>U: 文档预检通过，提交合同
     U->>A: 确认点 1，批准启动（approved）
-    A->>A: 按合同实现、本地提交与验证，完成适用审查，核实 projected
+    A->>A: 按合同实现、本地提交与验证，核对候选范围，核实 projected
     opt 平台维护或生产阶段
         U->>A: AWAITING_PR_CONFIRMATION，确认点 2 绑定 Issue 和分支
     end
@@ -123,7 +123,7 @@ sequenceDiagram
     A->>A: 按生命周期核对终态与清理，部署另行授权
 ```
 
-[03](03-Issue-Spec-Plan与单闸门开发流程.md) §1–7 说明标签投影、同分支合同、逐票验证及平台 complex 跨提供方审查，§11 说明 `completed` 和 `deployed` 的分工。部署另查 [02](02-CI与自动部署流水线.md) 和项目脚本。
+[03](03-Issue-Spec-Plan与单闸门开发流程.md) §1–7 说明标签投影、同分支合同、逐票验证及候选核验，§11 说明 `completed` 和 `deployed` 的分工。部署另查 [02](02-CI与自动部署流水线.md) 和项目脚本。
 
 平台 PR 的必需检查是 `CI / verify (pull_request)`，见[治理配置](codex/config/gitea-governance.json)与[工作流](.gitea/workflows/ci.yml)。`CI / verify (push)` 检查合并后的主线。技能与 Linux 专题中的旧 test 示例不适用于平台。项目查自己的保护规则和工作流，缺现场读回时标待核。
 
@@ -155,10 +155,10 @@ sequenceDiagram
 | [ADR 0001 平台边界](docs/adr/0001-platform-boundary.md) | 平台交付物、内核代码类别、项目数据位置、两层分离 | 判断一项需求或代码能否进入平台 |
 | [ADR 0002 确定性开发流程](docs/adr/0002-deterministic-development-flow.md) | 路由合同与执行引擎分离、路由卡字段、VM 执行引擎退出、重开无人值守的条件 | 判断一条 Issue 怎么开发，或讨论自动化 |
 | [ADR 0004 选型与路由分离](docs/adr/0004-model-selection-separation.md) | 型号与强度从路由卡分出的方向、生效条件、后续批次与回退 | 讨论模型选型，或修改路由表与档位映射 |
-| [路由表](skills/aisoft-platform/references/route-policy.md) | 判级结果到路由卡（process、档位、方法、验证、审查、必用技能）的唯一映射，以及各工具的默认技能入口 | 给一条 Issue 定流程与技能 |
+| [路由表](skills/aisoft-platform/references/route-policy.md) | 判级结果到路由卡（process、档位、方法、验证、合并、必用技能）的唯一映射，以及各工具的默认技能入口 | 给一条 Issue 定流程与技能 |
 | [整改路线](docs/governance/remediation-roadmap.md) | R0–R16 批次、状态与第二轮退出条件 | 安排或推进平台清理 |
 | [平台级 E2E 验收表](docs/governance/platform-e2e-acceptance.md) | 各项目按发布包版本跑通的端到端部署链与证据 | 判断平台是否真正被用起来 |
-| [交叉审查证据索引](docs/governance/review-evidence-index.md) | 平台仓 complex 批次的实现方、审查方、审查 head 与结论 | 复核某一批是否经过另一方审查 |
+| [交叉审查证据索引](docs/governance/review-evidence-index.md) | 旧版审核历史 | 追溯历史结论，不要求追加 |
 | [10-AI Issue 判级与标签计划（历史）](archive/10-AI-Issue判级与标签实施计划.md) | 初始判级、标签和 wrapper 实施记录 | 仅作历史追溯 |
 | [11-Codex Loop runtime 计划（历史）](archive/11-Codex-Loop运行时实施计划.md) | provider-neutral runtime 首轮实施记录 | 仅作历史追溯 |
 | [参考实现迁出说明](archive/reference-implementations-exit-261019.md) | 迁出的 Docker release、公司 operator、公司基线与项目 architecture reference 的路径、最后 commit 与去向 | 追溯或复制历史参考实现 |
@@ -178,7 +178,7 @@ sequenceDiagram
 | F-DEV-001 | Issue 分析与判级 | [路由表](skills/aisoft-platform/references/route-policy.md) |
 | F-DEV-002 | Spec 与 Plan | [03 §3 文档合同](03-Issue-Spec-Plan与单闸门开发流程.md#3-文档合同) |
 | F-DEV-003 | 开发执行 | [执行与恢复](skills/aisoft-platform/references/execution-adapter.md) |
-| F-DEV-004 | 审核与纠错 | [03 §7 交叉审核](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy)、[§8 升级](03-Issue-Spec-Plan与单闸门开发流程.md#8-升级给人的条件) |
+| F-DEV-004 | 验证与纠错 | [03 §7 候选验证](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy)、[§8 升级](03-Issue-Spec-Plan与单闸门开发流程.md#8-升级给人的条件) |
 | F-DEV-005 | PR 与合并 | [03 §7 提交与合并](03-Issue-Spec-Plan与单闸门开发流程.md#7-最终-pr提交确认与-merge-policy) |
 | F-DEV-006 | 交付收尾 | [03 §11 终态](03-Issue-Spec-Plan与单闸门开发流程.md#11-合批关闭与交付终态) |
 | F-OPS-001 | 基础设施与 Runner 及通知 | [01 基础设施](01-基础设施-VM-Gitea-Runner.md)、[05 通知](05-通知与多人协作.md) |
@@ -193,7 +193,7 @@ sequenceDiagram
 
 ### 5.3 路线、进度与证据
 
-- [整改路线](docs/governance/remediation-roadmap.md)列已确定批次、进度与退出条件。[交叉审查索引](docs/governance/review-evidence-index.md)记录候选审查，[平台级 E2E 验收表](docs/governance/platform-e2e-acceptance.md)记录实际演练。查单项进展时对照该 Issue、映射的验证记录、PR 与合并提交。
+- [整改路线](docs/governance/remediation-roadmap.md)列已确定批次、进度与退出条件。[交叉审查索引](docs/governance/review-evidence-index.md)保留过去的原始记录，[平台级 E2E 验收表](docs/governance/platform-e2e-acceptance.md)记录实际演练。查单项进展时对照该 Issue、映射的验证记录、PR 与合并提交。
 - [§8](#8-未实施清单)列未实施及待验证项。待确认提案以相应 Issue 和负责人决定为准。仓内没有统一待确认看板。个人管理视图不作为平台演进或交付证据。
 - [平台技能](skills/aisoft-platform/SKILL.md)查接入与授权，[Matt 适配](skills/aisoft-matt-workflow/SKILL.md)查编排，[会话流程](skills/issue-session-flow/SKILL.md)查确认和收尾，[运维技能](skills/gitea-platform-ops/SKILL.md)查诊断与回滚规划。无人值守执行引擎已迁出，重建条件见 [ADR 0002](docs/adr/0002-deterministic-development-flow.md)。
 - 兼容入口用于标签投影、文档解析与发布、旧调用方。可查[分析判级](skills/gitea-analyze-change/SKILL.md)、[整理合同](skills/gitea-spec-plan/SKILL.md)、[开发循环](skills/gitea-development-loop/SKILL.md)和[单票实现](skills/gitea-implement-change/SKILL.md)。当前执行入口按路由表选择。
@@ -278,7 +278,7 @@ fresh-session typed canary；不得把静态 file metadata 或单层 `PASS` 写�
 
 - **Issue 合同**：Issue、有效评论、summary、spec，以及路由要求的 plan 共同定义的执行边界
 - **Development Loop**：确认点 1 之后会话在合同内反复实现、验证、自修复和处理 CI 反馈，直到完成或升级给人；没有无人值守的版本
-- **`approved`**：获准按合同实现。开发阶段另含本票 exact 分支推送与唯一 PR 授权，须先完成本地验证、判级读回与适用审查。合并和部署另行处理
+- **`approved`**：获准按合同实现。开发阶段另含本票 exact 分支推送与唯一 PR 授权，须先完成本地验证、判级读回与适用的安全验证。合并和部署另行处理
 - **`change/N-short-description`**：Issue N 从分析到最终 PR 共用的单一 readable 分支；`short-description` 是锁定的 2–4 段 lowercase ASCII kebab-case slug
 - **`docs/changes/N-short-description/`**：与分支使用相同 `N + slug` 的文档目录；`change/N` 与 `docs/changes/N/` 仅在远端/历史证据存在时作为 legacy 维护入口
 - **Host profile**：无 Secret 的主机身份与 capability 合同；live 文件固定为 root-owned `/etc/aisoft/host-profile.json`
@@ -305,7 +305,7 @@ fresh-session typed canary；不得把静态 file metadata 或单层 `PASS` 写�
 | broker 的 `orbstack.runner.status` 扩展到全部 runner（现在只看得到 Global runner；忙闲判断暂用 `repo-runner.sh status`） | 无；由下一张改 broker 的票带上 | `06`「CI 停滞判定」 |
 | 新项目的 CI 模板改用 `runs-on: global`（现在仍写 `ubuntu-latest`，没有专用 runner 时会一直排队），接入手册「首个 CI」补上标签怎么选（现在没有写） | #492 | `01` §4.5、`06` 踩坑 37 |
 | release reader 读 V2 architecture lock（目前只接受 V1，下游采用 V2 前须先解决） | 无 | [architecture](architecture/README.md) |
-| Matt 技能的 fresh-session 行为：Codex 会话实际调用 Matt 技能、Claude 侧 `retro`（Codex 模型回合本身由交叉审查记录证明；marketplace 注册与来源切换已在本机完成，以 `check-plugin-pin.sh` 读回为准） | 无 | `08` §5 |
+| Matt 技能的 fresh-session 行为：Codex 会话实际调用 Matt 技能、Claude 侧 `retro`（marketplace 注册与来源切换已在本机完成，以 `check-plugin-pin.sh` 读回为准） | 无 | `08` §5 |
 | GitHub 入站同步 timer 启用（须先完成身份权限读回与 one-shot 验收） | 各项目 | `07`「GitHub 入站同步候选」 |
 | 部署失败与回滚通知的项目侧接入 | 各项目 | `05` §1.1 |
 | Windows Change ID 格式的 runtime 实现 | 无 | `07` §4 |
