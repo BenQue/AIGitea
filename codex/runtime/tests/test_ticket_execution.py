@@ -170,6 +170,38 @@ class ParserTests(unittest.TestCase):
 
 
 class ExecutionTests(GitFixture):
+    def test_retired_review_rules_are_visible_without_rewriting_approved_cards(self):
+        from aisoft_loop.route_policy import resolve_issue_route
+        template = self.summary.read_text().replace('risk_flags: []', 'risk_flags:\n  - authorization')
+        skills = 'grill-me, to-spec, to-tickets, implement, issue-session-flow'
+        for platform, review in ((False, 'human-merge'), (True, 'cross-provider+security'),
+                                 (True, 'cross-provider')):
+            with self.subTest(platform=platform, review=review):
+                stored_skills = skills if platform else skills + ', code-review'
+                text = template.replace('fixture/issues', 'aisoft-platform/issues') if platform else template
+                card = (f"route_provider: codex\nroute:\n  process: complex-production\n  tier: frontier\n"
+                        f"  effort: high\n  skills: {stored_skills}\n  method: spec-plan\n"
+                        f"  verify: full+reverse-proof\n  review: {review}\n  confirm: 2\n"
+                        "override_reason: 'effort fixed by owner'")
+                text = text.replace('override_reason: ""', card)
+                self.summary.write_text(text)
+                result = resolve_issue_route(self.repo, 57, 'codex')
+                field = 'review' if platform else 'skills'
+                self.assertEqual(result['differences'][field], {
+                    'stored': review if platform else stored_skills,
+                    'resolved': 'human-merge' if platform else skills})
+                self.assertEqual(result['route']['skills'], skills)
+                self.assertEqual(result['route']['review'], 'human-merge')
+                self.assertEqual(result['route']['effort'], 'high')
+                self.assertEqual(result['policy_route']['effort'], 'max')
+                self.assertEqual(self.summary.read_text(), text)
+                for bad in (text.replace('full+reverse-proof', 'full'),
+                            text.replace('implement, issue-session-flow', 'executing-plans, issue-session-flow'),
+                            text.replace('issue-session-flow', 'issue-session-flow, unknown')):
+                    self.summary.write_text(bad)
+                    with self.assertRaises(ContractError):
+                        resolve_issue_route(self.repo, 57, 'codex')
+
     def test_upstream_task_start_to_brief_preserves_all_contract_text(self):
         receipt = self.prepare(provider='claude')
         self.assertEqual(receipt['ticket_base'], self.base)
