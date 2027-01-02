@@ -1,7 +1,7 @@
 # 执行视图与候选验证
 
 本合同承接同一 Issue 的路由、Txx 执行与验证范围；不创建另一套编排、批准或完成状态。
-provider 的具体技能只从 [route-policy](route-policy.md) 展开。Codex、Claude、Cursor 共用本合同，
+provider 的具体技能只从 [route-policy](route-policy.md) 展开。各开发工具共用本合同，
 上游 vendor 保持原文，执行由一个 claimed worktree 的唯一写者负责。
 
 ## 入口与能力边界
@@ -10,8 +10,8 @@ provider 的具体技能只从 [route-policy](route-policy.md) 展开。Codex、
 或安装了技能都不证明命令已经实现。缺命令/消费者不支持时报告 GAP，不伪造执行回执或静默跳过。
 
 ```text
-aisoft resolve-route N --provider codex|claude|cursor --repo <checkout>
-aisoft prepare-ticket N Txx --provider codex|claude|cursor [--resume] --repo <checkout>
+aisoft resolve-route N --provider codex|claude|cursor|antigravity|kimi --repo <checkout>
+aisoft prepare-ticket N Txx --provider codex|claude|cursor|antigravity|kimi [--resume] --repo <checkout>
 aisoft review-candidate N Txx --head <40位SHA> --repo <checkout>
 ```
 
@@ -25,6 +25,20 @@ aisoft review-candidate N Txx --head <40位SHA> --repo <checkout>
   失败不推进 ticket/Issue 状态。所有 SHA 固定为完整 lowercase 40 位 Git commit id，内容摘要用 SHA256。
 - helper 只读取 Git/合同，写当前 worktree 的本地缓存/派生物；不 add、commit、stash、reset、push、
   执行任意测试命令、改标签、开 PR、merge、安装或操作真实 HOME。远端读写继续使用当前来源的 typed 操作入口：项目来源是 `aisoft-access`，站点来源是 broker（ADR 0003）。
+
+## 本次选择与默认值
+
+在现有派单或工具会话中分别选择工具、模型和推理强度（`effort`）。**本次明确指定优先**，只替换点名的项，其他项沿用已有选择，仍缺的项才用默认。只对本次任务生效，明确要求修改默认时才长期调整。
+
+- 主控优先选所用工具最高或次高能力的模型。日常协调用次高档 effort，关键决策用最高档。
+- 普通开发默认用所选工具的常用开发模型，effort 取 High。工具或模型没有分档时沿用原生设置。
+- 例如“本次只把 effort 改为 High”保留原工具和模型。工具明确不支持指定组合时，说明不支持的项和实际可选项，不擅自换工具、换型或降档。工具反馈仅供参考，缺少反馈不阻塞工作，无需逐次取证或试跑。
+
+`route.tier`、`route.effort` 是路由卡的技术字段，工具侧的选择不回写路由卡、角色、任务摘要或原始回执。同一工具、同一写者换型或换档，从下一次调用起使用新选择。保留原任务和进度，不改 Git，无需重领、重新开工、额外许可、新 Issue 或 PR。
+
+按[路由表](route-policy.md#provider-映射)用实际执行工具的 provider。Antigravity、Kimi 与 Codex 共用项目 `.agents/skills/`。按计划执行时显式指定 `implement`，完成前用 `issue-session-flow`。工具没有快捷入口时，可直接指明项目内对应的 `SKILL.md`。沿用项目锁定版本，文件不可读时说明缺口，不自动安装。
+
+换工具涉及实现方或写者变更时，按原合同和 [issue-session-flow](../../issue-session-flow/SKILL.md) 交接。保留单写者、资料使用授权和独立验收的权限及回避要求。历史八键卡与回执按原策略核对，不改写旧记录。
 
 ## Txx 与执行视图
 
@@ -143,7 +157,7 @@ SP 的自主裁决、completion 文本、临时目录清理或 finishing 菜单�
 ## 持久证据与治理交接
 
 复用既有 summary/plan/verification 串起 AC → Txx → 测试边界/实际结果 → commit → 候选与未决问题。
-记录实际模型、调用配置强度、provider/技能来源、上下文及 BASE/HEAD；实际结果与计划分开，
+交付证据注明 provider、技能来源、上下文及 BASE/HEAD。既有回执的 `model_configuration` 提示不要求补交模型或档位证明。实际结果与计划分开，
 source/local、CI、installed、真实 provider session、live 分开。未执行是 NOT RUN，不能用 fixture 代替现场采用。
 
 保留原始命令与输出、初次结果、失败和已取得的原始意见，另记复验与处置。可引用同版同条件的已有证据，注明出处和未覆盖项，

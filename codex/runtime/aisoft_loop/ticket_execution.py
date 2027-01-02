@@ -17,7 +17,8 @@ import unicodedata
 from aisoft_worktree_owner import SESSION_RE, caller_session, read_marker
 from .contract import (ContractError, _acceptance_criteria, _classification_from_front_matter, _label_names,
                        parse_front_matter, resolve_documents, resolve_summary)
-from .route_policy import (ROOT, approved_without_plan, declared_documents, document_obligations,
+from .route_policy import (FIVE_TOOL_POLICY, LEGACY_PROVIDERS, ROOT, THREE_TOOL_POLICY,
+                           approved_without_plan, declared_documents, document_obligations,
                            repository_context, resolve_issue_route)
 from .worktree import current_branch, head_sha, is_ancestor, resolve_git_dir
 
@@ -528,6 +529,17 @@ def scope_matches(ctx: dict, start: dict) -> bool:
                for a in amendments)
 
 
+def route_matches(ctx: dict, start: dict) -> bool:
+    """A reader upgrade is not permission to reinterpret a stored card."""
+    if start.get('route') != ctx['route']:
+        return False
+    saved = start.get('policy_sha256')
+    if saved == ctx['policy_sha256']:
+        return True
+    return (saved == THREE_TOOL_POLICY and ctx['policy_sha256'] == FIVE_TOOL_POLICY
+            and ctx['provider'] in LEGACY_PROVIDERS)
+
+
 def completed(repo: Path, ctx: dict, tid: str) -> bool:
     entry = ctx['evidence'].get('tickets', {}).get(tid)
     task = ctx['plan']['tickets'][tid]
@@ -543,7 +555,7 @@ def completed(repo: Path, ctx: dict, tid: str) -> bool:
     expected_identity['owner'] = historical_owner
     if (not isinstance(start, dict) or start.get('identity') != expected_identity
             or start.get('ticket') != tid or not scope_matches(ctx, start)
-            or start.get('policy_sha256') != ctx['policy_sha256'] or start.get('route') != ctx['route']
+            or not route_matches(ctx, start)
             or not isinstance(start.get('initial_state'), dict) or not start.get('raw_plan_sha256')):
         raise ContractError(f'{tid}: completion needs matching persisted start receipt')
     cached = safe_path(repo, f'.superpowers/aisoft/{ctx["issue"]}/{tid}.json')
@@ -643,7 +655,7 @@ def prepare_ticket(repo: Path, number: int, tid: str, provider: str, *, resume: 
             raise ContractError('start receipt missing; never infer BASE from HEAD~1')
         saved = json.loads(receipt.read_text())
         if (saved.get('identity') != key or saved.get('ticket') != tid or not scope_matches(ctx, saved)
-                or saved.get('policy_sha256') != ctx['policy_sha256'] or saved.get('route') != ctx['route']):
+                or not route_matches(ctx, saved)):
             raise ContractError('resume identity/semantic contract mismatch')
         base = saved.get('ticket_base', '')
         if not isinstance(base, str) or not SHA.fullmatch(base) or not is_ancestor(repo, base, head_sha(repo)):

@@ -13,7 +13,11 @@
 
 ## 每 Issue 开发路径
 
-`$triage #N` 后写 summary 并按证据判级。每个 Issue 交付 spec。small 限局部、可简单回退、可测且无强制风险的合同恢复或保持，写简版，`development` 不写 plan、批准后直接实现，`production`（含未声明）另出 plan、批准后执行 Txx。complex 用 `$to-spec #N` 写 spec、`$to-tickets #N` 出 plan，批准后按路由执行 Txx（Codex 用 `$implement #N Txx`，Claude/Cursor 用 `executing-plans`）。
+`$triage #N` 后写 summary 并按证据判级。每个 Issue 交付 spec。small 限局部、可简单回退、可测且无强制风险的合同恢复或保持，写简版，`development` 不写 plan、批准后直接实现，`production`（含未声明）另出 plan、批准后执行 Txx。complex 用 `$to-spec #N` 写 spec、`$to-tickets #N` 出 plan，批准后查项目锁定版路由表，用所选工具对应的技能执行 Txx。
+
+工具、模型和 effort 可逐项指定。本次点名的项优先，其余沿用已有选择，缺项才用默认。仅在明确要求时更新默认。主控优先选最高或次高能力模型，日常协调用次高档，关键决策用最高档。普通开发默认用常用开发模型和 High。没有分档时沿用原生设置。工具明确不支持时说明可选项，不擅自替换。反馈仅供参考，缺少反馈不阻塞。
+
+Antigravity 和 Kimi 与 Codex 共用项目 `.agents/skills/`，按计划执行时显式指定 `implement`，完成前用 `issue-session-flow`。同一工具内换型或换档保留原任务、写者和回执，不改 Git 或路由卡，无需重领、额外许可、试跑、逐次取证、另开 Issue 或 PR。换写者按 `issue-session-flow` 交接。
 
 按 `.aisoft/project.json` 或站点治理清单的 `change_control` 执行。
 
@@ -24,8 +28,7 @@
 
 ## 工具分工
 
-Claude Code 与 Codex 共用同一平台合同，能力等价、可互换、不分主辅；两个模型互相取长补短、目标一致，
-都不各自发明流程。
+项目选用的工具共用同一平台合同。Claude Code 与 Codex 地位对等。工具与模型独立选择，显式指定优先。
 
 ## 项目事实（按项目填写）
 
@@ -46,6 +49,6 @@ Claude Code 与 Codex 共用同一平台合同，能力等价、可互换、不�
 - 发布传输：`transport: <github-release 或 offline-bundle 或 其它>`（已测试发布包进入公司的介质；
   公司侧只核验校验和与 release SHA 并独立授权部署，GitHub 不进入公司信任链）
 - 禁改边界：<受保护路径/数据/配置，如 migrations 历史、.env、生产脚本>
-- 选用工具与 required CI：<Claude / Codex / Cursor>；<required status contexts>
+- 选用工具与 required CI：<项目允许的开发工具>；<required status contexts>
 - 访问来源：<项目自声明（`.aisoft/project.json`） | 站点加固访问>；保护规则证据：<采用 Issue 编号>
 - 项目规则：<项目文档链接，如 docs/agents/、docs/adr/、编码规范>

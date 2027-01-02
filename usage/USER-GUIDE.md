@@ -9,22 +9,37 @@ AI 负责按证据判级、整理合同、实现和验证。你可以按自己�
 | 你的角色 | 从哪里开始 | 什么时候需要你 |
 |---|---|---|
 | 负责人 | [新项目先规划](#新项目先规划) | 写清交付目标和验收标准，按阶段确认，决定是否合并 |
-| 开发者 | [准备工具](#三种工具各要准备什么) | 提交 Issue，核对 AI 判级、合同范围和测试证据 |
+| 开发者 | [准备工具](#准备开发工具) | 提交 Issue，核对 AI 判级、合同范围和测试证据 |
 | 维护者 | [接入项目](#维护者要先做的几件事) | 核对凭据、分支保护、采用版本和实际检查项 |
 | 验证与运维 | [第一张 Issue 怎么走](#第一张-issue-怎么走) | 核对固定提交，核对 CI、终态与部署授权 |
 
 - **远端访问走同一个 typed 操作引擎**：AI 不拼 token、不传 URL。新项目默认用项目自己的非管理员凭据，由本机 Git 凭据助手提供；需要「AI 拿不到凭据」这层隔离的项目，可以选用平台站点加固访问，即本机安装的 host-access broker。
 
-## 三种工具各要准备什么
+## 准备开发工具
 
-| | Claude Code | Codex | Cursor |
+| 开发工具 | 登录 | 项目技能目录 | 技能包来源 |
 |---|---|---|---|
-| 登录 | 运行 `claude` 按提示登录 | 运行 `codex` 按提示登录 | 运行 `cursor-agent login` |
-| 平台技能 | 项目里的 `.claude/skills/` | 项目里的 `.agents/skills/` | 项目里的 `.cursor/skills/` 与 `.cursor/rules/` |
-| superpowers | Claude 官方市场安装 | Codex 官方市场安装 | 已随项目提供 |
-| Matt 技能包 | 从平台 marketplace 安装插件 | 已随项目提供 | 已随项目提供 |
+| Claude Code | 运行 `claude` 按提示登录 | `.claude/skills/` | Matt 用平台 marketplace 插件，superpowers 用官方市场 |
+| Codex | 运行 `codex` 按提示登录 | `.agents/skills/` | Matt 随项目提供，superpowers 用官方市场 |
+| Cursor | 运行 `cursor-agent login` | `.cursor/skills/` 与 `.cursor/rules/` | Matt 和 superpowers 随项目提供 |
+| Antigravity、Kimi | 各用自己的登录方式 | 共用项目的 `.agents/skills/` | 复用项目已有的 Matt 和平台技能 |
 
-平台技能随项目一起来，不用往自己电脑的用户目录里装。
+平台技能随项目提供。Antigravity 和 Kimi 可直接使用项目中的 `.agents/skills/implement/SKILL.md` 和 `.agents/skills/issue-session-flow/SKILL.md`。在已获准按计划实施的项目中，把 N 和 Txx 换成实际编号，明确告诉工具“请用项目技能 implement 执行 #N Txx，完成前用 issue-session-flow 核验”。无需另装品牌专用技能。
+
+### 按任务选择工具、模型和推理强度
+
+在派单或当前会话中直接说出想改的项。只改点名的项，其余沿用已有选择，缺项才取默认。明确要求更新默认时才长期调整。
+
+| 你可以这样说 | 效果 |
+|---|---|
+| 这次新任务用 Antigravity，模型选 Gemini Neon，effort 用 High。 | 同时指定三项，只对本次任务生效 |
+| 本次在 Cursor 里只把模型换成 Grok。 | 保留已有推理强度，也可指定 Cursor 提供的其他模型 |
+| 本次只把 effort 改为 High。 | 保留原工具和模型 |
+| 这次新任务用 Kimi。 | 在 Kimi 原生入口选型，无需转到其他工具 |
+
+主控优先选最高或次高能力模型，日常协调用次高档，关键决策用最高档。普通开发默认用常用开发模型和 High。没有分档时沿用原生设置。工具明确不支持时会说明可选项，不擅自替换。有反馈可供参考，缺少反馈不影响继续工作。
+
+同一工具内换型或换档，原任务和写者不变，不改 Git 或路由卡，无需重领、另行审批、试跑、逐次取证、新建 Issue 或 PR。更换写者按既有流程交接。
 
 ## 维护者要先做的几件事
 
@@ -48,6 +63,7 @@ AI 负责按证据判级、整理合同、实现和验证。你可以按自己�
 | Claude Code | 指定插件技能：`请使用 mattpocock-skills:grill-me，按平台滚动阶段规划方法梳理这个新项目。` |
 | Codex | 输入：`$grill-me 按平台滚动阶段规划方法梳理这个新项目，沿用已有材料。` |
 | Cursor | 指定项目技能：`请使用项目 .cursor/skills/grill-me/SKILL.md，按平台滚动阶段规划方法梳理这个新项目。` |
+| Antigravity、Kimi | `请使用项目 .agents/skills/grill-me/SKILL.md，按平台滚动阶段规划方法梳理这个新项目。` |
 
 规划入口登记在项目 AGENTS 的「项目规则」，建议为 `docs/planning/README.md`；小项目可把三份资料合成一个文件。
 资料由规划 Issue 写入，多 Issue 阶段的实现会话只链接它；只有一张 Issue 时由该 Issue 兼任。
@@ -93,4 +109,4 @@ AI 负责按证据判级、整理合同、实现和验证。你可以按自己�
 
 - [平台使用合同](CONTRACT.md) §1–2 解释采用与流程，项目内以锁定版本为准。
 - [路由表](../skills/aisoft-platform/references/route-policy.md)列出文档义务、角色与交付要求。
-- [03](../03-Issue-Spec-Plan与单闸门开发流程.md) §1、§7、§11 说明交付阶段、PR 和终态。[08](../08-双工具共存与实施.md) §7.3 解释模型档位。
+- [03](../03-Issue-Spec-Plan与单闸门开发流程.md) §1、§7、§11 说明交付阶段、PR 和终态。[08 的日常选型](../08-双工具共存与实施.md#日常选型)说明任务偏好与路由卡档位的区别。

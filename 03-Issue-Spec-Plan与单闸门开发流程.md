@@ -80,6 +80,8 @@ AISOFT_SESSION_ID=<本会话 id> PYTHONPATH=codex/runtime python3 -m aisoft_loop
    带上该 branch 与 worktree；读回 `taken-over`，核对 owner 的 `session` 是自己。此后每次 broker 推送都带自己的会话 id。
 3. 交出方不得再写这个 worktree；旧会话 id 推送会被 `WORKTREE_OWNER_MISMATCH` 拒绝。需要再写时由当前写者按这三步交回。
 
+同一工具、同一写者只换模型或原生档位时，沿用原会话、工作树归属、启动回执和进度，不触发交接。
+换工具或会话涉及写权变化时，接手方须在认领前核实原合同允许接管、交出方已停写、任务与原分支进度一致。
 首票之前可交接；开始执行票以后，在票完成并留下执行记录时交接。接手方从下一票继续，进行中的票不得跨写者 `--resume`。
 声明了独立业务验收的票，接手方另跑 `aisoft acceptance show N` 读回批准、余量和没做完的动作（§7「独立业务验收」）。
 
@@ -178,15 +180,18 @@ routine 的 manifest 字段与凭据种类已删除，合同拒绝仍声明它�
 判级之后，会话查 `aisoft-platform` 技能的 [路由表](skills/aisoft-platform/references/route-policy.md)
 按显式 provider 展开具体技能，得到路由卡，写进 summary front matter 的 `route:` 块和顶层 `route_provider`
 及判级评论，在确认点 1 候选中显示为「路由」行
-（[ADR 0002](docs/adr/0002-deterministic-development-flow.md) D1）。路由卡决定 process、模型档位 tier 与推理强度 effort、
+（[ADR 0002](docs/adr/0002-deterministic-development-flow.md) D1）。路由卡记录 process、技术字段 tier 与 effort、
 必用技能、method、verify、review 和确认次数 `confirm`。平台仓及生产项目为 2。只有明确声明 `change_control: development` 的开发阶段按 C1 取 1，未声明或读取失败按生产处理。复杂度仍由本节上面的规则判定，路由表只做映射；路由表
 是唯一来源，取值、细化规则、必用与禁用都以它为准，本节不复述。
 
-人可以在确认点 1 覆盖任何一格，覆盖写进 `override_reason`；覆盖不能把强制 complex 降成 small。合同只写档位，
-型号见 `08` §7.3。判级投影不变：仍是四维标签，不新增 `route/*`。新卡必须保存
-`route_provider: codex|claude|cursor`，route 内仍为八键；历史缺 route/provider 的文档只读兼容，
+人可以在确认点 1 覆盖任何一格，覆盖写进 `override_reason`。覆盖不能把强制 complex 降成 small。
+新卡在顶层 `route_provider` 写明路由表中的执行工具，`route` 仍为八键。`tier` 与 `effort` 保留路由计算和历史核对所用的合同值。
+工具侧按[本次选择与默认值](skills/aisoft-platform/references/execution-adapter.md#本次选择与默认值)逐项采用指定的工具、模型或推理强度，其余沿用原选择或默认值。
+仅换模型或原生档位不改 Git、路由卡或 `override_reason`，无需重领、额外确认、试跑、取证、另开 Issue 或 PR。工具反馈仅供参考，缺少反馈不阻塞。
+判级仍按四维标签投影，不新增 `route/*`。历史缺 route/provider 的文档只读兼容，
 执行时显式指定 provider 重算并报告差异，不批改历史或静默选择 SP。既有文档形状检查不能证明新 provider
 语义已由 runtime 校验；具体消费者能力须真实验证。合同内一致重算不新增确认点。
+开发工具的可选范围不授予独立业务验收核定权。核定方仍按 §7 的原有资格和回避要求核实，参与者换工具或模型也须回避。
 
 **大需求链**：`change_type: feature`、`contract_effect: add`，或一个阶段要拆成多个 Issue 时，先 Matt `grill-me`
 定需求（what），再 `to-spec`；how 仍有多个合理方案、或涉及新架构、数据模型、外部契约时，用 superpowers

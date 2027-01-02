@@ -17,7 +17,12 @@ from .contract import ContractError
 
 ROOT = Path(__file__).resolve().parents[3]
 POLICY_RELATIVE = Path('skills/aisoft-platform/references/route-policy.md')
-PROVIDERS = ('codex', 'claude', 'cursor')
+LEGACY_PROVIDERS = ('codex', 'claude', 'cursor')
+PROVIDERS = (*LEGACY_PROVIDERS, 'antigravity', 'kimi')
+# Only this archived transition preserves all three existing routes. A change
+# in grammar, obligations or review policy needs its own compatibility proof.
+THREE_TOOL_POLICY = 'b275c3555fb938da04ab960d6f850c936d21116369964e1a4ecd9920c65019ef'
+FIVE_TOOL_POLICY = '476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d'
 ROLE_KEYS = frozenset({'planner', 'implementer'})
 LEGACY_ROLE_KEYS = ROLE_KEYS | {'plan_reviewer', 'code_reviewer'}
 LEGACY_REVIEWS = ('cross-provider', 'cross-provider+security')
@@ -235,19 +240,21 @@ def document_preflight(repo: Path, number: int) -> list[str]:
 def resolve_route(classification: Classification, *, provider: str,
                   change_control: str = 'production', platform_repo: bool = True,
                   splits_into_issues: bool = False, policy: Path | None = None) -> dict:
-    if provider not in PROVIDERS:
-        raise ContractError('route_provider must explicitly be codex, claude or cursor')
     if change_control not in ('production', 'development'):
         raise ContractError('unsupported change_control')
     path = policy or policy_path()
     data = path.read_bytes()
+    policy_digest = hashlib.sha256(data).hexdigest()
+    supported = LEGACY_PROVIDERS if policy_digest == THREE_TOOL_POLICY else PROVIDERS
+    if provider not in supported:
+        raise ContractError('route_provider must explicitly be one of: ' + ', '.join(supported))
     text = data.decode('utf-8')
     rows = _table(text, '## 推导表', 10)
     mappings = _table(text, '## Provider 映射', 3)
     refinements = _table(text, '## 细化规则', 3)
     if [r[0] for r in rows] != ['R1', 'R2', 'R3', 'R4', 'R5'] or [r[0] for r in refinements] != ['M1','V1','G1','C1']:
         raise ContractError('unsupported route policy row/rule order')
-    if [m[0] for m in mappings] != list(PROVIDERS):
+    if [m[0] for m in mappings] != list(supported):
         raise ContractError('unsupported provider mapping')
     # Conditions are a small, explicit grammar. Prose edits to their semantics
     # require an interpreter update; no unknown condition silently passes.
@@ -275,7 +282,7 @@ def resolve_route(classification: Classification, *, provider: str,
     values = [c[0] for c in cells[:-1]]
     route = dict(zip(('process','tier','effort','method','verify'), values[:5]))
     route['review'] = values[5 if platform_repo else 6]
-    mapping = mappings[PROVIDERS.index(provider)]
+    mapping = mappings[supported.index(provider)]
     if any(len(_codes(c)) != 1 for c in mapping[1:]):
         raise ContractError('invalid concrete provider mapping')
     obligations = dict(zip(('@plan','@completion'), [_codes(c)[0] for c in mapping[1:]]))
@@ -316,7 +323,7 @@ def resolve_route(classification: Classification, *, provider: str,
                     'contract_effect': classification.contract_effect, 'confidence': classification.confidence})
     documents = document_obligations(classification, change_control=change_control, policy=path)
     return {'route_provider': provider, 'route': route, 'matched_rules': rules, 'documents': documents,
-            'policy_sha256': hashlib.sha256(data).hexdigest(), 'policy_path': str(path)}
+            'policy_sha256': policy_digest, 'policy_path': str(path)}
 
 
 def repository_context(summary: Mapping[str, object], repo: Path | None = None) -> tuple[str, bool]:
@@ -348,7 +355,7 @@ def _validate_roles(summary: Mapping[str, object]) -> None:
     if not isinstance(roles, dict) or set(roles) not in (ROLE_KEYS, LEGACY_ROLE_KEYS):
         raise ContractError('roles rule 2: expected planner and implementer, optionally both legacy reviewer keys')
     for key, value in roles.items():
-        allowed = PROVIDERS if key in ROLE_KEYS else (*PROVIDERS, 'none')
+        allowed = PROVIDERS if key in ROLE_KEYS else (*LEGACY_PROVIDERS, 'none')
         if value not in allowed:
             raise ContractError(f'roles rule 3: {key} must be one of ' + ', '.join(allowed))
     if roles['implementer'] != summary['route_provider']:

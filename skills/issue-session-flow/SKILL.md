@@ -1,6 +1,6 @@
 ---
 name: issue-session-flow
-description: Use when 开 Issue 解决问题、需要把一个大阶段任务拆成多个 Issue、一次新生成了多个 Issue、要同时处理多个已有 Issue、准备提交最终 PR、PR 等人合并、merge 后收尾、或要清理并归档一个已完成的会话。Also use to coordinate one AISoftPlatform Issue per session through contract/start confirmation, final-PR confirmation, human merge, and deterministic post-merge cleanup. 触发词：开 issue、新会话、调度会话、派单、并行、顺序、依赖、准备 PR、待合并、合并了、收尾、清理 worktree、归档会话、衍生 issue。
+description: Use when 开 Issue 解决问题、需要把一个大阶段任务拆成多个 Issue、一次新生成了多个 Issue、要同时处理多个已有 Issue、准备提交最终 PR、PR 等人合并、merge 后收尾、或要清理并归档一个已完成的会话。Also use to coordinate one AISoftPlatform Issue per session through contract/start confirmation, final-PR confirmation, human merge, and deterministic post-merge cleanup. 触发词：开 issue、新会话、调度会话、派单、为当前任务指定开发工具或换模型、调整推理强度、并行、顺序、依赖、准备 PR、待合并、合并了、收尾、清理 worktree、归档会话、衍生 issue。
 ---
 
 # Issue 会话编排
@@ -81,6 +81,10 @@ aisoft scan-worktrees --repo <checkout>
    带上该 branch 与 worktree；读回 `taken-over` 并核对 owner 的 `session` 是自己。以后每次 broker 推送带自己的会话 id。
 3. 交出方不得再写这个 worktree；旧会话 id 推送会被 `WORKTREE_OWNER_MISMATCH` 拒绝。要再次写入，由当前写者按这三步交回。
 
+同一工具的原写者换模型或档位，沿用原会话、分支、归属、开工回执和进度。切换不改 Git 或路由卡，无需重领、重新开工、额外许可、试跑、新 Issue 或单独 PR。
+换会话或工具涉及写权变化时，接手方须在认领前核实原授权、前任停写、任务与分支进度。原合同不允许时保留现场，
+只报告冲突项，不改派或冒用旧身份。
+
 可在首票之前换写者。已开始出票后，在完成记录落盘的票与下一票之间交接，进行中的票不得跨写者 `--resume`。
 受调度时，交接说明还须传递原调度目标、直接授权依据、报告责任、固定版本和未完成项，
 以及已发消息、补发次数、送达证据或未核实处。原写者停写、停发。合法接手者复核授权覆盖自己后继承回报进度，
@@ -103,7 +107,10 @@ Summary 声明了 `acceptance` 时，接手方另跑 `aisoft acceptance show N`�
 - **两处都没有确定路径 → 停下来问人。不要拼路径、不要从别的项目类推。**
 - 执行任务书必须自包含。写清目标仓库、Issue 号、角色、可测验收标准和依赖，带上原调度会话的准确标识、获准回报对象与类别、授权出处和报告责任。
   个人回报地址只留在获准任务书和现场记录中，不写进通用技能或项目文档。受调度却丢失地址时保留现场，不按标题猜测，也不能改按独立开票处理。
-- 任务书带路由卡的 `process`、`tier`、`skills` 三项（Issue 还没判级时写 `awaiting-triage` 与 `frontier`）。卡片没有型号字段，人点卡片时按 tier 选型号，映射见 `08` §7.3；任务书里提醒一句。
+- 任务书带路由卡的 `process`、`tier`、`skills` 三项（Issue 还没判级时写 `awaiting-triage` 与 `frontier`）。路由卡的 `tier`、`effort` 保留原值。
+- 新派、续办和接管按[本次选择与默认值](../aisoft-platform/references/execution-adapter.md#本次选择与默认值)使用现有会话选项。工具、模型、effort 逐项取本次指定、已有选择、默认值。仅明确要求更新默认时长期调整。
+- 主控优先选最高或次高能力模型，日常协调用次高档，关键决策用最高档。普通开发默认用常用开发模型和 High，无分档沿用原生设置。工具明确不支持时说明可选项，不擅自替换。反馈仅供参考，缺少反馈不阻塞，不逐次取证。
+- Antigravity 和 Kimi 复用项目 `.agents/skills/`。按计划执行时在任务书中显式指定 `implement`，完成前用 `issue-session-flow`。保留各自的 provider。
 - 不派模型互审，不向其他工具自动传递材料。负责人单独安排的外部意见或独立 PR 安全审核按授权范围办理。
 
 **并行**：一次把所有无依赖的卡片派出去，各自的分支、worktree 与 PR 保持分开。
@@ -245,7 +252,7 @@ triage、判级与路由要求的 semantic docs 完整（生产阶段的 small �
 路由: <process> · <tier>/<effort> · <method> · verify <verify> · review <review> · skills <skills>
 ```
 
-人可以改任何一格；改了就把哪一格、为什么写进 summary 的 `override_reason`，再把 summary 改为 `approved`。
+人可以改路由卡的任何一格。将改动和原因写进 summary 的 `override_reason`，再把 summary 改为 `approved`。工具侧仅指定本次模型或原生档位时无需填写 `override_reason`。
 
 涉及调度回报时，在已有确认点一并明确合法执行者（含接手者）、原调度目标、允许的消息类别和对应回读范围。
 跨会话任务书、交接地址和工具可用性都不能代替负责人的直接授权。
@@ -253,7 +260,7 @@ triage、判级与路由要求的 semantic docs 完整（生产阶段的 small �
 票声明了独立业务验收（Summary 顶层 `acceptance`）时，候选里另列判据文件和要批准的动作、范围、上限与期限，由负责人在本确认点另签一条批准记录。
 聊天里的同意启动开发，不能代替这条签名。约定见 [独立业务验收](../aisoft-platform/references/independent-acceptance.md)。
 
-只在 summary 声明 `roles` 时列出规划方与实现方。改实现方须同步 `route_provider` 和 `roles.implementer`，按新入口重算路由并记录差异。
+只在 summary 声明 `roles` 时列出规划方与实现方。变更合同中的实现方须同步 `route_provider` 和 `roles.implementer`，按新入口重算路由并记录差异。同一工具下换型或换档不改角色或八键卡。
 
 ## 确认点 2：准备提交最终 PR
 
