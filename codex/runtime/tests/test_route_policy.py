@@ -193,16 +193,23 @@ class RoutePolicyTests(unittest.TestCase):
 
 class ExecutableRouteTests(unittest.TestCase):
     def test_provider_matrix_retains_priority_and_obligations(self):
-        from aisoft_loop.route_policy import resolve_route
+        from aisoft_loop.route_policy import ROOT, THREE_TOOL_POLICY, resolve_route
+        previous = ROOT / 'codex/policy-history' / THREE_TOOL_POLICY / 'route-policy.md'
         samples = [classified(), classified(assessed_complexity="needs-human-decision", effective_complexity=None, contract_effect="unclear", confidence="low"),
                    classified(requested_complexity="complex", effective_complexity="complex", required_docs=COMPLEX_DOCS),
                    classified(change_type="security", requested_complexity="complex", effective_complexity="complex", required_docs=COMPLEX_DOCS)]
-        for provider in ('codex', 'claude', 'cursor'):
+        for provider in ('codex', 'claude', 'cursor', 'antigravity', 'kimi'):
+            matt = provider in ('codex', 'antigravity', 'kimi')
             for phase in ('production', 'development'):
                 for platform in (True, False):
                     for c in samples:
                         with self.subTest(provider=provider, phase=phase, platform=platform, type=c.change_type):
                             r = resolve_route(c, provider=provider, change_control=phase, platform_repo=platform)
+                            if provider in ('codex', 'claude', 'cursor'):
+                                old = resolve_route(c, provider=provider, change_control=phase,
+                                                    platform_repo=platform, policy=previous)
+                                for key in ('route', 'documents', 'matched_rules'):
+                                    self.assertEqual(r[key], old[key])
                             skills = r['route']['skills'].split(', ')
                             self.assertEqual(r['route']['confirm'], '1' if phase == 'development' else '2')
                             self.assertEqual('C1' in r['matched_rules'], phase == 'development')
@@ -215,9 +222,9 @@ class ExecutableRouteTests(unittest.TestCase):
                             if r['matched_rules'][0] == 'R1':
                                 self.assertEqual(skills, ['triage'])
                                 continue
-                            self.assertIn('issue-session-flow' if provider == 'codex' else 'verification-before-completion', skills)
+                            self.assertIn('issue-session-flow' if matt else 'verification-before-completion', skills)
                             if r['matched_rules'][0] in ('R3', 'R4'):
-                                self.assertIn('implement' if provider == 'codex' else 'executing-plans', skills)
+                                self.assertIn('implement' if matt else 'executing-plans', skills)
                             else:
                                 self.assertNotIn('implement', skills)
                                 self.assertNotIn('executing-plans', skills)
@@ -276,7 +283,7 @@ class ExecutableRouteTests(unittest.TestCase):
             summary.write_text(summary.read_text().replace('  - 02-plan.md', '  - 02-plan.md\n  - 03-verification.md'))
             (directory / '03-verification.md').write_text('---\nissue: 12\n---\n')
             before = summary.read_bytes()
-            for provider in ('codex', 'claude', 'cursor'):
+            for provider in ('codex', 'claude', 'cursor', 'antigravity', 'kimi'):
                 run = subprocess.run([str(POLICY.parents[3] / 'codex/tools/aisoft'), 'resolve-route', '12',
                                       '--provider', provider, '--repo', str(fixture.repo)], capture_output=True, text=True)
                 self.assertEqual(run.returncode, 0, run.stderr)

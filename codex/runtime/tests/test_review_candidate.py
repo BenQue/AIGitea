@@ -111,6 +111,32 @@ class RangeTests(GitFixture):
         with self.assertRaises(ContractError):
             self.candidate(head='HEAD')
 
+    def test_three_tool_start_survives_resume_candidate_and_next_ticket(self):
+        from unittest.mock import patch
+        from aisoft_loop.route_policy import ROOT, THREE_TOOL_POLICY, FIVE_TOOL_POLICY
+        old = ROOT / 'codex/policy-history' / THREE_TOOL_POLICY / 'route-policy.md'
+        with patch('aisoft_loop.route_policy.policy_path', return_value=old):
+            with self.assertRaises(ContractError):
+                self.prepare(provider='antigravity')
+            start = self.prepare(provider='cursor')
+        receipt = self.repo / start['receipt']
+        original = receipt.read_bytes()
+        self.assertEqual(start['policy_sha256'], THREE_TOOL_POLICY)
+        self.assertEqual(self.prepare(provider='cursor', resume=True)['ticket_base'], self.base)
+        self.commit()
+        package = self.candidate()
+        self.assertEqual(package['policy_sha256'], THREE_TOOL_POLICY)
+        self.assertEqual(package['route'], start['route'])
+        entry = self.completion()
+        self.plan.write_text(PLAN.replace('| - | pending |', '| - | done |'))
+        self.evidence(entry)
+        self.assertEqual(self.prepare('T02', provider='cursor')['policy_sha256'], FIVE_TOOL_POLICY)
+        self.assertEqual(receipt.read_bytes(), original)
+        entry['start']['route']['effort'] = 'medium'
+        self.evidence(entry)
+        with self.assertRaises(ContractError):
+            self.prepare('T02', provider='cursor', resume=True)
+
     def test_previous_policy_receipt_is_not_reused(self):
         start = self.prepare()
         self.commit()

@@ -8,7 +8,7 @@ from pathlib import Path
 from .contract import ContractError
 from .route_policy import execution_entry
 from .ticket_execution import (SHA, TICKET, completed, context, digest, git, identity,
-                               receipt_identity, safe_path, scope_matches, working_state)
+                               receipt_identity, route_matches, safe_path, scope_matches, working_state)
 from .worktree import head_sha, is_ancestor
 
 
@@ -27,7 +27,7 @@ def started(repo: Path, number: int, tid: str, issue: dict | None = None) -> tup
     ctx = context(repo, number, provider, issue)
     if (start.get('identity') != receipt_identity(ctx) or start.get('ticket') != tid
             or tid not in ctx['plan']['tickets'] or not scope_matches(ctx, start)
-            or start.get('route') != ctx['route'] or start.get('policy_sha256') != ctx['policy_sha256']):
+            or not route_matches(ctx, start)):
         raise ContractError('start identity/plan/route/scope no longer matches')
     base = start.get('ticket_base')
     if not isinstance(base, str) or not SHA.fullmatch(base) or not is_ancestor(repo, base, head_sha(repo)):
@@ -128,7 +128,7 @@ def review_candidate(repo: Path, number: int, tid: str, head: str, *,
         sources[str(spec.relative_to(repo))] = digest(spec.read_bytes())
     package = {'identity': receipt_identity(ctx), 'ticket': tid, 'ticket_range': ticket_range,
                'change_range': change_range, 'source_documents': sources,
-               'policy_sha256': ctx['policy_sha256'], 'route': ctx['route'],
+               'policy_sha256': start['policy_sha256'], 'route': start['route'],
                'initial_state': before, 'current_state': after, 'dirty_dispositions': dispositions,
                'necessary_ignored': declared, 'source_evidence': start.get('source_evidence'),
                'resolved_execution_entry': execution_entry(ctx['route'], ctx['provider']),

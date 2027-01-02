@@ -29,6 +29,8 @@ from . import acceptance_records as records
 from .contract import ContractError, committed_bytes, committed_summary, parse_front_matter
 from .route_policy import PROVIDERS, ROOT
 
+# Admission to a development tool is not authority to approve criteria.
+CRITERIA_APPROVERS = frozenset({"codex", "claude", "cursor"})
 CRITERIA_SCHEMA = "aisoft-acceptance-criteria/v1"
 UPSTREAM_SCHEMA = "aisoft-acceptance-upstream/v1"
 SAMPLE_SCHEMA = "aisoft-acceptance-sample/v1"
@@ -1025,7 +1027,7 @@ class _Check:
         if approver == records.OWNER:
             if not body["exception"] or len(planners | implementers) < 2:
                 problems.append("负责人本人核定只用于两家都参与过的情形，而且要写明是例外")
-        elif approver not in PROVIDERS:
+        elif approver not in CRITERIA_APPROVERS:
             problems.append(f"认不出核定方的提供方 {approver}")
         if approver in implementers:
             problems.append(f"核定方 {approver} 就是实现方")
