@@ -1,19 +1,18 @@
 """Fixed review packages; mechanical completeness is not a semantic review PASS."""
 from __future__ import annotations
 
-import fnmatch
 import json
 from pathlib import Path
 
-from .contract import ContractError
-from .route_policy import execution_entry
+from .contract import ContractError, parse_front_matter
+from .route_policy import checked_scope, execution_entry
 from .ticket_execution import (SHA, TICKET, completed, context, digest, git, identity,
                                receipt_identity, route_matches, safe_path, scope_matches, working_state)
 from .worktree import head_sha, is_ancestor
 
 
 def in_scope(path: str, scope: list[str]) -> bool:
-    return any(fnmatch.fnmatchcase(path, pattern) for pattern in scope)
+    return path in scope
 
 
 def started(repo: Path, number: int, tid: str, issue: dict | None = None) -> tuple[dict, dict]:
@@ -77,9 +76,38 @@ def review_candidate(repo: Path, number: int, tid: str, head: str, *,
             if not isinstance(base, str) or not SHA.fullmatch(base) or not is_ancestor(repo, change_base, base):
                 raise ContractError('change_base omits an earlier ticket')
     change_range = range_data(repo, change_base, head)
-    outside = [p for p in change_range['files'] if not in_scope(p, ctx['scope'])]
-    if outside:
-        raise ContractError('committed paths outside authorized git_scope: ' + ', '.join(outside))
+    projection = ctx['projection']
+    current = set(projection.paths)
+    previous = set(projection.history_paths)
+    # Bind each segment to the actual recorded start and to the spec at
+    # the time of the delta. External approval must still precede its use.
+    starts = {start['ticket_base']: start['scope']}
+    for ticket, record in evidence.get('tickets', {}).items():
+        if ctx['plan']['tickets'].get(ticket, {}).get('status') == 'done':
+            starts[record['base']] = record['start']['scope']
+    expansions = {(tuple(a['from_scope']), tuple(a['to_scope']))
+                  for a in evidence.get('scope_amendments', [])}
+    active = None
+    parent = change_base
+    for revision in change_range['commits']:
+        if parent in starts:
+            active = tuple(starts[parent])
+        historical = projection.history_head and is_ancestor(repo, revision, projection.history_head)
+        permitted = previous if historical else current
+        changes = git(repo, 'diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', parent, revision, '--')
+        delta = set(filter(None, changes.split('\0')))
+        if active is not None and ctx['spec_path'] in delta:
+            raw = git(repo, 'show', revision + ':' + ctx['spec_path'])
+            prefix = str(Path(ctx['spec_path']).parent) + '/'
+            then = checked_scope(raw, prefix, parse_front_matter(raw)).paths
+            if then != active and (active, then) not in expansions:
+                raise ContractError(f'{revision}: unrecorded change to git_scope')
+            active = then
+        if not delta <= permitted or (active is not None and not historical and not delta.issubset(active)):
+            raise ContractError(f'{revision}: committed paths outside authorized git_scope')
+        parent = revision
+    if active != projection.paths:
+        raise ContractError('committed scope no longer matches')
     entry = evidence.get('tickets', {}).get(tid, {})
     dispositions = entry.get('dirty_dispositions', {})
     if not isinstance(dispositions, dict):

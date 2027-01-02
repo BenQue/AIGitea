@@ -82,7 +82,7 @@ LEGACY_TEMPLATES = ("00-summary.md", "01-spec.md", "02-plan.md", "03-verificatio
 # push gate allows at most this many exact paths in one change's git_scope.
 TOOL_LANDINGS = {"claude": ".claude/", "codex": ".agents/", "cursor": ".cursor/"}
 DEFAULT_TOOLS = ("claude", "codex")
-SCOPE_LIMIT = 256
+SCOPE_LIMIT = 512
 VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 POINTER_START = "## 平台声明（常驻指针）"
 POINTER_PATH = "## 每 Issue 开发路径"
@@ -717,7 +717,7 @@ def adopt(root: Path, repo: Path, tools: tuple[str, ...] = DEFAULT_TOOLS) -> int
     changed = [line for line in git(repo, "status", "--porcelain", "--untracked-files=all").stdout.splitlines() if line]
     print(f"CHANGED\t{len(changed)}\t改动路径数（tools={','.join(tools)}）")
     if len(changed) > SCOPE_LIMIT - 4:
-        print(f"NOTE\t{len(changed)}\t加上 change 文档后会超过 broker git_scope 的 {SCOPE_LIMIT} 项上限，减少 --tools 或拆分")
+        print(f"NOTE\t{len(changed)}\t预留四份文档后可能超过每表 {SCOPE_LIMIT} 项。请逐表核准 git_scope 和 git_history_paths 精确清单、使用包和实际入口能力")
     failures = 0
     for check, result, detail in project_status(root, repo):
         print(f"{check}\t{result}\t{detail}")

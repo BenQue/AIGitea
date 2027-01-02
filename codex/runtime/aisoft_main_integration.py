@@ -51,7 +51,11 @@ def oid(value, optional=False):
 
 
 def valid_path(value):
-    require(type(value) is str and 0 < len(value.encode()) <= 1024
+    try:
+        length = len(value.encode("utf-8")) if type(value) is str else 0
+    except UnicodeError as exc:
+        raise GitError("SCOPE_DENIED", "invalid scope path encoding") from exc
+    require(0 < length <= 1024
             and not value.startswith("/") and not any(c in value for c in "\\\0\r\n\t*?[")
             and not any(p in {"", ".", "..", ".git"} for p in value.split("/")),
             "invalid exact scope path", "SCOPE_DENIED")
@@ -205,6 +209,78 @@ class Scope:
             self.context.verify()
 
 
+SCOPE_LIMIT = 512
+
+
+def exact_paths(items, key="git_scope", directory=None):
+    """Check the ordered projection before deriving a membership set."""
+    require(isinstance(items, (list, tuple)) and 0 < len(items) <= SCOPE_LIMIT,
+            f"{key}: {len(items) if isinstance(items, (list, tuple)) else 0} items, "
+            f"expected 1..{SCOPE_LIMIT}", "SCOPE_UNKNOWN")
+    require(all(isinstance(item, str) for item in items) and len(set(items)) == len(items),
+            f"{key}: invalid or repeated item", "SCOPE_UNKNOWN")
+    for name in items:
+        valid_path(name)
+        require(name == name.strip() and not name.startswith(("'", '"'))
+                and not any(ch in name for ch in "\v\f\x1c\x1d\x1e\x85\u2028\u2029"),
+                f"{key}: nonliteral item", "SCOPE_UNKNOWN")
+        if directory and unquote(name).casefold().startswith("docs/changes/"):
+            require(name.startswith(directory) or name in CANONICAL_TEMPLATE_PATHS,
+                    "scope crosses another Issue or aliases its namespace", "SCOPE_DENIED")
+    return tuple(items)
+
+
+def scope_projection(front, directory, *, parsed=None, check_template=None):
+    """Parse the literal blocks, including malformed tails a prefix regex would skip.
+
+    The caller supplies the front matter without its closing delimiter. Only
+    the committed Git reader can establish template authority.
+    """
+    lines = front.split("\n")
+
+    def declaration(key):
+        matches = [i for i, line in enumerate(lines)
+                   if re.match(r"^\s*" + key + r"\s*:", line)]
+        require(len(matches) <= 1, f"duplicate {key}", "SCOPE_UNKNOWN")
+        return matches[0] if matches else None
+
+    def table(key):
+        index = declaration(key)
+        if index is None and key == "git_history_paths":
+            return ()
+        require(index is not None and lines[index] == key + ":",
+                f"missing or malformed {key}", "SCOPE_UNKNOWN")
+        items = []
+        for line in lines[index + 1:]:
+            if re.match(r"^[A-Za-z_][A-Za-z0-9_-]*:(?: |$)", line):
+                break
+            require(line.startswith("  - ") and len(line) > 4,
+                    f"{key}: malformed list after {len(items)} items", "SCOPE_UNKNOWN")
+            items.append(line[4:])
+            require(len(items) <= SCOPE_LIMIT, f"{key}: {len(items)} items exceed {SCOPE_LIMIT}", "SCOPE_UNKNOWN")
+        result = exact_paths(items, key, directory)
+        if parsed is not None:
+            require(parsed.get(key) == items, f"{key}: parsed paths differ", "SCOPE_UNKNOWN")
+        if check_template:
+            for name in result:
+                if name in CANONICAL_TEMPLATE_PATHS:
+                    check_template(name)
+        return result
+
+    current = table("git_scope")
+    index = declaration("git_history_head")
+    anchor = None
+    if index is not None:
+        match = re.fullmatch(r"git_history_head: ([0-9a-f]{40})", lines[index])
+        require(match, "invalid history head projection", "SCOPE_UNKNOWN")
+        anchor = match[1]
+    if parsed is not None:
+        require(parsed.get("git_history_head") == anchor
+                and ("git_history_paths" in parsed) == (declaration("git_history_paths") is not None),
+                "parsed history fields differ", "SCOPE_UNKNOWN")
+    return Scope(current, anchor, table("git_history_paths"))
+
+
 class GitRepository:
     def __init__(self, repo, *, runner=None, env=None, template_context=None):
         self.repo = Path(repo).resolve()
@@ -215,6 +291,9 @@ class GitRepository:
     def run(self, *args, allowed=(0,), env=None):
         try:
             result = self.runner(["git", *args], cwd=str(self.repo), env=env or self.env)
+        except UnicodeError as exc:
+            code = "SCOPE_UNKNOWN" if args[0] == "show" else "GIT_OBJECT_DENIED"
+            raise GitError(code, "invalid UTF-8 in Git output") from exc
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise GitError("GIT_CAPABILITY_GAP", "fixed Git operation unavailable") from exc
         require(len(result.stdout.encode()) <= MAX_GIT_OUTPUT
@@ -262,11 +341,13 @@ class GitRepository:
         oid(before); oid(after)
         return self.run("merge-base", "--is-ancestor", before, after, allowed=(0, 1)).returncode == 0
 
-    def delta_paths(self, before, after):
+    def delta_paths(self, before, after, *, capacity=None):
         oid(before); oid(after)
         # Every commit, including an add subsequently reverted, is inspected.
         out = self.run("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", before, after, "--").stdout
         paths = tuple(p for p in out.split("\0") if p)
+        require(capacity is None or len(paths) <= capacity,
+                "per-commit delta exceeds approved exact scope", "SCOPE_DENIED")
         for name in paths:
             valid_path(name)
             entry = self.text("ls-tree", after, "--", name)
@@ -331,9 +412,8 @@ class GitRepository:
                        history_head=None, history_paths=(), require_main=True):
         self.assert_supported()
         oid(head); oid(main); oid(original, True); oid(remote, True)
-        allowed = set(map(valid_path, paths))
-        historical = set(map(valid_path, history_paths))
-        require(allowed, "approved exact scope missing", "SCOPE_UNKNOWN")
+        allowed = set(exact_paths(paths))
+        historical = set(exact_paths(history_paths, "git_history_paths")) if history_paths else set()
         for anchor in (main if require_main else None, original, remote, history_head):
             if anchor is not None:
                 require(self.ancestor(anchor, head), "required history lost", "NON_FAST_FORWARD")
@@ -347,11 +427,12 @@ class GitRepository:
         relevant = set(self.text("rev-list", head, "^" + main).splitlines())
         require(len(relevant) <= 4096, "relevant history exceeds supported bound")
         chain = []
+        seen = set()
         cursor = head
         template_paths = (allowed | historical) & CANONICAL_TEMPLATE_PATHS
         while cursor in relevant:
             commit = self.commit(cursor)
-            require(commit.parents and cursor not in {c.sha for c in chain}, "invalid first-parent chain", "DAG_DENIED")
+            require(commit.parents and cursor not in seen, "invalid first-parent chain", "DAG_DENIED")
             for name in template_paths:
                 self._template_tree(cursor, name, required=(len(commit.parents) == 2
                     and bool(self.text("ls-tree", commit.parents[0], "--", name))))
@@ -364,8 +445,9 @@ class GitRepository:
                         "integration tree contains extra content", "MERGE_TREE_DENIED")
             else:
                 permitted = historical if history_head and self.ancestor(cursor, history_head) else allowed
-                changed = self.delta_paths(commit.parents[0], cursor)
+                changed = self.delta_paths(commit.parents[0], cursor, capacity=len(permitted))
                 require(set(changed) <= permitted, "per-commit delta exceeds approved exact scope", "SCOPE_DENIED")
+            seen.add(cursor)
             chain.append(commit)
             cursor = commit.parents[0]
         require({c.sha for c in chain} == relevant, "candidate includes an unexamined side history", "DAG_DENIED")
@@ -418,55 +500,39 @@ class GitRepository:
             require(field(front, key) == expected,
                     "mapped spec binding differs", "SCOPE_UNKNOWN")
         context = None
-        def paths(key):
+
+        def check_template(name):
             nonlocal context
-            declarations = re.findall(r"^" + key + r":[^\n]*$", front, re.M)
-            require(len(declarations) <= 1 and (not declarations or declarations == [key + ":"]),
-                    "invalid or duplicate scope projection", "SCOPE_UNKNOWN")
-            value = re.findall(r"^" + key + r":\n((?:  - [^\n]+\n?)+)", front, re.M)
-            require(len(value) == len(declarations), "empty scope projection", "SCOPE_UNKNOWN")
-            result = tuple(line[4:] for line in value[0].splitlines()) if value else ()
-            require(len(result) <= 256 and len(result) == len(set(result)), "invalid scope projection", "SCOPE_UNKNOWN")
-            for name in result:
-                valid_path(name)
-                if unquote(name).casefold().startswith("docs/changes/"):
-                    require(name.startswith(directory) or name in CANONICAL_TEMPLATE_PATHS,
-                            "scope crosses another Issue or aliases its namespace", "SCOPE_DENIED")
-                if name in CANONICAL_TEMPLATE_PATHS:
-                    require(callable(self.template_context), "canonical template context required", "SCOPE_DENIED")
-                    if context is None:
-                        context = self.template_context()
-                    require(isinstance(context, (TemplateScopeContext, ExistingMainTemplateContext)),
-                            "invalid template context", "BROKER_SURFACE_GAP")
-                    context.verify()
-                    if isinstance(context, TemplateScopeContext):
-                        require(context.holder, "repository does not hold vendored templates", "SCOPE_DENIED")
-                    else:
-                        # #445: update only; a first-time add is never granted here.
-                        require(self.ancestor(context.main, head),
-                                "candidate does not contain the fresh template baseline", "BASE_BRANCH_STALE")
-                        try:
-                            self._template_tree(context.main, name, required=True)
-                        except GitError as exc:
-                            raise GitError("SCOPE_DENIED", "project source updates only a template "
-                                           "already canonical on fresh main") from exc
-                    require(field(summary_front, "gitea_url") == context.repository_url + "/issues/" + number,
-                            "template scope repository binding differs", "SCOPE_UNKNOWN")
-                    self._template_tree(head, name)
-                    self._template_worktree(name)
-            return result
-        scope = paths("git_scope")
-        old = re.findall(r"^git_history_head: ([0-9a-f]{40})$", front, re.M)
-        require(len(re.findall(r"^git_history_head:", front, re.M)) == len(old),
-                "invalid history head projection", "SCOPE_UNKNOWN")
-        require(scope and len(old) <= 1, "approved exact Git scope missing", "SCOPE_UNKNOWN")
-        historical = paths("git_history_paths")
+            require(callable(self.template_context), "canonical template context required", "SCOPE_DENIED")
+            if context is None:
+                context = self.template_context()
+            require(isinstance(context, (TemplateScopeContext, ExistingMainTemplateContext)),
+                    "invalid template context", "BROKER_SURFACE_GAP")
+            context.verify()
+            if isinstance(context, TemplateScopeContext):
+                require(context.holder, "repository does not hold vendored templates", "SCOPE_DENIED")
+            else:
+                # #445: update only; a first-time add is never granted here.
+                require(self.ancestor(context.main, head),
+                        "candidate does not contain the fresh template baseline", "BASE_BRANCH_STALE")
+                try:
+                    self._template_tree(context.main, name, required=True)
+                except GitError as exc:
+                    raise GitError("SCOPE_DENIED", "project source updates only a template "
+                                   "already canonical on fresh main") from exc
+            require(field(summary_front, "gitea_url") == context.repository_url + "/issues/" + number,
+                    "template scope repository binding differs", "SCOPE_UNKNOWN")
+            self._template_tree(head, name)
+            self._template_worktree(name)
+
+        parsed = scope_projection(front, directory, check_template=check_template)
+        scope, historical = parsed.paths, parsed.history_paths
         if isinstance(context, ExistingMainTemplateContext):
             # #445: a history anchor never widens the project-source template
             # set; every template it names must stay in the current exact scope.
             require(set(historical) & CANONICAL_TEMPLATE_PATHS <= set(scope),
                     "project-source history template is outside the current exact scope", "SCOPE_DENIED")
-        result = Scope(scope, old[0] if old else None, historical, context)
+        result = Scope(scope, parsed.history_head, historical, context)
         result.verify()
         return result
 

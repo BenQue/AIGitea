@@ -184,6 +184,15 @@ def declared_documents(summary: Mapping[str, object], documents: Mapping[str, st
     return {role: name for role, name in documents.items() if role in roles}
 
 
+def checked_scope(text: str, prefix: str, parsed: dict):
+    """Use the same literal projection as the Git reader, without claiming site authority."""
+    from aisoft_main_integration import GitError, SCOPE_LIMIT, scope_projection
+    try:
+        return scope_projection(text.split('\n---\n', 1)[0], prefix, parsed=parsed)
+    except GitError as exc:
+        raise ContractError(f'spec 范围预检 {exc.code}：{exc}。逐表核对精确路径、顺序和上限 {SCOPE_LIMIT}') from exc
+
+
 def document_preflight(repo: Path, number: int) -> list[str]:
     """Confirmation point 1 check of the mapped documents (#436); returns the gaps.
 
@@ -219,8 +228,9 @@ def document_preflight(repo: Path, number: int) -> list[str]:
     except ChangeNameError as error:
         return [f'change 目录名不合法：{error}']
     try:
-        spec = parse_front_matter((directory / documents['spec']).read_text(encoding='utf-8'))
-    except (ContractError, OSError, KeyError) as error:
+        text = (directory / documents['spec']).read_text(encoding='utf-8')
+        spec = parse_front_matter(text)
+    except (ContractError, OSError, KeyError, UnicodeError) as error:
         return [f'spec 读不出 front matter：{error}']
     gaps = []
     if summary.get('branch') != expected:
@@ -232,6 +242,10 @@ def document_preflight(repo: Path, number: int) -> list[str]:
         gaps.append('spec 缺 git_scope：在 spec front matter 写 git_scope 列表，列出全部映射文档与将提交的文件')
     else:
         prefix = directory.resolve().relative_to(Path(repo).resolve()).as_posix() + '/'
+        try:
+            checked_scope(text, prefix, spec)
+        except ContractError as exc:
+            gaps.append(str(exc))
         absent = sorted(prefix + name for name in documents.values() if prefix + name not in scope)
         gaps.extend(f'spec 的 git_scope 漏了映射文档 {path}' for path in absent)
     return gaps

@@ -95,6 +95,35 @@ class RangeTests(GitFixture):
         with self.assertRaisesRegex(ContractError,'explicit disposition'):
             self.candidate()
 
+    def test_intermediate_violation_is_not_erased_by_revert(self):
+        from aisoft_loop.review_candidate import in_scope
+        self.prepare()
+        other = self.repo / "outside"
+        other.write_text("not granted")
+        self.run_git("add", "outside")
+        self.run_git("commit", "-m", "outside")
+        self.run_git("rm", "outside")
+        self.run_git("commit", "-m", "revert")
+        self.commit()
+        with self.assertRaisesRegex(ContractError, "outside authorized"):
+            self.candidate()
+        self.assertFalse(in_scope("src/file", ["src/*"]))
+
+    def test_later_expansion_cannot_cover_earlier_commit(self):
+        start = self.prepare()
+        (self.repo / "later.txt").write_text("too early")
+        self.run_git("add", "later.txt")
+        self.run_git("commit", "-qm", "before expansion")
+        old = start["scope"]
+        spec = self.directory / "spec-ticket-adapter-261023.md"
+        spec.write_text(spec.read_text().replace("  - src.txt\n", "  - src.txt\n  - later.txt\n"))
+        self.write_evidence({"change_base": self.base, "tickets": {}, "scope_amendments": [
+            dict(from_scope=old, to_scope=old[:1] + ["later.txt"] + old[1:], authorization="later")]})
+        self.run_git("add", "docs")
+        self.run_git("commit", "-qm", "late expansion")
+        with self.assertRaisesRegex(ContractError, "outside authorized"):
+            self.candidate()
+
     def test_committed_outside_scope_rejected(self):
         self.prepare(); self.commit()
         (self.repo/'unapproved.txt').write_text('not authorized')
@@ -185,9 +214,6 @@ class RangeTests(GitFixture):
                 f'roles:\n  planner: {provider}\n  implementer: {provider}\n{roles}')
         self.summary.write_text(self.summary.read_text().replace('risk_flags: []',
                                 card + 'risk_flags:\n  - authorization'))
-        spec = self.directory / 'spec-ticket-adapter-261023.md'
-        spec.write_text(spec.read_text().replace('  - src.txt\n',
-                        f'  - src.txt\n  - {spec.relative_to(self.repo)}\n  - {self.summary.relative_to(self.repo)}\n'))
         self.run_git('add', str(self.directory))
         self.run_git('commit', '-m', 'fixture approved roles')
         self.write_evidence({'change_base': self.run_git('rev-parse', 'HEAD').strip(), 'tickets': {}})
@@ -264,7 +290,7 @@ class RangeTests(GitFixture):
         self.commit('first implementation')
         entry = self.completion()
         spec = self.directory / 'spec-ticket-adapter-261023.md'
-        extra = str(spec.relative_to(self.repo))
+        extra = 'additional.txt'
         old_scope = entry['start']['scope']
         new_scope = old_scope[:1] + [extra] + old_scope[1:]
         spec.write_text(spec.read_text().replace('  - src.txt\n', '  - src.txt\n  - '+extra+'\n'))

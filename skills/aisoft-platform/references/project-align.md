@@ -47,9 +47,23 @@ change 模板四件套、`AGENTS.md` 常驻指针两节（就地替换，「项�
 Matt/superpowers 项目级落点（缺省 `claude,codex`；用 Cursor 的项目加 `cursor`）、会话工具 `.aisoft/bin/aisoft` 与 `.aisoft/lib/`；`docs/agents/` 三件套与
 `.cursor/rules/aisoft-platform.mdc` 只在缺失时写；CI 种子不写，只打印 NOTE（改 CI 不是 small）。结束时
 打印写入清单与改动路径数，并跑一次 `--project-status`。legacy 模板（`00-summary.md` 等）不删、只打印 NOTE：
-broker 的范围闸门不允许在别的 Issue 名下删除 `docs/changes/` 里的非 canonical 文件。broker 推送要求映射 spec 的
-`git_scope` 逐项列出改动路径（small 也一样，最多 256 项），采用 Issue 因此带一份只写 `git_scope` 的 spec，
-按路由表「文档义务」要 plan 的（含生产阶段的 small，#486）另带一份 plan。`--build` 只导出不写目标仓：
+broker 的范围闸门不允许在别的 Issue 名下删除 `docs/changes/` 里的非 canonical 文件。采用 Issue 也须交付映射 spec，
+按路由表「文档义务」要 plan 的（含生产阶段的 small，#486）另带一份 plan。`git_scope` 逐项列出全部改动和映射文档。
+
+**采用前估算。** 支持扩容的版本中，`git_scope` 与可选的 `git_history_paths` 分别最多 512 条。
+在改动路径数上另预留四份文档，改动超过 508 条时提示复核。例如 509 条加四份文档可能达到 513 条。
+提示只作估算，最终按实际映射逐表核原序清单。单项最多 1024 个 UTF-8 字节，跨表重合分别计数，
+表内重复、空表、非法或超限均拒绝。逐次增补先授权，按锚和当时有效清单逐提交核验，撤回不消除越界。
+禁止删减、合并目录、通配或拆票绕行。
+
+**核实实际入口。** 1.38.0 原解析器每表最多 256 条。核原锁、受管文件的摘要与模式、实际加载的工具和模块。
+旧 pin 配新站点只适用于原登记站点路径。须逐次核写者和操作授权、全史及增补原件，并证明预检、推送、回填和
+CI 修复均能处理该清单。Mac 与 VM 分别按职责实核。每个候选都要有同次守卫、完整原始回执、记账和独立读回；
+旧工具丢弃成功输出时须有另一获准的同次原件来源。缺证、缺操作或混装即停，不换源试推。
+项目声明来源用随包的 `aisoft-access`，站点升级不改变该实现。不兼容时由项目另批采用，经自己的 Issue 和唯一 PR
+合入后复验。回退到旧版本时核回原锁及受管字节，超出旧界的交付继续暂停。
+
+`--build` 只导出不写目标仓：
 `<空目录>/project/` 下的文件按项目落点排好，含生成的 `.aisoft/platform-usage.lock.json`；
 `AGENTS.md` 是完整模板，存量仓库只同步其常驻指针两节，「项目事实」保持项目自己的内容；
 `docs/agents/` 与 CI 示例是种子，已有的项目版本不覆盖。技能从同一份源导出到三种项目级落点：

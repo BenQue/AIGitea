@@ -101,7 +101,7 @@ documents:
   verification: verification-ticket-adapter-261023.md
 ---
 ''')
-        (self.directory / 'spec-ticket-adapter-261023.md').write_text('---\nissue: 57\nbranch: change/57-ticket-adapter\ncreated: 2026-10-23\ngit_scope:\n  - src.txt\n  - docs/changes/57-ticket-adapter/plan-ticket-adapter-261023.md\n  - docs/changes/57-ticket-adapter/verification-ticket-adapter-261023.md\n---\n')
+        (self.directory / 'spec-ticket-adapter-261023.md').write_text('---\nissue: 57\nbranch: change/57-ticket-adapter\ncreated: 2026-10-23\ngit_scope:\n  - src.txt\n  - docs/changes/57-ticket-adapter/summary-ticket-adapter-261023.md\n  - docs/changes/57-ticket-adapter/spec-ticket-adapter-261023.md\n  - docs/changes/57-ticket-adapter/plan-ticket-adapter-261023.md\n  - docs/changes/57-ticket-adapter/verification-ticket-adapter-261023.md\n---\n')
         self.plan.write_text(PLAN)
         self.verification.write_text('---\nissue: 57\nbranch: change/57-ticket-adapter\ncreated: 2026-10-23\n---\n# Verification\n')
         (self.repo / '.gitignore').write_text('.superpowers/\n*.ignored\n')
@@ -395,6 +395,38 @@ class HandoffTests(GitFixture):
 
 
 class ScopeAmendmentTests(GitFixture):
+    def test_nine_versions_preserve_order_and_require_every_direct_proof(self):
+        from aisoft_loop.ticket_execution import scope_matches
+        versions = [[f"src/{i}" for i in range(n)] for n in (298, 330, 334, 335, 336, 341, 357, 358, 371)]
+        records = [dict(from_scope=a, to_scope=b, authorization=f"fixture-{i}")
+                   for i, b in enumerate(versions) for a in versions[:i]]
+        self.assertEqual(len(records), 36)
+        self.assertEqual(sum(len(b) - len(a) for a, b in zip(versions, versions[1:])), 73)
+
+        def matches(old, amendments):
+            return scope_matches({"scope": versions[-1], "evidence": {"scope_amendments": amendments}},
+                                 {"scope": old})
+
+        for v in versions:
+            self.assertTrue(matches(v, records))
+        for index in (0, 15, 28, 35):
+            self.assertFalse(matches(versions[0], records[:index] + records[index+1:]))
+            self.assertFalse(matches(versions[0], records[:index] + [dict(records[index], authorization=" ")]
+                                     + records[index+1:]))
+        for bad in (versions[0][::-1], versions[0] * 2, [], ["../x"]):
+            self.assertFalse(matches(bad, [dict(records[28], from_scope=bad)]))
+
+    def test_history_capacity_checked_on_start_and_resume(self):
+        spec = self.directory / "spec-ticket-adapter-261023.md"
+        prefix = spec.read_text().split("\n---\n")[0] + "\ngit_history_paths:\n"
+        block = prefix + "".join(f"  - previous/{i}\n" for i in range(512))
+        for resume in (False, True):
+            spec.write_text(block + "  - extra\n---\n")
+            with self.assertRaises(ContractError):
+                self.prepare(resume=resume)
+            spec.write_text(block + "---\n")
+            self.assertEqual(self.prepare(resume=resume)["ticket_base"], self.base)
+
     def test_expansion_requires_explicit_exact_audit_and_preserves_start(self):
         receipt = self.prepare()
         cache = self.repo / receipt['receipt']

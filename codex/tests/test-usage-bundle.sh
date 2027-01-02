@@ -533,6 +533,34 @@ git -C "$adopted" -c user.name=t -c user.email=t@example.invalid add -A
 git -C "$adopted" -c user.name=t -c user.email=t@example.invalid commit -q -m adopt
 run 0 "${t[@]}" --adopt "$adopted"
 [[ -z "$(git -C "$adopted" status --porcelain)" ]] || fail 'second adopt changed the checkout'
+# Reserve four mapped documents. Only estimates above 508 need a warning.
+python3 -B - "$root" <<'PY'
+import runpy, sys
+from pathlib import Path
+root = Path(sys.argv[1]) / 'codex'
+assert runpy.run_path(str(root / 'tools/usage-bundle.py'))['SCOPE_LIMIT'] == 512
+sys.path.insert(0, str(root / 'runtime'))
+from aisoft_main_integration import SCOPE_LIMIT
+assert SCOPE_LIMIT == 512
+PY
+for count in 508 509; do
+  sample="$tmp/scope-$count"
+  git clone -q --no-local "$adopted" "$sample"
+  mkdir -p "$sample/.aisoft/lib/stale"
+  for ((i=0; i<count; i++)); do
+    : > "$sample/.aisoft/lib/stale/$i"
+  done
+  git -C "$sample" add -A
+  git -C "$sample" -c user.name=t -c user.email=t@example.invalid commit -qm stale
+  run 0 "${t[@]}" --adopt "$sample"
+  expect_contains $'CHANGED\t'"$count"$'\t'
+  if [[ "$count" == 509 ]]; then
+    expect_contains '预留四份文档'
+    expect_contains '512'
+  else
+    ! grep -Fq '预留四份文档' "$tmp/out" || fail 'unexpected capacity warning at 508'
+  fi
+done
 # #409: re-adoption keeps the project's legacy threshold in the lock.
 python3 -B - "$adopted/.aisoft/platform-usage.lock.json" <<'PY'
 import json, sys
