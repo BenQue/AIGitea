@@ -36,8 +36,8 @@ route:
 confidence: high
 override_reason: review 依负责人 2027-01-02 对本票的最小修约改用 human-merge，取消强制模型审核、资格和派审前置，保留实质安全验证、业务验收和人工合并。
 depends_on: []
-status: approved
-pr_url: ''
+status: pr-open
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/511
 branch: change/503-git-scope-capacity
 created: 2026-12-31
 updated: 2027-01-02
