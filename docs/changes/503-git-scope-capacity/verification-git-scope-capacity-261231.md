@@ -120,7 +120,7 @@ status: pending
 脱敏事实 SHA-256 为 `4e02c22331d6c9205f1cec0e51b6395331c26be8656a624a51d6f25139fd1938`。结论仅限 V0 隔离实证。九项 AC 均为 NOT RUN，未据此认定真实任务完成或站点启用。
 
 ```aisoft-execution
-{"change_base": "34239b8c60dec0394aed29e2bf3f88e3ab454219", "tickets": {}}
+{"change_base": "34239b8c60dec0394aed29e2bf3f88e3ab454219", "tickets": {"T01": {"start_ref": {"issue": 503, "key": "c2a56a5a560a5bc80ff96e628ce643b4", "sha256": "399cdb0eedaf80f833f5c96858d72260dcae1f16a6fcfea11c707bf37b0d9db7", "ticket": "T01", "type": "execution-start/v1"}}}}
 ```
 
 ## 交叉审查
