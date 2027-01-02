@@ -185,6 +185,15 @@ status: pending
           "evidence": "同版等效入口核版本和范围，候选摘要 4a0ab3682dc1ae3d465f7d52818227c7273a0cbe2415e86688fd2a19fe360dfc"
         }
       ]
+    },
+    "T02": {
+      "start_ref": {
+        "issue": 503,
+        "key": "957089aeb2dd5d8d3d9998fbbda41c13",
+        "sha256": "9160e6bfb1bba1c997905647d4e63e65cd82a1fdd6ab6afe3325fa2136407502",
+        "ticket": "T02",
+        "type": "execution-start/v1"
+      }
     }
   }
 }
