@@ -15,7 +15,9 @@
 
 `$triage #N` 后写 summary 并按证据判级。每个 Issue 交付 spec。small 限局部、可简单回退、可测且无强制风险的合同恢复或保持，写简版，`development` 不写 plan、批准后直接实现，`production`（含未声明）另出 plan、批准后执行 Txx。complex 用 `$to-spec #N` 写 spec、`$to-tickets #N` 出 plan，批准后查项目锁定版路由表，用所选工具对应的技能执行 Txx。
 
-按任务选择项目允许且工具支持的模型与原生档位。写入前核对实际工具、模型和档位。无法核实或与指定不符时暂停受影响的写入，不静默替换。同一工具内换型或换档沿用原任务和写者，不改仓库，不增确认、Issue 或 PR。换写者按 `issue-session-flow` 交接。
+工具、模型和 effort 可逐项指定。本次点名的项优先，其余沿用已有选择，缺项才用默认。仅在明确要求时更新默认。主控优先选最高或次高能力模型，日常协调用次高档，关键决策用最高档。普通开发默认用常用开发模型和 High。没有分档时沿用原生设置。工具明确不支持时说明可选项，不擅自替换。反馈仅供参考，缺少反馈不阻塞。
+
+Antigravity 和 Kimi 与 Codex 共用项目 `.agents/skills/`，按计划执行时显式指定 `implement`，完成前用 `issue-session-flow`。同一工具内换型或换档保留原任务、写者和回执，不改 Git 或路由卡，无需重领、额外许可、试跑、逐次取证、另开 Issue 或 PR。换写者按 `issue-session-flow` 交接。
 
 按 `.aisoft/project.json` 或站点治理清单的 `change_control` 执行。
 

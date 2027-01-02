@@ -180,13 +180,14 @@ routine 的 manifest 字段与凭据种类已删除，合同拒绝仍声明它�
 判级之后，会话查 `aisoft-platform` 技能的 [路由表](skills/aisoft-platform/references/route-policy.md)
 按显式 provider 展开具体技能，得到路由卡，写进 summary front matter 的 `route:` 块和顶层 `route_provider`
 及判级评论，在确认点 1 候选中显示为「路由」行
-（[ADR 0002](docs/adr/0002-deterministic-development-flow.md) D1）。路由卡决定 process、模型档位 tier 与推理强度 effort、
+（[ADR 0002](docs/adr/0002-deterministic-development-flow.md) D1）。路由卡记录 process、技术字段 tier 与 effort、
 必用技能、method、verify、review 和确认次数 `confirm`。平台仓及生产项目为 2。只有明确声明 `change_control: development` 的开发阶段按 C1 取 1，未声明或读取失败按生产处理。复杂度仍由本节上面的规则判定，路由表只做映射；路由表
 是唯一来源，取值、细化规则、必用与禁用都以它为准，本节不复述。
 
 人可以在确认点 1 覆盖任何一格，覆盖写进 `override_reason`。覆盖不能把强制 complex 降成 small。
-新卡在顶层 `route_provider` 写明路由表中的执行工具，`route` 仍为八键。`tier` 与 `effort` 表示合同要求。
-本次运行的模型与原生推理档位按 `08` §7.3 选择和核对。合同允许的换型、换档不改 Git 文件，不新增确认、Issue 或 PR。
+新卡在顶层 `route_provider` 写明路由表中的执行工具，`route` 仍为八键。`tier` 与 `effort` 保留路由计算和历史核对所用的合同值。
+工具侧按[本次选择与默认值](skills/aisoft-platform/references/execution-adapter.md#本次选择与默认值)逐项采用指定的工具、模型或推理强度，其余沿用原选择或默认值。
+仅换模型或原生档位不改 Git、路由卡或 `override_reason`，无需重领、额外确认、试跑、取证、另开 Issue 或 PR。工具反馈仅供参考，缺少反馈不阻塞。
 判级仍按四维标签投影，不新增 `route/*`。历史缺 route/provider 的文档只读兼容，
 执行时显式指定 provider 重算并报告差异，不批改历史或静默选择 SP。既有文档形状检查不能证明新 provider
 语义已由 runtime 校验；具体消费者能力须真实验证。合同内一致重算不新增确认点。

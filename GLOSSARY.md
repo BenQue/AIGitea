@@ -11,7 +11,7 @@
 | 路由表 | `aisoft-platform` 技能的 `references/route-policy.md`：判级结果到路由卡的唯一映射，只钉必用与禁用技能 | [路由表](skills/aisoft-platform/references/route-policy.md) |
 | 路由卡 | summary front matter 的 `route:` 块（process、tier、effort、skills、method、verify、review、confirm），确认点 1 显示为「路由」行；人可覆盖并写 `override_reason` | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | process | 路由卡的开发路径：`awaiting-triage`、`small-direct`、`complex-development`、`complex-production` | [路由表](skills/aisoft-platform/references/route-policy.md) |
-| tier / effort | 八键路由卡要求的模型能力档位（standard、frontier、max）与推理强度（medium、high、max） | [双工具](08-双工具共存与实施.md) |
+| tier / effort | 八键路由卡中的能力档位（standard、frontier、max）与推理强度（medium、high、max），用于合同和历史核对。工具侧选型不回写这两项 | [双工具](08-双工具共存与实施.md) |
 | `change_control` | 仓库的交付阶段：complex 变更在 `development` 与缺省 `production` 都要求 plan（#444），`development` 无高风险 flag 时用简版 spec；small 用简版 spec，只在 `production`（含未声明）要求 plan（#486）；所有 Issue 都有 spec。`development` 即首次生产发布前的开发阶段：批次 Issue、route 卡 `confirm: 1` | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | 合成 T01 | #444 之前已批准、未声明 plan 的 development complex 旧合同把 spec 的全部验收标准当作一个 ticket `T01` 实现 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | 确认点 1 / 确认点 2 | 两个人工确认：合同/启动确认（持久化 `approved`）与提交唯一最终 PR 前确认；都不授权合并或部署。开发阶段（`confirm: 1`）只有确认点 1，`approved` 同时授权 push 与唯一最终 PR | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
@@ -25,8 +25,8 @@
 | 正式 / 诊断 | 验收记录的来源级别 `formal` / `diagnostic`，和业务结论分开输出。诊断结论不能用来交验、放行合并或写终态 | [约定](skills/aisoft-platform/references/independent-acceptance.md) |
 | Controller | 已退出：VM 上加载合同、选择任务并管理远端交付状态的编排程序；现由会话按两个确认点执行 | [编排](04-Agent编排与定时任务.md) |
 | Provider | 开发路由中由 `route_provider` 指定的执行工具，同一工具可提供多个模型 | [路由表](skills/aisoft-platform/references/route-policy.md#provider-映射) |
-| 模型与原生推理档位 | 在选定工具中使用的具体型号和该型号提供的推理强度选项。无分档能力时为“不适用”，无法核实时为“未知” | [模型档位](08-双工具共存与实施.md#73-模型档位) |
-| 运行实值 | 目标工具对同一任务、会话和调用实际使用的工具、型号及原生档位的反馈 | [执行与恢复](skills/aisoft-platform/references/execution-adapter.md#任务选择与运行实值) |
+| 模型与原生推理档位 | 选定工具中的具体型号及其推理强度。按项优先取本次指定，其次沿用已有选择，缺项采用默认。无分档时沿用原生设置 | [日常选型](08-双工具共存与实施.md#日常选型) |
+| 工具反馈 | 工具提供的当前选型信息，仅供参考。缺少反馈不阻塞工作 | [本次选择与默认值](skills/aisoft-platform/references/execution-adapter.md#本次选择与默认值) |
 | Frontier ticket | Ticket graph 中前置依赖均已完成、当前可执行的任务 Txx | [编排](04-Agent编排与定时任务.md) |
 | approved | 合同与启动已获批准的 Issue 状态 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |
 | AWAITING_PR_CONFIRMATION | 已备好最终 PR 候选、等待提交确认的持久状态 | [流程](03-Issue-Spec-Plan与单闸门开发流程.md) |

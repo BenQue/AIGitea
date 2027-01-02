@@ -32,14 +32,18 @@
   共享核心、跨模块、CI/制品/部署/回滚、Agent 与治理一律 complex。small 还要范围局部、可简单
   revert、验收可测。
 - **编排路径。** `$triage #N` → 判级。complex 按本仓的 `change_control`（有 `.aisoft/project.json` 时取自它，否则取自 governance manifest 中本仓的登记条目）：
-  `production`（未声明时的默认）先 `$to-spec #N` → `$to-tickets #N` → 按计划执行（开发方式以路由表为准：Claude 与 Cursor
-  用 superpowers `executing-plans`，Codex 用 `$implement #N Txx`）；
+  在 `production`（未声明时的默认）按 `$to-spec #N` → `$to-tickets #N` → 执行计划的顺序进行。按路由表，Claude 与 Cursor
+  用 superpowers `executing-plans`。Codex、Antigravity 和 Kimi 共用项目 `.agents/skills/`，显式指定 `implement` 执行 `#N Txx`，完成前用 `issue-session-flow`。
   `development` 的 complex 同样先写 spec 再写 plan（#444），含高风险 flag 时用完整版 spec。所有 Issue
   都交付 spec：small 与无高风险的 development complex 用简版（目标、范围与非范围、验收、必要风险、`git_scope`），
   `development` 的 small 不写 plan（平台路由表「文档义务」，#436），`production`（含未声明）的 small 要写 plan，
   一张 Ticket 就够（#486）；已批准且 `required_docs` 未声明 plan 的生产 small 旧合同仍按 spec 直接实现。summary 只作短索引。所有路由都要交付 summary `required_docs`
   声明的文档（例如欠验证记录时的 `verification`）。确认点 1 前 `aisoft classify N` 的「文档预检」须为 OK。
-  三者都要 `approved` 复核后才进入实现；`triage/ready-for-agent` 不等于 `approved`。
+  所有工具都要复核 `approved` 后才进入实现。`triage/ready-for-agent` 不等于 `approved`。
+- **本次指定优先。** 工具、模型、effort 可分别指定，其他项沿用已有选择，缺项才取默认。仅明确要求修改默认时才长期调整。
+  主控优先选最高或次高能力模型，日常协调用次高档，关键决策用最高档。普通开发默认用常用开发模型和 High，无分档时沿用原生设置。
+  工具明确不支持时说明可选项，不擅自替换。反馈仅供参考，缺少反馈不阻塞。原写者在同一工具内换型或换档不改 Git、路由卡或开工记录，
+  无需重领、额外许可、试跑、逐次取证、另开 Issue 或 PR。涉及写者变化按 `issue-session-flow` 交接，资料使用权限不变。
 - **两个确认点。** 人确认 Issue 合同并启动开发；本地实现与验证完成后，人确认提交唯一最终 PR，
   并固定 exact Issue 与分支。两点之间 AI 在合同内自主实现、测试和
   修复 CI；合同冲突、范围扩张、破坏性迁移、安全决策、外部阻塞或同因三次失败时停下升级。
@@ -53,8 +57,7 @@
   不直推受保护 `main`。PR merge 不传递任何部署授权。
 - **远端写路径。** Gitea 与 Git 的写操作走 typed 操作引擎，不拼 raw token、
   不传 URL 或 refspec。来源二选一，见 §6。并行会话各用自己的 change worktree。
-- **没有无人值守引擎。** 自动化最多止于 PR 候选（平台 ADR 0002）；项目选用的每个工具
-  （Claude、Codex、Cursor）各自完成使用层验收。
+- **没有无人值守引擎。** 自动化最多止于 PR 候选（平台 ADR 0002）。项目选用的工具各自完成使用层验收，日常换型无需重做。
 
 ## 3. 部署流程不变量
 
@@ -100,6 +103,8 @@ pin 的版本，项目不得手改。Gitea 与 Git 访问经 §6 选定的来源
 |---|---|
 | `change-name N slug` | 校验并打印新 change 分支名 |
 | `resolve-documents N` | 解析映射的 change 文档名 |
+| `resolve-route N --provider P` | 按执行工具展开路由与技能 |
+| `prepare-ticket N Txx --provider P` | 在已授权的专树登记任务起点。原任务恢复用 `--resume` |
 | `check-change-documents` | 核对全部 change 文档的 front matter 合同 |
 | `open-pr N --title T --body-file F` | 确认点 2 之后（`confirm: 1` 时在本地验证之后）一步完成首推、建 PR、回填 summary 与再推 |
 | `backfill-pr-url N --pr-url U` | 手工修复：建 PR 后回填 summary 的 `pr_url` 与 `status` |
@@ -112,7 +117,8 @@ pin 的版本，项目不得手改。Gitea 与 Git 访问经 §6 选定的来源
 | `bundle status` | 本仓与 pin 版本的核对结果 |
 | `version` | 自报 `bundle_version`、`bundle_digest` 与源 SHA |
 
-缺省仓库是当前 git 顶层；其余参数与平台同名工具一致。
+缺省仓库是当前 git 顶层，其余参数与平台同名工具一致。`P` 填实际执行工具的标识（`codex`、`claude`、`cursor`、`antigravity` 或 `kimi`）。
+共用技能目录不改变执行工具身份。路由卡的 `tier`、`effort` 保留技术字段原值，日常选型在工具或派单入口完成，换型无需重新运行开工命令。
 
 ## 6. 对齐检查
 
