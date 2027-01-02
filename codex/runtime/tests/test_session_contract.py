@@ -252,18 +252,13 @@ class SessionContractTests(unittest.TestCase):
             ("记录首答漏项和补证", "用补证覆盖首答"),
         ))
 
-    def test_review_reuse_requires_the_same_scope_and_valid_evidence(self):
-        self._check_role_contract(self.EXECUTION_ADAPTER, "## 逐票与整批审查", (
-            ("逐票审查与整批审查不能相互替代", "逐票审查替代整批审查"),
-            ("固定 BASE/HEAD", "同一 HEAD"),
-            ("范围、职责和适用合同都相同", "职责可以不同"),
-            ("分支和 owner 未变", "分支不限"),
-            ("无新反证时，复用有效审查", "有反证仍可复用"),
-            ("旧 PASS 不能直接沿用", "旧 PASS 可直接沿用"),
-            ("原审查会话核对", "免核对"),
-        ))
+    def test_evidence_sections_keep_ticket_and_change_boundaries(self):
+        adapter = self._source(self.EXECUTION_ADAPTER)
+        self._require(self._section(adapter, "## 固定候选与遗漏核对"), "ticket_base", "candidate_head",
+                      "staged/unstaged/untracked")
+        self._require(self._section(adapter, "## 整体验证"), "change_base", "required CI")
+        self._require(self._section(adapter, "## 持久证据与治理交接"), "BASE/HEAD", "NOT RUN")
         self._check_role_contract(self.EXECUTION_ADAPTER, "## 持久证据与治理交接", (
-            ("首答、失败和审查原文", "最后结论"),
             ("部分验证不能记作完整 PASS", "部分验证可记 PASS"),
         ))
 
@@ -333,48 +328,12 @@ class SessionContractTests(unittest.TestCase):
             ("补查也不能算主动送达", "补查可替代主动送达"),
         ))
 
-    def test_role_policy_scope_and_review_rules(self):
-        self._check_role_contract(self.ROUTE_POLICY, "## 角色（可选）", (
-            ("开发阶段项目的开发类 Issue", "所有项目的 Issue"),
-            ("已发布项目与日常运维 Issue 默认不绑定", "已发布项目与日常运维 Issue 默认绑定"),
-            ("负责人明确说明时可以为特定 Issue 指派", "会话可以自行指派"),
-            ("审查方与对应作者必须是不同 provider", "同一 provider 可以自审"),
-            ("同一 worktree 同一时刻只有一个写者", "同一 worktree 可以有多个写者"),
-            ("绑定角色的 complex 必须在确认点 1 之前完成方案审查", "确认点 1 之后再审方案"),
-            ("small 不做方案审查，`plan_reviewer` 写 `none`", "small 也做方案审查"),
-            ("最多两轮", "不限轮次"),
-            ("未解决的发现原样列进确认点 1 候选，由负责人裁决", "未解决的发现由作者裁决"),
+    def test_roles_keep_a_single_writer_and_explicit_provider(self):
+        roles = self._section(self._source(self.ROUTE_POLICY), "## 角色（可选）")
+        self._require(roles, "`planner`", "`implementer`", "`route_provider`", "`issue-session-flow`")
+        self._check_file_phrases(self.PLATFORM, (
+            ("一个 Issue 会话只处理一个 Issue，写者可按合同交接", "一 Issue 一会话"),
         ))
-
-    def test_role_review_keeps_unbound_provider_pairings(self):
-        mutations = (
-            ("平台仓 complex 未绑定审代码方时", "所有项目未绑定审代码方时"),
-            ("Claude 实现由 Codex 审", "Claude 实现由 Claude 审"),
-            ("Codex 实现由 Claude 审", "Codex 实现由 Codex 审"),
-        )
-        for path, heading in (
-            (self.ROUTE_POLICY, "## 角色（可选）"),
-            (self.ISSUE_FLOW, "### 交叉审核（平台仓 complex，ADR 0001 D6）"),
-        ):
-            with self.subTest(path=path):
-                self._check_role_contract(path, heading, mutations)
-
-    def test_bound_roles_in_confirmations_and_development_pr(self):
-        self._check_role_contract(self.SESSION_FLOW, self.CONFIRM_1, (
-            ("只在 summary 绑定了 `roles` 时，在路由行下面加两行", "所有候选都加两行"),
-            ("角色: 出方案 <provider> · 审方案 <provider|none> · 实现 <provider> · 审代码 <provider|none>",
-             "角色: <provider>"),
-            ("方案审查: <审查方 型号/推理强度 · 第 N 轮 · PASS/FAIL", "方案审查: <已审"),
-        ))
-        self._check_role_contract(self.SESSION_FLOW, self.CONFIRM_2, (
-            ("绑定了审代码方时，审代码在 `aisoft open-pr` 之前完成", "开 PR 后再审代码"),
-            ("结论写进 verification，并按「交叉审查」行格式写进 PR 通知", "只在会话里报告结论"),
-            ("「交叉审查」行的审查方取 `roles.code_reviewer`", "「交叉审查」行的审查方取实现方"),
-        ))
-
-    # #462: code review by risk tier. The development stage moves per-Issue review to
-    # stage review; production complex, the platform repository included, keeps it.
-    REVIEW_CADENCE = "## 审查节奏"
 
     def _check_file_phrases(self, path, mutations):
         content = self._source(path)
@@ -384,192 +343,6 @@ class SessionContractTests(unittest.TestCase):
 
         validate(content)
         self._assert_rejects_mutations(validate, content, mutations)
-
-    def test_review_cadence_tiers(self):
-        self._check_role_contract(self.ROUTE_POLICY, self.REVIEW_CADENCE, (
-            ("| 开发阶段 | `change_control: development` |", "| 开发阶段 | `change_control: production` |"),
-            ("不执行实现技能自带的审查步骤", "照常执行实现技能自带的审查步骤"),
-            ("| 生产 small | `production` 且 R5 | 不做（`human-merge`） |",
-             "| 生产 small | `production` 且 R5 | 逐票审 |"),
-            ("| 生产 complex | `production` 且 R3、R4，包括平台仓全部 complex | 照旧",
-             "| 生产 complex | `production` 且 R3、R4，不含平台仓 | 照旧"),
-            ("Matt `implement` 末尾的 `/code-review`、superpowers `executing-plans` 的整分支终审",
-             "Matt `implement` 末尾的 `/code-review`"),
-            ("开发阶段含高风险 flag 的 Issue 同样不逐票审", "开发阶段含高风险 flag 的 Issue 照旧逐票审"),
-        ))
-        self._check_role_contract(self.ROUTE_POLICY, "## 必用与禁用", (
-            ("平台仓 complex 由未参与实现的另一方提供者只读交叉审查", "平台仓 complex 改为阶段审查"),
-            ("开发阶段的仓库按「审查节奏」做阶段审查", "开发阶段的仓库照常逐票审查"),
-        ))
-        self._check_role_contract(self.ROUTE_POLICY, "## 角色（可选）", (
-            ("开发阶段的 `code_reviewer` 缺省为 `none`，由「审查节奏」的阶段审查覆盖",
-             "开发阶段的 `code_reviewer` 缺省为另一方 provider"),
-        ))
-
-    def test_stage_review_trigger_scope_fixer_and_record(self):
-        self._check_role_contract(self.ROUTE_POLICY, self.REVIEW_CADENCE, (
-            ("**触发点**：规划阶段收口", "**触发点**：负责人想起时"),
-            ("把 `change_control` 切到 `production` 的 Issue 合并之前，必须已有一次覆盖到它 change_base 的阶段审查",
-             "把 `change_control` 切到 `production` 的 Issue 合并之后补一次阶段审查"),
-            ("上次阶段审查的终点锚到本次终点锚之间 `main` 的累计 diff", "本 Issue 的 diff"),
-            ("两个锚点都写 40 位 SHA", "锚点写分支名"),
-            ("承载阶段审查的 Issue 的会话负责修复，审查方只读", "审查方负责修复"),
-            ("需要改合同、加功能或属于下一阶段的发现开新 Issue", "需要改合同的发现在承载 Issue 里一并改"),
-            ("复审只看修复 diff 与上一轮发现，两轮后仍 FAIL 交负责人裁决", "复审不限轮次"),
-            ("轮次写 `阶段-N`", "轮次写 `R-N`"),
-            ("不是被审代码的实现 provider", "可以是被审代码的实现 provider"),
-        ))
-        self._check_role_contract(self.ISSUE_FLOW, "### 开发阶段（首次生产发布前）", (
-            ("两个阶段的必行流程有以下四处不同", "两个阶段的必行流程有以下三处不同"),
-            ("**代码审查改为阶段审查。** 单个 Issue 不做另一方代码审查，也不执行实现技能自带的审查步骤",
-             "**代码审查改为阶段审查。** 单个 Issue 照常逐票审查"),
-            ("切换 Issue 合并之前，必须已有一次覆盖到它 change_base 的阶段审查", "切换 Issue 合并之后再补阶段审查"),
-        ))
-        self._check_role_contract(self.ISSUE_FLOW, "### 阶段审查（开发阶段）", (
-            ("平台仓按上一节逐票交叉审查", "平台仓也改为阶段审查"),
-        ))
-        planning = "skills/aisoft-platform/references/greenfield-planning.md"
-        self._check_role_contract(planning, "## 5. 核对结果并滚动调整", (
-            ("开发阶段（`change_control: development`）的阶段收口同时做一次阶段审查", "阶段收口不做审查"),
-        ))
-        self._check_role_contract(planning, "## 7. 最小模板", (
-            ("- 阶段审查：<范围两个锚点、审查方、结论、记录位置；开发阶段必填", "- 阶段审查：<可选"),
-        ))
-        self._check_role_contract("templates/docs/changes/_template/verification.md", "## 交叉审查", (
-            ("承载阶段审查的 Issue 同样保留本节", "承载阶段审查的 Issue 删除本节"),
-            ("阶段审查轮次写 `阶段-N`", "阶段审查轮次随意"),
-        ))
-
-    def test_per_issue_review_round_cap_and_record_check(self):
-        self._check_role_contract(self.ROUTE_POLICY, self.REVIEW_CADENCE, (
-            ("第 3 轮仍 FAIL 时写者停下，把剩余发现、各轮结论与建议交负责人裁决", "第 3 轮仍 FAIL 时写者继续修复"),
-            ("继续修复并复审、接受为非阻断并记为 residual，或改合同", "继续修复并复审"),
-            ("不再算一轮审查，由同一审查会话做记录核对", "照常算一轮完整审查"),
-            ("集成 `main` 之后的复审照旧算一轮", "集成 `main` 之后只做记录核对"),
-        ))
-        self._check_role_contract(self.ISSUE_FLOW, "### 交叉审核（平台仓 complex，ADR 0001 D6）", (
-            ("第 3 轮仍 FAIL 时停下交负责人裁决", "第 3 轮仍 FAIL 时继续"),
-            ("只做记录核对、不计轮次", "照常计轮次"),
-        ))
-        self._check_role_contract(self.SESSION_FLOW, "## 只在这些情况暂停", (
-            ("交叉审查第 3 轮仍 FAIL", "交叉审查不限轮次"),
-        ))
-        self._check_role_contract(self.SESSION_FLOW, self.CONFIRM_2, (
-            ("未绑定时开发阶段不做逐票代码审查，由阶段审查覆盖", "未绑定时开发阶段照常逐票审查"),
-            ("记录核对结论与最终 head", "最终 head"),
-        ))
-
-    def test_development_stage_skips_skill_reviews(self):
-        self._check_role_contract(self.EXECUTION_ADAPTER, "## Matt 候选与双轴审查", (
-            ("开发阶段（路由 `process` 为 `complex-development`）只做第 1–4 步，不做第 5–6 步的两轴审查",
-             "开发阶段照常做两轴审查"),
-        ))
-        self._check_role_contract(self.EXECUTION_ADAPTER, "## 逐票与整批审查", (
-            ("开发阶段不做逐票与整批代码审查", "开发阶段照常做逐票与整批代码审查"),
-        ))
-        self._check_file_phrases("skills/aisoft-matt-workflow/SKILL.md", (
-            ("skip Matt `implement`'s `/code-review` step and both axes",
-             "run Matt `implement`'s `/code-review` step on both axes"),
-        ))
-        for path in ("docs/agents/issue-tracker.md", "templates/docs/agents/issue-tracker.md"):
-            with self.subTest(path=path):
-                self._check_file_phrases(path, (
-                    ("skip per-ticket code review and the implementing skill's own reviews, including Matt `implement`'s `/code-review` step",
-                     "keep per-ticket code review"),
-                ))
-        self._check_file_phrases(self.PLATFORM, (
-            ("开发阶段不做逐票代码审查，改为阶段审查", "开发阶段照常逐票代码审查"),
-        ))
-        self._check_file_phrases("08-双工具共存与实施.md", (
-            ("开发阶段不做两轴审查", "开发阶段照常两轴审查"),
-        ))
-        self._check_file_phrases("GLOSSARY.md", (
-            ("| 审查节奏 |", "| 审查频率 |"),
-            ("| 阶段审查 |", "| 阶段检查 |"),
-            ("| 记录核对 |", "| 记录复审 |"),
-        ))
-        self._check_role_contract(self.SESSION_FLOW, "## 何时开调度会话", (
-            ("调度会话安排阶段审查", "调度会话直接进入下一阶段"),
-        ))
-
-    def test_review_session_opener_and_one_issue_per_session(self):
-        # #462 G1: the two wording findings from #460 code review round 1.
-        self._check_role_contract(self.SESSION_FLOW, "## 派单", (
-            ("例外有两种", "唯一的例外"),
-            ("只读审查会话由当前写者或负责该 Issue 的会话开", "只读审查会话只能由当前写者开"),
-            # #462 G2 (code-1 finding 1): plan review opens before approval (#460).
-            ("方案审查在确认点 1 之前开", "方案审查在批准之后开"),
-            ("代码审查与阶段审查按已批准合同开", "代码审查与阶段审查随时可开"),
-        ))
-        self._check_file_phrases(self.PLATFORM, (
-            ("一个 Issue 会话只处理一个 Issue，写者可按合同交接", "一 Issue 一会话"),
-        ))
-
-    def test_platform_skill_and_glossary_name_review_tiers(self):
-        # #462 G1: two spec rows that G0 left out.
-        self._check_file_phrases(self.PLATFORM, (
-            ("局部 complete 不替代平台最终另一 provider 新 HEAD 审查；开发阶段由阶段审查覆盖",
-             "局部 complete 不替代平台最终另一 provider 新 HEAD 审查"),
-        ))
-        self._check_file_phrases("GLOSSARY.md", (
-            ("平台仓 complex 必做的独立代码审查，生产阶段逐票进行", "平台仓 complex 必做的独立代码审查"),
-        ))
-
-    # #462 G2: the six findings of cross-provider code review round 1 (代码-1).
-    def test_production_project_r4_stays_human_merge(self):
-        # Finding 3: production complex keeps the route's review per repository.
-        self._check_role_contract(self.ISSUE_FLOW, "### 阶段审查（开发阶段）", (
-            ("项目仓按路由，R3 按 P1 跑 `code-review`，R4 是 `human-merge`，不新增逐票审查",
-             "项目仓 R3、R4 都逐票审查"),
-        ))
-        self._check_file_phrases("GLOSSARY.md", (
-            ("项目仓按路由（R3 跑 `code-review`，R4 是 `human-merge`）", "项目仓 R3、R4 都逐票审"),
-        ))
-
-    def test_bound_code_reviewer_survives_development_skip(self):
-        # Finding 4: skipping skill reviews never drops a bound Issue-level review.
-        bound = "an Issue that binds `roles.code_reviewer` still completes that review before `aisoft open-pr`"
-        for path in ("docs/agents/issue-tracker.md", "templates/docs/agents/issue-tracker.md"):
-            with self.subTest(path=path):
-                self._check_file_phrases(path, (
-                    (bound, "an Issue that binds `roles.code_reviewer` skips that review too"),
-                ))
-        self._check_role_contract(self.EXECUTION_ADAPTER, "## 逐票与整批审查", (
-            ("绑定了 `roles.code_reviewer` 的 Issue 仍在 `aisoft open-pr` 之前完成那次审查",
-             "绑定了 `roles.code_reviewer` 的 Issue 同样不审"),
-        ))
-        self._check_file_phrases(self.PLATFORM, (
-            ("绑定了 `roles.code_reviewer` 的 Issue 除外", "绑定了 `roles.code_reviewer` 的 Issue 同样不审"),
-        ))
-
-    def test_single_issue_stage_and_first_stage_review_scope(self):
-        # Finding 2: a single-Issue stage cannot carry a review of its own PR.
-        planning = "skills/aisoft-platform/references/greenfield-planning.md"
-        self._check_role_contract(planning, "## 5. 核对结果并滚动调整", (
-            ("阶段审查不进它自己的 PR", "阶段审查随它自己的 PR 交付"),
-            ("「阶段审查」一行写「待合并后审查」", "「阶段审查」一行留空"),
-            # #462 G3 (code-2): the stage still closes with its own review.
-            ("合并后由本阶段的收口 Issue 或负责人指定的审查 Issue 承载", "合并后计入下一阶段收口的累计范围"),
-            ("不推迟到下一阶段收口", "可以推迟到下一阶段收口"),
-        ))
-        section = self._section(self._source(planning), "## 5. 核对结果并滚动调整")
-        self.assertNotIn("计入下一次阶段审查", section)
-        # Finding 5: the first review from the root commit covers that commit's tree.
-        self._check_role_contract(self.ISSUE_FLOW, "### 阶段审查（开发阶段）", (
-            ("范围包含该提交本身的初始树", "范围从该提交之后开始"),
-        ))
-        self._check_role_contract("templates/docs/changes/_template/verification.md", "## 交叉审查", (
-            ("范围包含该提交本身的初始树", "范围从该提交之后开始"),
-        ))
-
-    def test_blocking_findings_and_record_integrity(self):
-        # Finding 6: AC-3 blocking disposition and AC-10 record integrity.
-        resolved = ("阻断发现已修复或由负责人裁决接受", "阻断发现可在发布后处理")
-        self._check_role_contract(self.ROUTE_POLICY, self.REVIEW_CADENCE, (
-            resolved,
-            ("记录与审查原输出一致，没有改写更早的结论", "记录可以按新结论改写"),
-        ))
-        self._check_role_contract(self.ISSUE_FLOW, "### 开发阶段（首次生产发布前）", (resolved,))
 
     def test_session_flow_requires_exact_classification_readback_before_pr(self):
         content = self._source(self.SESSION_FLOW)
@@ -807,13 +580,12 @@ class SessionContractTests(unittest.TestCase):
             ("R2 和 D6 的 plan 按 provider 默认的 `@plan` 执行", "R2 的 plan 按 provider 默认的 `@plan` 执行"),
             ("`plan: none` 时不写 plan，开发阶段的 small 直接按 spec 验收实现；", "`plan: none` 时不写 plan，small 直接按 spec 验收实现；"),
             ("D2/D3/D6 的 route 卡不变", "D2/D3 的 route 卡不变"),
-            ("生产阶段（含未声明阶段）的 small 也要 plan（#486），一张 Ticket 就够，用 `prepare-ticket` 开工，不增加审查轮次；", ""),
+            ("生产阶段（含未声明阶段）的 small 也要 plan（#486），一张 Ticket 就够，用 `prepare-ticket` 开工，", ""),
         ),
         EXECUTION_ADAPTER: (
-            ("开发阶段的 small 按 small-direct 执行简版 spec，不因这些接口增加票图或双轴审查；",
-             "small 按 small-direct 执行简版 spec，不因这些接口增加票图或双轴审查。"),
+            ("开发阶段的 small 按 small-direct 执行简版 spec，不因这些接口增加票图；",
+             "small 按 small-direct 执行简版 spec，不因这些接口增加票图。"),
             ("生产（含未声明阶段）的 small 用简版 spec 加映射 plan，一张 Ticket 就够", ""),
-            ("生产 small 默认也不做第 5–6 步，`review_axes` 为空；合同写明要 `code-review` 的照列（#486）。", ""),
         ),
         "skills/aisoft-platform/references/greenfield-planning.md": (
             ("生产（含未声明阶段）的 small 也要另写 plan（#486），只有开发阶段的 small 不写。", ""),
@@ -827,9 +599,8 @@ class SessionContractTests(unittest.TestCase):
         "skills/aisoft-matt-workflow/SKILL.md": (
             ("and so does every production small (#486; an undeclared phase counts as production, and one ticket is enough);"
              " a development-phase small owes none.", ""),
-            ("A production small skips the same step and axes unless its contract names `code-review` (#486).", ""),
             ("a development-phase small does not acquire a ticket graph merely by using this adapter",
-             "small does not acquire a ticket graph or Matt two-axis review merely by using this adapter"),
+             "small does not acquire a ticket graph merely by using this adapter"),
         ),
         SESSION_FLOW: (
             ("（生产阶段的 small 也要 plan，未声明阶段按生产，#486）", ""),
@@ -852,8 +623,6 @@ class SessionContractTests(unittest.TestCase):
             ("for complex work and for a production small (#486; an undeclared phase counts as production)", "for complex work"),
             (" An approved production small whose summary `required_docs` omits `plan` is a legacy contract (#486):"
              " implement it straight from its spec.", ""),
-            (" A production small keeps the TDD and test steps but skips the code-review step unless its contract names"
-             " `code-review` (#486).", ""),
         ),
         "templates/project/AGENTS.md": (
             ("写简版，`development` 不写 plan、批准后直接实现，`production`（含未声明）另出 plan、批准后执行 Txx。",

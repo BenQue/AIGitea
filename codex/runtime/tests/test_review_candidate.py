@@ -13,8 +13,6 @@ class CandidateTests(GitFixture):
             review_candidate(self.repo, 57, 'T01', self.run_git('rev-parse','HEAD').strip(), issue=self.issue)
 
 import json
-from pathlib import Path
-from unittest.mock import patch
 from aisoft_loop.contract import ContractError
 from aisoft_loop.review_candidate import validate_reviews
 from aisoft_loop.ticket_execution import digest, records
@@ -36,11 +34,6 @@ class RangeTests(GitFixture):
     def candidate(self, tid='T01', head=None, **kw):
         return review_candidate(self.repo,57,tid,head or self.run_git('rev-parse','HEAD').strip(),issue=self.issue,**kw)
 
-    def review_receipts(self, package):
-        return [{'axis': axis, 'base': package['ticket_range']['base'], 'head': package['ticket_range']['head'],
-                 'package_sha256': package['package_sha256'], 'verdict': 'PASS', 'reviewer': 'fixture '+axis,
-                 'evidence': 'fixture only'} for axis in package['review_axes']]
-
     def test_range_covers_multiple_commits_and_is_not_semantic_pass(self):
         self.prepare()
         first = self.commit('first slice')
@@ -51,7 +44,8 @@ class RangeTests(GitFixture):
         self.assertEqual(package['semantic_scope_review'], 'NOT REVIEWED')
         self.assertEqual(package['unsaved_editor_content'], 'UNKNOWN')
         self.assertEqual(package['review_verdict'], 'NOT REVIEWED')
-        validate_reviews(self.repo, package, self.review_receipts(package), issue=self.issue)
+        self.assertEqual(package['review_axes'], [])
+        self.assert_only_empty_reviews_accepted(package)
 
     def test_empty_net_diff_and_missing_or_nonancestor_base_reject(self):
         r = self.prepare()
@@ -108,18 +102,54 @@ class RangeTests(GitFixture):
         with self.assertRaisesRegex(ContractError,'outside authorized'):
             self.candidate()
 
-    def test_moved_head_and_axes_with_different_candidates_invalidate_reviews(self):
+    def test_moved_head_invalidates_candidate_even_without_reviews(self):
         self.prepare(); self.commit()
-        package = self.candidate(); reviews = self.review_receipts(package)
-        reviews[1]['head'] = self.base
-        with self.assertRaises(ContractError):
-            validate_reviews(self.repo, package, reviews, issue=self.issue)
-        reviews = self.review_receipts(package)
-        self.commit('review fix')
-        with self.assertRaisesRegex(ContractError,'exact current'):
-            validate_reviews(self.repo, package, reviews, issue=self.issue)
+        package = self.candidate()
+        self.commit('second change')
+        with self.assertRaisesRegex(ContractError, 'exact current'):
+            validate_reviews(self.repo, package, [], issue=self.issue)
         with self.assertRaises(ContractError):
             self.candidate(head='HEAD')
+
+    def test_three_tool_start_survives_resume_candidate_and_next_ticket(self):
+        from unittest.mock import patch
+        from aisoft_loop.route_policy import ROOT, THREE_TOOL_POLICY, FIVE_TOOL_POLICY
+        old = ROOT / 'codex/policy-history' / THREE_TOOL_POLICY / 'route-policy.md'
+        with patch('aisoft_loop.route_policy.policy_path', return_value=old):
+            with self.assertRaises(ContractError):
+                self.prepare(provider='antigravity')
+            start = self.prepare(provider='cursor')
+        receipt = self.repo / start['receipt']
+        original = receipt.read_bytes()
+        self.assertEqual(start['policy_sha256'], THREE_TOOL_POLICY)
+        self.assertEqual(self.prepare(provider='cursor', resume=True)['ticket_base'], self.base)
+        self.commit()
+        package = self.candidate()
+        self.assertEqual(package['policy_sha256'], THREE_TOOL_POLICY)
+        self.assertEqual(package['route'], start['route'])
+        entry = self.completion()
+        self.plan.write_text(PLAN.replace('| - | pending |', '| - | done |'))
+        self.evidence(entry)
+        self.assertEqual(self.prepare('T02', provider='cursor')['policy_sha256'], FIVE_TOOL_POLICY)
+        self.assertEqual(receipt.read_bytes(), original)
+        entry['start']['route']['effort'] = 'medium'
+        self.evidence(entry)
+        with self.assertRaises(ContractError):
+            self.prepare('T02', provider='cursor', resume=True)
+
+    def test_previous_policy_receipt_is_not_reused(self):
+        start = self.prepare()
+        self.commit()
+        receipt = self.repo / start['receipt']
+        saved = json.loads(receipt.read_text())
+        saved['policy_sha256'] = '69fdfa9bcb05d69f68d0958ba5e06321bb23988ec9bc6398f4af1d516a85c48c'
+        receipt.write_text(json.dumps(saved))
+        before = receipt.read_bytes()
+        with self.assertRaisesRegex(ContractError, 'resume identity'):
+            self.prepare(resume=True)
+        with self.assertRaisesRegex(ContractError, 'no longer matches'):
+            self.candidate()
+        self.assertEqual(receipt.read_bytes(), before)
 
     def test_necessary_ignored_not_automatically_exempt(self):
         self.prepare(); self.commit()
@@ -147,6 +177,38 @@ class RangeTests(GitFixture):
         with self.assertRaisesRegex(ContractError,'earlier ticket'):
             self.candidate('T02')
 
+    def check_production_roles(self, provider, skills, roles):
+        from aisoft_loop.route_policy import document_preflight
+        card = (f'route_provider: {provider}\nroute:\n  process: complex-production\n  tier: frontier\n'
+                f'  effort: max\n  skills: grill-me, to-spec, to-tickets, {skills}\n  method: spec-plan\n'
+                '  verify: full+reverse-proof\n  review: human-merge\n  confirm: 2\n'
+                f'roles:\n  planner: {provider}\n  implementer: {provider}\n{roles}')
+        self.summary.write_text(self.summary.read_text().replace('risk_flags: []',
+                                card + 'risk_flags:\n  - authorization'))
+        spec = self.directory / 'spec-ticket-adapter-261023.md'
+        spec.write_text(spec.read_text().replace('  - src.txt\n',
+                        f'  - src.txt\n  - {spec.relative_to(self.repo)}\n  - {self.summary.relative_to(self.repo)}\n'))
+        self.run_git('add', str(self.directory))
+        self.run_git('commit', '-m', 'fixture approved roles')
+        self.write_evidence({'change_base': self.run_git('rev-parse', 'HEAD').strip(), 'tickets': {}})
+        self.run_git('add', str(self.verification))
+        self.run_git('commit', '-m', 'fixture role baseline')
+        self.assertEqual(document_preflight(self.repo, 57), [])
+        self.prepare(provider=provider)
+        self.commit()
+        package = self.candidate()
+        self.assertEqual(package['review_axes'], [])
+        self.assertEqual(package['review_verdict'], 'NOT REVIEWED')
+        self.assertEqual(package['route']['verify'], 'full+reverse-proof')
+        self.assertEqual(package['resolved_execution_entry'], skills.split(', ')[0])
+
+    def test_two_role_keys_allow_same_provider_candidate(self):
+        self.check_production_roles('cursor', 'executing-plans, verification-before-completion', '')
+
+    def test_four_role_keys_allow_candidate_without_reviewers(self):
+        self.check_production_roles('codex', 'implement, issue-session-flow',
+                                    '  plan_reviewer: none\n  code_reviewer: none\n')
+
     def test_sp_route_does_not_gain_matt_axes(self):
         self.prepare(provider='claude');self.commit()
         package=self.candidate()
@@ -155,20 +217,30 @@ class RangeTests(GitFixture):
 
     def test_supplied_package_tampering_cannot_keep_old_digest(self):
         self.prepare(); self.commit(); package=self.candidate()
-        altered=json.loads(json.dumps(package)); altered['review_axes']=[]
+        altered=json.loads(json.dumps(package)); altered['review_verdict']='PASS'
         with self.assertRaises(ContractError):
             validate_reviews(self.repo,altered,[],issue=self.issue)
         altered=json.loads(json.dumps(package)); altered['ticket_range']['base']='0'*40
         with self.assertRaises(ContractError):
-            validate_reviews(self.repo,altered,self.review_receipts(altered),issue=self.issue)
+            validate_reviews(self.repo,altered,[],issue=self.issue)
 
-    def test_project_p1_matt_review_survives_sp_execution(self):
+        # Recomputing an old package digest cannot make it a current candidate.
+        historical = {**package, 'review_axes': ['Standards', 'Spec']}
+        del historical['package_sha256']
+        historical['package_sha256'] = digest(json.dumps(historical, ensure_ascii=False, sort_keys=True))
+        with self.assertRaisesRegex(ContractError, 'candidate package changed'):
+            validate_reviews(self.repo, historical, [], issue=self.issue)
+
+    def test_high_risk_project_keeps_reverse_proof_for_sp_execution(self):
         self.summary.write_text(self.summary.read_text().replace('risk_flags: []','risk_flags:\n  - security'))
         self.run_git('add',str(self.summary.relative_to(self.repo)));self.run_git('commit','-m','fixture approved high risk')
         self.write_evidence({'change_base': self.run_git('rev-parse','HEAD').strip(), 'tickets': {}})
         self.run_git('add',str(self.verification.relative_to(self.repo)));self.run_git('commit','-m','fixture new change base')
         self.prepare(provider='claude');self.commit()
-        self.assertEqual(self.candidate()['review_axes'],['Standards','Spec'])
+        package = self.candidate()
+        self.assertEqual(package['route']['verify'], 'full+reverse-proof')
+        self.assertEqual(package['review_axes'], [])
+        self.assert_only_empty_reviews_accepted(package)
 
     def test_missing_completed_dependency_cannot_truncate_batch_range(self):
         self.prepare();self.commit('first')
@@ -211,8 +283,6 @@ class RangeTests(GitFixture):
         with self.assertRaisesRegex(ContractError, 'scope no longer matches'):
             self.candidate()
 
-    # #462: the development phase reviews code at stage reviews, not per ticket,
-    # so its candidate package lists no review axes; production keeps both.
     def declare_development(self, summary_lines=''):
         project = self.repo / '.aisoft/project.json'
         project.parent.mkdir()
@@ -230,7 +300,7 @@ class RangeTests(GitFixture):
         fabricated = [{'axis': 'Standards', 'base': package['ticket_range']['base'],
                        'head': package['ticket_range']['head'], 'package_sha256': package['package_sha256'],
                        'verdict': 'PASS', 'reviewer': 'fixture Standards', 'evidence': 'fixture only'}]
-        with self.assertRaisesRegex(ContractError, 'review axes must match'):
+        with self.assertRaisesRegex(ContractError, 'review receipts'):
             validate_reviews(self.repo, package, fabricated, issue=self.issue)
 
     def test_development_implement_entry_lists_no_review_axes(self):
@@ -246,12 +316,13 @@ class RangeTests(GitFixture):
         with self.assertRaisesRegex(ContractError, 'omitted'):
             self.candidate()
 
-    def test_production_implement_entry_keeps_two_axes(self):
+    def test_production_implement_entry_needs_no_receipts(self):
         self.prepare(); self.commit()
         package = self.candidate()
         self.assertEqual(package['route']['process'], 'complex-production')
         self.assertEqual(package['resolved_execution_entry'], 'implement')
-        self.assertEqual(package['review_axes'], ['Standards', 'Spec'])
+        self.assertEqual(package['review_axes'], [])
+        self.assertEqual(package['review_verdict'], 'NOT REVIEWED')
 
     def test_development_route_with_code_review_lists_no_review_axes(self):
         self.declare_development(
@@ -262,7 +333,7 @@ class RangeTests(GitFixture):
         self.prepare(provider='claude'); self.commit()
         package = self.candidate()
         self.assertEqual(package['route']['process'], 'complex-development')
-        self.assertEqual(package['route']['skills'], 'verification-before-completion, code-review')
+        self.assertEqual(package['route']['skills'], 'verification-before-completion')
         self.assertEqual(package['resolved_execution_entry'], 'executing-plans')
         self.assertEqual(package['review_axes'], [])
         self.assert_only_empty_reviews_accepted(package)
@@ -295,10 +366,12 @@ class ProductionSmallCandidateTests(SmallFixture):
     def named_code_review(self, provider, skills):
         package = self.package(provider, card=(provider, {**CARD, 'skills': skills + ', code-review'}),
                                override='skills 加 code-review，负责人要求')
-        self.assertEqual(package['review_axes'], ['Standards', 'Spec'])
+        self.assertEqual(package['review_axes'], [])
+        self.assertEqual(package['review_verdict'], 'NOT REVIEWED')
+        self.assertEqual(package['route']['skills'], skills)
 
-    def test_486_s06_claude_contract_naming_code_review_keeps_both_axes(self):
+    def test_legacy_claude_small_card_requires_no_receipts(self):
         self.named_code_review('claude', 'verification-before-completion')
 
-    def test_486_s06_codex_contract_naming_code_review_keeps_both_axes(self):
+    def test_legacy_codex_small_card_requires_no_receipts(self):
         self.named_code_review('codex', 'issue-session-flow')

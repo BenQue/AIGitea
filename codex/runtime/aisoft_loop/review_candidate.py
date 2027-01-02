@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 
 from .contract import ContractError
-from .route_policy import concrete_skills, execution_entry
+from .route_policy import execution_entry
 from .ticket_execution import (SHA, TICKET, completed, context, digest, git, identity,
-                               receipt_identity, safe_path, scope_matches, working_state)
+                               receipt_identity, route_matches, safe_path, scope_matches, working_state)
 from .worktree import head_sha, is_ancestor
 
 
@@ -27,7 +27,7 @@ def started(repo: Path, number: int, tid: str, issue: dict | None = None) -> tup
     ctx = context(repo, number, provider, issue)
     if (start.get('identity') != receipt_identity(ctx) or start.get('ticket') != tid
             or tid not in ctx['plan']['tickets'] or not scope_matches(ctx, start)
-            or start.get('route') != ctx['route'] or start.get('policy_sha256') != ctx['policy_sha256']):
+            or not route_matches(ctx, start)):
         raise ContractError('start identity/plan/route/scope no longer matches')
     base = start.get('ticket_base')
     if not isinstance(base, str) or not SHA.fullmatch(base) or not is_ancestor(repo, base, head_sha(repo)):
@@ -112,8 +112,8 @@ def review_candidate(repo: Path, number: int, tid: str, head: str, *,
         proof = git(repo, 'show', head + ':' + ctx['evidence_path'])
         if disposition['sha256'] not in proof:
             raise ContractError('ignored result evidence is not in candidate HEAD: ' + path)
-    # Bind both axes to exactly this payload. Machine status deliberately makes
-    # no claim about path ownership semantics or unsaved editor buffers.
+    # Bind documents to the candidate without claiming semantic review or
+    # knowledge of unsaved editor buffers.
     sources = {}
     for path in {ctx['summary_path'], ctx['plan_path'], ctx['evidence_path']}:
         if path.startswith('issue:'):
@@ -126,22 +126,13 @@ def review_candidate(repo: Path, number: int, tid: str, head: str, *,
     if 'spec' in docs:
         spec = summary_path.parent / docs['spec']
         sources[str(spec.relative_to(repo))] = digest(spec.read_bytes())
-    # #462: the development phase reviews code at stage reviews, never per
-    # ticket, so its package names no axes; mechanical checks above still run.
-    # #486: a production small gains none from its execution entry, only from a
-    # contract that names code-review.
-    process = ctx['route']['process']
-    axes = [] if process == 'complex-development' else (
-        ['Standards', 'Spec'] if ((process != 'small-direct'
-                                   and execution_entry(ctx['route'], ctx['provider']) == 'implement')
-                                  or 'code-review' in concrete_skills(ctx['route']['skills'])) else [])
     package = {'identity': receipt_identity(ctx), 'ticket': tid, 'ticket_range': ticket_range,
                'change_range': change_range, 'source_documents': sources,
-               'policy_sha256': ctx['policy_sha256'], 'route': ctx['route'],
+               'policy_sha256': start['policy_sha256'], 'route': start['route'],
                'initial_state': before, 'current_state': after, 'dirty_dispositions': dispositions,
                'necessary_ignored': declared, 'source_evidence': start.get('source_evidence'),
                'resolved_execution_entry': execution_entry(ctx['route'], ctx['provider']),
-               'review_axes': axes,
+               'review_axes': [],
                'mechanical_checks': 'PASS', 'semantic_scope_review': 'NOT REVIEWED',
                'unsaved_editor_content': 'UNKNOWN', 'review_verdict': 'NOT REVIEWED'}
     package['package_sha256'] = digest(json.dumps(package, ensure_ascii=False, sort_keys=True))
@@ -153,7 +144,7 @@ def review_candidate(repo: Path, number: int, tid: str, head: str, *,
 
 
 def validate_reviews(repo: Path, package: dict, reviews: list[dict], *, issue: dict | None = None) -> None:
-    """Check declared review receipts, without creating or persisting a PASS."""
+    """Compatibility check for an exact package. Historical verdicts never transfer."""
     payload = {key: value for key, value in package.items() if key != 'package_sha256'}
     if digest(json.dumps(payload, ensure_ascii=False, sort_keys=True)) != package.get('package_sha256'):
         raise ContractError('supplied candidate payload does not match its digest')
@@ -161,13 +152,5 @@ def validate_reviews(repo: Path, package: dict, reviews: list[dict], *, issue: d
                              package['ticket_range']['head'], issue=issue)
     if fresh['package_sha256'] != package['package_sha256']:
         raise ContractError('candidate package changed; old reviews do not apply')
-    package = fresh
-    axes = package['review_axes']
-    if len(reviews) != len(axes) or {r.get('axis') for r in reviews} != set(axes):
-        raise ContractError('review axes must match this route, with no duplicate review')
-    for review in reviews:
-        if (review.get('base') != package['ticket_range']['base']
-                or review.get('head') != package['ticket_range']['head']
-                or review.get('package_sha256') != package['package_sha256']
-                or review.get('verdict') != 'PASS' or not review.get('reviewer') or not review.get('evidence')):
-            raise ContractError('review does not describe this exact candidate or is not PASS')
+    if reviews != []:
+        raise ContractError('historical review receipts do not apply to this candidate')

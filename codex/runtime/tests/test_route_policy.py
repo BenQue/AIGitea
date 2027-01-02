@@ -83,10 +83,10 @@ PRODUCTION_SKILLS = "to-spec, to-tickets, executing-plans, verification-before-c
 
 
 class RoutePolicyTests(unittest.TestCase):
-    def test_policy_has_five_rows_five_rules_and_the_closed_sets(self) -> None:
+    def test_policy_has_five_rows_four_rules_and_the_closed_sets(self) -> None:
         rows, rules, closed = load_policy()
         self.assertEqual(sorted(rows), ["R1", "R2", "R3", "R4", "R5"])
-        self.assertEqual(sorted(rules), ["C1", "G1", "M1", "P1", "S1", "V1"])
+        self.assertEqual(sorted(rules), ["C1", "G1", "M1", "V1"])
         self.assertEqual(set(closed), ROUTE_KEYS - {"skills"})
 
     def test_contract_closed_sets_are_the_policy_closed_sets(self) -> None:
@@ -102,7 +102,6 @@ class RoutePolicyTests(unittest.TestCase):
                 self.assertIn(row[name], closed["review"], f"{key}.{name}")
         self.assertIn(_codes(rules["M1"])[0], closed["method"])
         self.assertIn(_codes(rules["V1"])[0], closed["verify"])
-        self.assertIn(_codes(rules["S1"])[0], closed["review"])
 
     def test_the_five_classifier_cases_of_08_section_7_1(self) -> None:
         cases = {
@@ -116,7 +115,7 @@ class RoutePolicyTests(unittest.TestCase):
                 contract_effect="add", required_docs=COMPLEX_DOCS,
             ), {
                 "row": "R4", "process": "complex-production", "tier": "frontier", "effort": "high",
-                "method": "spec-plan", "verify": "full", "review": "cross-provider",
+                "method": "spec-plan", "verify": "full", "review": "human-merge",
                 "skills": "grill-me, " + PRODUCTION_SKILLS,
             }),
             "explicit-small override": (classified(
@@ -126,7 +125,7 @@ class RoutePolicyTests(unittest.TestCase):
                 override_reason="'forced complex: functional-change'",
             ), {
                 "row": "R4", "process": "complex-production", "tier": "frontier", "effort": "high",
-                "method": "spec-plan", "verify": "full", "review": "cross-provider",
+                "method": "spec-plan", "verify": "full", "review": "human-merge",
                 "skills": PRODUCTION_SKILLS,
             }),
             "explicit-complex preservation": (classified(
@@ -134,7 +133,7 @@ class RoutePolicyTests(unittest.TestCase):
                 effective_complexity="complex", required_docs=COMPLEX_DOCS,
             ), {
                 "row": "R4", "process": "complex-production", "tier": "frontier", "effort": "high",
-                "method": "spec-plan", "verify": "full", "review": "cross-provider",
+                "method": "spec-plan", "verify": "full", "review": "human-merge",
                 "skills": PRODUCTION_SKILLS,
             }),
             "unclear/awaiting-triage": (classified(
@@ -165,15 +164,15 @@ class RoutePolicyTests(unittest.TestCase):
         self.assertEqual(
             {k: lookup(governance)[k] for k in ("row", "effort", "verify", "review", "skills")},
             {"row": "R3", "effort": "max", "verify": "full+reverse-proof",
-             "review": "cross-provider", "skills": PRODUCTION_SKILLS},
+             "review": "human-merge", "skills": PRODUCTION_SKILLS},
         )
         self.assertEqual(
-            lookup(classified(risk_flags="\n  - authorization", **risky))["review"],
-            "cross-provider+security",
+            lookup(classified(risk_flags="\n  - authorization", **risky))["verify"],
+            "full+reverse-proof",
         )
         project = lookup(governance, platform_repo=False)
         self.assertEqual((project["review"], project["skills"]),
-                         ("human-merge", PRODUCTION_SKILLS + ", code-review"))
+                         ("human-merge", PRODUCTION_SKILLS))
         self.assertEqual(lookup(governance, change_control="development")["row"], "R2")
         # #440 C1: the development phase keeps only confirmation point 1.
         self.assertEqual(lookup(governance, change_control="development")["confirm"], "1")
@@ -194,26 +193,38 @@ class RoutePolicyTests(unittest.TestCase):
 
 class ExecutableRouteTests(unittest.TestCase):
     def test_provider_matrix_retains_priority_and_obligations(self):
-        from aisoft_loop.route_policy import resolve_route
+        from aisoft_loop.route_policy import ROOT, THREE_TOOL_POLICY, resolve_route
+        previous = ROOT / 'codex/policy-history' / THREE_TOOL_POLICY / 'route-policy.md'
         samples = [classified(), classified(assessed_complexity="needs-human-decision", effective_complexity=None, contract_effect="unclear", confidence="low"),
                    classified(requested_complexity="complex", effective_complexity="complex", required_docs=COMPLEX_DOCS),
                    classified(change_type="security", requested_complexity="complex", effective_complexity="complex", required_docs=COMPLEX_DOCS)]
-        for provider in ('codex', 'claude', 'cursor'):
+        for provider in ('codex', 'claude', 'cursor', 'antigravity', 'kimi'):
+            matt = provider in ('codex', 'antigravity', 'kimi')
             for phase in ('production', 'development'):
                 for platform in (True, False):
                     for c in samples:
                         with self.subTest(provider=provider, phase=phase, platform=platform, type=c.change_type):
                             r = resolve_route(c, provider=provider, change_control=phase, platform_repo=platform)
+                            if provider in ('codex', 'claude', 'cursor'):
+                                old = resolve_route(c, provider=provider, change_control=phase,
+                                                    platform_repo=platform, policy=previous)
+                                for key in ('route', 'documents', 'matched_rules'):
+                                    self.assertEqual(r[key], old[key])
                             skills = r['route']['skills'].split(', ')
                             self.assertEqual(r['route']['confirm'], '1' if phase == 'development' else '2')
                             self.assertEqual('C1' in r['matched_rules'], phase == 'development')
                             self.assertNotIn('@', r['route']['skills'])
+                            self.assertNotIn('code-review', skills)
+                            self.assertEqual(r['route']['review'], 'none' if c.effective_complexity is None else 'human-merge')
+                            if phase == 'production' and c.change_type == 'security':
+                                self.assertEqual(r['matched_rules'], ['R3'])
+                                self.assertEqual((r['route']['verify'], r['route']['effort']), ('full+reverse-proof', 'max'))
                             if r['matched_rules'][0] == 'R1':
                                 self.assertEqual(skills, ['triage'])
                                 continue
-                            self.assertIn('issue-session-flow' if provider == 'codex' else 'verification-before-completion', skills)
+                            self.assertIn('issue-session-flow' if matt else 'verification-before-completion', skills)
                             if r['matched_rules'][0] in ('R3', 'R4'):
-                                self.assertIn('implement' if provider == 'codex' else 'executing-plans', skills)
+                                self.assertIn('implement' if matt else 'executing-plans', skills)
                             else:
                                 self.assertNotIn('implement', skills)
                                 self.assertNotIn('executing-plans', skills)
@@ -243,6 +254,19 @@ class ExecutableRouteTests(unittest.TestCase):
             with self.assertRaisesRegex(ContractError, 'condition'):
                 resolve_route(classified(), provider='codex', policy=p)
 
+    def test_retired_review_values_cannot_drive_the_active_table(self):
+        import tempfile
+        from aisoft_loop.route_policy import resolve_route
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'policy.md'
+            for replacement in ('`cross-provider` | `human-merge` | `@completion`',
+                                '`human-merge` | `human-merge` | `@completion`, `code-review`'):
+                with self.subTest(replacement=replacement):
+                    path.write_text(POLICY.read_text().replace(
+                        '`human-merge` | `human-merge` | `@completion`', replacement))
+                    with self.assertRaisesRegex(ContractError, 'review obligation'):
+                        resolve_route(classified(), provider='codex', policy=path)
+
     def test_legacy_verification_obligation_survives_resolution(self):
         for provider in ('codex', 'claude', 'cursor'):
             c = classified(change_type='maintenance', requested_complexity='complex', effective_complexity='complex',
@@ -259,7 +283,7 @@ class ExecutableRouteTests(unittest.TestCase):
             summary.write_text(summary.read_text().replace('  - 02-plan.md', '  - 02-plan.md\n  - 03-verification.md'))
             (directory / '03-verification.md').write_text('---\nissue: 12\n---\n')
             before = summary.read_bytes()
-            for provider in ('codex', 'claude', 'cursor'):
+            for provider in ('codex', 'claude', 'cursor', 'antigravity', 'kimi'):
                 run = subprocess.run([str(POLICY.parents[3] / 'codex/tools/aisoft'), 'resolve-route', '12',
                                       '--provider', provider, '--repo', str(fixture.repo)], capture_output=True, text=True)
                 self.assertEqual(run.returncode, 0, run.stderr)
@@ -277,7 +301,7 @@ class ExecutableRouteTests(unittest.TestCase):
             p = Path(temp) / 'policy.md'
             p.write_text(POLICY.read_text().replace('`change_type` 为 `security` 或\n`data`', '`change_type` 为 `security`、`reliability` 或\n`data`'))
             self.assertEqual(resolve_route(c, provider='codex', policy=p)['matched_rules'][0], 'R3')
-            p.write_text(POLICY.read_text().replace('skills 末尾加', 'skills 最前面加'))
+            p.write_text(POLICY.read_text().replace('skills 最前面加', 'skills 末尾加'))
             with self.assertRaisesRegex(ContractError, 'modifier action'):
                 resolve_route(c, provider='codex', policy=p)
 
@@ -324,6 +348,10 @@ class ExecutableRouteTests(unittest.TestCase):
         validate_route({**front, 'route': {**front['route'], 'tier': 'frontier'}, 'override_reason': 'tier: approved stronger model'})
         with self.assertRaises(ContractError):
             validate_route({**front, 'route_provider': 'unknown'})
+        for skills in ('code-review', 'issue-session-flow, code-review, code-review'):
+            with self.subTest(skills=skills), self.assertRaises(ContractError):
+                validate_route({**front, 'route': {**front['route'], 'skills': skills},
+                                'override_reason': 'skills previously approved'})
         legacy = dict(front); legacy.pop('route_provider')
         validate_route(legacy)
 
@@ -350,21 +378,18 @@ class RoleBindingTests(unittest.TestCase):
                       "implementer": "codex", "code_reviewer": "cursor" if verification else "none"},
         }
 
-    def test_role_keys_match_the_policy_table(self):
-        from aisoft_loop.route_policy import ROLE_KEYS
-        rows = _section(POLICY.read_text(encoding="utf-8"), "## 角色（可选）")[1:]
-        self.assertEqual({_codes(_cells(row)[0])[0] for row in rows}, ROLE_KEYS)
-
-    def test_legal_bindings_and_unbound_summaries(self):
-        validate_route(self.summary(platform=True))
-        validate_route(self.summary(complex_issue=False))
-        validate_route(self.summary(complex_issue=False, platform=True, verification=False))
-        project = self.summary()
-        project["roles"]["code_reviewer"] = "none"
-        validate_route(project)
-        unbound = self.summary(platform=True, verification=False)
-        del unbound["roles"]
-        validate_route(unbound)
+    def test_optional_roles_do_not_add_document_or_provider_requirements(self):
+        for platform in (True, False):
+            for complex_issue in (True, False):
+                front = self.summary(platform=platform, complex_issue=complex_issue, verification=False)
+                del front["roles"]
+                validate_route(front)
+                roles = {"planner": "codex", "implementer": "codex"}
+                validate_route({**front, "roles": roles})
+                for reviewer in ("none", "codex", "claude", "cursor"):
+                    with self.subTest(platform=platform, complex_issue=complex_issue, reviewer=reviewer):
+                        validate_route({**front, "roles": {**roles, "plan_reviewer": reviewer,
+                                                           "code_reviewer": reviewer}})
         validate_route({})
 
     def test_roles_require_provider_route_and_resolved_classification(self):
@@ -381,7 +406,8 @@ class RoleBindingTests(unittest.TestCase):
         front = self.summary()
         roles = front["roles"]
         for invalid in ("codex", [], {}, {**roles, "observer": "cursor"},
-                        {k: v for k, v in roles.items() if k != "planner"}):
+                        {k: v for k, v in roles.items() if k != "planner"},
+                        {k: v for k, v in roles.items() if k != "code_reviewer"}):
             with self.subTest(roles=invalid), self.assertRaisesRegex(ContractError, "roles rule 2:"):
                 validate_route({**front, "roles": invalid})
         for key in roles:
@@ -395,46 +421,6 @@ class RoleBindingTests(unittest.TestCase):
         front["roles"]["implementer"] = "claude"
         with self.assertRaisesRegex(ContractError, "roles rule 4:"):
             validate_route(front)
-
-    def test_planner_cannot_review_its_plan(self):
-        front = self.summary()
-        front["roles"]["plan_reviewer"] = "claude"
-        with self.assertRaisesRegex(ContractError, "roles rule 5:"):
-            validate_route(front)
-
-    def test_implementer_cannot_review_its_code(self):
-        front = self.summary()
-        front["roles"]["code_reviewer"] = "codex"
-        with self.assertRaisesRegex(ContractError, "roles rule 6:"):
-            validate_route(front)
-
-    def test_platform_complex_or_cross_provider_route_requires_code_reviewer(self):
-        for platform, review in ((True, "human-merge"), (False, "cross-provider"),
-                                 (False, "cross-provider+security")):
-            front = self.summary(platform=platform)
-            front["route"]["review"] = review
-            front["override_reason"] = "review override"
-            front["roles"]["code_reviewer"] = "none"
-            with self.subTest(platform=platform, review=review), self.assertRaisesRegex(ContractError, "roles rule 7:"):
-                validate_route(front)
-
-    def test_either_reviewer_requires_verification(self):
-        for complex_issue in (True, False):
-            front = self.summary(complex_issue=complex_issue, verification=False)
-            if not complex_issue:
-                front["roles"]["code_reviewer"] = "cursor"
-            with self.subTest(roles=front["roles"]), self.assertRaisesRegex(ContractError, "roles rule 8:"):
-                validate_route(front)
-
-    def test_plan_review_is_required_only_for_complex_processes(self):
-        for process in ("small-direct", "complex-development", "complex-production"):
-            small = process == "small-direct"
-            front = self.summary(complex_issue=not small)
-            front["route"]["process"] = process
-            front["override_reason"] = "process override"
-            front["roles"]["plan_reviewer"] = "codex" if small else "none"
-            with self.subTest(process=process), self.assertRaisesRegex(ContractError, "roles rule 9:"):
-                validate_route(front)
 
 
 class DocumentObligationTests(unittest.TestCase):

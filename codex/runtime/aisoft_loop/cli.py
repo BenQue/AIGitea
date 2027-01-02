@@ -27,6 +27,7 @@ from .contract import (
 )
 from .documents import backfill_pr_url, publish_plan, publish_spec
 from .gitea import GiteaClient, GiteaError
+from .route_policy import PROVIDERS
 from .worktree import (
     WorktreeError, require_branch, resolve_git_dir, scan_change_worktrees,
 )
@@ -65,13 +66,13 @@ def main(argv: list[str] | None = None) -> int:
     resolve_routes = subparsers.add_parser("resolve-route", help="resolve concrete provider skills from the policy")
     resolve_routes.add_argument("issue", type=int)
     resolve_routes.add_argument("--repo", required=True, type=Path)
-    resolve_routes.add_argument("--provider", required=True, choices=("codex", "claude", "cursor"))
+    resolve_routes.add_argument("--provider", required=True, choices=PROVIDERS)
 
     prepare = subparsers.add_parser("prepare-ticket", help="prepare or resume an exact Txx execution view")
     prepare.add_argument("issue", type=int)
     prepare.add_argument("ticket")
     prepare.add_argument("--repo", required=True, type=Path)
-    prepare.add_argument("--provider", required=True, choices=("codex", "claude", "cursor"))
+    prepare.add_argument("--provider", required=True, choices=PROVIDERS)
     prepare.add_argument("--resume", action="store_true")
 
     candidate = subparsers.add_parser("review-candidate", help="inspect a fixed local ticket review candidate")

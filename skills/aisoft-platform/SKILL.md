@@ -18,7 +18,7 @@ description: AISoft 自托管交付平台（v3.6）的合同与操作入口。Us
 - `03`：Issue、判级、文档、标签与最终 PR 闸门。
 - `04`：Matt 编排、判级输出与自动化引擎迁出说明。
 - `02` 与 `06`：部署与事故；`06` 另有 broker 与踩坑。
-- `08`：双工具共存、两层验证矩阵与交叉审核。
+- `08` 说明工具共存与验证矩阵。
 - `architecture/` 等子合同目录以 README 目录为准。
 
 ## 现行合同（v3.6，#208 governance source）
@@ -29,7 +29,7 @@ description: AISoft 自托管交付平台（v3.6）的合同与操作入口。Us
 - **文档要求**：每个 Issue 都有映射的 summary（短索引）与 spec；简版/完整版与 plan 是否必须查 [路由表](references/route-policy.md)「文档义务」：small 用简版 spec，开发阶段不写 plan，生产（含未声明阶段）加 plan（#486），无高风险的 development complex 用简版 spec 加 plan，其余 complex 用完整版 spec 加 plan（#444 起开发阶段 complex 一律要 plan）。spec 的 `git_scope` 是推送守卫的唯一范围来源；确认点 1 前 `aisoft classify N` 的「文档预检」须为 OK。验收证据不能由 diff review 与 required CI 重放时声明 `verification`；部署与迁移总要它，但 `verification` 不等于部署。
 - **Matt 主路径**：开发方式以 [路由表](references/route-policy.md) 为准。每个 Issue 走 `$triage #N` → production complex `$to-spec #N` → `$to-tickets #N` → 按计划执行（Claude 与 Cursor 用 superpowers `executing-plans`，Codex 用 `$implement #N Txx`）（平台适配规则见下文「外部技能包边界」；`$to-spec` 对每个 Issue 都产出 spec，small 出简版，开发阶段跳过 `$to-tickets`，生产（含未声明阶段）照常 `$to-tickets`，无高风险的 development complex 出简版后照常 `$to-tickets`）。`triage/ready-for-agent` ≠ `approved`；`approved` 只授权开始实现，不授权 merge 或部署。仓库初始化调用 `$setup-matt-pocock-skills`（tracker 选 `Other`），使用 `templates/docs/agents/` 的 tracker、triage、domain 三份文件；Codex 侧经 `aisoft-matt-workflow` 适配器串起这一步。
 - **路由**：`$triage #N` 与平台判级之后，显式指定 provider，查 [route-policy](references/route-policy.md) 得到八键 `route:` 与 summary 顶层 `route_provider`，把执行/核验义务展开为具体技能再写入合同与判级评论。历史卡只读兼容，执行时重新解析，不猜 provider。确认点 1 展示具体路由；人覆盖某格写入 `override_reason`，不能把强制 complex 降为 small。默认分工不变，其余技能按 Issue 选择并记录；模型按 tier 选，型号映射见 `08` §7.3。
-- **执行与审查适配**：按 [execution-adapter](references/execution-adapter.md) 处理 Txx→Task N、frontier/恢复、开始前 BASE、本地提交后的固定候选与实际新 HEAD 审查。small/SP 不增加 Matt 每票双轴义务；开发阶段不做逐票代码审查，改为阶段审查（路由表「审查节奏」），绑定了 `roles.code_reviewer` 的 Issue 除外。新 helper 的接口合同不是运行可用证明，缺能力如实报告 GAP。
+- **执行与验证** 按 [execution-adapter](references/execution-adapter.md) 核对 Txx、起点、恢复、候选 HEAD 和遗漏。所有阶段跳过技能自带的强制模型审核。保留实际验证，能力缺失时如实报告 GAP。
 - **独立业务验收（可选）**：Summary 顶层有 `acceptance`，或要给项目启用、给票声明它时，先读 [independent-acceptance](references/independent-acceptance.md)。确认点 1 由负责人另签批准，开始独立验收运行之前跑 `aisoft acceptance ready N`，负责人决定之前和接受之后、合并之前各跑一次 `aisoft acceptance result N`，恢复和交接读 `aisoft acceptance show N`。结论只留在候选外的记录库，只有正式结论可用。
 - **27 标签四维正交**：10 `type/*`（bugfix/feature/docs/test/refactor/maintenance/platform/security/reliability/data，Issue 作者输入，AI 按证据核对或更正一个主类型）+ 2 `complexity/*`（AI 输出，不是作者覆盖）+ 8 生命周期（`completed` 与 `deployed` 互斥终态；`completed` 是合并且无需部署，`deployed` 要求确定性部署与验证）+ 7 `triage/*`（Matt 编排）。
 - **单闸门**：最终 PR merge 是唯一交付硬闸门，只由人合并。会话与 project agent 不 merge、不直推受保护 `main`；部署需独立授权。
@@ -100,7 +100,7 @@ worktree/owner/HEAD 后继续。原批准持续有效，不重复启动确认；
 `aisoft backfill-pr-url N --pr-url <实际 PR URL>`，
 把 PR 的 URL 写进映射 summary 的 `pr_url` 并把 `status` 推进到 `pr-open`，只提交这一份文档，并经 broker 推送同一个 change 分支（#142/#146）。`pr_url` 只写在 summary 里，spec、plan 与 verification 不带它；PR 存在之前留空、保持真实的 PR 前状态。summary 没有声明 `pr_url` 或已经声明了另一个值时，工具拒绝并要求人决定——一个 change 只有一个 PR。回填后对更新过的 checkout 运行 `check-change-documents`。
 
-summary-only 回填会产生一个合法的新 head。在后续 push 之前，审查只含映射 summary 的实际 URL/status diff，运行文档检查，核对归属、exact branch 与干净的工作树，记录本次 fresh 验证的 exact head 并把 `pushed_head` 与它比较。范围内 CI 修复走同样的 fresh 验证与读回规则。首次 push 仍与确认点 2 已验证的候选比较。授权绑定 exact Issue/branch，合法 commit 不逐个确认；范围扩大、他人改写或任何不匹配立即停止。完整比较合同见 `issue-session-flow`。检查任何 checkout 用 `aisoft check-change-documents --repo <checkout>`（缺省当前仓库）。
+summary-only 回填会产生一个合法的新 head。在后续 push 之前，核对只含映射 summary 的实际 URL/status diff，运行文档检查，核对归属、exact branch 与干净的工作树，记录本次 fresh 验证的 exact head 并把 `pushed_head` 与它比较。范围内 CI 修复走同样的 fresh 验证与读回规则。首次 push 仍与确认点 2 已验证的候选比较。授权绑定 exact Issue/branch，合法 commit 不逐个确认；范围扩大、他人改写或任何不匹配立即停止。完整比较合同见 `issue-session-flow`。检查任何 checkout 用 `aisoft check-change-documents --repo <checkout>`（缺省当前仓库）。
 
 ## 会话标准动作（Mac 交互开发，最常见）
 
@@ -112,7 +112,7 @@ summary-only 回填会产生一个合法的新 head。在后续 push 之前，�
 2. `aisoft change-name N <slug>` 校验命名 → `git worktree add /private/tmp/issue-N-<slug> -b change/N-<slug> origin/main` → `aisoft claim-worktree`（并行会话必须各自 worktree；commit 前 `git branch --show-current` 核对——`06` 踩坑 15）。
 3. 按判级、`change_control` 与路由表「文档义务」写映射文档（每个 Issue 都写 spec 并列全 `git_scope`；complex 与生产（含未声明阶段）的 small 都补 plan，开发阶段的 small 不写），先跑 `aisoft classify N` 看「文档预检」为 OK，实现 + 测试全绿（改 shell 后跑 `bash codex/tests/smoke.sh`）。`verification` 由证据能否经 diff review + required CI 重放决定，不等同部署。summary 此时写**真实的**前置 `status`（通常 `approved`），`pr_url` 留空——PR 还不存在。
 4. 判级投影：`aisoft classify N` 看计划与路由行 → `aisoft classify --apply N` → `aisoft classify --verify N` 读回两个维度都 `projected` 才算完成；窗口在合并时关闭，closed Issue 永不补写。读到 `broker-operation-missing` 见 `06` 踩坑 20，结论与 Gitea 事实不符见踩坑 21。
-5. 平台仓的 complex 变更：进入确认点 2 之前，由未参与实现的另一方提供者对候选 head 做一次只读交叉审查，结论记入 verification（`03` §「交叉审核」）。
+5. 核对真实候选 HEAD、范围、测试、适用安全验证和未完成项。另行征询外部意见或独立 PR 安全审核由负责人决定。
 6. 本地验证完成后进入 `AWAITING_PR_CONFIRMATION`（候选格式见 `issue-session-flow`；route 卡 `confirm: 1`（开发阶段，`change_control: development`）不进入，判级读回 `projected` 后直接开 PR）；确认后 `aisoft open-pr N --title <标题> --body-file <正文文件>` 一步完成首推、建 PR、回填与再推（见上文「PR URL 回填」），**到开 PR 为止**；`pr_url` 合同见 `03` §3。
 7. push 报 `BASE_BRANCH_STALE`：broker `git.fetch.main` → 把 `origin/main` 集成进本分支（已推送过的分支用 merge commit；从未推送的分支也可以本地 rebase）→ broker 重推（remote 只走 broker，集成是本地操作）；lease 语义见 `06` §1.0。
 8. push 报 `REMOTE_BRANCH_MOVED`：推送已被拒、远端未被覆盖，先 broker `git.fetch.change --branch change/N-<slug>` 看清远端再决定，不用更强的 force 压过去；见 `06` §1.0。
@@ -134,9 +134,9 @@ summary-only 回填会产生一个合法的新 head。在后续 push 之前，�
 
 ## 工具分工
 
-按 Issue 分配出方案、审方案、实现和审代码四个角色时，适用范围、默认分工与审查时机见[路由表「角色（可选）」](references/route-policy.md#角色可选)。
+需要区分规划与实现时，见[路由表「角色（可选）」](references/route-policy.md#角色可选)。
 
-Claude 与 Codex 在平台维护层共用同一平台合同，能力等价、可互换、不分主辅；两个模型互相取长补短、目标一致，都不各自发明判级、文档或交付流程。complex 平台变更由未参与实现的一方做交叉审核。项目使用层可按项目 `AGENTS.md` 选用 Claude、Codex 或 Cursor，合同入口是项目内 `.aisoft/platform-usage.md`。
+Claude 与 Codex 在平台维护层共用同一平台合同，能力等价、可互换、不分主辅；两个模型互相取长补短、目标一致，都不各自发明判级、文档或交付流程。项目使用层可按项目 `AGENTS.md` 选用 Claude、Codex 或 Cursor，合同入口是项目内 `.aisoft/platform-usage.md`。
 
 本技能需要的能力按能力名描述：**并行代理**（没有时串行执行，只读调查才可并行）、**技能调用**（没有时直接读对应 SKILL.md 照做）、**向人提问**（没有时在回复里列出选项并停下等答复）。
 
@@ -188,7 +188,7 @@ v1.3.1，也不要自行注册 marketplace、安装或升级插件——那是�
 | `subagent-driven-development` 每个任务派一个实现子代理 | 只许顺序派发，一次一个写者，只写本 change worktree |
 | `brainstorming` 自己定级：快速任务直接做、小改动在聊天里确认后就做 | 它的定级与聊天内确认不替代平台判级与 `approved`；写文件前仍要有 Issue、判级与确认点 1 |
 | `executing-plans` / task-start 按 Task N 读取计划 | canonical Txx 保持唯一合同，通过 execution-adapter 生成派生视图；不直接把 Txx 文件当兼容 Task N |
-| task-done、一次修复裁决、清理 scratch | 依 execution-adapter 校验 AC/提交/真实结果并保全证据；局部 complete 不替代平台最终另一 provider 新 HEAD 审查；开发阶段由阶段审查覆盖 |
+| task-done、一次修复裁决、清理 scratch | 依 execution-adapter 校验 AC、提交和真实结果并保全证据，最后核对整票范围 |
 
 ## 接入新项目 / 项目对齐 / 私有访问
 

@@ -807,6 +807,13 @@ class S26Criteria(Flow):
     def test_approved_by_the_provider_that_planned(self):
         self.both(self.approved_by("codex", ("codex", "claude")), "CRITERIA_NOT_INDEPENDENT")
 
+    def test_development_entry_does_not_grant_approval(self):
+        for tool in ("antigravity", "kimi"):
+            with self.subTest(tool=tool):
+                self.both(self.approved_by(tool, ("codex", "cursor")), "CRITERIA_NOT_INDEPENDENT")
+                self.both(self.approved_by("codex", (tool, "codex")), "CRITERIA_NOT_INDEPENDENT")
+                self.both(self.approved_by("cursor", (tool, tool)))
+
     def test_both_providers_took_part_and_the_owner_approved_as_an_exception(self):
         self.both(self.approved_by("owner", ("codex", "claude"), "两家都参与过，由负责人本人核定"))
 

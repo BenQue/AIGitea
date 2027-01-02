@@ -1,7 +1,7 @@
-# 执行视图与候选审查适配
+# 执行视图与候选验证
 
-本合同承接同一 Issue 的路由、Txx 执行与审查范围；不创建另一套编排、批准或完成状态。
-provider 的具体技能只从 [route-policy](route-policy.md) 展开。Codex、Claude、Cursor 共用本合同，
+本合同承接同一 Issue 的路由、Txx 执行与验证范围；不创建另一套编排、批准或完成状态。
+provider 的具体技能只从 [route-policy](route-policy.md) 展开。各开发工具共用本合同，
 上游 vendor 保持原文，执行由一个 claimed worktree 的唯一写者负责。
 
 ## 入口与能力边界
@@ -10,8 +10,8 @@ provider 的具体技能只从 [route-policy](route-policy.md) 展开。Codex、
 或安装了技能都不证明命令已经实现。缺命令/消费者不支持时报告 GAP，不伪造执行回执或静默跳过。
 
 ```text
-aisoft resolve-route N --provider codex|claude|cursor --repo <checkout>
-aisoft prepare-ticket N Txx --provider codex|claude|cursor [--resume] --repo <checkout>
+aisoft resolve-route N --provider codex|claude|cursor|antigravity|kimi --repo <checkout>
+aisoft prepare-ticket N Txx --provider codex|claude|cursor|antigravity|kimi [--resume] --repo <checkout>
 aisoft review-candidate N Txx --head <40位SHA> --repo <checkout>
 ```
 
@@ -20,11 +20,25 @@ aisoft review-candidate N Txx --head <40位SHA> --repo <checkout>
 - `prepare-ticket`：复核 approved 合同、exact branch/owner、frontier 和计划身份，生成本地执行视图与开始回执。
   `--resume` 校验已有回执、语义摘要、提交和验证证据，不凭 complete 文本跳票。
 - `review-candidate`：从开始回执取 ticket_base，以指定的当前 HEAD 校验候选，输出固定范围包及需处理的遗漏。
-  它不生成审查 PASS；两轴与会话仍须审查实际内容。
+  只说明机械检查结果，不要求模型收件或签发结论。
 - 正常成功返回可审计的结构化产物；缺输入、无效身份、规则/范围不完整时非零退出并写具体原因。
   失败不推进 ticket/Issue 状态。所有 SHA 固定为完整 lowercase 40 位 Git commit id，内容摘要用 SHA256。
 - helper 只读取 Git/合同，写当前 worktree 的本地缓存/派生物；不 add、commit、stash、reset、push、
   执行任意测试命令、改标签、开 PR、merge、安装或操作真实 HOME。远端读写继续使用当前来源的 typed 操作入口：项目来源是 `aisoft-access`，站点来源是 broker（ADR 0003）。
+
+## 本次选择与默认值
+
+在现有派单或工具会话中分别选择工具、模型和推理强度（`effort`）。**本次明确指定优先**，只替换点名的项，其他项沿用已有选择，仍缺的项才用默认。只对本次任务生效，明确要求修改默认时才长期调整。
+
+- 主控优先选所用工具最高或次高能力的模型。日常协调用次高档 effort，关键决策用最高档。
+- 普通开发默认用所选工具的常用开发模型，effort 取 High。工具或模型没有分档时沿用原生设置。
+- 例如“本次只把 effort 改为 High”保留原工具和模型。工具明确不支持指定组合时，说明不支持的项和实际可选项，不擅自换工具、换型或降档。工具反馈仅供参考，缺少反馈不阻塞工作，无需逐次取证或试跑。
+
+`route.tier`、`route.effort` 是路由卡的技术字段，工具侧的选择不回写路由卡、角色、任务摘要或原始回执。同一工具、同一写者换型或换档，从下一次调用起使用新选择。保留原任务和进度，不改 Git，无需重领、重新开工、额外许可、新 Issue 或 PR。
+
+按[路由表](route-policy.md#provider-映射)用实际执行工具的 provider。Antigravity、Kimi 与 Codex 共用项目 `.agents/skills/`。按计划执行时显式指定 `implement`，完成前用 `issue-session-flow`。工具没有快捷入口时，可直接指明项目内对应的 `SKILL.md`。沿用项目锁定版本，文件不可读时说明缺口，不自动安装。
+
+换工具涉及实现方或写者变更时，按原合同和 [issue-session-flow](../../issue-session-flow/SKILL.md) 交接。保留单写者、资料使用授权和独立验收的权限及回避要求。历史八键卡与回执按原策略核对，不改写旧记录。
 
 ## Txx 与执行视图
 
@@ -35,8 +49,8 @@ blocked_by、AC、验证命令与 Expected、共享接口/全局约束及停止�
 SP 的 Task N 只是从 canonical Txx 生成的可再生视图，保留原 Txx 与全部约束。
 不能把映射 Txx plan 直接传给只识 Task N 的上游脚本，也不能人工维护第二份 plan。
 Matt 继续接收 exact Issue/Txx 与所需合同路径。#444 之前已批准、未声明 plan 的 development complex 旧合同使用 spec AC 与合成 T01；
-开发阶段的 small 按 small-direct 执行简版 spec，不因这些接口增加票图或双轴审查；
-生产（含未声明阶段）的 small 用简版 spec 加映射 plan，一张 Ticket 就够，每票要求同上，用 `prepare-ticket` 开工，不增加双轴审查。
+开发阶段的 small 按 small-direct 执行简版 spec，不因这些接口增加票图；
+生产（含未声明阶段）的 small 用简版 spec 加映射 plan，一张 Ticket 就够，每票要求同上，用 `prepare-ticket` 开工。
 已批准且 `required_docs` 未声明 plan 的生产 small 旧合同仍按 spec 直接实现（#486）。
 
 平台派生视图/回执放在 `.superpowers/aisoft/<Issue>/`，原版 SP scratch 放在
@@ -102,7 +116,7 @@ Matt 继续接收 exact Issue/Txx 与所需合同路径。#444 之前已批准�
 本地只读诊断可选。先查当前入口的 `aisoft check-change-documents --help`。旧版不支持新选项时说明能力缺口，
 沿用上面的原文核对和既有检查。支持时可用 `aisoft check-change-documents --repo <checkout> --issue N --evidence`
 查本票摘要，追加 `--ac AC-n` 定位单项及相关全局问题。单项查询不证明整票。
-诊断不替代必测、独立审核、确认或现场读回，不接入完成、CI 或 PR 闸门。
+诊断不替代必测、权限核对、确认或现场读回，不接入完成、CI 或 PR 闸门。
 
 - 先核实版本、工作区差异和来源。带行号的安全逐字短引足够时可直接引用。只有推断或位置、内容截断或依据冲突时，
   按路径和行号回查原文，必要时扩大范围。仅复用同版本、输入、合同、范围和职责均适用且无新反证的结果，保留来源和限制。
@@ -111,47 +125,30 @@ Matt 继续接收 exact Issue/Txx 与所需合同路径。#444 之前已批准�
 - start 只证明开始。完成声明与正式部分结论不符时核清承担者和未完成义务，不能用分段说明抵消冲突。
   提交候选前补齐合同要求的逐项结论。尚未发生的 CI、合并或现场验证应标为待核，不能用快照推断现场或提前登记 done。
 
-## Matt 候选与双轴审查
+## 固定候选与遗漏核对
 
-仅对使用 Matt implement/code-review 的执行单元采用下列顺序；不把它扩成 small 或 SP 的每票新义务：
+选择任务执行入口后，按以下步骤核对本地候选。
 
 1. 实现前记录 ticket_base 与起始状态。
 2. 实现并运行合同要求的验证；唯一写者只提交本票改动，可有多笔线性 commit。
 3. 固定 candidate_head，核对 branch/owner 与当前 HEAD。BASE 必须可解析且为 HEAD 祖先，
-   全部本票 commit 在 BASE..HEAD 内，净 diff 非空。空净 diff 必须拒绝候选，不派审，也不得记为 PASS。
+   全部本票 commit 在 BASE..HEAD 内，净 diff 非空。空净 diff 必须拒绝候选。
 4. 检查相关 staged/unstaged/untracked 是否遗漏；结合起始状态、AC/范围与实际 diff 判定。
    既有无关文件保留；同一脏文件被本票继续修改、范围外真实改动或归属不明均需明确处置。
    必要 ignored 成果不能因 ignore 自动豁免。不得自动 add/stash/delete 无关用户文件。
-5. Standards 与 Spec 两轴接收同一固定 BASE/HEAD、commit 清单、合同与规范来源。
-   BASE 已为 HEAD 祖先时，上游 three-dot 比较与该固定范围一致；不能在执行中让符号 HEAD 漂移。
-6. 修复后重新验证、追加 commit，记录 findings 的 fixed/residual/new，再按现合同复核新 HEAD。
-   HEAD、branch、owner 改变时，旧 PASS 不代表当前候选；不可通过重写历史保留旧结论。
-
-开发阶段（路由 `process` 为 `complex-development`）只做第 1–4 步，不做第 5–6 步的两轴审查，候选包的 `review_axes` 为空；
-代码审查由路由表「审查节奏」的阶段审查覆盖。
-生产 small 默认也不做第 5–6 步，`review_axes` 为空；合同写明要 `code-review` 的照列（#486）。
 
 机器只证明祖先、净 diff、状态与身份等确定性条件。文件路径白名单不能证明语义归属，
-它也不能证明编辑器未保存内容不存在。候选包须区分“机械检查已通过”与“范围归属仍需审查”，
+它也不能证明编辑器未保存内容不存在。候选包须区分“机械检查已通过”与“范围归属仍需核对”，
 不能把未知项写成完整。
 
-## 逐票与整批审查
+## 整体验证
 
-逐票审查与整批审查不能相互替代。全部票完成当前阶段要求的实现和验证后，使用 change_base 覆盖第一票到最终 HEAD，
-核对整个合同、AC 和跨票影响。平台 complex 最终仍由未参与实现的另一 provider 只读审查实际候选 HEAD；
-FAIL 修复后按平台合同复核新 HEAD（第 3 轮仍 FAIL 交负责人裁决），此规则优先于 SP 的“一次修复后不再 review”。
-开发阶段不做逐票与整批代码审查，只跑测试、`@completion` 与 required CI，代码审查由阶段审查覆盖；
-例外是绑定了 `roles.code_reviewer` 的 Issue 仍在 `aisoft open-pr` 之前完成那次审查。
-项目仓依自己的已批准合同执行，不把平台 cross-provider gate 外推所有项目。
+以 change_base 核对整个变更、全部 AC 和跨任务影响。实现技能自带的代码互审、双轴派发和阶段审查均不执行。
+无论实现工具和交付阶段，保留合同要求的测试、反证、完成前核验、required CI 和人工合并。
+如负责人另行选择第三方意见或 PR 安全审核，须先明确材料权限。
 
-同一仓库和 Issue 内，版本（固定 BASE/HEAD）、范围、职责和适用合同都相同，分支和 owner 未变，
-审查独立性符合要求且无新反证时，复用有效审查。引用原报告及其限制，不因技能名称不同重复审查。Standards、Spec 和整批结论分列，
-任何一项 PASS 都不能抵消另一项阻断。
-
-HEAD、分支、owner、合同或范围变化，旧 PASS 不能直接沿用。先重核身份、授权和差异，再按合同复验、复审当前候选。
-修复时对照原发现和受影响范围，有新风险就扩大复核。集成 main 后仍须复审。
-仅在符合[路由表的记录核对条件](route-policy.md#审查节奏)时，由原审查会话核对 PASS 后的纯记录提交和最终 HEAD，
-不另计一轮。逐项确认只改本票映射 verification（平台仓可含索引本票一行）、与原输出一致且未改写早期结论。
+版本、分支、写者、合同和环境相符时可引用已取得的同一结果。修复、整合主线或改变范围时，
+按实际差异复验，列明仍未覆盖的风险。不要借用其他版本的结果。
 
 SP 的自主裁决、completion 文本、临时目录清理或 finishing 菜单均不能替代平台授权/证据：
 合同冲突按既有升级规则处理；重要裁决、驳回/延期的 finding 必须可见；
@@ -159,11 +156,11 @@ SP 的自主裁决、completion 文本、临时目录清理或 finishing 菜单�
 
 ## 持久证据与治理交接
 
-复用既有 summary/plan/verification 串起 AC → Txx → 测试边界/实际结果 → commit → review/finding。
-记录实际模型、调用配置强度、provider/技能来源、上下文及 BASE/HEAD；实际结果与计划分开，
+复用既有 summary/plan/verification 串起 AC → Txx → 测试边界/实际结果 → commit → 候选与未决问题。
+交付证据注明 provider、技能来源、上下文及 BASE/HEAD。既有回执的 `model_configuration` 提示不要求补交模型或档位证明。实际结果与计划分开，
 source/local、CI、installed、真实 provider session、live 分开。未执行是 NOT RUN，不能用 fixture 代替现场采用。
 
-保留原始命令与输出、首答、失败和审查原文，另记复验与处置。可引用同版同条件的已有证据，注明出处和未覆盖项，
+保留原始命令与输出、初次结果、失败和已取得的原始意见，另记复验与处置。可引用同版同条件的已有证据，注明出处和未覆盖项，
 不重复抄录。合同指定的必测仍按要求实跑，机械检查不能代替语义核对。最终 PR 的 CI 未发生就写待核，
 部分验证不能记作完整 PASS，也不能据此写完成回执。
 

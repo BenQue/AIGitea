@@ -22,6 +22,28 @@
         "codex/runtime/aisoft_loop/contract.py": "55692ed4903de13d6f2e7aaee6ad15f86e0b26be7d37c4e391a07bd074212612",
         "codex/runtime/aisoft_loop/route_policy.py": "b5487148eee869e16c34770f942b2ab805eb4193d15f3b4800ac2ae35245a891"
       }
+    },
+    "b275c3555fb938da04ab960d6f850c936d21116369964e1a4ecd9920c65019ef": {
+      "format": "eight-key",
+      "path": "b275c3555fb938da04ab960d6f850c936d21116369964e1a4ecd9920c65019ef/route-policy.md",
+      "source_path": "skills/aisoft-platform/references/route-policy.md",
+      "source_commit": "f6fcc422019b95d013637d27ba35cc51abf2849f",
+      "tier_mapping": "a80b8ac172ddd933e7dc07a322bb8cc300801578027ebadefe6e2d6cf7a964e1",
+      "interpreters": {
+        "codex/runtime/aisoft_loop/contract.py": "5ed6ff01b4045a719f5f276181ebaa92b74d360fc0fa01e1cffd0147edbcce40",
+        "codex/runtime/aisoft_loop/route_policy.py": "910f4070b41c3e8e7edb76f7d36e0e355aad4ed94074d2029f2dd8ee89d8bad5"
+      }
+    },
+    "476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d": {
+      "format": "eight-key",
+      "path": "476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d/route-policy.md",
+      "source_path": "skills/aisoft-platform/references/route-policy.md",
+      "source_commit": "fa824d01b751e3f99a082b96dc8764cb9c3a3dc8",
+      "tier_mapping": "1201599ed3b426a371426fff210270bd996703aca7b3acf0e6cbbc3b7e6f8758",
+      "interpreters": {
+        "codex/runtime/aisoft_loop/contract.py": "5ed6ff01b4045a719f5f276181ebaa92b74d360fc0fa01e1cffd0147edbcce40",
+        "codex/runtime/aisoft_loop/route_policy.py": "c7d7b3ad2eab6404a0ba8e8aeef8aad4bebde62c5a93f2fe0761c995822e3478"
+      }
     }
   },
   "tier_mappings": {
@@ -30,6 +52,12 @@
       "path": "e589e3f45d68c9ae9968f81888d3793accd50023df9dad60211f64eab77cb9ae/tier-mapping.md",
       "source_path": "08-双工具共存与实施.md",
       "source_commit": "2bd448c7c69b1554ba4b7416b98c8d31f5ffcae9"
+    },
+    "1201599ed3b426a371426fff210270bd996703aca7b3acf0e6cbbc3b7e6f8758": {
+      "version": "2",
+      "path": "476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d/tier-mapping.md",
+      "source_path": "08-双工具共存与实施.md",
+      "source_commit": "fa824d01b751e3f99a082b96dc8764cb9c3a3dc8"
     }
   }
 }

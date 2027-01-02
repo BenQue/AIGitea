@@ -25,13 +25,11 @@ exact URL, owner and repository from the platform's broker manifest or `origin`;
   `aisoft-platform/references/execution-adapter.md`: canonical Txx is the only task contract; SP consumes a derived Task N view
   with the same dependencies, AC, Expected results and constraints. Do not feed an incompatible Txx file directly to task-brief.
 - One frontier ticket and one writer at a time. Record BASE before implementation, preserve resume identity and semantic plan
-  digest, and retain real completion evidence. Matt candidates are committed locally before both axes review the same fixed
-  BASE/HEAD; check omitted staged/unstaged/untracked work without committing or deleting unrelated user files.
-  The final change BASE and platform complex cross-provider review remain separate from per-ticket review.
-- Task completion, findings and cleanup use the shared execution adapter; small/SP gain no new Matt per-ticket review duty.
-  In the development phase (`change_control: development`), skip per-ticket code review and the implementing skill's own reviews, including Matt `implement`'s `/code-review` step;
-  an Issue that binds `roles.code_reviewer` still completes that review before `aisoft open-pr`. Otherwise the stage review
-  in the route policy's `审查节奏` covers code review.
+  digest, and retain real completion evidence. Commit the ticket locally. Check the fixed BASE/HEAD and any
+  omitted staged, unstaged or untracked work without committing or deleting unrelated user files.
+  Check the entire change against its original BASE before delivery.
+- Use the shared execution adapter for completion, findings and cleanup. Skip built-in model review steps
+  in all phases. Run the required tests and keep the human merge decision.
   Ticket helpers never push, create/merge PRs, change labels or deploy. Only the existing session flow performs authorized
   broker mutations. Governance commits stop for a fresh run; the approved contract continues without another start confirmation.
 

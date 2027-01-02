@@ -90,15 +90,13 @@ diff review 与 required CI 复现时，再追加 `verification`（判据见 `03
 这次变更要部署——部署与迁移必然需要它，但不是只有它们需要。`documents`
 把每个角色映射到同目录的 `<role>-<short-slug>-<YYMMDD>.md`；所有角色共用
 2–4 词短 slug。
-`route_provider` 是 summary 顶层字段，显式填写 `codex`、`claude` 或 `cursor`，不加入
+`route_provider` 是 summary 顶层字段，显式填写项目允许且锁定版路由表支持的执行工具 ID，不加入
 `## AI 判级` YAML 或 route 八键。`route:` 从 `aisoft-platform/references/route-policy.md`
 取规则并按 provider 展开；`skills` 只写具体技能名，不保留义务引用或空/重复/未知项。
 provider 与 route 同写判级评论，在确认点 1 展示。人覆盖某格时把哪一格、为什么写进
 `override_reason`。历史缺 provider 的文档只读兼容，不批改；执行时显式重新解析，不能猜成 SP。
 现有格式检查 PASS 不代表新增 provider 语义或 helper 已实现；实际能力与证据按执行适配合同记录。
 
-按路由表「角色（可选）」绑定角色时，在 summary front matter 与 `route_provider` 同级处写 `roles:`，
-其下四个键各占一行、缩进两空格。例如，`route_provider: codex` 的 complex 可以写
-`planner: claude`、`plan_reviewer: codex`、`implementer: codex`、`code_reviewer: claude`。
-任一审查方有绑定，就在 `required_docs` 声明 `verification` 并在 `documents` 映射其文件。未绑定角色时省略整个
-`roles` 块；它不进入 route 八键或「AI 判级」YAML。项目先采用支持角色绑定的发布包，再填写这组字段。
+`tier` 和 `effort` 保留合同要求。具体模型与原生档位在任务中选择。仅换模型或档位时不改本文件、角色或启动回执。
+
+需要分工时在 `route_provider` 同级写 `roles`，列 `planner` 和 `implementer`。实现方须与 `route_provider` 相符。未分工时省略整个块。仅在使用包支持相应格式后填写。

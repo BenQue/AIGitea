@@ -53,8 +53,13 @@ broker 的范围闸门不允许在别的 Issue 名下删除 `docs/changes/` 里�
 `<空目录>/project/` 下的文件按项目落点排好，含生成的 `.aisoft/platform-usage.lock.json`；
 `AGENTS.md` 是完整模板，存量仓库只同步其常驻指针两节，「项目事实」保持项目自己的内容；
 `docs/agents/` 与 CI 示例是种子，已有的项目版本不覆盖。技能从同一份源导出到三种项目级落点：
-`.claude/skills/`、`.agents/skills/`（Codex）与 `.cursor/skills/`，`--adopt` 按 `--tools` 写落点；
+`.claude/skills/`、`.agents/skills/`（Codex、Antigravity 和 Kimi 共用）与 `.cursor/skills/`，`--adopt` 按 `--tools` 写落点；
 Cursor 另有种子 `.cursor/rules/aisoft-platform.mdc`，它只指向使用合同、lock 与 `AGENTS.md`，不复述规则。
+
+`--tools` 选择复制到项目的技能目录。已有 `.agents/skills/` 时，Antigravity 和 Kimi 直接使用其中的
+`implement/SKILL.md` 和 `issue-session-flow/SKILL.md`。项目采用时，此目录对应 `--tools` 的 `codex` 项。
+执行时 `--provider` 仍按实际工具填 `antigravity` 或 `kimi`。模型和原生档位按[本次选择与默认值](execution-adapter.md#本次选择与默认值)设置，换型不触发采用或升级。
+技能不可读时说明缺口，不自动补装或更改配置。
 
 ## 对齐 checklist
 
