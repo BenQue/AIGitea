@@ -36,11 +36,11 @@ route:
 confidence: high
 override_reason: review 按负责人 2027-01-02 在总控明确要求暂停流程内强制交叉审核，改为 human-merge。保留高风险验证和人工合并。
 depends_on: []
-status: approved
+status: pr-open
 branch: change/507-remove-mandatory-review
 created: 2027-01-02
 updated: 2027-01-02
-pr_url: ""
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/508
 ---
 
 # #507 开发主流程不再强制模型交叉审核
