@@ -22,6 +22,17 @@
         "codex/runtime/aisoft_loop/contract.py": "55692ed4903de13d6f2e7aaee6ad15f86e0b26be7d37c4e391a07bd074212612",
         "codex/runtime/aisoft_loop/route_policy.py": "b5487148eee869e16c34770f942b2ab805eb4193d15f3b4800ac2ae35245a891"
       }
+    },
+    "b275c3555fb938da04ab960d6f850c936d21116369964e1a4ecd9920c65019ef": {
+      "format": "eight-key",
+      "path": "b275c3555fb938da04ab960d6f850c936d21116369964e1a4ecd9920c65019ef/route-policy.md",
+      "source_path": "skills/aisoft-platform/references/route-policy.md",
+      "source_commit": "f6fcc422019b95d013637d27ba35cc51abf2849f",
+      "tier_mapping": "a80b8ac172ddd933e7dc07a322bb8cc300801578027ebadefe6e2d6cf7a964e1",
+      "interpreters": {
+        "codex/runtime/aisoft_loop/contract.py": "5ed6ff01b4045a719f5f276181ebaa92b74d360fc0fa01e1cffd0147edbcce40",
+        "codex/runtime/aisoft_loop/route_policy.py": "910f4070b41c3e8e7edb76f7d36e0e355aad4ed94074d2029f2dd8ee89d8bad5"
+      }
     }
   },
   "tier_mappings": {

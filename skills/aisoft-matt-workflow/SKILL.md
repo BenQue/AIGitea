@@ -44,12 +44,10 @@ implementation and review. Read them on first use; do not reload if already read
    Map every AC to its tasks and verification method. One row can list multiple AC IDs or a range for a shared method.
 5. After contract validation sets `approved`, the Codex session runs `$implement #N Txx` for one frontier ticket at a time.
    Follow the shared [execution adapter](../aisoft-platform/references/execution-adapter.md): record the ticket BASE before
-   implementation, test, commit only this ticket locally, pin HEAD and check omissions, then review the same fixed candidate
-   on both axes. Fixes append commits and revalidate the new HEAD under the existing contract. In the development phase
-   (route `process` `complex-development`, route-policy `审查节奏`), skip Matt `implement`'s `/code-review` step and both axes:
-   test, pin HEAD and check omissions only; the stage review covers code review.
-   A production small skips the same step and axes unless its contract names `code-review` (#486).
-   At start or resume and before completion, review or handoff, [trace the ticket's evidence](../aisoft-platform/references/execution-adapter.md#按需核对验收证据).
+   implementation, test, commit only this ticket locally, pin HEAD and check omissions. Skip automatic reviewer
+   dispatch in all phases, including Matt's code review and the SP final review step. Keep TDD, the required
+   test suite and completion checks. Compare the full change against its original base before delivery.
+   At start or resume and before completion or handoff, [trace the ticket's evidence](../aisoft-platform/references/execution-adapter.md#按需核对验收证据).
    Use the mapped originals directly if the optional lookup is unavailable. Reuse only applicable results, check conflicts
    at the source and leave later obligations open until verified.
 6. Local verification first produces the final-PR candidate handoff and enters `AWAITING_PR_CONFIRMATION`. In the
@@ -70,8 +68,7 @@ implementation and review. Read them on first use; do not reload if already read
   only when the route requires them.
 - Route selection: explicitly bind the provider and expand concrete skills using
   [route-policy](../aisoft-platform/references/route-policy.md). Claude/Cursor keep their SP default;
-  a development-phase small does not acquire a ticket graph merely by using this adapter, and no small acquires
-  Matt two-axis review that way.
+  a development-phase small does not acquire a ticket graph merely by using this adapter.
 - Execution views, resume receipts, final change BASE, findings and governance STOP/fresh-run use the shared execution
   adapter above. Its helper interfaces require runtime support; source text alone does not prove command availability.
 

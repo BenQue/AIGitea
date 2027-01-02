@@ -18,7 +18,9 @@ from .contract import ContractError
 ROOT = Path(__file__).resolve().parents[3]
 POLICY_RELATIVE = Path('skills/aisoft-platform/references/route-policy.md')
 PROVIDERS = ('codex', 'claude', 'cursor')
-ROLE_KEYS = frozenset({'planner', 'plan_reviewer', 'implementer', 'code_reviewer'})
+ROLE_KEYS = frozenset({'planner', 'implementer'})
+LEGACY_ROLE_KEYS = ROLE_KEYS | {'plan_reviewer', 'code_reviewer'}
+LEGACY_REVIEWS = ('cross-provider', 'cross-provider+security')
 
 
 def policy_path() -> Path:
@@ -243,7 +245,7 @@ def resolve_route(classification: Classification, *, provider: str,
     rows = _table(text, '## 推导表', 10)
     mappings = _table(text, '## Provider 映射', 3)
     refinements = _table(text, '## 细化规则', 3)
-    if [r[0] for r in rows] != ['R1', 'R2', 'R3', 'R4', 'R5'] or [r[0] for r in refinements] != ['M1','V1','S1','P1','G1','C1']:
+    if [r[0] for r in rows] != ['R1', 'R2', 'R3', 'R4', 'R5'] or [r[0] for r in refinements] != ['M1','V1','G1','C1']:
         raise ContractError('unsupported route policy row/rule order')
     if [m[0] for m in mappings] != list(PROVIDERS):
         raise ContractError('unsupported provider mapping')
@@ -255,18 +257,15 @@ def resolve_route(classification: Classification, *, provider: str,
         'complex，`production`，含高风险 flag', 'complex，`production`，无高风险 flag', 'small',
     ]
     rule_conditions = ['R5 且 `change_type: bugfix`', 'R4 且 `required_docs` 含 `verification`',
-                       'R3、平台仓、安全类', 'R3、项目仓',
                        'R3 或 R4，且（`change_type: feature` 或 `contract_effect: add` 或一个阶段要拆成多个 Issue）',
                        '`change_control: development`']
     if [r[1] for r in rows] != row_conditions or [r[1] for r in refinements] != rule_conditions:
         raise ContractError('unsupported route policy condition; revalidate interpreter')
     try:
         high_risk = set(_codes(text.split('**高风险 flag**：',1)[1].split('。',1)[0]))
-        security = set(_codes(text.split('**安全类**：',1)[1].split('任一',1)[0]))
     except IndexError as exc:
         raise ContractError('missing policy risk definitions') from exc
     effective = classification.route(change_control=change_control).effective_complexity
-    flags = set(classification.risk_flags)
     risky = _risky(text, classification, high_risk)
     row_index = _row_index(effective, change_control, risky)
     row = rows[row_index]
@@ -283,13 +282,8 @@ def resolve_route(classification: Classification, *, provider: str,
     skills = [obligations.get(s, s) for s in cells[-1]]
     rules = [row[0]]
     actions = [re.sub(r'`[^`]+`', 'VALUE', r[2]) for r in refinements]
-    if actions != ['method 改为 VALUE', 'verify 改为 VALUE', 'review 改为 VALUE',
-                   'skills 末尾加 VALUE（Matt 两轴审查，至少 spec 轴）', 'skills 最前面加 VALUE',
-                   'confirm 改为 VALUE']:
+    if actions != ['method 改为 VALUE', 'verify 改为 VALUE', 'skills 最前面加 VALUE', 'confirm 改为 VALUE']:
         raise ContractError('unsupported policy modifier action')
-    security_type = re.search(r'\*\*安全类\*\*：(.*?)任一 flag，或 `change_type: ([a-z-]+)`。', text, re.S)
-    if security_type is None:
-        raise ContractError('unsupported policy security type definition')
     from .contract import _required_roles, ROUTE_VALUES
     roles = _required_roles(list(classification.required_docs))
     closed = {r[0]: frozenset(_codes(r[1])) for r in _table(text, '## 取值闭集', 2)}
@@ -302,8 +296,6 @@ def resolve_route(classification: Classification, *, provider: str,
     for key, applies, field in (
         ('M1', row_index == 4 and classification.change_type == 'bugfix', 'method'),
         ('V1', row_index == 3 and 'verification' in roles, 'verify'),
-        ('S1', row_index == 2 and platform_repo and (bool(flags & security) or classification.change_type == security_type[2]), 'review'),
-        ('P1', row_index == 2 and not platform_repo, 'append'),
         ('G1', row_index in (2,3) and (classification.change_type == 'feature' or classification.contract_effect == 'add' or splits_into_issues), 'prepend'),
         # #440: the development phase (before the first production release) keeps
         # only confirmation point 1.
@@ -312,10 +304,11 @@ def resolve_route(classification: Classification, *, provider: str,
         if applies:
             value = modifiers[key][0]
             if field == 'confirm': confirm = value
-            elif field == 'append': skills.append(value)
             elif field == 'prepend': skills.insert(0, value)
             else: route[field] = value
             rules.append(key)
+    if route['review'] != ('none' if row_index == 0 else 'human-merge') or 'code-review' in skills:
+        raise ContractError('unsupported review obligation in active route policy')
     route['skills'] = ', '.join(concrete_skills(', '.join(skills)))
     route['confirm'] = confirm
     from .contract import validate_route
@@ -350,41 +343,34 @@ def execution_entry(route: Mapping[str, str], provider: str) -> str:
     return _codes(next(row[1] for row in mappings if row[0] == provider))[0]
 
 
-def _validate_roles(summary: Mapping[str, object], route: dict, *, platform_repo: bool) -> None:
-    from .contract import _required_roles
-
+def _validate_roles(summary: Mapping[str, object]) -> None:
     roles = summary['roles']
-    if not isinstance(roles, dict) or set(roles) != ROLE_KEYS:
-        raise ContractError('roles rule 2: expected a mapping with exactly ' + ', '.join(sorted(ROLE_KEYS)))
+    if not isinstance(roles, dict) or set(roles) not in (ROLE_KEYS, LEGACY_ROLE_KEYS):
+        raise ContractError('roles rule 2: expected planner and implementer, optionally both legacy reviewer keys')
     for key, value in roles.items():
-        allowed = (*PROVIDERS, 'none') if key in ('plan_reviewer', 'code_reviewer') else PROVIDERS
+        allowed = PROVIDERS if key in ROLE_KEYS else (*PROVIDERS, 'none')
         if value not in allowed:
             raise ContractError(f'roles rule 3: {key} must be one of ' + ', '.join(allowed))
-
-    plan_reviewer = roles['plan_reviewer']
-    code_reviewer = roles['code_reviewer']
     if roles['implementer'] != summary['route_provider']:
         raise ContractError('roles rule 4: implementer must match route_provider')
-    if plan_reviewer == roles['planner']:
-        raise ContractError('roles rule 5: plan_reviewer must differ from planner')
-    if code_reviewer == roles['implementer']:
-        raise ContractError('roles rule 6: code_reviewer must differ from implementer')
 
-    complex_process = route['process'] in ('complex-development', 'complex-production')
-    cross_provider = route['review'] in ('cross-provider', 'cross-provider+security')
-    if code_reviewer == 'none' and ((platform_repo and complex_process) or cross_provider):
-        raise ContractError('roles rule 7: platform complex changes and cross-provider reviews require a code_reviewer')
-    if plan_reviewer != 'none' or code_reviewer != 'none':
-        try:
-            documents = _required_roles(summary.get('required_docs'))
-        except ContractError as exc:
-            raise ContractError(f'roles rule 8: a bound reviewer requires verification in required_docs ({exc})') from exc
-        if 'verification' not in documents:
-            raise ContractError('roles rule 8: a bound reviewer requires verification in required_docs')
-    if complex_process and plan_reviewer == 'none':
-        raise ContractError('roles rule 9: complex changes require a plan_reviewer')
-    if route['process'] == 'small-direct' and plan_reviewer != 'none':
-        raise ContractError('roles rule 9: small-direct requires plan_reviewer to be none')
+
+def _execution_card(stored: dict, policy: dict) -> dict:
+    """Keep approved overrides, with retired review fields confined to the stored card and differences."""
+    active = dict(stored)
+    if active.get('review') in LEGACY_REVIEWS:
+        active['review'] = policy['review']
+    # Older projects may lack a local copy of the retired skill. Remove it
+    # before vocabulary lookup, but still reject duplicates and empty lists.
+    if not isinstance(active.get('skills'), str):
+        raise ContractError('route.skills must be a string of concrete skills')
+    skills = [s.strip() for s in active['skills'].split(',')]
+    if 'code-review' in skills:
+        if skills.count('code-review') != 1:
+            raise ContractError('duplicate code-review in historical skills')
+        skills.remove('code-review')
+        active['skills'] = ', '.join(skills)
+    return active
 
 
 def validate_provider_route(summary: Mapping[str, object], *, change_control: str | None = None,
@@ -400,11 +386,18 @@ def validate_provider_route(summary: Mapping[str, object], *, change_control: st
         change_control, platform_repo = repository_context(summary, repo)
     actual = summary['route']
     if 'roles' in summary:
-        _validate_roles(summary, actual, platform_repo=platform_repo)
+        _validate_roles(summary)
     expected = resolve_route(_classification_from_front_matter(summary), provider=provider,
                              change_control=change_control, platform_repo=platform_repo)['route']
-    concrete_skills(actual.get('skills'))
+    concrete_skills(_execution_card(actual, expected)['skills'])
     differences = [key for key in expected if actual.get(key) != expected[key]]
+    # #507: only the former defaults are compatible without a named override.
+    # Leave every other difference (including provider, skills and proof) intact.
+    if platform_repo and expected['process'] == 'complex-production' and actual.get('review') in LEGACY_REVIEWS:
+        differences.remove('review')
+    if (not platform_repo and expected['verify'] == 'full+reverse-proof'
+            and actual['skills'] == expected['skills'] + ', code-review'):
+        differences.remove('skills')
     # #440: a card written before C1 keeps confirm 2 where the policy now says 1.
     # Two confirmation points are strictly more than the policy asks, so the
     # stored card stays valid and resolve-route reports the difference instead.
@@ -429,7 +422,7 @@ def resolve_issue_route(repo: Path, number: int, provider: str) -> dict:
                              for k,v in result['route'].items() if existing.get(k) != v}
     if 'route_provider' in summary:
         result['policy_route'] = result['route']
-        result['route'] = dict(existing)
+        result['route'] = _execution_card(existing, result['policy_route'])
         result['override_reason'] = summary.get('override_reason', '')
     result['historical_card'] = 'route_provider' not in summary
     # #442: say which phase the route was resolved under (project.json first).

@@ -40,8 +40,7 @@ description: Use when 开 Issue 解决问题、需要把一个大阶段任务拆
 按批次拆：一个功能或一组相关改动一张 Issue，不同功能与含高风险 flag 的重大变更才分开，规则见平台 `03` §1「开发阶段」。调度会话的产出物是一张**路线图**，
 表形为一批一行，写名称、一句话目标、判级、依赖、可与谁并行、
 状态，表下写推荐顺序。各 Issue 的路由卡由各自会话查表产出，路线图不替它们定级。
-开发阶段一个规划阶段的 Issue 全部合并时，调度会话安排阶段审查：并入收口 Issue，或请负责人开一张审查 Issue；
-首次生产发布前的阶段审查在切换 Issue 合并之前完成（路由表「审查节奏」）。
+规划阶段收尾时汇总已交付功能、实测结果、待解决风险和下一步，沿用已有记录。
 
 全新项目先按 [滚动阶段规划](../aisoft-platform/references/greenfield-planning.md) 确定当前阶段和规划资料的写入归属，再使用本节调度。
 
@@ -98,14 +97,14 @@ Summary 声明了 `acceptance` 时，接手方另跑 `aisoft acceptance show N`�
 
 ## 派单
 
-派单产出的是**待人点击的卡片**（或交给人的任务书），人点了才开出会话。这是刻意保留的人工闸门，不要绕过，也不要因为「反正要开」就自己在本会话里动手。例外有两种：一是换写者，按已批准合同由当前写者按上面的三步开可见的接手会话；二是只读审查会话由当前写者或负责该 Issue 的会话开，方案审查在确认点 1 之前开，代码审查与阶段审查按已批准合同开，审查会话不写 worktree。
+派单产出的是**待人点击的卡片**（或交给人的任务书），人点了才开出会话。这是刻意保留的人工闸门，不要绕过，也不要因为「反正要开」就自己在本会话里动手。换写者时按已批准合同由当前写者按上面的三步开可见的接手会话。
 
 - 工作目录 = 目标项目的本地 checkout。登记了站点加固访问的项目，从 `codex/config/host-access-broker.json` 的 `projects[].mac_checkout` 读；只用 `.aisoft/project.json` 的项目没有平台记录，checkout 路径由人在派单时给出，或取自调度会话已经核实过的、含该 `project.json` 的检出（ADR 0003）。
 - **两处都没有确定路径 → 停下来问人。不要拼路径、不要从别的项目类推。**
 - 执行任务书必须自包含。写清目标仓库、Issue 号、角色、可测验收标准和依赖，带上原调度会话的准确标识、获准回报对象与类别、授权出处和报告责任。
   个人回报地址只留在获准任务书和现场记录中，不写进通用技能或项目文档。受调度却丢失地址时保留现场，不按标题猜测，也不能改按独立开票处理。
 - 任务书带路由卡的 `process`、`tier`、`skills` 三项（Issue 还没判级时写 `awaiting-triage` 与 `frontier`）。卡片没有型号字段，人点卡片时按 tier 选型号，映射见 `08` §7.3；任务书里提醒一句。
-- 审查会话只读，任务书只给 Issue 合同、被审产物与固定的审查范围和 exact head，不转交作者的会话上下文。审查方只向原发起方提交结论与发现，开会话的一方把原样输出交给当前写者，记入 verification 的「交叉审查」表。
+- 不派模型互审，不向其他工具自动传递材料。负责人单独安排的外部意见或独立 PR 安全审核按授权范围办理。
 
 **并行**：一次把所有无依赖的卡片派出去，各自的分支、worktree 与 PR 保持分开。
 **顺序**：只派当前无阻塞的。依赖写进 **Issue 正文**，再由 Issue 会话抄进 summary front matter 的 `depends_on`。前置完成通知并入同次最终报告。调度核实依赖、授权与已有派单后，按本节规则安排后续。
@@ -213,8 +212,8 @@ commit、测试与普通修复、必需的更宽闸门、判级投影。确认�
 与 PR CI 修复。只有合同/启动确认不授权 push 或建 PR。例外是开发阶段：route 卡 `confirm: 1` 时 `approved` 同时授权本 Issue exact 分支的 push 与唯一最终 PR，见下方「确认点 2」节。ticket、测试命令、commit、CI 重试都不是确认点；合同里已定的选择不再重问。
 
 逐票执行与固定候选使用 [共享执行适配](../aisoft-platform/references/execution-adapter.md)：
-保留 provider 默认，Txx 是唯一合同，开始前记录 BASE；Matt 候选先本地提交再审同一 HEAD，
-最后另以 change_base 核对整批。局部 complete 不能替代合同验收与平台最终 cross-provider 审查。
+保留 provider 默认，Txx 是唯一合同。开始前记录 BASE，候选提交后固定 HEAD，对照验收标准核实结果与遗漏。
+最后以 change_base 核对整批。局部 complete 不能替代合同验收。
 
 治理文件由获批 complex 合同的独立受控步骤应用，commit 后 STOP。fresh run 重读批准合同、治理 diff、
 当前规则及 exact worktree/owner/HEAD 后继续；原批准持续有效，不重复询问启动。
@@ -229,7 +228,6 @@ commit、测试与普通修复、必需的更宽闸门、判级投影。确认�
 - 外部依赖缺失：凭据、服务、权限
 - 验证不可靠：环境不可达、结果不可复现
 - 同一根因连续三次失败
-- 交叉审查第 3 轮仍 FAIL（剩余发现交负责人裁决，见路由表「审查节奏」）
 
 宿主弹出的 sandbox/网络授权是执行许可，不算新决策。暂停时报告真实 blocker 并等人，不自行决定。
 受调度的执行会话遇到上述阻塞或无法完成确定性收尾时，及时按下文「送达与归档」向原调度报告影响、已做处理和恢复条件。
@@ -255,29 +253,16 @@ triage、判级与路由要求的 semantic docs 完整（生产阶段的 small �
 票声明了独立业务验收（Summary 顶层 `acceptance`）时，候选里另列判据文件和要批准的动作、范围、上限与期限，由负责人在本确认点另签一条批准记录。
 聊天里的同意启动开发，不能代替这条签名。约定见 [独立业务验收](../aisoft-platform/references/independent-acceptance.md)。
 
-只在 summary 绑定了 `roles` 时，在路由行下面加两行：
-
-```text
-角色: 出方案 <provider> · 审方案 <provider|none> · 实现 <provider> · 审代码 <provider|none>
-方案审查: <审查方 型号/推理强度 · 第 N 轮 · PASS/FAIL；未解决的发现逐条列出；未绑定写「未绑定」>
-```
-
-绑定角色的 complex 在批准前审方案，最多两轮；未解决的发现由负责人在同一确认点裁决。负责人在此首次指派或更换
-审方案方，先完成审查再更新候选。small 的审方案方填 `none`，「方案审查」填「未绑定」。改实现方时同步更新
-`route_provider` 与 `roles.implementer`，按新 provider 重算路由，差异写入 `override_reason`。
+只在 summary 声明 `roles` 时列出规划方与实现方。改实现方须同步 `route_provider` 和 `roles.implementer`，按新入口重算路由并记录差异。
 
 ## 确认点 2：准备提交最终 PR
 
 **开发阶段跳过本节**：route 卡 `confirm: 1`（`change_control: development`，首次生产发布前）时没有确认点 2。
-绑定了审代码方时，审代码在 `aisoft open-pr` 之前完成，结论写进 verification，并按「交叉审查」行格式写进 PR 通知。
-未绑定时开发阶段不做逐票代码审查，由阶段审查覆盖（路由表「审查节奏」）。
 本地验证完成、`aisoft classify --verify N` 读回 `projected` 后直接 `aisoft open-pr`，把下面候选的字段写进给人的
 PR 通知（不问「是否提交」），然后停在 `READY_FOR_REVIEW` 等人合并。其余规则照旧适用。
 
 本地验证完成后进入 `AWAITING_PR_CONFIRMATION`；在人确认之前不 push、不建 PR。
-只给出一份候选，必须输出 branch、真实验证、判级和未执行项；
-平台仓 complex 或绑定了审代码方的 Issue 要列出审查结论。绑定时，「交叉审查」行的审查方取 `roles.code_reviewer`，
-由未参与实现的另一方提供者对候选 head 只读审查（见 `03` §「交叉审核」）。
+只给出一份候选，列出分支、验证、判级、未执行项及剩余风险。
 
 ```text
 🟠 准备提交最终 PR —— #N <标题>
@@ -285,7 +270,7 @@ Branch: change/N-<slug>
 变更: <一句话>
 验证: <真实结果；未运行写 NOT RUN>
 判级: <classification read-back>
-交叉审查: <平台仓 complex 或绑定了审代码方：实现方、审查方、审查的 head、PASS/FAIL、记录核对结论与最终 head；其它写“不适用”>
+风险: <尚未覆盖的情形和处置建议>
 未执行: <install、credential、protection apply、deploy 等>
 
 请确认提交唯一最终 PR。确认后可继续当前合同内的 PR CI 修复；required CI 全绿后停在
@@ -427,7 +412,6 @@ blocker；未运行写 NOT RUN。
 - 「推完了，PR 建出来就行」→ 先核对返回体的 `pushed_head` 是不是你核验过的那个 SHA
 - 「这个小改动不值得开 Issue」→ 它需要验收标准吗？
 - 「末票没人等，或消息已受理，先归档再说」→ 受调度会话必须先核实最终报告送达，未核实就保留会话
-- 「交叉审查等 PR 开了再说」→ 平台仓 complex 的审查结论是确认点 2 候选的一部分
 - 「收尾技能给了菜单，我选 push 并建 PR 就行」→ 平台项目内本地 merge、`git push`、建 PR 三项都不可用；停在 `AWAITING_PR_CONFIRMATION`，见 `aisoft-platform` 的「外部技能包边界」
 - 「`git.fetch.main` 取回了，本机主目录就是最新的」→ fetch 只移动远端跟踪分支，主 checkout 的 `main` 与工作树还停在合并前
 - 「主目录有未提交的改动，先 stash 再快进」→ 那可能是人或别的会话的工作，停下报告
