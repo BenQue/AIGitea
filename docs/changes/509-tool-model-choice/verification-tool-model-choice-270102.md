@@ -36,9 +36,114 @@ updated: 2027-01-02
 - 2027-01-02，`aisoft classify 509` 文档预检 OK，`resolve-route 509 --provider codex` 命中 R3、D4，八键无差异。证据查询最初无法识别原表头“所需证据”，按模板改为“证据”后读出 6 项 NOT RUN、3 项任务 pending。6 条 AC、任务正文与依赖、36 条精确路径均与 R1 一致。
 - [判级评论 27321](http://gitea-ci.orb.local:3000/admin/aisoft-platform/issues/509#issuecomment-27321) 已逐字读回。站点 `type/platform`、`complexity/complex` 经 `classify --verify 509` 读回 `projected`。先读回 `spec-drafting`，按 Ben 对本票 R1 的启动授权再读回 `approved`，Issue 仍开放且题文未变。确认点 2 尚未办理。
 
-## 执行结果
+## 新会话接管和 T01 首件
 
-**以下均为计划，NOT RUN。** 不用真实项目资料做模型试跑。获准后用相同非敏感小任务检查结果。对真实工具只记录必要标识、实际设置与结果，屏蔽私件、会话正文和凭据。
+- 站点只读核验 #509（2131）仍为 open、approved、type/platform、complexity/complex。判级评论 27321 与四份映射合同相符。原会话已停写且退出，同一派件链中只有本任务处于执行中。原树分支、治理提交和旧归属符合交接，接管前无脏文件或启动缓存。正式 `claim-worktree --takeover` 返回 `taken-over`，owner 与下列原始回执一致。没有重投影或修改其他工作树。
+- 整票首改前起点见下方 `change_base`。合同 `9fd1bfc14dc813808ac7f785a47f2a2730fee7fc`、治理 `47f74e5ec565467b7a84622f1db88d5675c65df1` 逐笔单父。治理后首次只读解析和定向测试均复现 `unsupported provider mapping`。按 Plan 全局约束 2 先以 `fa824d01b751e3f99a082b96dc8764cb9c3a3dc8` 接通五工具解释器和 CLI，隔离核定资格。归档提交 `800e782a942e08b63cecc2119e6673b57e50e2e0` 只追加原件、清单和永久索引，档位映射 v2 摘要 `1201599ed3b426a371426fff210270bd996703aca7b3acf0e6cbbc3b7e6f8758`。历史测试 7 项通过，旧三工具八键、文档义务、续办、候选、下一票和资格反例均做了定向核验。旧审核策略不能借兼容复活。
+- 此后才正式执行 `prepare-ticket 509 T01 --provider codex`。返回 prepared，三类起始改动均为空，首件回执字节摘要 `a4d9720c0b02cdcd902bca2163cd12a0d261cd7339406788ef8907bc41d87069`。本席实读源码 `skills/issue-session-flow` 及 Matt v1.3.1（37 项源快照和安装快照校验一致），使用 implement 并按平台适配做定向反例。Orca 同一任务和会话读回 Codex，派件准入为 `gpt-6.3-astra / max`，不外推为逐次推理服务端证明。
+- 模板检查沿用前次记录，4 个副本 stale，另 2 个未核。本票不更新下游。
+
+```aisoft-execution
+{
+  "change_base": "e5ad64d937eb381461e9fccb6ff15fa16990c6f5",
+  "tickets": {
+    "T01": {
+      "start": {
+        "identity": {
+          "issue": 509,
+          "branch": "change/509-tool-model-choice",
+          "owner": "orca_session_id:12f11412-d496-4366-b098-135c32762d9b",
+          "worktree": "/private/tmp/issue-509-tool-model-choice",
+          "provider": "codex",
+          "plan_path": "docs/changes/509-tool-model-choice/plan-tool-model-choice-270102.md",
+          "semantic_hash": "c6f3260bffe1e17807f299bcdcea704d68a17809ee2229b10031b421f99e7d5c"
+        },
+        "ticket": "T01",
+        "ticket_base": "800e782a942e08b63cecc2119e6673b57e50e2e0",
+        "raw_plan_sha256": "e382bda84979dd16e933f96834875992d2e7f0554d14d3d856bee21cc1898f84",
+        "scope": [
+          "docs/changes/509-tool-model-choice/summary-tool-model-choice-270102.md",
+          "docs/changes/509-tool-model-choice/spec-tool-model-choice-270102.md",
+          "docs/changes/509-tool-model-choice/plan-tool-model-choice-270102.md",
+          "docs/changes/509-tool-model-choice/verification-tool-model-choice-270102.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "08-双工具共存与实施.md",
+          "GLOSSARY.md",
+          "skills/aisoft-platform/references/route-policy.md",
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "skills/aisoft-platform/references/project-align.md",
+          "skills/issue-session-flow/SKILL.md",
+          "templates/project/AGENTS.md",
+          "templates/docs/changes/_template/summary.md",
+          "codex/config/change-template-sync.json",
+          "usage/CONTRACT.md",
+          "usage/USER-GUIDE.md",
+          "codex/runtime/aisoft_loop/route_policy.py",
+          "codex/runtime/aisoft_loop/cli.py",
+          "codex/runtime/aisoft_loop/ticket_execution.py",
+          "codex/runtime/aisoft_loop/contract.py",
+          "codex/runtime/aisoft_loop/review_candidate.py",
+          "codex/runtime/aisoft_loop/independent_acceptance.py",
+          "codex/tools/usage-bundle.py",
+          "codex/runtime/tests/test_route_policy.py",
+          "codex/runtime/tests/test_ticket_execution.py",
+          "codex/runtime/tests/test_review_candidate.py",
+          "codex/runtime/tests/test_independent_acceptance.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "codex/runtime/tests/test_contract.py",
+          "codex/runtime/tests/test_policy_history.py",
+          "codex/tests/test-usage-bundle.sh",
+          "codex/tests/smoke.sh",
+          "codex/policy-history/manifest.json",
+          "codex/policy-history/476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d/route-policy.md",
+          "codex/policy-history/476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d/tier-mapping.md",
+          "usage/bundle.json"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/509/issue-509-41dd7a449f1a6e39-c6f3260bffe1e178.md",
+        "scratch": ".superpowers/sdd/issue-509-41dd7a449f1a6e39-c6f3260bffe1e178",
+        "policy_sha256": "476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "human-merge",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
+    }
+  }
+}
+```
+
+## 验证方法
+
+**下表是计划，执行结论另列。** 不用真实项目资料做模型试跑。获准后用相同非敏感小任务检查结果。对真实工具只记录必要标识、实际设置与结果，屏蔽私件、会话正文和凭据。
 
 | 项 | 获准后的操作 | 可观察结果 |
 |---|---|---|

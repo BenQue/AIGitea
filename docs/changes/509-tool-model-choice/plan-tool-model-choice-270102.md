@@ -33,7 +33,7 @@ updated: 2027-01-02
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 同一任务换型和换档，打通指定 Antigravity，保留续办与单写者交接 | 无 | pending |
+| T01 | 同一任务换型和换档，打通指定 Antigravity，保留续办与单写者交接 | 无 | in-progress |
 | T02 | Kimi 原生选型、实际值核对及不支持时明确拒绝 | T01 | pending |
 | T03 | 旧票兼容、使用包和受控交付路径 | T01, T02 | pending |
 
@@ -97,7 +97,7 @@ Spec 的清单为候选上限。仅在正式批准后按实际需要落位。T01
 ## 执行证据
 
 <!-- execution-evidence:start -->
-立项与合同落位记录见[验证计划](verification-tool-model-choice-270102.md)。未执行任务，不生成执行凭证。
+T01 已从 `800e782a` 登记开工。首件、原始回执和各项验证层次见[本票记录](verification-tool-model-choice-270102.md)。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚
