@@ -47,8 +47,8 @@ change 模板四件套、`AGENTS.md` 常驻指针两节（就地替换，「项�
 Matt/superpowers 项目级落点（缺省 `claude,codex`；用 Cursor 的项目加 `cursor`）、会话工具 `.aisoft/bin/aisoft` 与 `.aisoft/lib/`；`docs/agents/` 三件套与
 `.cursor/rules/aisoft-platform.mdc` 只在缺失时写；CI 种子不写，只打印 NOTE（改 CI 不是 small）。结束时
 打印写入清单与改动路径数，并跑一次 `--project-status`。legacy 模板（`00-summary.md` 等）不删、只打印 NOTE：
-broker 的范围闸门不允许在别的 Issue 名下删除 `docs/changes/` 里的非 canonical 文件。采用 Issue 也须按路由表交付
-映射 spec 和要求的 plan（含生产阶段的 small）。`git_scope` 逐项列出全部改动和映射文档。
+broker 的范围闸门不允许在别的 Issue 名下删除 `docs/changes/` 里的非 canonical 文件。采用 Issue 也须交付映射 spec，
+按路由表「文档义务」要 plan 的（含生产阶段的 small，#486）另带一份 plan。`git_scope` 逐项列出全部改动和映射文档。
 
 **采用前估算。** 支持扩容的版本中，`git_scope` 与可选的 `git_history_paths` 分别最多 512 条。
 在改动路径数上另预留四份文档，改动超过 508 条时提示复核。例如 509 条加四份文档可能达到 513 条。
