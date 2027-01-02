@@ -31,7 +31,7 @@ updated: 2027-01-02
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T04 | 用现有技能说明多模型选择与覆盖，更新项目指引和本地使用包摘要 | 无 | pending |
+| T04 | 用现有技能说明多模型选择与覆盖，更新项目指引和本地使用包摘要 | 无 | in-progress |
 
 ## T04：统一日常选型和技能用法
 
@@ -62,7 +62,7 @@ updated: 2027-01-02
 ## 执行证据
 
 <!-- execution-evidence:start -->
-R2 开工记录见[本票记录](verification-tool-model-choice-270102.md)。
+T04 从 `9271c956` 登记开工，记录见[本票记录](verification-tool-model-choice-270102.md)。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

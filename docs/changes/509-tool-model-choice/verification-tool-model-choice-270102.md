@@ -28,22 +28,121 @@ updated: 2027-01-02
 
 ## R2 开工记录
 
-保留整票首改前起点。T04 使用新的任务语义和原写者的独立回执。回执中 `model_configuration` 是既有助手的固定说明，不作为运行证明或逐次取证要求。
+原写者在修约提交 `9271c956` 上使用 `prepare-ticket 509 T04 --provider codex`，返回 `prepared`。起始 staged、unstaged、untracked 均为空。首件 SHA-256 为 `251192c46d1a57fc989f5619bd93efed8d900b841a8a1bba0059342ac1fe209b`。沿用项目 `skills/issue-session-flow` 与 Matt v1.3.1 的 `implement`，保留整票首改前起点。回执中 `model_configuration` 是既有助手的固定说明，不作为运行证明或逐次取证要求。
 
 ```aisoft-execution
 {
   "change_base": "e5ad64d937eb381461e9fccb6ff15fa16990c6f5",
-  "tickets": {}
+  "tickets": {
+    "T04": {
+      "start": {
+        "identity": {
+          "issue": 509,
+          "branch": "change/509-tool-model-choice",
+          "owner": "orca_session_id:12f11412-d496-4366-b098-135c32762d9b",
+          "worktree": "/private/tmp/issue-509-tool-model-choice",
+          "provider": "codex",
+          "plan_path": "docs/changes/509-tool-model-choice/plan-tool-model-choice-270102.md",
+          "semantic_hash": "3e521713ccc917a118f26f06d4d4ff1a06dfa894d7fd416b318a31d5235c9fb3"
+        },
+        "ticket": "T04",
+        "ticket_base": "9271c9564c0690c46379c54a1998e0cbb184baf4",
+        "raw_plan_sha256": "9cbb370b275611b2a83824262433e38e6faa0bf26de8f13b6e4c2d1543820124",
+        "scope": [
+          "docs/changes/509-tool-model-choice/summary-tool-model-choice-270102.md",
+          "docs/changes/509-tool-model-choice/spec-tool-model-choice-270102.md",
+          "docs/changes/509-tool-model-choice/plan-tool-model-choice-270102.md",
+          "docs/changes/509-tool-model-choice/verification-tool-model-choice-270102.md",
+          "03-Issue-Spec-Plan与单闸门开发流程.md",
+          "08-双工具共存与实施.md",
+          "GLOSSARY.md",
+          "skills/aisoft-platform/references/route-policy.md",
+          "skills/aisoft-platform/references/execution-adapter.md",
+          "skills/aisoft-platform/references/project-align.md",
+          "skills/issue-session-flow/SKILL.md",
+          "templates/project/AGENTS.md",
+          "templates/docs/changes/_template/summary.md",
+          "codex/config/change-template-sync.json",
+          "usage/CONTRACT.md",
+          "usage/USER-GUIDE.md",
+          "codex/runtime/aisoft_loop/route_policy.py",
+          "codex/runtime/aisoft_loop/cli.py",
+          "codex/runtime/aisoft_loop/ticket_execution.py",
+          "codex/runtime/aisoft_loop/contract.py",
+          "codex/runtime/aisoft_loop/review_candidate.py",
+          "codex/runtime/aisoft_loop/independent_acceptance.py",
+          "codex/tools/usage-bundle.py",
+          "codex/runtime/tests/test_route_policy.py",
+          "codex/runtime/tests/test_ticket_execution.py",
+          "codex/runtime/tests/test_review_candidate.py",
+          "codex/runtime/tests/test_independent_acceptance.py",
+          "codex/runtime/tests/test_session_contract.py",
+          "codex/runtime/tests/test_contract.py",
+          "codex/runtime/tests/test_policy_history.py",
+          "codex/tests/test-usage-bundle.sh",
+          "codex/tests/smoke.sh",
+          "codex/policy-history/manifest.json",
+          "codex/policy-history/476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d/route-policy.md",
+          "codex/policy-history/476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d/tier-mapping.md",
+          "usage/bundle.json"
+        ],
+        "initial_state": {
+          "staged": {},
+          "unstaged": {},
+          "untracked": {}
+        },
+        "derived_plan": ".superpowers/aisoft/509/issue-509-41dd7a449f1a6e39-3e521713ccc917a1.md",
+        "scratch": ".superpowers/sdd/issue-509-41dd7a449f1a6e39-3e521713ccc917a1",
+        "policy_sha256": "476d461826056f66e82fca4a59724c35da8854184b56e4f3e017762c953b0f0d",
+        "route": {
+          "process": "complex-production",
+          "tier": "frontier",
+          "effort": "max",
+          "skills": "to-spec, to-tickets, implement, issue-session-flow",
+          "method": "spec-plan",
+          "verify": "full+reverse-proof",
+          "review": "human-merge",
+          "confirm": "2"
+        },
+        "source_evidence": {
+          "codex/vendor/mattpocock/v1.2.2/manifest.json": {
+            "sha256": "a7e1ccccdc1ccc3d0c9af8ec0e7788cf3ac7bc0c308aaaa011ccc493c5d216da",
+            "tag": "v1.2.2",
+            "commit": "8b36d4fb2635b3c21998dcd8144439c9e5ba7302"
+          },
+          "codex/vendor/mattpocock/v1.3.1/manifest.json": {
+            "sha256": "7cbdaa40307eed3258eddc1019db7f0927864b70d48cd382e202be1e7214e3dd",
+            "tag": "v1.3.1",
+            "commit": "24fe0ef7737efae15c87225755e9f6f5965e4888"
+          },
+          "codex/vendor/superpowers/v7.0.0/manifest.json": {
+            "sha256": "ad9a021021ce607b35d6aa4e54bf3fb6ef572b148e08966bdf7200293629f692",
+            "tag": "v7.0.0",
+            "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+          }
+        },
+        "model_configuration": "not observed by helper; caller records actual model/effort in verification"
+      }
+    }
+  }
 }
 ```
+
+## 提交前的文件核对
+
+- R2 仅涉及本票四稿、三份技能文件、项目 AGENTS 模板、03、08、术语表、使用合同、用户指南和使用包清单。对照 `1f56c231` 共 14 个路径，对照整票起点共 29 个，均在原 36 条授权内。`git diff --check` 和整票差异空白检查均无输出。
+- 既有项目导出规则将 Matt 的 `implement` 和平台的 `issue-session-flow` 放在 `.agents/skills/`。路由表和 08 §7.3 与归档原件逐字节相同，摘要分别以 `476d46182605` 和 `1201599ed3b4` 开头。T01 原始 JSON 与 R1 相同，两份开工记录分别对应各自首件。
+- `bash codex/tools/aisoft check-change-documents --issue 509 --evidence --repo "$PWD"` 识别 3 项，有版本核对提示和待完成项。T04 开工时 Plan 全文摘要与当时提交相符，当前语义摘要与首件一致。单票模式不接受额外的 `--porcelain`，另以同一工具的文档与 PR 字段读取函数核对 #509，均无格式问题。
+- 使用包清单仅在本地追加 `1.38.0`（minor），摘要 `sha256:8bec950df607756327224d6dcded2554bf91e84d1e31d8d823e38e2d5c3c5874`。对照上一版，12 个成员摘要变化，包含 R1 已落地的入口改动。此前各版未变，没有导出、安装或升级。
+- 以下只记录治理提交前的工作树核对。治理提交后按流程停写，留待重读固定提交时核对，T04 只登记开始，不提前填写完成回执。
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | 待核 R2 技能、模板与示例 |
-| AC-2 | NOT RUN | 待核工具路由、项目路径与交接说明 |
-| AC-3 | NOT RUN | 待核修约、任务开工、差异与本地摘要 |
+| AC-1 | 部分 | 执行适配、会话技能与项目指针已对照，用户指南含逐项指定示例和无分档时的处理方式。待核固定提交。 |
+| AC-2 | 部分 | 五工具映射、两项共享技能的项目路径、原生选择与单写者交接说明已对照。待核固定提交。 |
+| AC-3 | 部分 | 已比对 R1 原件、T04 起点、差异范围、合同格式与清单增量。待核独立治理提交。 |
 
 ## 部署验收
 
