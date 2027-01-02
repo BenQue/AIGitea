@@ -77,7 +77,7 @@ status: pending
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | NOT RUN | 待治理独立提交、停写和恢复证据。 |
+| AC-1 | 部分通过 | T01 治理、停写、重读和本人恢复通过，见下文冻结记录。T02 尚须验证交接及采用提示与实现一致。 |
 | AC-2 | NOT RUN | 待候选两表逐项正反对照。 |
 | AC-3 | NOT RUN | 待增补、历史授权时序及执行证据复验。 |
 | AC-4 | NOT RUN | 待历史锚、逐次路径与完整 DAG 核验。 |
@@ -120,8 +120,95 @@ status: pending
 脱敏事实 SHA-256 为 `4e02c22331d6c9205f1cec0e51b6395331c26be8656a624a51d6f25139fd1938`。结论仅限 V0 隔离实证。九项 AC 均为 NOT RUN，未据此认定真实任务完成或站点启用。
 
 ```aisoft-execution
-{"change_base": "34239b8c60dec0394aed29e2bf3f88e3ab454219", "tickets": {"T01": {"start_ref": {"issue": 503, "key": "c2a56a5a560a5bc80ff96e628ce643b4", "sha256": "399cdb0eedaf80f833f5c96858d72260dcae1f16a6fcfea11c707bf37b0d9db7", "ticket": "T01", "type": "execution-start/v1"}}}}
+{
+  "change_base": "34239b8c60dec0394aed29e2bf3f88e3ab454219",
+  "tickets": {
+    "T01": {
+      "start_ref": {
+        "issue": 503,
+        "key": "c2a56a5a560a5bc80ff96e628ce643b4",
+        "sha256": "399cdb0eedaf80f833f5c96858d72260dcae1f16a6fcfea11c707bf37b0d9db7",
+        "ticket": "T01",
+        "type": "execution-start/v1"
+      },
+      "base": "96a5390b310c395f29282849880d9237a029ac35",
+      "head": "bc6761eeb351343d98cb7de7b5eeae516d870b2e",
+      "semantic_hash": "2122155ede2788251956215d01d49c51efd4cd4738175c253473e043753c6156",
+      "validation_sha256": "e91f466d7852bd3a9b06d72f8b0cca4e9238235c1fa25848e3a74c30ece7064d",
+      "ac": {
+        "AC-1": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "G bc6761eeb351 第 1 项退出 0，工作区无空白错误"
+        },
+        {
+          "command": "git diff --cached --check",
+          "result": "PASS",
+          "evidence": "G bc6761eeb351 第 2 项退出 0，暂存区无空白错误"
+        },
+        {
+          "command": "git diff --check \"${TICKET_BASE:?}\" \"${REVIEW_HEAD:?}\"",
+          "result": "PASS",
+          "evidence": "G bc6761eeb351 第 3 项退出 0，T01 起点至 G 无空白错误"
+        },
+        {
+          "command": "git diff --name-status \"${CHANGE_BASE:?}\" \"${REVIEW_HEAD:?}\"",
+          "result": "PASS",
+          "evidence": "G bc6761eeb351 第 4 项退出 0，整票原始对照 58 路，扣除主线后净 8 路"
+        },
+        {
+          "command": "bash codex/tools/aisoft resolve-documents 503",
+          "result": "PASS",
+          "evidence": "G bc6761eeb351 第 5 项退出 0，四份文档映射一致"
+        },
+        {
+          "command": "bash codex/tools/aisoft resolve-route 503 --provider codex",
+          "result": "PASS",
+          "evidence": "G bc6761eeb351 第 6 项退出 0，生产复杂路由与开工策略一致，差异为空"
+        },
+        {
+          "command": "bash codex/tools/aisoft check-change-documents --porcelain",
+          "result": "PASS",
+          "evidence": "G bc6761eeb351 第 7 项退出 0，文档及 PR 地址检查通过"
+        },
+        {
+          "command": "bash codex/tools/aisoft classify 503",
+          "result": "PASS",
+          "evidence": "G bc6761eeb351 第 8 项退出 0，预检 OK，platform / complex，仅计划"
+        },
+        {
+          "command": "bash codex/tools/aisoft review-candidate 503 T01 --head \"${REVIEW_HEAD:?}\"",
+          "result": "PASS",
+          "evidence": "同版等效入口核版本和范围，候选摘要 4a0ab3682dc1ae3d465f7d52818227c7273a0cbe2415e86688fd2a19fe360dfc"
+        }
+      ]
+    }
+  }
+}
 ```
+
+### 2027-01-02 · T01 治理提交与恢复
+
+确认点 1 后按批准合同 `f8f905478c8a1f0b94b1c83b5b9a6aec76c7ce4a` 执行。T01 起点为 `96a5390b310c395f29282849880d9237a029ac35`。
+独立只读方在首改前复取确认原件与留底一致，尚未完成。先以 `723e6a7d372e1dcbf6ccc5d339c54d4f9bffd5e0` 登记引用及图状态，
+再单独提交治理变更 G `bc6761eeb351343d98cb7de7b5eeae516d870b2e` 并停写。新回合重读现行规则、合同和 G，核对原树、原写者、
+24 路原序及分项授权。Codex 使用仓内技能及 1.38.0 同版等效入口 `9f27b72aacdd`，
+本人在 G 仅执行一次 `--resume`，退出 0，返回同一引用。首件与缓存未变。
+
+G 仅改授权第 5 至 8 路。03 规定两表独立计数、锚点和逐次增补，06 区分传输前拒绝与写入不明；
+使用合同和采用说明保留旧版每表 256 条的限制，扩容版每表 512 条，预留四份文档后的 508 条只用于估算提示。
+本阶段未改运行代码、路由策略、权限或使用包，未证明扩容生效。
+
+八条计划命令均在 G 退出 0。按同版入口另核 `review-candidate`，机械校验通过。整票原始对照含主线变更，
+按受保护主线 `a096d3d9d45886ca20986eff66009d5e8d6e9cc8` 核对一次双亲整合及八笔普通提交，净八路。T01 两笔提交净六路，
+含两份执行记录和四份治理材料。起始与冻结时均无暂存、未暂存或未跟踪改动。四份忽略文件为首件缓存及三份
+派生视图，均已核对，交付无需纳入这些私件。本次命令行写入均已提交，工具对编辑器未保存内容返回 `UNKNOWN`。
+未派审，机械结果不作审核结论。T02、CI、业务验收、发布和现场验证均待办。
+
+冻结命令及输出的受控清单 SHA-256 为 `f0d5b0f4ebb7581353ba717d78cf59d800aedeb67ba141cc64c5107b2ae4f283`。以下完成记录仅覆盖 T01 职责。
 
 ## 交叉审查
 
