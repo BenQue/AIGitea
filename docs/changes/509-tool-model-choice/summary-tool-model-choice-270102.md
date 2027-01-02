@@ -35,8 +35,8 @@ route:
   review: human-merge
   confirm: 2
 override_reason: ''
-status: approved
-pr_url:
+status: pr-open
+pr_url: http://gitea-ci.orb.local:3000/admin/aisoft-platform/pulls/510
 branch: change/509-tool-model-choice
 created: 2027-01-02
 updated: 2027-01-02
