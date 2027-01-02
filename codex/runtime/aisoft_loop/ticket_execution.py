@@ -14,11 +14,12 @@ import re
 import subprocess
 import unicodedata
 
+from aisoft_main_integration import GitError, exact_paths
 from aisoft_worktree_owner import SESSION_RE, caller_session, read_marker
 from .contract import (ContractError, _acceptance_criteria, _classification_from_front_matter, _label_names,
                        parse_front_matter, resolve_documents, resolve_summary)
 from .route_policy import (FIVE_TOOL_POLICY, LEGACY_PROVIDERS, ROOT, THREE_TOOL_POLICY,
-                           approved_without_plan, declared_documents, document_obligations,
+                           approved_without_plan, checked_scope, declared_documents, document_obligations,
                            repository_context, resolve_issue_route)
 from .worktree import current_branch, head_sha, is_ancestor, resolve_git_dir
 
@@ -493,13 +494,28 @@ def context(repo: Path, number: int, provider: str, issue: dict | None = None) -
     evidence_path = directory / documents.get('verification', documents['summary'])
     evidence = records(evidence_path.read_text()) if evidence_path.exists() else {}
     spec = directory / documents.get('spec', documents['summary'])
-    scope = parse_front_matter(spec.read_text()).get('git_scope', []) if spec.exists() else summary.get('git_scope', [])
-    if not isinstance(scope, list) or not all(isinstance(p, str) for p in scope):
-        raise ContractError('git_scope must be a path list')
+    try:
+        text = spec.read_text(encoding='utf-8')
+    except UnicodeError as exc:
+        raise ContractError('invalid UTF-8 in mapped spec') from exc
+    fields = parse_front_matter(text)
+    if fields.get('issue') != str(number) or fields.get('branch') != ident['branch']:
+        raise ContractError('mapped spec binding differs')
+    prefix = directory.relative_to(repo).as_posix() + '/'
+    projection = checked_scope(text, prefix, fields)
+    scope = list(projection.paths)
+    if any(prefix + name not in scope for name in present.values()):
+        raise ContractError('git_scope omits a mapped document')
+    if projection.history_head and not is_ancestor(repo, projection.history_head, head_sha(repo)):
+        raise ContractError('unreachable git_history_head')
     for path in scope:
         safe_path(repo, path)
+    if 'scope_amendments' in evidence and not scope_matches(
+            {**ident, 'scope': scope, 'evidence': evidence}, {'scope': scope}):
+        raise ContractError('invalid scope_amendments or scope no longer matches')
     return {**ident, 'provider': provider, 'route': route['route'], 'policy_sha256': route['policy_sha256'],
             'plan_path': plan_path, 'plan': parsed, 'evidence': evidence, 'scope': scope,
+            'projection': projection, 'spec_path': str(spec.relative_to(repo)),
             'evidence_path': str(evidence_path.relative_to(repo)), 'summary_path': str(summary_path.relative_to(repo))}
 
 
@@ -509,24 +525,44 @@ def receipt_identity(ctx: dict) -> dict:
 
 
 def scope_matches(ctx: dict, start: dict) -> bool:
-    """Preserve the original receipt across an explicitly recorded expansion.
+    """Verify original ordered grants and every recorded forward mapping.
 
-    The existing approved contract remains authoritative. This audit reference
-    records the caller's human authorization; it is not a new approval engine.
-    Unrecorded drift or removal of any original path still fails closed.
+    Approval provenance and effective dates still require the external originals.
+    Multiple uses of the same approved expansion need not be coalesced.
     """
-    original, current = start.get('scope'), ctx['scope']
-    if original == current:
-        return True
-    if (not isinstance(original, list) or not all(isinstance(p, str) for p in original)
-            or not set(original) < set(current)):
-        return False
+    branch = ctx.get('branch') or start.get('identity', {}).get('branch')
+    directory = 'docs/changes/' + branch[7:] + '/' if isinstance(branch, str) else None
     amendments = ctx['evidence'].get('scope_amendments', [])
     if not isinstance(amendments, list):
         return False
-    return any(isinstance(a, dict) and a.get('from_scope') == original and a.get('to_scope') == current
-               and isinstance(a.get('authorization'), str) and bool(a['authorization'].strip())
-               for a in amendments)
+    try:
+        original = exact_paths(start.get('scope'), directory=directory)
+        current = exact_paths(ctx['scope'], directory=directory)
+        versions = {original, current}
+        edges = set()
+        for record in amendments:
+            if not isinstance(record, dict):
+                return False
+            approval = record.get('authorization')
+            if not isinstance(approval, str) or not approval.strip():
+                return False
+            before = exact_paths(record.get('from_scope'), directory=directory)
+            after = exact_paths(record.get('to_scope'), directory=directory)
+            if len(before) >= len(after) or len(after) > len(current):
+                return False
+            # A new path may be inserted anywhere, but existing paths cannot move.
+            remaining = iter(after)
+            if not all(path in remaining for path in before):
+                return False
+            versions.update((before, after))
+            edges.add((before, after))
+    except GitError:
+        return False
+    # Every older projection must have a direct edge to each later one.
+    # Equal-length alternatives are conflicting versions, never expansions.
+    return (len({len(v) for v in versions}) == len(versions)
+            and len(edges) == len(versions) * (len(versions) - 1) // 2
+            and (original == current or (original, current) in edges))
 
 
 def route_matches(ctx: dict, start: dict) -> bool:

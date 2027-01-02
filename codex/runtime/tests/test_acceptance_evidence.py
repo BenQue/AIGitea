@@ -101,7 +101,7 @@ class EvidenceTests(GitFixture):
         self.assertIn('PENDING', status)
         self.assertIn('远端未运行', status)
         self.assertNotIn('AC-1', status)
-        self.assertIn('S13', status)
+        self.assertIn('S15', status)
         self.assertIn('P', status)
         for sample in (
             TABLE.replace('Acceptance criteria 结果', '历史回放 #900'),
@@ -180,6 +180,13 @@ class EvidenceTests(GitFixture):
         self.assertIn('缺正式结论', self.query(code=1))
         self.append(self.verification, TABLE.replace('PASS', '部分').replace('| 部分 | 远端未运行', '| PASS | 已核对'))
         self.assertIn('REVIEW', self.query('--ac', 'AC-1'))
+
+    def test_matching_duplicates_do_not_prove_an_approved_scope(self):
+        entry = self.finish_first()
+        self.spec.write_text(self.spec.read_text().replace("  - src.txt\n", "  - src.txt\n  - src.txt\n"))
+        entry["start"]["scope"].insert(0, "src.txt")
+        self.install(entry)
+        self.assertIn("BLOCK", self.query("--ac", "AC-1", code=1))
 
     def test_done_checks_bind_exact_scope(self):
         original = self.finish_first()
@@ -284,7 +291,7 @@ class EvidenceTests(GitFixture):
         self.spec.write_text(self.spec.read_text().replace('验收条件', '其他事项'))
         self.plan.write_text(PLAN)
         out = self.query()
-        self.assertIn('S验收区缺失或歧义 S1-13', out)
+        self.assertIn('S验收区缺失或歧义 S1-15', out)
         self.assertIn('P方法表缺失或歧义 P1-34', out)
         self.plan.write_text(PLAN.replace('## Ticket graph', '## Other'))
         self.assertIn('P任务格式未覆盖 P1-34', self.query())
@@ -527,7 +534,7 @@ class EvidenceTests(GitFixture):
     def test_inline_comments_preserve_visible_content_and_lines(self):
         self.append(self.spec, '\n<!-- first\n- AC-3：不属于本票\n-->\n')
         self.spec.write_text(self.spec.read_text().replace('总计正确', '总计正确 <!-- 说明 -->'))
-        self.assertIn('S13', self.query('--ac', 'AC-2'))
+        self.assertIn('S15', self.query('--ac', 'AC-2'))
         self.assertNotIn('说明', self.query())
 
     def test_partial_with_markup_still_conflicts(self):
@@ -702,8 +709,8 @@ class EvidenceTests(GitFixture):
                 self.plan.write_text(gap)
                 for args in ((), ('--ac', 'AC-2')):
                     out = self.query(*args, code=1)
-                    self.assertIn('S14缺任务', out)
-                    self.assertIn('S14缺方法', out)
+                    self.assertIn('S16缺任务', out)
+                    self.assertIn('S16缺方法', out)
                     self.assertNotIn('引用区编号', out)
             self.spec.write_text(spec)
             with self.subTest(title=title, document='plan'):
@@ -1178,7 +1185,7 @@ class EvidenceTests(GitFixture):
             with self.subTest(args=args):
                 out = self.query(*args)
                 self.assertNotIn('旧值', out)
-                self.assertRegex(out, r'REVIEW .*S19.*可能重复')
+                self.assertRegex(out, r'REVIEW .*S21.*可能重复')
         self.append(self.spec, '\n### #123 兼容性\n- AC-1：重复\n')
         self.assertIn('重复定义', self.query('--ac', 'AC-1', code=1))
 
@@ -1253,13 +1260,13 @@ class EvidenceTests(GitFixture):
                 self.spec.write_text(original.replace('- AC-2', '### ' + title + '\n- AC-2'))
                 self.plan.write_text(PLAN + MAPPING)
                 self.assertIn('2项 任务方法结论齐', self.query())
-                self.assertIn('S14 总计正确', self.query('--ac', 'AC-2'))
+                self.assertIn('S16 总计正确', self.query('--ac', 'AC-2'))
                 self.plan.write_text(PLAN.replace('**AC**: AC-2', '**AC**: AC-1')
                                      + MAPPING.replace('| AC-2 | 校对总计 |', ''))
-                self.assertIn('S14缺任务', self.query(code=1))
+                self.assertIn('S16缺任务', self.query(code=1))
                 out = self.query('--ac', 'AC-2', code=1)
-                self.assertIn('S14缺任务', out)
-                self.assertIn('S14缺方法', out)
+                self.assertIn('S16缺任务', out)
+                self.assertIn('S16缺方法', out)
 
     def test_reference_only_requirement_is_neither_confirmed_nor_an_unknown_reference(self):
         text = self.spec.read_text().replace('- AC-2', '### 示例\n- AC-2')
@@ -1268,7 +1275,7 @@ class EvidenceTests(GitFixture):
             with self.subTest(args=args):
                 out = self.query(*args)
                 self.assertIn('REVIEW', out)
-                self.assertIn('S14', out)
+                self.assertIn('S16', out)
                 self.assertNotIn('总计正确', out)
                 self.assertNotIn('未知任务引用', out)
         self.query('--ac', 'AC-8', code=2)
@@ -1576,7 +1583,7 @@ class EvidenceTests(GitFixture):
     def test_numbered_reference_and_local_group_are_distinct_in_formal_criteria(self):
         self.append(self.spec, '\n### #123 历史回放\n- AC-1：旧值\n#### 子节\n- AC-2：旧值\n')
         self.assertIn('2项 任务方法结论齐', self.query())
-        self.assertIn('S13 总计正确', self.query('--ac', 'AC-2'))
+        self.assertIn('S15 总计正确', self.query('--ac', 'AC-2'))
         self.append(self.spec, '\n### #123 兼容性\n- AC-1：本票重复项\n')
         self.assertIn('重复定义', self.query('--ac', 'AC-1', code=1))
 

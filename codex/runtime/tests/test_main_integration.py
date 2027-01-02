@@ -308,6 +308,92 @@ class IntegrationTests(unittest.TestCase):
         self.git("commit", "-q", "-m", "#327 approved mapped fixture")
         return summary, spec, paths, summary_text, spec_text
 
+    def test_independent_ordered_scope_tables_and_full_block(self):
+        _, spec, own, _, text = self.mapped_scope_fixture()
+        prefix = text.split("git_scope:", 1)[0]
+
+        def project(current, history, suffix=""):
+            body = prefix + "git_scope:\n" + "".join(f"  - {x}\n" for x in current)
+            body += "git_history_paths:\n" + "".join(f"  - {x}\n" for x in history)
+            head = self.commit(str(spec.relative_to(self.repo)), body + suffix + "---\n")
+            return self.repository.scope(head, BRANCH)
+
+        names = own + tuple(f"src/{i}" for i in range(510))
+        for n in (256, 257, 298, 371, 512):
+            for old in (names[:1], names[:n][::-1], tuple(f"old/{i}" for i in range(n))):
+                with self.subTest(n=n, overlap=old[0]):
+                    result = project(names[:n], old)
+                    self.assertEqual((result.paths, result.history_paths), (names[:n], old))
+        for current, old, tail in ((names, own, ""), (own, names, ""), (own, (), ""),
+                                   (own, own * 2, ""), (own, own, " - hidden\n"),
+                                   (own, own, "\n  - hidden\n"), (own, own, "garbage\n"),
+                                   (own, own, "git_history_paths :\n  - another\n")):
+            with self.subTest(tail=tail):
+                with self.assertRaises(GitError) as caught:
+                    project(current, old, tail)
+                self.assertEqual(caught.exception.code, "SCOPE_UNKNOWN")
+
+    def test_literal_limits_and_encoding(self):
+        from aisoft_main_integration import scope_projection
+        for n in (1, 256, 257, 298, 371, 512, 513):
+            for large in ("git_scope", "git_history_paths"):
+                tables = {name: [f"p{i}" for i in range(n if large == name else 1)]
+                          for name in ("git_scope", "git_history_paths")}
+                raw = "\n".join(name + ":\n" + "\n".join("  - " + item for item in items)
+                                for name, items in tables.items())
+                if n == 513:
+                    with self.assertRaisesRegex(GitError, "513"):
+                        scope_projection(raw, "docs/changes/327-broker-ff-integration/")
+                else:
+                    scope = scope_projection(raw, None, parsed=tables)
+                    self.assertEqual(scope.paths, tuple(tables["git_scope"]))
+                    self.assertEqual(scope.history_paths, tuple(tables["git_history_paths"]))
+        for size in (1023, 1024, 1025):
+            name = "量" * 341 + "a" * (size - 1023)
+            body = "git_scope:\n  - " + name
+            if size > 1024:
+                with self.assertRaises(GitError) as denied:
+                    scope_projection(body, None)
+                self.assertEqual(denied.exception.code, "SCOPE_DENIED")
+            else:
+                self.assertEqual(scope_projection(body, None).paths, (name,))
+        for bad in ("../x", "/x", "a//b", "a/.git/b", "a\tb", "a\0b", "a\\b", "src/*", "\udcff"):
+            with self.assertRaises(GitError):
+                scope_projection("git_scope:\n  - " + bad, None)
+        with self.assertRaises(GitError):
+            scope_projection("git_scope:\n  - a", None, parsed={"git_scope": ["b"]})
+        _, spec, _, _, text = self.mapped_scope_fixture()
+        spec.write_bytes(text.encode().replace(b"issue.txt", b"\xff"))
+        self.git("add", "docs")
+        self.git("commit", "-qm", "malformed UTF-8")
+        with self.assertRaises(GitError) as refused:
+            self.repository.scope(self.git("rev-parse", "HEAD"), BRANCH)
+        self.assertEqual(refused.exception.code, "SCOPE_UNKNOWN")
+
+    def test_anchor_uses_only_its_own_table_including_anchor_itself(self):
+        _, spec, own, _, text = self.mapped_scope_fixture()
+        anchor = self.git("rev-parse", "HEAD")
+        body = text.split("git_scope:")[0]
+
+        def verify(current, old, boundary=anchor):
+            raw = body + "git_scope:\n" + "".join("  - " + x + "\n" for x in current)
+            if boundary:
+                raw += f"git_history_head: {boundary}\n"
+            if old:
+                raw += "git_history_paths:\n" + "".join("  - " + x + "\n" for x in old)
+            tip = self.commit(str(spec.relative_to(self.repo)), raw + "---\n")
+            scope = self.repository.scope(tip, BRANCH)
+            return self.repository.verify_history(head=tip, main=self.base, original=self.first,
+                remote=anchor, paths=scope.paths, history_head=scope.history_head, history_paths=scope.history_paths)
+
+        self.assertEqual(len(verify(own[1:], own)), 3)
+        for current, old, boundary in ((own, own[1:], anchor), (own, own[:1], anchor),
+                                       (own[:2], own, anchor), (own[1:], own, None), (own, (), anchor)):
+            with self.subTest(old=old, current=current, boundary=boundary):
+                with self.assertRaises(GitError) as error:
+                    verify(current, old, boundary)
+                self.assertEqual(error.exception.code, "SCOPE_DENIED")
+
     def test_lite_spec_from_the_shipped_templates_is_scoped_without_a_plan(self):
         """#436 AC-2/AC-3: short summary + lite spec passes; the old summary-only shape does not."""
         templates = Path(__file__).resolve().parents[3] / "templates/docs/changes/_template"

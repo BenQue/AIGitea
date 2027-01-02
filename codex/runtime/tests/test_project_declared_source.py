@@ -1006,6 +1006,21 @@ class ProjectTemplateScopeTest(unittest.TestCase):
                 self.assertFalse(any(argv[:2] == ["git", "push"] for argv, _env in self.commands))
                 self.assertEqual(self.remote_branch(), "")
 
+    def test_large_template_history_checks_the_last_path(self):
+        self.build(selected=(self.SUMMARY,))
+        spec = self.linked / "docs/changes/7-demo-change/spec-demo-change-261027.md"
+        prefix = spec.read_text().split("\n---\n")[0]
+        history = "\ngit_history_paths:\n" + "".join(f"  - path{i}\n" for i in range(511))
+        spec.write_text(prefix + history + f"  - {self.SPEC}\n---\n")
+        self.commit("#7 outside history template")
+        self.refused("SCOPE_DENIED")
+        self.assertEqual(self.remote_branch(), "")
+        spec.write_text(prefix + history + f"  - {self.SUMMARY}\n  - excess\n---\n")
+        self.commit("#7 too many historical paths")
+        self.refused("SCOPE_UNKNOWN")
+        self.assertEqual(self.remote_branch(), "")
+        self.assertFalse(any(c[:2] == ["git", "push"] for c in self.commands))
+
     def test_history_paths_cannot_carry_a_template_outside_the_current_scope(self) -> None:
         """Review R1 P1: git_history_paths never widens the project-source template set."""
         self.build(selected=(self.SUMMARY,))

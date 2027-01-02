@@ -516,6 +516,25 @@ class DocumentObligationTests(unittest.TestCase):
             repo, _, _ = self.preflight_repo(temp)
             self.assertEqual(document_preflight(repo, 57), [])
 
+    def test_preflight_scope_capacity_and_literal_blocks(self):
+        import tempfile
+        from aisoft_loop.route_policy import document_preflight
+        self.development_phase()
+        with tempfile.TemporaryDirectory() as temp:
+            repo, directory, names = self.preflight_repo(temp)
+            path = directory / names["spec"]
+            start = path.read_text().split("\n---\n")[0]
+            full = start + "".join(f"\n  - file{i}" for i in range(509))
+            old = "\ngit_history_paths:" + "".join(f"\n  - file{i}" for i in range(512))
+            for block, ok in ((full + old, True), (full + "\n  - extra", False),
+                              (start + old + "\n  - extra", False), (start + "\n  - change.txt", False),
+                              (start + "\n\n  - tail", False), (start + "\n  - 'quoted'", False),
+                              (start + "\ngit_history_head: a", False),
+                              (start + "\ngit_history_paths:\n  - DOCS%2Fchanges/58/x", False)):
+                path.write_text(block + "\n---\n")
+                with self.subTest(end=block[-25:]):
+                    self.assertEqual(document_preflight(repo, 57) == [], ok)
+
     def test_preflight_names_each_gap_and_its_remedy(self):
         """#436 AC-6: missing spec, missing git_scope and a git_scope that omits a mapped document."""
         import tempfile

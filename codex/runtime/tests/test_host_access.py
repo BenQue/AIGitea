@@ -4419,6 +4419,53 @@ class HostAccessBrokerTests(unittest.TestCase):
             self.assertEqual([argv[-1] for argv in self._pushes(seen)],
                              [sha + ":refs/heads/" + self.FF_BRANCH for sha in (h0, x)])
 
+    def test_large_scopes_on_both_push_operations(self):
+        for operation in ("git.push.change", self.EXPECTED_PUSH):
+            for count in (512, 513):
+                with self.subTest(operation=operation, count=count), tempfile.TemporaryDirectory() as temp:
+                    remote, _, linked, broker, seen, _, _ = self._expected_push_fixture(temp)
+                    spec = next((linked / "docs/changes" / self.FF_BRANCH[7:]).glob("spec-*.md"))
+                    contents = spec.read_text().split("\n---\n")[0]
+                    extra = "".join(f"\n  - src/{i}" for i in range(count - 4))
+                    old = "".join(f"\n  - old/{i}" for i in range(512))
+                    spec.write_text(contents + extra + "\ngit_history_paths:" + old + "\n---\n")
+                    self._git(["commit", "-qam", "#70 expand scope"], cwd=linked)
+
+                    def push(head):
+                        if operation == self.EXPECTED_PUSH:
+                            return self._expected_push(broker, head)
+                        return broker.execute("aisoft-platform", operation, branch=self.FF_BRANCH)
+
+                    sha = self._git(["rev-parse", "HEAD"], cwd=linked)
+                    if count == 513:
+                        if operation == self.EXPECTED_PUSH:
+                            self.assertPushFacts(broker, sha, self._facts(
+                                sha, "local", "SCOPE_UNKNOWN", "NOT_ATTEMPTED", known=True))
+                        else:
+                            with self.assertRaises(BrokerError) as caught:
+                                push(sha)
+                            self.assertEqual(caught.exception.code, "SCOPE_UNKNOWN")
+                        self.assertFalse(self._owner_marker(linked).original_remote_known)
+                        self.assertIsNone(self._owner_marker(linked).last_push_head)
+                        self.assertEqual(self._pushes(seen), [])
+                        continue
+                    for i in range(2):
+                        if i:
+                            (linked / "more.txt").write_text("second")
+                            self._git(["add", "more.txt"], cwd=linked)
+                            self._git(["commit", "-qm", "#70 second"], cwd=linked)
+                            sha = self._git(["rev-parse", "HEAD"], cwd=linked)
+                        self.assertEqual(push(sha)["pushed_head"], sha)
+                        self.assertEqual(self._remote_sha(remote, self.FF_BRANCH), sha)
+                        self.assertEqual(len(self._pushes(seen)), 1)
+                        seen["commands"].clear()
+                        noop = push(sha)
+                        self.assertEqual(noop["write_status"], "NOOP")
+                        self.assertFalse(noop["possible_write"] or noop["guard_executed"])
+                        self.assertEqual(self._pushes(seen), [])
+                        self.assertEqual(sum(cmd[:2] == ["git", "fsck"] for cmd in seen["commands"]), 2)
+                        self.assertEqual(self._owner_marker(linked).last_push_head, sha)
+
     def test_expected_push_receipt_is_the_old_receipt_plus_two_fields(self) -> None:
         receipts = {}
         for name in ("git.push.change", self.EXPECTED_PUSH):
