@@ -138,7 +138,114 @@ updated: 2027-01-02
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
       }
     }
-  }
+  },
+  "scope_amendments": [
+    {
+      "from_scope": [
+        "docs/changes/507-remove-mandatory-review/summary-remove-mandatory-review-270102.md",
+        "docs/changes/507-remove-mandatory-review/spec-remove-mandatory-review-270102.md",
+        "docs/changes/507-remove-mandatory-review/plan-remove-mandatory-review-270102.md",
+        "docs/changes/507-remove-mandatory-review/verification-remove-mandatory-review-270102.md",
+        "03-Issue-Spec-Plan与单闸门开发流程.md",
+        "04-Agent编排与定时任务.md",
+        "08-双工具共存与实施.md",
+        "AGENTS.md",
+        "GLOSSARY.md",
+        "README.md",
+        "docs/adr/0001-platform-boundary.md",
+        "docs/adr/0002-deterministic-development-flow.md",
+        "docs/adr/0004-model-selection-separation.md",
+        "docs/agents/issue-tracker.md",
+        "docs/governance/review-evidence-index.md",
+        "skills/aisoft-platform/SKILL.md",
+        "skills/aisoft-platform/references/route-policy.md",
+        "skills/aisoft-platform/references/execution-adapter.md",
+        "skills/aisoft-platform/references/greenfield-planning.md",
+        "skills/aisoft-matt-workflow/SKILL.md",
+        "skills/issue-session-flow/SKILL.md",
+        "skills/gitea-implement-change/SKILL.md",
+        "templates/docs/agents/issue-tracker.md",
+        "templates/docs/changes/_template/summary.md",
+        "templates/docs/changes/_template/plan.md",
+        "templates/docs/changes/_template/verification.md",
+        "usage/USER-GUIDE.md",
+        "usage/CONTRACT.md",
+        "codex/tests/smoke.sh",
+        "codex/config/change-template-sync.json",
+        "codex/runtime/aisoft_loop/route_policy.py",
+        "codex/runtime/aisoft_loop/contract.py",
+        "codex/runtime/aisoft_loop/review_candidate.py",
+        "codex/runtime/tests/test_route_policy.py",
+        "codex/runtime/tests/test_session_contract.py",
+        "codex/runtime/tests/test_review_candidate.py",
+        "codex/runtime/tests/test_contract.py",
+        "codex/runtime/tests/test_policy_history.py",
+        "codex/runtime/tests/test_change_control.py",
+        "codex/runtime/tests/test_ticket_execution.py",
+        "codex/runtime/tests/test_acceptance_evidence.py",
+        "codex/runtime/tests/test_required_documents.py",
+        "codex/runtime/tests/test_classification.py",
+        "codex/runtime/tests/independent_acceptance_fixture.py",
+        "codex/runtime/tests/project_source_fixture.py",
+        "codex/policy-history/manifest.json",
+        "codex/policy-history/b275c3555fb938da04ab960d6f850c936d21116369964e1a4ecd9920c65019ef/route-policy.md",
+        "usage/bundle.json"
+      ],
+      "to_scope": [
+        "docs/changes/507-remove-mandatory-review/summary-remove-mandatory-review-270102.md",
+        "docs/changes/507-remove-mandatory-review/spec-remove-mandatory-review-270102.md",
+        "docs/changes/507-remove-mandatory-review/plan-remove-mandatory-review-270102.md",
+        "docs/changes/507-remove-mandatory-review/verification-remove-mandatory-review-270102.md",
+        "03-Issue-Spec-Plan与单闸门开发流程.md",
+        "04-Agent编排与定时任务.md",
+        "08-双工具共存与实施.md",
+        "AGENTS.md",
+        "GLOSSARY.md",
+        "README.md",
+        "docs/adr/0001-platform-boundary.md",
+        "docs/adr/0002-deterministic-development-flow.md",
+        "docs/adr/0004-model-selection-separation.md",
+        "docs/agents/issue-tracker.md",
+        "docs/governance/review-evidence-index.md",
+        "skills/aisoft-platform/SKILL.md",
+        "skills/aisoft-platform/references/route-policy.md",
+        "skills/aisoft-platform/references/execution-adapter.md",
+        "skills/aisoft-platform/references/greenfield-planning.md",
+        "skills/aisoft-matt-workflow/SKILL.md",
+        "skills/issue-session-flow/SKILL.md",
+        "skills/gitea-implement-change/SKILL.md",
+        "templates/docs/agents/issue-tracker.md",
+        "templates/docs/changes/_template/summary.md",
+        "templates/docs/changes/_template/plan.md",
+        "templates/docs/changes/_template/verification.md",
+        "usage/USER-GUIDE.md",
+        "usage/CONTRACT.md",
+        "codex/tests/smoke.sh",
+        "codex/config/change-template-sync.json",
+        "codex/runtime/aisoft_loop/route_policy.py",
+        "codex/runtime/aisoft_loop/contract.py",
+        "codex/runtime/aisoft_loop/review_candidate.py",
+        "codex/runtime/tests/test_route_policy.py",
+        "codex/runtime/tests/test_session_contract.py",
+        "codex/runtime/tests/test_review_candidate.py",
+        "codex/runtime/tests/test_contract.py",
+        "codex/runtime/tests/test_policy_history.py",
+        "codex/runtime/tests/test_change_control.py",
+        "codex/runtime/tests/test_ticket_execution.py",
+        "codex/runtime/tests/test_acceptance_evidence.py",
+        "codex/runtime/tests/test_required_documents.py",
+        "codex/runtime/tests/test_classification.py",
+        "codex/runtime/tests/independent_acceptance_fixture.py",
+        "codex/runtime/tests/project_source_fixture.py",
+        "codex/policy-history/manifest.json",
+        "codex/policy-history/b275c3555fb938da04ab960d6f850c936d21116369964e1a4ecd9920c65019ef/route-policy.md",
+        "usage/bundle.json",
+        "docs/governance/remediation-roadmap.md",
+        "templates/project/AGENTS.md"
+      ],
+      "authorization": "2027-01-02 Ben 在总控原对话批准「批准这两份文件随 #507 修正，仍止于 PR 前（推荐）」。仅改 docs/governance/remediation-roadmap.md 第 14 行与 templates/project/AGENTS.md 第 21 行的审核前置表述，并刷新本地候选使用包。合并增补一次，保留首次开工回执。"
+    }
+  ]
 }
 ```
 
@@ -188,6 +295,6 @@ updated: 2027-01-02
 
 ## 遗留风险与未完成项
 
-AC-4 尚未闭合。已向原调度报告，等待对 `docs/governance/remediation-roadmap.md` 第 14 行、`templates/project/AGENTS.md` 第 21 行的范围决定。未改两文件，未将 T01 记为完成，当前候选不能交付推送或开 PR。
+在 `e431b8f8` 记录原范围验证时，AC-4 的两处文字尚未获准修改，T01 保持进行中。随后 Ben 批准合并增补，依据与完整路径见上方 `scope_amendments`。首次回执、整票起点与 T01 起点保持不变。
 
 本次结果仅覆盖本地源码、隔离夹具和导出包。未运行外部模型审核。未推送、未建 PR，`CI / verify (pull_request)` 与主线检查尚未运行。未合并、安装、采用、部署或执行线上回滚。既有采用端仍按其锁定版本运行。若发现不兼容，停止采用新包，保留上一个有效版本。

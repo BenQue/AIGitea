@@ -63,6 +63,8 @@ git_scope:
   - codex/policy-history/manifest.json
   - codex/policy-history/b275c3555fb938da04ab960d6f850c936d21116369964e1a4ecd9920c65019ef/route-policy.md
   - usage/bundle.json
+  - docs/governance/remediation-roadmap.md
+  - templates/project/AGENTS.md
 branch: change/507-remove-mandatory-review
 created: 2027-01-02
 updated: 2027-01-02
