@@ -14,7 +14,7 @@ risk_flags:
   - shared-core
   - external-contract
 depends_on: []
-status: pending
+status: local-verified
 branch: change/509-tool-model-choice
 created: 2027-01-02
 updated: 2027-01-02
@@ -26,7 +26,7 @@ updated: 2027-01-02
 
 2027-01-02，Ben 明确简化本票，只核现有技能适配，不做测试。原 Codex 会话与专树归属相符，R2 修约前 HEAD 为 `1f56c231cee069a18e10886eeb3f333dade049df`，工作树干净。R1 的 T01 停写未完成，T02、T03 未开工。R1 六项结果均为 NOT RUN，V1–V3 实跑、逐次取证、资格及原后续验收安排被 R2 取代。下列结论只对应 R2。
 
-## R2 开工记录
+## R2 开工与完成记录
 
 原写者在修约提交 `9271c956` 上使用 `prepare-ticket 509 T04 --provider codex`，返回 `prepared`。起始 staged、unstaged、untracked 均为空。首件 SHA-256 为 `251192c46d1a57fc989f5619bd93efed8d900b841a8a1bba0059342ac1fe209b`。沿用项目 `skills/issue-session-flow` 与 Matt v1.3.1 的 `implement`，保留整票首改前起点。回执中 `model_configuration` 是既有助手的固定说明，不作为运行证明或逐次取证要求。
 
@@ -122,7 +122,38 @@ updated: 2027-01-02
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      }
+      },
+      "base": "9271c9564c0690c46379c54a1998e0cbb184baf4",
+      "head": "bb969f16e85c60fa68c2755914ba09d3c299e609",
+      "semantic_hash": "3e521713ccc917a118f26f06d4d4ff1a06dfa894d7fd416b318a31d5235c9fb3",
+      "validation_sha256": "bf4fe764c81664c885aa07ed1cb9e1f2f68480fab133c5b44d2724d520d094ec",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-2": "PASS",
+        "AC-3": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "bb969f16 干净工作树退出 0，另核 T04 和整票两段固定差异，均无空白错误。"
+        },
+        {
+          "command": "bash codex/tools/aisoft check-change-documents --issue 509 --evidence --repo \"$PWD\"",
+          "result": "PASS",
+          "evidence": "bb969f16 快照 27e8b49c，退出 0，无 BLOCK。原件版本已核，当时三项部分结论在本次完成记录中逐项处置。"
+        },
+        {
+          "command": "bash codex/tools/usage-bundle.sh --verify --baseline-ref e5ad64d937eb381461e9fccb6ff15fa16990c6f5",
+          "result": "PASS",
+          "evidence": "VERIFIED 1.38.0 sha256:8bec950df607756327224d6dcded2554bf91e84d1e31d8d823e38e2d5c3c5874"
+        },
+        {
+          "command": "bash codex/tools/change-template-sync.sh --verify-digest",
+          "result": "PASS",
+          "evidence": "digest: pinned sha256:46cbf53f8b99fc20bbd76a345524b898a3824eef43515e90851724079e0df8d6"
+        }
+      ]
     }
   }
 }
@@ -134,23 +165,32 @@ updated: 2027-01-02
 - 既有项目导出规则将 Matt 的 `implement` 和平台的 `issue-session-flow` 放在 `.agents/skills/`。路由表和 08 §7.3 与归档原件逐字节相同，摘要分别以 `476d46182605` 和 `1201599ed3b4` 开头。T01 原始 JSON 与 R1 相同，两份开工记录分别对应各自首件。
 - `bash codex/tools/aisoft check-change-documents --issue 509 --evidence --repo "$PWD"` 识别 3 项，有版本核对提示和待完成项。T04 开工时 Plan 全文摘要与当时提交相符，当前语义摘要与首件一致。单票模式不接受额外的 `--porcelain`，另以同一工具的文档与 PR 字段读取函数核对 #509，均无格式问题。
 - 使用包清单仅在本地追加 `1.38.0`（minor），摘要 `sha256:8bec950df607756327224d6dcded2554bf91e84d1e31d8d823e38e2d5c3c5874`。对照上一版，12 个成员摘要变化，包含 R1 已落地的入口改动。此前各版未变，没有导出、安装或升级。
-- 以下只记录治理提交前的工作树核对。治理提交后按流程停写，留待重读固定提交时核对，T04 只登记开始，不提前填写完成回执。
+
+## T04 固定提交核对
+
+2027-01-02，原写者在治理提交 `bb969f16e85c60fa68c2755914ba09d3c299e609` 停写后，按新派件重读 R2 四稿、治理差异和现行规则。核对专树、分支、owner 和干净状态后，以 `prepare-ticket 509 T04 --provider codex --resume` 恢复同一任务。站点仍为 open、approved，原始首件和计划语义摘要未变。下列结论只覆盖 R2 指定的文件和合同核对。
+
+| 核对对象 | 结果与依据 |
+|---|---|
+| 固定范围 | T04 从 `9271c9564c0690c46379c54a1998e0cbb184baf4` 到上述提交，2 笔、12 个文件。整票从原始 `change_base` 到同一提交，8 笔、29 个文件。逐笔单父，累计触及路径和净差异都在 36 条授权内。 |
+| 命令与记录 | `git diff --check` 和两段固定范围的差异检查均退出 0。单票 `check-change-documents --issue 509 --evidence` 退出 0，快照 `27e8b49c`。当时 3 个 PENDING 对应尚未填入的固定提交结论。版本提示已逐项回查原件、归属、策略、祖先与范围。 |
+| 文件与引用 | 新增或改写的 Markdown 行含 21 处仓内链接，文件与相应标题均可定位。R1 区块和 T01 回执未改。路由表、08 §7.3 与归档内容逐字节一致，两个解释器摘要与清单相符。 |
+| 使用包与模板 | `1.38.0` 的 111 个成员与本地文件一致，基线已有的 47 个版本完整保留。模板摘要与固定值一致。未写任何消费项目。 |
+| 静态候选 | `review-candidate 509 T04` 以治理提交为 HEAD，机械核对通过，包摘要 `aa7b8d7c8a396d84224716a534876540a3d0311b9f79f273924d1a9f20217724`。该包仅对应收口记录写入前的版本。当前变更归属由原写者对照合同核实，工具不能判断未保存的编辑器内容。 |
 
 ## Acceptance criteria 结果
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-1 | 部分 | 执行适配、会话技能与项目指针已对照，用户指南含逐项指定示例和无分档时的处理方式。待核固定提交。 |
-| AC-2 | 部分 | 五工具映射、两项共享技能的项目路径、原生选择与单写者交接说明已对照。待核固定提交。 |
-| AC-3 | 部分 | 已比对 R1 原件、T04 起点、差异范围、合同格式与清单增量。待核独立治理提交。 |
-
-## 部署验收
-
-不安装、不部署、不改消费项目。此前的模板记录为 4 个副本 stale、2 个未核，本轮未刷新下游。
+| AC-1 | PASS | 对照 execution-adapter 第 29–37 行、issue-session-flow 第 110–113 行、项目 AGENTS 第 18–20 行及用户指南第 29–42 行。工具、模型、effort 逐项按本次指定、已有选择、默认值取用。“本次只把 effort 改为 High”保留工具和模型。主控日常次高、关键决策最高，普通开发 High，无分档沿用原生设置。工具明确不支持时说明可选项，不擅自替换。缺少反馈不阻塞。 |
+| AC-2 | PASS | 已对照五行 provider 映射、CLI、技能清单与导出路径。Codex、Antigravity、Kimi 共用项目 `.agents/skills/` 的 `implement` 和 `issue-session-flow`，各用自己的 provider。Claude、Cursor 保留原入口。本票解析为 Codex、R3、D4，八键无差异。换型不改卡、写者或回执。 |
+| AC-3 | PASS | 两份开工原件分别对应各自起点。固定范围、历史归档和本地包增量见上表。新增开发工具没有扩大独立核定权限。资料授权、CI 与人工合并约束保留。 |
 
 ## 遗留风险与未完成项
 
-R2 不运行模型、测试或 CI。文件核对只说明源码内容，不证明已安装、实跑或项目采用。治理提交后交原总控，未办理确认点 2、推送或 PR。
+- 仅核对源码与合同。R2 没有运行测试、调用外部模型、派审、安装、升级或部署，未证明真实会话和下游采用。此前记录的 4 个模板副本 stale、2 个未核，本轮未刷新。
+- `skills/aisoft-platform/SKILL.md` 第 31 行和该技能的 `references/getting-started.md` 第 129 行仍在判级和路由步骤简写为“按 tier 选”。具体任务按执行适配和 08「日常选型」逐项覆盖。归档映射和首件中的固定提示不要求逐次举证。工具侧单独指定模型或 effort 无需回写路由卡。
+- 确认点 2、推送、PR、必需 CI 和人工合并均未办理。并行变更整合前仍需核对共享路径及使用包版本。
 
 ## R1 历史记录
 
