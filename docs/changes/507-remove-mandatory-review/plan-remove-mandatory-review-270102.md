@@ -31,7 +31,7 @@ updated: 2027-01-02
 
 | Ticket | Delivers | Blocked by | Status |
 |---|---|---|---|
-| T01 | 无强制模型审查的完整候选路径和可验证使用包 | 无 | in-progress |
+| T01 | 无强制模型审查的完整候选路径和可验证使用包 | 无 | done |
 
 ## T01：无需外部模型即可开发、验证和准备候选
 
@@ -64,7 +64,7 @@ updated: 2027-01-02
 ## 执行证据
 
 <!-- execution-evidence:start -->
-T01 在 `c54fed06ad03c44813afea8eed1a1424334be822` 完成七项本地检查。AC-4 有待决范围，尚未完成 T01。[验证记录](verification-remove-mandatory-review-270102.md)保留原始回执、反例、固定候选及未运行项。
+T01 在 `425b646328eef9ab1123c026bbeabf86c8ccf83d` 完成本地验收。[验证记录](verification-remove-mandatory-review-270102.md)列出原始开工回执、一次范围增补、七项检查与反例、导出包差异和未运行项。停在确认点 2 前。
 <!-- execution-evidence:end -->
 
 ## 部署与回滚

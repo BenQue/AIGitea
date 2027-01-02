@@ -14,7 +14,7 @@ risk_flags:
   - external-contract
   - ci-change
 depends_on: []
-status: in-progress
+status: local-verified
 branch: change/507-remove-mandatory-review
 created: 2027-01-02
 updated: 2027-01-02
@@ -136,7 +136,55 @@ updated: 2027-01-02
           }
         },
         "model_configuration": "not observed by helper; caller records actual model/effort in verification"
-      }
+      },
+      "base": "10d317dec378e0ceb98d7dfd86927fe98f84ab87",
+      "head": "425b646328eef9ab1123c026bbeabf86c8ccf83d",
+      "semantic_hash": "92ed03a2cb3ad8600f6ff9038bd9754fb77f1ba1722aaedd8fe7a4d517d59679",
+      "validation_sha256": "54c2112710898bc66301911056ec9c966db5fd9923159240cb378507b66dcf81",
+      "ac": {
+        "AC-1": "PASS",
+        "AC-2": "PASS",
+        "AC-3": "PASS",
+        "AC-4": "PASS",
+        "AC-5": "PASS"
+      },
+      "checks": [
+        {
+          "command": "git diff --check",
+          "result": "PASS",
+          "evidence": "425b6463 退出 0。另核整票 change_base..HEAD 无空白错误。"
+        },
+        {
+          "command": "bash -n codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "425b6463 退出 0。smoke.sh 语法检查通过。"
+        },
+        {
+          "command": "shellcheck codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "425b6463 退出 0。ShellCheck 0.11.0 无告警。"
+        },
+        {
+          "command": "bash codex/tools/change-template-sync.sh --verify-digest",
+          "result": "PASS",
+          "evidence": "425b6463 退出 0。change-template-sync 返回 pinned sha256:cca74124e4c0597798dd2c57a92e136e93069d5dc30fdb676cbe669101b8d026。"
+        },
+        {
+          "command": "PYTHONPATH=codex/runtime python3 -B -m unittest discover -s codex/runtime/tests -t codex/runtime",
+          "result": "PASS",
+          "evidence": "沿用 c54fed06 单独执行的实测，Ran 1544 tests in 1271.925s，OK。新增差异未修改 runtime 或测试。425b6463 下完整 smoke 再跑同一套 1544 项，逐名通过。"
+        },
+        {
+          "command": "bash codex/tools/aisoft check-change-documents",
+          "result": "PASS",
+          "evidence": "425b6463 退出 0。changes=229 pass=2 gap=0。"
+        },
+        {
+          "command": "bash codex/tests/smoke.sh",
+          "result": "PASS",
+          "evidence": "425b6463 退出 0。unit tests: 1544 of 1544 ran and passed, name by name。Codex platform static smoke checks passed."
+        }
+      ]
     }
   },
   "scope_amendments": [
@@ -263,7 +311,7 @@ updated: 2027-01-02
 - 整票起点、策略历史和开工回执分别核对。已有 45 张路由卡可读，含 32 张显式 provider 卡与 13 张旧格式卡。逐一核对 32 张显式卡的执行结果，25 张原为 `cross-provider`，6 张原为 `cross-provider+security`，1 张原为 `human-merge`。旧值可在差异中查看，#486 的显式 effort 保持不变。22 份历史文档中的 48 份开始回执、39 份完成记录可解析。旧索引表 66 行与基线一致。
 - 对 `c54fed06` 传入上一个版本 `6af21a49786a6b89408a869755b28267e2c1836c`，`review-candidate` 退出 2，要求当前完整 HEAD。隔离测试另外拒绝范围外提交、空差异、遗漏的暂存、未暂存及未跟踪文件、无归档依据的忽略结果、过期回执和篡改的候选摘要。
 
-### 本地验证版本
+### 增补前的本地验证
 
 **c54fed06ad03c44813afea8eed1a1424334be822**，分支 `change/507-remove-mandatory-review`，macOS、Python 3.14.4、Apple Git 2.54.0、ShellCheck 0.11.0。本轮按原合同的 48 个路径验证。
 
@@ -279,9 +327,21 @@ updated: 2027-01-02
 
 本地分支没有配置上游，smoke 的安装器夹具提示未核验上游时效。删除两条仅核对审查文本的 grep 后，smoke 提示固定文本计数为 78，低于原基线 80。范围外的 `codex/tests/smoke-pin-baseline.json` 未改动。
 
-`bash codex/tools/aisoft review-candidate 507 T01 --head c54fed06ad03c44813afea8eed1a1424334be822` 覆盖整票 8 个线性提交、39 个路径，工作树干净。候选摘要 `398b922fc12331d9ad21688dbc5461d957b5bc0787510f4c7a77ca084150fa3d`。机械检查 PASS，`review_axes: []`，`semantic_scope_review` 和 `review_verdict` 均为 `NOT REVIEWED`，编辑器未保存内容为 `UNKNOWN`。Plan 状态和本记录提交后须重取最终 HEAD 的候选。
+`bash codex/tools/aisoft review-candidate 507 T01 --head c54fed06ad03c44813afea8eed1a1424334be822` 覆盖整票 8 个线性提交、39 个路径，工作树干净。候选摘要 `398b922fc12331d9ad21688dbc5461d957b5bc0787510f4c7a77ca084150fa3d`。机械检查 PASS，`review_axes: []`，`semantic_scope_review` 和 `review_verdict` 均为 `NOT REVIEWED`，编辑器未保存内容为 `UNKNOWN`。
 
 `bash codex/tools/usage-bundle.sh --verify --baseline-ref 34239b8c60dec0394aed29e2bf3f88e3ab454219` 通过。保留全部 46 个已发布版本，本地新增兼容的 minor 候选 `1.37.0`，111 个成员中 12 项内容更新，摘要 `sha256:7142cda12f0d849ddcadde7fb84a17a1e9090616c6d42568bfbe01ddca19bd8e`。以 `--build` 导出到隔离目录，`aisoft version` 的 `source_sha` 等于上述验证版本，三个入口的策略原文均与归档一致。使用导出的 CLI 和临时项目合同，生产、开发各 3 组新路由以及生产的 3 组旧 P1 卡均符合预期。旧卡的审查技能在差异中可见，执行不加载该技能。
+
+### 增补授权及复验
+
+`e431b8f8df696dabe055a6a2836ef0f45f3fe09a` 留存了原范围的阶段性结果。当时 AC-4 尚有两处旧要求超出范围，T01 仍在进行。Ben 批准两处一并勘误后，`3e9502440138d1fadbcaedc3391e987d1494153d` 增补一次，路径由 48 条增至 50 条。原始开始回执 SHA-256 仍为 `471e924dcd85cb9ae1e0870ee4812c27e77c248105ae901faff4d42c0434dd72`。在内存中分别去掉增补依据、再加未授权路径和删去原路径，三种情况均不匹配。凭原回执 `prepare-ticket 507 T01 --provider codex --resume` 成功恢复，实际判级读回 `projected`。
+
+**复验版本 `425b646328eef9ab1123c026bbeabf86c8ccf83d`**。与上轮全量验证相比，差异仅含本票记录、两处指定勘误和候选包摘要。解释器、测试、技能和 CI 无差异。沿用单独运行的全量单测记录，重跑五项短检查和完整 smoke。smoke 再次逐名验证 1544 项全部通过。七项命令与所用版本见 T01 回执。
+
+- 路线图仅第 14 行改变，明确由写者核对固定版本、整批差异、验收结果与风险，必需 CI 通过后由人合并。项目模板仅第 21 行移除审查前置，保留开发阶段确认、验证与判级约束，生产确认不变。
+- 改模板后先核实旧候选清单只报 `templates/project/AGENTS.md` 不一致。使用 `usage-bundle.py` 的成员和摘要计算逻辑刷新本票尚未发布的 `1.37.0`。相对上一草稿，清单只改成员摘要、指针摘要和总摘要。相对整票起点，保留全部 46 个已发布版本，新增包 111 个成员中 13 个内容有变化。`--verify --baseline-ref 34239b8c60dec0394aed29e2bf3f88e3ab454219` 通过。有效本地包摘要为 `sha256:aeabe15f8abb90856c072986e5a1738a707c44b5697727a8353568b33f877847`，前一草稿已失效。
+- 用 `--build` 导出实物，`source_sha` 对应复验版本。与前一草稿逐个比对 409 个文件，只有 `AGENTS.md`、锁、清单和来源记录发生变化，模式位未变。`--project-status` 的版本锁、工具来源、常驻指针和变更模板四项均通过。对照上一草稿，前三项报 GAP，变更模板仍通过。三个入口的策略原文、六组新路由和三组历史项目卡复验通过。
+- `review-candidate 507 T01 --head 425b646328eef9ab1123c026bbeabf86c8ccf83d` 按整票起点覆盖 11 个线性提交、41 个文件，摘要 `e46c5b9d5547955820fec91da7111064f37fe84e5e0a321485d3506a46b14e56`。工作树干净，机械检查 PASS，审核轴为空，两个审核状态均为 `NOT REVIEWED`。记录落盘后重新核对最终 HEAD，并向原调度报告其摘要。
+- `check-change-documents --issue 507 --evidence` 提示 `REVIEW V39版本`，指向本票回执。已核对开工原件、任务语义摘要和 `10d317de..425b6463` 的祖先链，覆盖本次完整补正。
 
 ## Acceptance criteria 结果
 
@@ -290,11 +350,11 @@ updated: 2027-01-02
 | AC-1 | PASS | 以整票基线解释器和原策略对比 120 组新旧路由，含三入口、两阶段、两仓库类型和十种判级输入。除审核字段、技能及 S1/P1 外，其他路由值及文档义务一致。另对全部 15 个高风险标记核对 180 组，生产 90 组保留 D4、full+reverse-proof 和两次确认，开发 90 组保留 D2、full 和一次确认。 |
 | AC-2 | PASS | 本票省略角色。实际 Git 夹具用两键同方、四键无审核人分别准备候选。合法同方四键通过，未知工具、缺键、额外键、实现方不符、未声明的技能差异及缺少必需文档均被拒绝。 |
 | AC-3 | PASS | 历史卡、开工与完成证据可读，旧值有差异记录。固定候选保留两段范围和干净状态校验。错版、越界、遗漏与旧回执反例见上。没有自动派审或审核通过结论。 |
-| AC-4 | PARTIAL | 已核 03、08、ADR、技能、变更模板和 smoke。08 的两处审核旧说法已更正。范围外的路线图第 14 行和项目 AGENTS 模板第 21 行仍保留强制审查要求，后者随导出包分发。 |
-| AC-5 | PASS | 模板摘要、策略来源与历史、使用包核验通过。全量单测 1544 项通过，smoke 按名称核对同一组 1544 项并完整通过，两次运行不重复计数。 |
+| AC-4 | PASS | 对照 03、08、ADR、技能、模板与实际候选，核对生效规则无派审、轮次、索引回填或阶段审查要求。两处增补行及导出实物已核，开发阶段验证及判级、生产二次确认、必要 CI 与人工合并均保留。 |
+| AC-5 | PASS | 模板摘要、策略来源、已发布历史和刷新后的候选包通过核验。单独全量测试实跑 1544 项，增补前后两次 smoke 均逐名通过 1544 项，不重复计数。 |
 
 ## 遗留风险与未完成项
 
-在 `e431b8f8` 记录原范围验证时，AC-4 的两处文字尚未获准修改，T01 保持进行中。随后 Ben 批准合并增补，依据与完整路径见上方 `scope_amendments`。首次回执、整票起点与 T01 起点保持不变。
+T01 的本地验收已完成，当前等待确认点 2。提交授权须另行明确绑定 #507 与分支 `change/507-remove-mandatory-review`。
 
 本次结果仅覆盖本地源码、隔离夹具和导出包。未运行外部模型审核。未推送、未建 PR，`CI / verify (pull_request)` 与主线检查尚未运行。未合并、安装、采用、部署或执行线上回滚。既有采用端仍按其锁定版本运行。若发现不兼容，停止采用新包，保留上一个有效版本。
