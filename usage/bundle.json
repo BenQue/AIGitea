@@ -25926,7 +25926,7 @@
     {
       "version": "1.37.0",
       "released": "2027-01-02",
-      "bundle_digest": "sha256:7142cda12f0d849ddcadde7fb84a17a1e9090616c6d42568bfbe01ddca19bd8e",
+      "bundle_digest": "sha256:aeabe15f8abb90856c072986e5a1738a707c44b5697727a8353568b33f877847",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -25940,8 +25940,8 @@
           "mode": "pointer",
           "target": "AGENTS.md",
           "check": "pointer-sections",
-          "sha256": "f6afe820d1ba1d6c54c31930e76c10944a6d26ebcd52fc60231bf3fb7358628c",
-          "pointer_sha256": "fbae7b08e81e6bebe1add075101f62422b4d96dbae00c2f26b79d4dcf3168833"
+          "sha256": "dcf8f8383fb325a0bb44cfe6ad832e296cb864a396d843e638b12f1a816fa16e",
+          "pointer_sha256": "5373fd051f11700f4158e54f1eee100fc5883f110631bfedd55603ff862c86c0"
         },
         {
           "source": "templates/project/CLAUDE.md",
