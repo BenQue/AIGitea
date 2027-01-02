@@ -56,6 +56,10 @@ broker 的范围闸门不允许在别的 Issue 名下删除 `docs/changes/` 里�
 `.claude/skills/`、`.agents/skills/`（Codex）与 `.cursor/skills/`，`--adopt` 按 `--tools` 写落点；
 Cursor 另有种子 `.cursor/rules/aisoft-platform.mdc`，它只指向使用合同、lock 与 `AGENTS.md`，不复述规则。
 
+`--tools` 选择发布包中要复制的技能。模型和原生档位在任务中选择，日常切换不触发采用或升级。
+Antigravity 和 Kimi 如复用项目已有技能，分别核对工具实际读取的路径、内容与项目 pin。工具无法读取时说明缺口，
+不从目录存在推断已安装或可执行，不自动补装或改写项目配置。
+
 ## 对齐 checklist
 
 | # | 查什么 | 事实源 | 机器检查 |

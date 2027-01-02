@@ -9,7 +9,7 @@
 
 summary front matter 的 `effective_complexity`、`change_type`、`contract_effect`、`risk_flags`、`confidence`、
 `required_docs`；仓库的 `change_control`（缺省 `production`；有 `.aisoft/project.json` 时取自它，否则取自 governance manifest）；仓库角色（平台仓
-`admin/aisoft-platform` 或项目仓）；显式执行 provider（`codex`、`claude`、`cursor`）。
+`admin/aisoft-platform` 或项目仓）；显式执行 provider（`codex`、`claude`、`cursor`、`antigravity`、`kimi`）。
 provider 写入 summary 顶层 `route_provider`，不加入 route 八键或 analyzer 的 AI 判级字段。
 不得根据安装目录、技能包可见性或模型名猜 provider。
 
@@ -43,6 +43,8 @@ R2 仍先于 R3：development 即使有高风险 flag 也保持现有命中顺�
 | codex | `implement` | `issue-session-flow` |
 | claude | `executing-plans` | `verification-before-completion` |
 | cursor | `executing-plans` | `verification-before-completion` |
+| antigravity | `implement` | `issue-session-flow` |
+| kimi | `implement` | `issue-session-flow` |
 
 这是计划执行与完成核验的唯一 provider 映射。skills 是必用集合；R2/R5 不含 `@plan`，
 不据此强制完整 SP 循环或 Matt 每票双轴；文档义务见下文「文档义务」。R2 和 D6 的 plan 按 provider 默认的 `@plan` 执行；
@@ -173,4 +175,4 @@ route:
 
 ## 档位到型号
 
-合同只写档位，型号按工具映射在 `08` §7.3；型号会变，路由表不变。派单卡片没有型号字段，人点卡片时按 tier 选。
+合同只写档位，型号按工具映射在 `08` §7.3；型号会变，路由表不变。实际工具、模型和原生推理档位由任务选择。允许的换型不改变路由卡，不单独发起 PR。
