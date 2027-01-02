@@ -27416,7 +27416,7 @@
     {
       "version": "1.39.0",
       "released": "2027-01-02",
-      "bundle_digest": "sha256:8cc9ef17fa951d38e63d85db1f3da8bf1587aaf3dbbab9537cb6a96d71dc94b5",
+      "bundle_digest": "sha256:4a6e8410542690655e295798f3d26308ff16dcfb1eb312b246e76a51ee3d0cef",
       "members": [
         {
           "source": "usage/CONTRACT.md",
@@ -27564,7 +27564,7 @@
         {
           "source": "skills/aisoft-platform/references/project-align.md",
           "mode": "skill",
-          "sha256": "13a0fadbc24fcb734120681bfc63e50b1cd4afe6f2317881787610ae70e23858"
+          "sha256": "b88c6ba81404cad1632090ccdb6f7bbbc4930a44a7777b251a6ab5d2406b7a4c"
         },
         {
           "source": "skills/aisoft-platform/references/route-policy.md",
